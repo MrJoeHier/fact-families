@@ -1,0 +1,148 @@
+/*ENGINE-START*/
+/* Pure game logic (no DOM). Unit-tested by qa/engine.test.js, which pulls this block out of index.html. */
+const FFEngine = (() => {
+  // ---- tuning constants (easy to tweak) ----
+  const QUICK_SECS = 2.0;        // correct in this many seconds or less = one mastery step
+  const SLOW_SECS = 5.0;         // slower than this (or wrong) = a miss
+  const MISS_WEIGHT = 2;         // a missed fact is this many times as likely to come up as a normal one
+  const STEPS_TO_EXPLODE = 3;    // quick-corrects needed to conquer (explode) a fact
+  const ROUND_SECS = 60, PROBLEMS_PER_ROUND = 20;
+  const STRENGTH_START = 100, STRENGTH_PER_MISTAKE = 10, STRENGTH_LOSE_AT = 10; // 9 mistakes = 10% = lose
+  // PLACEHOLDER lives formula for the future arcade game (Joe 2026-11-20):
+  const SECS_PER_LIFE = 15;      // time bonus: 1 life per full 15 seconds left
+  const BASE_LIVES = 1;          // everyone starts the arcade with this many lives; bonuses are EXTRA lives
+  const PERFECT_LIVES = 1;       // strength bonus: lives for a perfect round (100% strength), else 0
+  const strengthLives = s => s >= 100 ? PERFECT_LIVES : 0;
+  const OPS = { add: "+", sub: "−", mul: "×", div: "÷" };
+  const OP_NAMES = { add: "Addition", sub: "Subtraction", mul: "Multiplication", div: "Division" };
+
+  function factsFor(op) {
+    const out = [];
+    if (op === "div") {
+      for (let a = 1; a <= 13; a++) for (let b = 1; b <= 13; b++) out.push({ id: "div:" + (a * b) + "," + a, op, x: a * b, y: a, z: b });
+      return out;
+    }
+    for (let a = 0; a <= 13; a++) for (let b = 0; b <= 13; b++) {
+      if (op === "add") out.push({ id: "add:" + a + "," + b, op, x: a, y: b, z: a + b });
+      if (op === "sub") out.push({ id: "sub:" + (a + b) + "," + a, op, x: a + b, y: a, z: b }); // from a+b=c: c-a=b (never negative)
+      if (op === "mul") out.push({ id: "mul:" + a + "," + b, op, x: a, y: b, z: a * b });
+    }
+    return out;
+  }
+  // ---- question FORMS: each form of a fact is its own item with its own status ----
+  // Form A: answer after the equal sign (pos 2): "2 + 2 = __".  Form B: missing first (pos 0) "__ + 2 = 4" or missing
+  // second (pos 1) "2 + __ = 4"; B0 and B1 are separate items. Blanks with more than one right answer
+  // ("0 × __ = 0", "__ × 0 = 0") are left out of form B (14 + 14 multiplication items).
+  const OP_ORDER = ["add", "sub", "mul", "div"];
+  const STOPS = 10, END_STOP = 11, FORM_B_FROM = 6;   // stops 1-5: form A; stops 6-10: form A + form B mix
+  const itemCache = {};
+  function itemsFor(op, form) {
+    const k = op + ":" + form; if (itemCache[k]) return itemCache[k];
+    const out = [];
+    factsFor(op).forEach(f => {
+      const base = f.id.slice(f.id.indexOf(":") + 1);
+      if (form === "A") out.push(Object.assign({}, f, { id: op + ":A:" + base, form: "A", pos: 2 }));
+      else [0, 1].forEach(pos => { if (solutions(f, pos) === 1) out.push(Object.assign({}, f, { id: op + ":B" + pos + ":" + base, form: "B", pos })); });
+    });
+    return (itemCache[k] = out);
+  }
+  function poolKey(op, stop) { return op + (stop >= FORM_B_FROM ? ":AB" : ":A"); }
+  function poolFor(op, stop) {
+    const k = poolKey(op, stop); if (itemCache[k]) return itemCache[k];
+    return (itemCache[k] = stop >= FORM_B_FROM ? itemsFor(op, "A").concat(itemsFor(op, "B")) : itemsFor(op, "A"));
+  }
+  function holds(op, x, y, z) {
+    if (op === "add") return x + y === z;
+    if (op === "sub") return x - y === z;
+    if (op === "mul") return x * y === z;
+    return y !== 0 && x === y * z;
+  }
+  function check(f, pos, v) { const n = [f.x, f.y, f.z]; n[pos] = v; return holds(f.op, n[0], n[1], n[2]); }
+  function answerOf(f, pos) { return [f.x, f.y, f.z][pos]; }
+  // auto-check while typing (no Go key): "right" the moment the digits equal the answer,
+  // "wrong" once as many digits as the answer are typed but they don't match, else "wait"
+  function autoCheck(entry, answer) {
+    const want = String(answer); if (!entry) return "wait";
+    if (entry === want) return "right";
+    return entry.length >= want.length ? "wrong" : "wait";
+  }
+  function solutions(f, pos) { let c = 0; for (let v = 0; v <= 200; v++) if (check(f, pos, v)) c++; return c; }
+  function newState(op) { return { v: 2, op, m: {}, w: {}, done: {}, bag: [], bagKey: null, last: null, rounds: 0, wins: 0 }; }
+  function shuffle(a, rng) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  // Shuffle-bag "cycle": every fact still in play goes in once per cycle, a missed fact (weight 2) twice.
+  function refill(st, rem, rng) { const add = []; rem.forEach(f => { for (let k = 0; k < (st.w[f.id] || 1); k++) add.push(f.id); }); st.bag = shuffle(add, rng).concat(st.bag); }
+  function remaining(st, pool) { return pool.filter(f => !st.done[f.id]); }
+  // Returns the next item. When every item in this pool has exploded, it keeps drilling with a light REVIEW:
+  // a random exploded item (item.review = true in the result). See grade() for how review answers count.
+  function pick(st, pool, rng, key) {
+    if (key && st.bagKey !== key) { st.bag = []; st.bagKey = key; }   // pool changed (stop 5 -> 6): start a fresh cycle
+    const rem = remaining(st, pool);
+    if (!rem.length) {
+      if (!pool.length) return null;
+      let f; for (let i = 0; i < 4; i++) { f = pool[Math.floor(rng() * pool.length)]; if (f.id !== st.last || pool.length === 1) break; }
+      st.last = f.id; return Object.assign({}, f, { review: true });
+    }
+    const byId = {}; rem.forEach(f => { byId[f.id] = f; });
+    st.bag = st.bag.filter(id => byId[id]);
+    for (let tries = 0; tries < 3; tries++) {
+      if (!st.bag.length) refill(st, rem, rng);
+      for (let i = st.bag.length - 1; i >= 0; i--) {
+        const id = st.bag[i];
+        if (id !== st.last || rem.length === 1) { st.bag.splice(i, 1); st.last = id; return byId[id]; }
+      }
+      refill(st, rem, rng); // only the item just shown is left in this cycle: start the next cycle under it
+    }
+    return rem[0];
+  }
+  // Grade one appearance of a fact. kind: "quick" (<=2 s), "ok" (2-5 s, no change), "slow" (>5 s) or "wrong".
+  // A miss (wrong or slow) drops one color step and sets weight 2; a copy is also slipped into the current cycle
+  // so it comes back soon. A quick-correct adds a step and resets weight to 1; the 3rd step conquers (explodes) it.
+  // REVIEW of an exploded item: a right answer (any speed up to 5 s) changes nothing; a miss puts it back in play
+  // (white, weight 2), so the pool only stays cleared while the student keeps knowing it.
+  function grade(st, id, correct, secs, rng) {
+    if (st.done[id]) {
+      if (correct && secs <= SLOW_SECS) return { kind: secs <= QUICK_SECS ? "quick" : "ok", step: 0, exploded: false, review: true };
+      delete st.done[id]; st.w[id] = MISS_WEIGHT;
+      return { kind: correct ? "slow" : "wrong", step: 0, exploded: false, review: true, back: true };
+    }
+    const m0 = st.m[id] || 0;
+    if (correct && secs <= QUICK_SECS) {
+      const m = m0 + 1; delete st.w[id];
+      if (m >= STEPS_TO_EXPLODE) { st.done[id] = 1; delete st.m[id]; st.bag = st.bag.filter(x => x !== id); return { kind: "quick", step: m, exploded: true }; }
+      st.m[id] = m; return { kind: "quick", step: m, exploded: false };
+    }
+    if (!correct || secs > SLOW_SECS) {
+      const m = Math.max(0, m0 - 1); if (m) st.m[id] = m; else delete st.m[id];
+      st.w[id] = MISS_WEIGHT;
+      if (st.bag.indexOf(id) < 0) st.bag.splice(Math.floor(rng() * (st.bag.length + 1)), 0, id);
+      return { kind: correct ? "slow" : "wrong", step: m, exploded: false };
+    }
+    return { kind: "ok", step: m0, exploded: false };
+  }
+  function conquered(st, pool) { return pool.length - remaining(st, pool).length; }
+  function livesFor(win, secsLeft, strength) {
+    if (!win) return { base: BASE_LIVES, time: 0, strength: 0, total: BASE_LIVES };
+    const t = Math.floor(Math.max(0, secsLeft) / SECS_PER_LIFE), s = strengthLives(strength);
+    return { base: BASE_LIVES, time: t, strength: s, total: BASE_LIVES + t + s };
+  }
+  // ---- journey: Addition stops 1-10, then Subtraction, Multiplication, Division ----
+  // j = { op: 0..3, stop: 1..10 (11 = end point), phase: "math" | "arcade", lives, carry, done }
+  function newJourney() { return { op: 0, stop: 1, phase: "math", lives: 0, carry: 0, done: false }; }
+  // passed a math round: earned lives + any carried-over lives go into this stop's arcade
+  function mathPassed(j, earned) { j.lives = earned.total + (j.carry || 0); j.lastCarry = j.carry || 0; j.carry = 0; j.phase = "arcade"; return j; }
+  // lost a life in the arcade; at 0 lives it's back to math rounds at the same stop (nothing carried)
+  function arcadeLoseLife(j) { j.lives = Math.max(0, j.lives - 1); if (!j.lives) { j.phase = "math"; j.carry = 0; } return j; }
+  // beat the arcade: leftover lives carry over, Rex moves to the next stop (after stop 10: end point, then next operation)
+  function arcadeBeat(j) {
+    j.carry = j.lives; j.lives = 0; j.phase = "math"; j.stop++;
+    if (j.stop > STOPS) { j.stop = END_STOP; j.reachedEnd = OP_ORDER[j.op]; }
+    return j;
+  }
+  // after the end-point celebration: next operation's journey starts over at stop 1
+  function nextJourney(j) { if (j.stop !== END_STOP) return j; if (j.op < OP_ORDER.length - 1) { j.op++; j.stop = 1; } else j.done = true; delete j.reachedEnd; return j; }
+  return { QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
+    SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
+    autoCheck, newJourney, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
+    remaining, conquered, livesFor };
+})();
+/*ENGINE-END*/

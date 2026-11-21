@@ -102,4 +102,14 @@ t("journey: after stop 10 -> end point 11 -> next operation at stop 1; division 
   E.nextJourney(j); assert.deepEqual([j.op, j.stop, j.done], [1, 1, false]);
   j.op = 3; j.stop = 10; E.mathPassed(j, { total: 1 }); E.arcadeBeat(j); E.nextJourney(j); assert(j.done);
 });
+t("auto-check while typing (no Go key)", () => {
+  assert.equal(E.autoCheck("", 12), "wait");
+  assert.equal(E.autoCheck("1", 12), "wait");      // could still become 12
+  assert.equal(E.autoCheck("12", 12), "right");    // accepted the moment it matches
+  assert.equal(E.autoCheck("13", 12), "wrong");    // as many digits as the answer, wrong
+  assert.equal(E.autoCheck("2", 12), "wait");      // shorter wrong prefix waits for the 2nd digit
+  assert.equal(E.autoCheck("7", 7), "right"); assert.equal(E.autoCheck("8", 7), "wrong");
+  assert.equal(E.autoCheck("0", 0), "right"); assert.equal(E.autoCheck("1", 0), "wrong");
+  assert.equal(E.autoCheck("10", 100), "wait"); assert.equal(E.autoCheck("101", 100), "wrong");
+});
 console.log(n + " tests passed");

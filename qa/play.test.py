@@ -3,7 +3,9 @@ import sys, json
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
 OUT = "/workspace/fact-families/qa/"
-SIZES = [("ipad-portrait", 820, 1180, True), ("ipad-landscape", 1180, 820, True), ("iphone", 390, 844, True), ("iphone-landscape", 844, 390, True), ("desktop", 1440, 900, False)]
+import os
+SIZES_ALL = [("ipad-portrait", 820, 1180, True), ("ipad-landscape", 1180, 820, True), ("iphone", 390, 844, True), ("iphone-landscape", 844, 390, True), ("desktop", 1440, 900, False)]
+SIZES = [x for x in SIZES_ALL if not os.environ.get("ONLY") or x[0] in os.environ["ONLY"].split(",")]
 fails = []
 def check(cond, msg):
     print(("  ok  " if cond else "  FAIL ") + msg)
@@ -12,6 +14,11 @@ def fits(page, sel):
     return page.evaluate("""s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; }""", sel)
 def tap(page, sel, touch):
     (page.locator(sel).first.tap() if touch else page.locator(sel).first.click())
+def skip_story(page):
+    for i in range(30):
+        if page.evaluate("__FF.G.screen") == "story": break
+        page.wait_for_timeout(100)
+    page.wait_for_timeout(1150); page.keyboard.press("Space"); page.wait_for_timeout(400)
 def finish_round(page, ms=2500):
     for i in range(40):
         if page.evaluate("!__FF.G.R || __FF.G.R.over"): break
@@ -28,7 +35,14 @@ with sync_playwright() as p:
         page.goto(BASE); page.wait_for_timeout(2200)
         page.screenshot(path=OUT + name + "-1-title.png")
         page.click("text=Play as Guest", force=True); page.wait_for_timeout(700)
-        check(page.evaluate("__FF.G.screen") == "map" and "Addition Journey" in page.inner_text("#cine"), "start -> map, Addition journey")
+        check(page.evaluate("__FF.G.screen") == "map" and "Pirate Island" in page.inner_text("#cine") and "Harbor Heist" in page.inner_text("#cine"), "start -> map, Pirate Island (Addition) with stop names")
+        page.wait_for_timeout(3600)
+        check("Climb the harbor crane" in page.inner_text("#mstext") and fits(page, ".mstory") and fits(page, ".mbar .big"), "stop 1 story banner typed on the map, banner + button on screen")
+        page.screenshot(path=OUT + name + "-2b-map-story.png")
+        if name == "desktop":
+            page.click(".mstory"); page.wait_for_timeout(400)
+            check(page.evaluate("__FF.G.screen") == "play" and page.evaluate("!!__FF.cur()"), "one tap on the story banner starts the stop's math")
+            page.evaluate("__FF.mapScreen()"); page.wait_for_timeout(300)
         check(page.locator(".mapsvg .stop").count() == 11, "map has 10 stops + end point")
         check(fits(page, ".mbar .big"), "map Go button on screen")
         page.screenshot(path=OUT + name + "-2-map.png")
@@ -36,13 +50,28 @@ with sync_playwright() as p:
         page.click("text=Go!"); page.wait_for_timeout(300)
         c = page.evaluate("__FF.cur()")
         check(c and c["pos"] == 2 and c["id"].startswith("add:A:"), "stop 1: answer after = (%s)" % (c and c["id"]))
-        for d in str(c["answer"]): tap(page, '.key[data-key="%s"]' % d, touch)
-        check(page.evaluate("__FF.cur().entry") == str(c["answer"]), "keypad typed entry")
+        check(page.locator('.key[data-key="enter"]').count() == 0 and page.locator('.key[data-key="back"]').count() == 1, "no Go key on the keypad (backspace kept)")
+        # get a 2-digit answer so we can see a partial entry
+        for i in range(30):
+            c = page.evaluate("__FF.cur()")
+            if c["answer"] >= 10: break
+            page.evaluate("__FF.solve(2500)"); page.wait_for_timeout(250)
+        s0 = page.evaluate("__FF.G.R.solved"); a = str(c["answer"])
+        tap(page, '.key[data-key="%s"]' % a[0], touch); page.wait_for_timeout(100)
+        check(page.evaluate("__FF.cur().entry") == a[0] and page.evaluate("__FF.G.R.solved") == s0, "partial entry waits (%s of %s)" % (a[0], a))
+        if not touch: page.keyboard.press("Enter"); page.wait_for_timeout(150)
+        check(page.evaluate("__FF.G.R.solved") == s0 and page.evaluate("__FF.cur().entry") == a[0], "Enter does nothing")
         check(fits(page, ".pad"), "keypad fully on screen")
         page.screenshot(path=OUT + name + "-3-play-stop1.png")
-        tap(page, '.key[data-key="enter"]', touch) if touch else page.keyboard.press("Enter")
-        page.wait_for_timeout(450)
-        check(page.evaluate("__FF.G.R.solved") == 1, "submitted via GO/Enter")
+        tap(page, '.key[data-key="%s"]' % a[1], touch); page.wait_for_timeout(160)
+        check(page.evaluate("__FF.G.R.solved") == s0 + 1 and page.evaluate("__FF.cur().id") != c["id"], "auto-accepted the moment the digits match, next problem right away")
+        page.wait_for_timeout(250)
+        c = page.evaluate("__FF.cur()"); a = str(c["answer"]); bad = "".join(str((int(ch) + 1) % 10) for ch in a)
+        st0 = page.evaluate("__FF.G.R.strength")
+        for d in bad: tap(page, '.key[data-key="%s"]' % d, touch)
+        page.wait_for_timeout(120)
+        check(page.evaluate("__FF.G.R.strength") == st0 - 10 and page.evaluate("__FF.cur().id") == c["id"] and page.evaluate("__FF.cur().entry") == "", "full-length wrong entry = mistake (-10%%), cleared, same problem stays (%s for %s)" % (bad, a))
+        page.wait_for_timeout(400)
         # stop 6: the mix (form A + missing first/second)
         page.evaluate("__FF.jump(0, 6)"); page.wait_for_timeout(500)
         page.click("text=Go to Stop 6"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
@@ -53,7 +82,7 @@ with sync_playwright() as p:
             page.evaluate("__FF.solve(2500)"); page.wait_for_timeout(320)
         c = page.evaluate("__FF.cur()")
         check(c["pos"] in (0, 1), "stop 6 shows a missing-number problem (%s)" % c["id"])
-        for d in str(c["answer"]): tap(page, '.key[data-key="%s"]' % d, touch)
+        for d in str(c["answer"])[:-1]: tap(page, '.key[data-key="%s"]' % d, touch)
         check(page.evaluate("(() => { const e = document.querySelector('#eq').getBoundingClientRect(), p = document.querySelector('#plaque').getBoundingClientRect(); return e.left >= p.left - 1 && e.right <= p.right + 1; })()"), "equation fits the board")
         page.screenshot(path=OUT + name + "-4-play-stop6-missing.png")
         if name == "desktop":
@@ -65,7 +94,7 @@ with sync_playwright() as p:
             page.keyboard.press("Escape"); page.wait_for_timeout(200); page.click("text=Quit round"); page.wait_for_timeout(300)
             page.evaluate("__FF.reset(); __FF.jump(0, 1)"); page.wait_for_timeout(400)
             page.click("text=Go to Stop 1"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
-            c = page.evaluate("__FF.cur()"); page.keyboard.type(str(c["answer"])); page.keyboard.press("Enter"); page.wait_for_timeout(450)
+            c = page.evaluate("__FF.cur()"); page.keyboard.type(str(c["answer"])); page.wait_for_timeout(450)
             check(page.evaluate("__FF.G.R.solved") == 1, "physical keyboard answer")
             # --- mastery colors on one item ---
             fid = page.evaluate("__FF.cur().id")
@@ -96,23 +125,30 @@ with sync_playwright() as p:
             check("Round passed!" in txt and "Base life" in txt and "Total lives" in txt and "Carried over" not in txt, "win card with lives (no carry yet)")
             L1 = page.evaluate("__FF.G.R.lives.total")
             page.screenshot(path=OUT + "desktop-8-win.png")
-            page.click("text=Vine Swing arcade"); page.wait_for_timeout(500)
-            check("VINE SWING" in page.inner_text("#cine") and page.evaluate("__FF.J.lives") == L1, "stop 1 arcade placeholder with %d lives" % L1)
+            page.click("text=To Harbor Heist"); page.wait_for_timeout(500)
+            check(page.evaluate("__FF.G.screen") == "climb" and page.evaluate("__FF.arc.S.lives") == L1, "math win at stop 1 -> Harbor Heist climb with %d lives" % L1)
             page.screenshot(path=OUT + "desktop-9-arcade.png")
-            page.click("text=Lose a life (test)"); page.wait_for_timeout(300)
-            check(page.evaluate("__FF.J.lives") == L1 - 1 and page.evaluate("__FF.G.screen") == "arcade", "lose a life (test)")
-            page.click("text=Beat it (test)"); page.wait_for_timeout(300)
+            page.wait_for_timeout(1400); page.evaluate("__FF.arc.holdThrows(true); __FF.arc.clearBalls(); __FF.arc.rex.inv = 0; __FF.arc.spawnBallAt(__FF.arc.rex.x + 8, 0, -1)"); page.wait_for_timeout(2600)
+            check(page.evaluate("__FF.J.lives") == L1 - 1 and page.evaluate("__FF.G.screen") == "climb", "climb: hit by a cannonball loses a life")
+            page.wait_for_timeout(1500); page.evaluate("__FF.arc.clearBalls(); __FF.arc.teleport(132, 4); __FF.arc.input.up = true"); page.wait_for_timeout(1500)
+            page.evaluate("__FF.arc.input.up = false")
+            for i in range(60):
+                if page.evaluate("__FF.G.overlay") == "arcwin": break
+                page.wait_for_timeout(200)
+            page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
             check(page.evaluate("__FF.J.stop") == 2 and page.evaluate("__FF.J.carry") == L1 - 1, "beat -> stop 2, carry %d" % (L1 - 1))
             page.wait_for_timeout(1700)
             check("Carried over: %d" % (L1 - 1) in page.inner_text("#cine"), "map shows Carried over")
+            page.wait_for_timeout(2500); check("rowing out to his ship" in page.inner_text("#mstext"), "stop 2 story banner after the climb")
             page.screenshot(path=OUT + "desktop-10-map-stop2.png")
             page.click("text=Go to Stop 2"); page.wait_for_timeout(400)
             check("Carried over: %d" % (L1 - 1) in page.inner_text("#overlay-root"), "round card shows carry")
             page.click("text=Go!"); page.wait_for_timeout(300); finish_round(page, 1000)
             t = page.inner_text("#overlay-root"); L2 = page.evaluate("__FF.G.R.lives.total")
+            if page.evaluate("__FF.J.lives") != L2 + L1 - 1: print(page.evaluate("JSON.stringify({R: {s: __FF.G.R.solved, m: __FF.G.R.mistakes, left: __FF.G.R.leftAtEnd, lives: __FF.G.R.lives}, J: __FF.J, t: document.getElementById('overlay-root').innerText.slice(0, 300)})"))
             check("Carried over" in t and page.evaluate("__FF.J.lives") == L2 + L1 - 1, "win at stop 2: earned %d + carried %d" % (L2, L1 - 1))
             page.screenshot(path=OUT + "desktop-11-win-carry.png")
-            page.click("text=Croc Creek Dash arcade"); page.wait_for_timeout(400)
+            page.click("text=To Harbor Crossing"); page.wait_for_timeout(400)
             check("Carried over: %d" % (L1 - 1) in page.inner_text("#cine"), "arcade shows Carried over")
             page.screenshot(path=OUT + "desktop-12-arcade-carry.png")
             for i in range(30):
@@ -138,7 +174,7 @@ with sync_playwright() as p:
             check(page.evaluate("__FF.G.overlay") == "teacher", "long-press map title opens teacher tools")
             page.screenshot(path=OUT + "desktop-14-teacher.png")
             page.click('[data-tpop="2"]'); page.click('[data-tpstop="6"]'); page.click('[data-act="tp-jump"]'); page.wait_for_timeout(400)
-            check("Multiplication Journey" in page.inner_text("#cine") and page.evaluate("__FF.J.stop") == 6, "teacher jump to Multiplication stop 6")
+            check("Lost Jungle Temple" in page.inner_text("#cine") and page.evaluate("__FF.J.stop") == 6, "teacher jump to Multiplication stop 6")
             # review mode
             page.evaluate("__FF.teacherPanel()"); page.wait_for_timeout(200); page.click("text=Explode all facts"); page.click("text=Close"); page.wait_for_timeout(200)
             page.click("text=Go to Stop 6"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
@@ -146,18 +182,19 @@ with sync_playwright() as p:
             page.keyboard.press("Escape"); page.click("text=Quit round"); page.wait_for_timeout(300)
             # end point -> next journey
             page.evaluate("__FF.jump(0, 10)"); page.wait_for_timeout(300); page.click("text=Go to Stop 10"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
-            finish_round(page, 1000); page.click("text=Summit Climb arcade"); page.wait_for_timeout(300); page.click("text=Beat it (test)"); page.wait_for_timeout(1800)
-            check(page.evaluate("__FF.J.stop") == 11 and "Addition journey complete" in page.inner_text("#cine"), "stop 10 beaten -> end point")
+            finish_round(page, 1000); page.click("text=To Skull Rock Summit"); page.wait_for_timeout(400); page.click("text=Beat it (test)"); page.wait_for_timeout(5800)
+            check("Ruby Treasure is Rex" in page.inner_text("#mstext"), "end story banner typed on the map after stop 10")
+            check(page.evaluate("__FF.J.stop") == 11 and "Pirate Island complete" in page.inner_text("#cine"), "stop 10 beaten -> end point (chest of rubies)")
             page.screenshot(path=OUT + "desktop-15-end.png")
-            page.click("text=Start the Subtraction journey"); page.wait_for_timeout(400)
-            check("Subtraction Journey" in page.inner_text("#cine") and page.evaluate("[__FF.J.op, __FF.J.stop]") == [1, 1], "trip starts over at stop 1 with Subtraction")
+            page.click("text=On to Arctic Expedition"); page.wait_for_timeout(400)
+            check("Arctic Expedition" in page.inner_text("#cine") and page.evaluate("[__FF.J.op, __FF.J.stop]") == [1, 1], "trip starts over at stop 1 with Subtraction")
             page.screenshot(path=OUT + "desktop-16-map-subtraction.png")
             page.reload(); page.wait_for_timeout(1500); page.click("text=Play as Guest", force=True); page.wait_for_timeout(500)
-            check("Subtraction Journey" in page.inner_text("#cine"), "journey saved on this device")
+            check("Arctic Expedition" in page.inner_text("#cine"), "journey saved on this device")
             page.goto(BASE + "?debug=1"); page.wait_for_timeout(1500); page.click("text=Play as Guest", force=True); page.wait_for_timeout(500)
             check(page.locator(".mdbg").count() == 1, "?debug=1 shows teacher button")
         if name == "iphone":
-            page.evaluate("__FF.G.R.over = true; __FF.J.phase = 'arcade'; __FF.J.lives = 4; __FF.J.lastCarry = 2; __FF.arcadeScreen()"); page.wait_for_timeout(400)
+            page.evaluate("__FF.G.R.over = true; __FF.J.phase = 'arcade'; __FF.J.lives = 4; __FF.J.lastCarry = 2; __FF.J.stop = 2; __FF.arcadeScreen(true)"); page.wait_for_timeout(400)
             check(fits(page, ".abtns"), "arcade buttons on screen (phone)")
             page.screenshot(path=OUT + "iphone-5-arcade.png")
         check(not errs, "no page errors " + "; ".join(errs))
