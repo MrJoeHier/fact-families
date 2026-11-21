@@ -11,7 +11,6 @@
 <meta name="apple-mobile-web-app-title" content="Fact Families">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="assets/icon-180.jpg">
-<link rel="preload" href="assets/fonts/cinzel-900.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Prototype v0.1 (rough playable). Theme, fonts, header/strength/pie timer, keypad and title styles are copied from
      "Man vs. Math: Surviving Long Division" (division-dash main ff4de70); the math engine is new. -->
 <style>
@@ -155,7 +154,7 @@ header { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 
 }
 
 /* ---------- overlays / cards (copied) ---------- */
-.overlay { position:fixed; inset:0; background:var(--overlay); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; animation:fadeIn .2s; }
+.overlay { position:fixed; inset:0; background:var(--overlay); display:flex; align-items:center; justify-content:center; z-index:150; padding:16px; animation:fadeIn .2s; }
 @keyframes fadeIn { from{opacity:0} to{opacity:1} }
 .card { color:var(--ink); border-radius:22px; padding:22px 24px; width:min(540px, 100%); max-height:92vh; max-height:92dvh; overflow:auto; text-align:center; animation:cardIn .35s cubic-bezier(.2,1.3,.4,1);
   background:radial-gradient(ellipse at 50% 30%, #fbf1d8, #ecd7a8); border:3px solid #6b4a2a; box-shadow:0 0 0 3px #2a190b, 0 20px 60px rgba(0,0,0,.55); }
@@ -169,7 +168,7 @@ header { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 
 .big.secondary { background:#efe3c4; color:#3b2a1a; border:1px solid #b49a6c; }
 .btnrow { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:6px; }
 .btnrow .big { flex:1 1 150px; }
-.rexav { width:84px; height:84px; margin:0 auto 6px; border-radius:50%; background:url(assets/title-rex.jpg) 59% 22% / 420% auto no-repeat; box-shadow:0 0 0 3px #6b4a2a, 0 0 0 5px #f3c65a, 0 6px 14px rgba(0,0,0,.35); }
+.rexav { width:84px; height:84px; margin:0 auto 6px; border-radius:50%; background:var(--rex) 59% 22% / 420% auto no-repeat; box-shadow:0 0 0 3px #6b4a2a, 0 0 0 5px #f3c65a, 0 6px 14px rgba(0,0,0,.35); }
 .lives { margin:10px auto 6px; padding:10px 14px; border-radius:14px; background:rgba(255,255,255,.45); border:2px solid #c9a96a; max-width:360px; text-align:left; font-weight:700; color:#3b2a1a; }
 .lives div { display:flex; justify-content:space-between; gap:12px; padding:3px 0; }
 .lives .tot { border-top:2px dashed #b49a6c; margin-top:4px; padding-top:7px; font-weight:900; font-size:1.15rem; color:#2f6b2a; }
@@ -228,21 +227,38 @@ header { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
   .tlogo { font-size:2.6rem; } .tsub { font-size:.9rem; } .tstart { min-height:54px; font-size:1.2rem; } .tbox { padding-top:calc(4vh + env(safe-area-inset-top)); }
 }
-/* level select */
-.cscreen.levels { align-items:stretch; justify-content:flex-start; flex-direction:column; overflow:auto; -webkit-overflow-scrolling:touch;
-  background:radial-gradient(ellipse at 50% 20%, #5a3b20 0%, #3a2615 55%, #1a0f07 100%); padding:calc(14px + env(safe-area-inset-top)) clamp(12px, 3vw, 40px) calc(18px + env(safe-area-inset-bottom)); }
-.lvhead { display:flex; align-items:center; gap:14px; margin:0 auto 12px; width:100%; max-width:980px; }
-.lvhead .rexav { margin:0; width:64px; height:64px; flex:0 0 auto; }
-.lvhead h1 { margin:0; font-family:"Cinzel MVM", Georgia, serif; font-weight:900; color:#f3c65a; font-size:clamp(1.3rem, 3.4vw, 2.2rem); letter-spacing:.04em; text-shadow:0 2px 0 #1c1008; line-height:1.05; }
-.lvhead p { margin:2px 0 0; color:#e3cfa3; font-weight:600; font-size:.9rem; }
-.lvhead .icon-btn { margin-left:auto; flex:0 0 auto; }
-.lvgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap:12px; width:100%; max-width:980px; margin:0 auto; }
-.lvgrid .tep { min-height:84px; position:relative; }
-.lvgrid .tep .bar { display:block; height:7px; border-radius:99px; background:rgba(0,0,0,.4); margin-top:7px; overflow:hidden; }
-.lvgrid .tep .bar i { display:block; height:100%; background:linear-gradient(90deg, #3d9b45, #f3c65a); }
-.lvgrid .tep.cleared { border-color:#7ee081; }
-.lvnote { max-width:980px; margin:14px auto 0; color:#cdb88f; font-size:.85rem; text-align:center; }
-@media (max-width: 600px) { .lvgrid { gap:8px; } .lvgrid .tep { min-height:70px; font-size:1rem; padding:7px 14px; } }
+/* journey map */
+.cscreen.map { flex-direction:column; align-items:stretch; justify-content:flex-start; background:radial-gradient(ellipse at 50% 30%, #5a3b20 0%, #3a2615 60%, #1a0f07 100%); }
+.mtop { flex:0 0 auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:calc(8px + env(safe-area-inset-top)) 14px 6px; }
+.mtitle { font-family:"Cinzel MVM", Georgia, serif; font-weight:900; color:#f3c65a; font-size:clamp(1.2rem, 3.2vw, 2rem); letter-spacing:.04em; text-shadow:0 2px 0 #1c1008; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+.optabs { display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; }
+.optab { padding:5px 10px; border-radius:999px; font-weight:800; font-size:.82rem; color:#cdb88f; border:1px solid rgba(243,198,90,.25); background:rgba(0,0,0,.25); white-space:nowrap; }
+.optab.on { color:#3a2208; background:linear-gradient(180deg,#ffe9a0,#f3c65a); border-color:#f3c65a; }
+.optab.done { color:#9ef0a4; border-color:rgba(126,224,129,.5); }
+.mwrap { flex:1 1 auto; min-height:0; display:flex; align-items:center; justify-content:center; padding:4px 12px; }
+.mapsvg { width:100%; height:100%; display:block; filter:drop-shadow(0 10px 24px rgba(0,0,0,.5)); }
+.mapsvg .snum { font-family:"Cinzel MVM", Georgia, serif; font-weight:900; font-size:32px; }
+.mapsvg .slbl { font-family:"Cinzel MVM", Georgia, serif; font-weight:900; font-size:24px; fill:#3b2a1a; letter-spacing:.08em; }
+.mapsvg .slbl.small { font-size:17px; fill:#8a4f2a; }
+.mapsvg .stop.cur .ring { animation:ringPulse 1.4s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+@keyframes ringPulse { 0%,100% { opacity:.9; transform:scale(1); } 50% { opacity:.35; transform:scale(1.18); } }
+.mbar { flex:0 0 auto; display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:center; padding:6px 14px calc(12px + env(safe-area-inset-bottom)); }
+.minfo { color:#f6e7c4; font-weight:700; font-size:clamp(.9rem, 2vw, 1.1rem); text-align:center; }
+.minfo b { color:#f3c65a; }
+.mconq { display:block; font-size:.85em; color:#cdb88f; margin-top:2px; }
+.mbar .big { margin-top:0; min-height:64px; font-size:1.25rem; padding:0 30px; border:2px solid #f3c65a; background:linear-gradient(#70482a, #3e2612); color:#fff3d0; font-family:"Cinzel MVM", Georgia, serif; font-weight:900; box-shadow:0 6px 0 #1f1208, 0 14px 32px rgba(0,0,0,.5); }
+.carry { color:#7ee081; font-weight:900; }
+.card .carry, .lives .carry span { color:#2f6b2a; }
+.big-carry { margin:6px auto; padding:6px 12px; border-radius:999px; background:rgba(47,107,58,.14); border:2px solid #3d8b3a; display:inline-block; }
+@media (min-aspect-ratio: 1/1) { .mapsvg { max-height:100%; } }
+@media (max-width: 600px) { .optabs { order:3; width:100%; margin-left:0; justify-content:center; } .mhome, .mdbg { margin-left:auto; } .mdbg + .mhome { margin-left:0; } .optab { font-size:.7rem; padding:3px 7px; } .mbar .big { min-height:56px; font-size:1.05rem; } .mtop { gap:6px; padding-left:10px; padding-right:10px; } }
+@media (orientation: landscape) and (max-height: 520px) { .mtop { padding-top:calc(4px + env(safe-area-inset-top)); padding-bottom:2px; } .mtitle { font-size:1.1rem; } .mbar { padding-top:2px; padding-bottom:calc(6px + env(safe-area-inset-bottom)); } .mbar .big { min-height:46px; font-size:1rem; } }
+.mtop .icon-btn { flex:0 0 auto; }
+.seg { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
+.seg button { flex:1 1 auto; min-width:44px; min-height:46px; border-radius:12px; border:2px solid #b49a6c; background:#fffaf0; font-weight:800; padding:4px 10px; }
+.seg button.sel { border-color:#2f6b3a; background:rgba(47,107,58,.18); }
+.big.danger { background:linear-gradient(#e0342a, #9b1410); color:#fff; border:none; }
+.big.secondary.danger { background:#f7e1d6; color:#9b1410; border:1px solid #c26b5a; }
 /* lose (copied look) */
 .cscreen.lose .cbg { position:absolute; inset:-60px; background-size:cover; background-position:center; filter:blur(28px) brightness(.42) saturate(1.25); }
 .cscreen.lose img.cv { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; animation:losePunch .55s cubic-bezier(.2,1.6,.4,1) both; filter:saturate(1.22) contrast(1.07); }
@@ -260,11 +276,19 @@ header { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 
 .again.show { opacity:1; transform:translateX(-50%) scale(1); pointer-events:auto; }
 .lquit { position:absolute; z-index:2; right:14px; top:calc(12px + env(safe-area-inset-top)); padding:10px 16px; border-radius:999px; border:1px solid rgba(255,255,255,.45); background:rgba(0,0,0,.5); color:#fff; font-weight:800; opacity:0; pointer-events:none; transition:opacity .3s; }
 .lquit.show { opacity:1; pointer-events:auto; }
-/* arcade placeholder */
-.cscreen.arcade { flex-direction:column; gap:16px; text-align:center; padding:20px; background:radial-gradient(ellipse at 50% 40%, #1d1340 0%, #0b0716 70%); }
-.cscreen.arcade .ax { font-family:"Arcade MVM", monospace; color:#ffd43b; font-size:clamp(1.6rem, 6vw, 3.6rem); text-shadow:4px 4px 0 #c1121f, 8px 8px 0 #3a0a06; }
-.cscreen.arcade .as { font-family:"Arcade MVM", monospace; color:#fff; font-size:clamp(.8rem, 2.2vw, 1.2rem); line-height:1.8; }
-.cscreen.arcade .hearts { font-size:clamp(1.6rem, 5vw, 2.6rem); letter-spacing:6px; color:#ff4d6d; }
+/* arcade placeholder (style varies per stop via --a1/--a2) */
+.cscreen.arcade { flex-direction:column; gap:14px; text-align:center; padding:20px; background:radial-gradient(ellipse at 50% 40%, var(--a1, #1d1340) 0%, var(--a2, #0b0716) 75%); }
+.cscreen.arcade::before { content:''; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 2px, transparent 2px 5px); }
+.cscreen.arcade > * { position:relative; }
+.cscreen.arcade .ax { font-family:"Arcade MVM", monospace; color:#ffd43b; font-size:clamp(1.3rem, 5.4vw, 3.4rem); line-height:1.25; text-shadow:4px 4px 0 #c1121f, 8px 8px 0 #3a0a06; padding:0 10px; }
+.cscreen.arcade .as { font-family:"Arcade MVM", monospace; color:#fff; font-size:clamp(.75rem, 2.1vw, 1.15rem); line-height:1.8; text-shadow:2px 2px 0 #000; }
+.cscreen.arcade .as.small { color:#ffe9a0; font-size:clamp(.6rem, 1.6vw, .85rem); }
+.cscreen.arcade .carry { color:#9ef0a4; }
+.cscreen.arcade .hearts { font-size:clamp(1.6rem, 5vw, 2.6rem); letter-spacing:6px; color:#ff4d6d; text-shadow:0 0 12px rgba(255,77,109,.6); }
+.abtns { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+.abtns .big { min-width:200px; font-family:"Arcade MVM", monospace; font-size:clamp(.75rem, 1.8vw, 1rem); min-height:64px; }
+.cscreen.arcade .lquit { position:absolute; }
+.ylose.long { font-size:clamp(1.5rem, 6.4vw, 4.6rem); padding:0 8px; }
 /* explosion + misc */
 .spark { position:fixed; z-index:70; pointer-events:none; border-radius:50%; }
 .flyd { position:fixed; z-index:71; pointer-events:none; font-weight:900; line-height:1; font-family:"Avenir Next", "Segoe UI", system-ui, sans-serif; }
@@ -322,7 +346,7 @@ const FFEngine = (() => {
   const PERFECT_LIVES = 1;       // strength bonus: lives for a perfect round (100% strength), else 0
   const strengthLives = s => s >= 100 ? PERFECT_LIVES : 0;
   const OPS = { add: "+", sub: "−", mul: "×", div: "÷" };
-  const OP_NAMES = { add: "Addition", sub: "Subtraction", mul: "Multiplication", div: "Division", mixed: "Mixed" };
+  const OP_NAMES = { add: "Addition", sub: "Subtraction", mul: "Multiplication", div: "Division" };
 
   function factsFor(op) {
     const out = [];
@@ -337,18 +361,27 @@ const FFEngine = (() => {
     }
     return out;
   }
-  // blank: "answer" = type after the equal sign; "part" = first or second number missing; "any" = any of the three
-  const LEVELS = [
-    { n: 1, op: "add", blank: "answer" }, { n: 2, op: "sub", blank: "answer" }, { n: 3, op: "mul", blank: "answer" },
-    { n: 4, op: "div", blank: "answer" }, { n: 5, op: "mixed", blank: "answer" },
-    { n: 6, op: "add", blank: "part" }, { n: 7, op: "sub", blank: "part" }, { n: 8, op: "mul", blank: "part" },
-    { n: 9, op: "div", blank: "part" }, { n: 10, op: "mixed", blank: "any" }
-  ].map(L => Object.assign(L, { name: OP_NAMES[L.op] + (L.blank === "answer" ? "" : L.blank === "part" ? ": Missing Number" : ": Any Number Missing") }));
-  const poolCache = {};
-  function poolFor(n) {
-    if (poolCache[n]) return poolCache[n];
-    const L = LEVELS[n - 1], ops = L.op === "mixed" ? ["add", "sub", "mul", "div"] : [L.op];
-    return (poolCache[n] = [].concat(...ops.map(factsFor)));
+  // ---- question FORMS: each form of a fact is its own item with its own status ----
+  // Form A: answer after the equal sign (pos 2): "2 + 2 = __".  Form B: missing first (pos 0) "__ + 2 = 4" or missing
+  // second (pos 1) "2 + __ = 4"; B0 and B1 are separate items. Blanks with more than one right answer
+  // ("0 × __ = 0", "__ × 0 = 0") are left out of form B (14 + 14 multiplication items).
+  const OP_ORDER = ["add", "sub", "mul", "div"];
+  const STOPS = 10, END_STOP = 11, FORM_B_FROM = 6;   // stops 1-5: form A; stops 6-10: form A + form B mix
+  const itemCache = {};
+  function itemsFor(op, form) {
+    const k = op + ":" + form; if (itemCache[k]) return itemCache[k];
+    const out = [];
+    factsFor(op).forEach(f => {
+      const base = f.id.slice(f.id.indexOf(":") + 1);
+      if (form === "A") out.push(Object.assign({}, f, { id: op + ":A:" + base, form: "A", pos: 2 }));
+      else [0, 1].forEach(pos => { if (solutions(f, pos) === 1) out.push(Object.assign({}, f, { id: op + ":B" + pos + ":" + base, form: "B", pos })); });
+    });
+    return (itemCache[k] = out);
+  }
+  function poolKey(op, stop) { return op + (stop >= FORM_B_FROM ? ":AB" : ":A"); }
+  function poolFor(op, stop) {
+    const k = poolKey(op, stop); if (itemCache[k]) return itemCache[k];
+    return (itemCache[k] = stop >= FORM_B_FROM ? itemsFor(op, "A").concat(itemsFor(op, "B")) : itemsFor(op, "A"));
   }
   function holds(op, x, y, z) {
     if (op === "add") return x + y === z;
@@ -359,21 +392,21 @@ const FFEngine = (() => {
   function check(f, pos, v) { const n = [f.x, f.y, f.z]; n[pos] = v; return holds(f.op, n[0], n[1], n[2]); }
   function answerOf(f, pos) { return [f.x, f.y, f.z][pos]; }
   function solutions(f, pos) { let c = 0; for (let v = 0; v <= 200; v++) if (check(f, pos, v)) c++; return c; }
-  // Which number is hidden. Avoids blanks with more than one right answer ("0 × __ = 0") when another blank works;
-  // 0 × 0 = 0 has no unique blank, so there any number is accepted (check() tests the equation, not one value).
-  function blankFor(f, mode, rng) {
-    if (mode === "answer") return 2;
-    const all = mode === "part" ? [0, 1] : [0, 1, 2];
-    const ok = all.filter(p => solutions(f, p) === 1), opts = ok.length ? ok : all;
-    return opts[Math.floor(rng() * opts.length)];
-  }
-  function newState(n) { return { v: 1, level: n, m: {}, w: {}, done: {}, bag: [], last: null, rounds: 0, wins: 0 }; }
+  function newState(op) { return { v: 2, op, m: {}, w: {}, done: {}, bag: [], bagKey: null, last: null, rounds: 0, wins: 0 }; }
   function shuffle(a, rng) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   // Shuffle-bag "cycle": every fact still in play goes in once per cycle, a missed fact (weight 2) twice.
   function refill(st, rem, rng) { const add = []; rem.forEach(f => { for (let k = 0; k < (st.w[f.id] || 1); k++) add.push(f.id); }); st.bag = shuffle(add, rng).concat(st.bag); }
   function remaining(st, pool) { return pool.filter(f => !st.done[f.id]); }
-  function pick(st, pool, rng) {
-    const rem = remaining(st, pool); if (!rem.length) return null;
+  // Returns the next item. When every item in this pool has exploded, it keeps drilling with a light REVIEW:
+  // a random exploded item (item.review = true in the result). See grade() for how review answers count.
+  function pick(st, pool, rng, key) {
+    if (key && st.bagKey !== key) { st.bag = []; st.bagKey = key; }   // pool changed (stop 5 -> 6): start a fresh cycle
+    const rem = remaining(st, pool);
+    if (!rem.length) {
+      if (!pool.length) return null;
+      let f; for (let i = 0; i < 4; i++) { f = pool[Math.floor(rng() * pool.length)]; if (f.id !== st.last || pool.length === 1) break; }
+      st.last = f.id; return Object.assign({}, f, { review: true });
+    }
     const byId = {}; rem.forEach(f => { byId[f.id] = f; });
     st.bag = st.bag.filter(id => byId[id]);
     for (let tries = 0; tries < 3; tries++) {
@@ -382,14 +415,21 @@ const FFEngine = (() => {
         const id = st.bag[i];
         if (id !== st.last || rem.length === 1) { st.bag.splice(i, 1); st.last = id; return byId[id]; }
       }
-      refill(st, rem, rng); // only the fact just shown is left in this cycle: start the next cycle under it
+      refill(st, rem, rng); // only the item just shown is left in this cycle: start the next cycle under it
     }
     return rem[0];
   }
   // Grade one appearance of a fact. kind: "quick" (<=2 s), "ok" (2-5 s, no change), "slow" (>5 s) or "wrong".
   // A miss (wrong or slow) drops one color step and sets weight 2; a copy is also slipped into the current cycle
   // so it comes back soon. A quick-correct adds a step and resets weight to 1; the 3rd step conquers (explodes) it.
+  // REVIEW of an exploded item: a right answer (any speed up to 5 s) changes nothing; a miss puts it back in play
+  // (white, weight 2), so the pool only stays cleared while the student keeps knowing it.
   function grade(st, id, correct, secs, rng) {
+    if (st.done[id]) {
+      if (correct && secs <= SLOW_SECS) return { kind: secs <= QUICK_SECS ? "quick" : "ok", step: 0, exploded: false, review: true };
+      delete st.done[id]; st.w[id] = MISS_WEIGHT;
+      return { kind: correct ? "slow" : "wrong", step: 0, exploded: false, review: true, back: true };
+    }
     const m0 = st.m[id] || 0;
     if (correct && secs <= QUICK_SECS) {
       const m = m0 + 1; delete st.w[id];
@@ -410,8 +450,24 @@ const FFEngine = (() => {
     const t = Math.floor(Math.max(0, secsLeft) / SECS_PER_LIFE), s = strengthLives(strength);
     return { base: BASE_LIVES, time: t, strength: s, total: BASE_LIVES + t + s };
   }
+  // ---- journey: Addition stops 1-10, then Subtraction, Multiplication, Division ----
+  // j = { op: 0..3, stop: 1..10 (11 = end point), phase: "math" | "arcade", lives, carry, done }
+  function newJourney() { return { op: 0, stop: 1, phase: "math", lives: 0, carry: 0, done: false }; }
+  // passed a math round: earned lives + any carried-over lives go into this stop's arcade
+  function mathPassed(j, earned) { j.lives = earned.total + (j.carry || 0); j.lastCarry = j.carry || 0; j.carry = 0; j.phase = "arcade"; return j; }
+  // lost a life in the arcade; at 0 lives it's back to math rounds at the same stop (nothing carried)
+  function arcadeLoseLife(j) { j.lives = Math.max(0, j.lives - 1); if (!j.lives) { j.phase = "math"; j.carry = 0; } return j; }
+  // beat the arcade: leftover lives carry over, Rex moves to the next stop (after stop 10: end point, then next operation)
+  function arcadeBeat(j) {
+    j.carry = j.lives; j.lives = 0; j.phase = "math"; j.stop++;
+    if (j.stop > STOPS) { j.stop = END_STOP; j.reachedEnd = OP_ORDER[j.op]; }
+    return j;
+  }
+  // after the end-point celebration: next operation's journey starts over at stop 1
+  function nextJourney(j) { if (j.stop !== END_STOP) return j; if (j.op < OP_ORDER.length - 1) { j.op++; j.stop = 1; } else j.done = true; delete j.reachedEnd; return j; }
   return { QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
-    SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, LEVELS, factsFor, poolFor, holds, check, answerOf, solutions, blankFor, newState, pick, grade,
+    SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
+    newJourney, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
     remaining, conquered, livesFor };
 })();
 /*ENGINE-END*/
@@ -421,8 +477,11 @@ const E = FFEngine;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const lget = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const lset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-const LK = { guest: "ff.guest.v1", settings: "ff.settings.v1" };
+const LK = { guest: "ff.guest.v2", settings: "ff.settings.v1" };
 const settings = Object.assign({ sound: true, haptics: true }, lget(LK.settings, {}));
+const ASSETS = { rex: "assets/title-rex.jpg", lose: "assets/lose-rex.jpg" }; // single place so the one-file build inlines each image once
+document.documentElement.style.setProperty("--rex", 'url("' + ASSETS.rex + '")');
+const DEBUG = /[?&]debug=1/.test(location.search);
 let ANIM = 1; // 0 in tests to skip animations
 
 /* ================= audio + haptics (copied synth from long division) ================= */
@@ -482,7 +541,8 @@ function hold(r, on) {
    this prototype. To add Firebase later (same man-vs-math project), add a CloudDB adapter with load()/save() that
    reads/writes users/{uid}.facts (or a namespaced facts_users/{uid}) and a public facts_leaderboard/{uid} row, then
    set Progress.mode = "cloud" after sign-in and merge guest progress like mergeRecs() does in game 1.
-   Record: { id, name, levels: { "1": <engine state> ... }, stats: { "1": {rounds, wins, losses, bestLives} }, livesBank, ts } */
+   Record v2: { id, name, pools: { add|sub|mul|div: <engine item state, shared by all stops> },
+                journey: { op, stop, phase, lives, carry, done }, stats: { "add-3": {rounds, wins, losses} }, ts } */
 const LocalDB = {
   kind: "local",
   load() { return lget(LK.guest, null); },
@@ -491,32 +551,35 @@ const LocalDB = {
 const Progress = {
   cur: null, mode: "guest", db: LocalDB,
   loginGuest() {
-    const r = this.db.load() || { id: "guest", name: "Guest", levels: {}, stats: {}, livesBank: 0, ts: 0 };
-    r.levels = r.levels || {}; r.stats = r.stats || {}; this.cur = r; this.mode = "guest"; return r;
+    const r = this.db.load() || { id: "guest", name: "Guest", v: 2, pools: {}, journey: E.newJourney(), stats: {}, ts: 0 };
+    r.pools = r.pools || {}; r.stats = r.stats || {}; r.journey = r.journey || E.newJourney(); this.cur = r; this.mode = "guest"; return r;
   },
-  levelState(n) { const r = this.cur; if (!r.levels[n]) r.levels[n] = E.newState(n); return r.levels[n]; },
-  levelStats(n) { const r = this.cur; return r.stats[n] || (r.stats[n] = { rounds: 0, wins: 0, losses: 0, bestLives: 0 }); },
+  get J() { return this.cur.journey; },
+  opState(op) { const r = this.cur; if (!r.pools[op]) r.pools[op] = E.newState(op); return r.pools[op]; },
+  stopStats(op, stop) { const k = op + "-" + stop; return this.cur.stats[k] || (this.cur.stats[k] = { rounds: 0, wins: 0, losses: 0, arcadeWins: 0 }); },
   save() { if (!this.cur) return; this.cur.ts = Date.now(); this.db.save(this.cur); },
-  roundDone(n, res) {
-    const s = this.levelStats(n); s.rounds++; if (res.win) { s.wins++; s.bestLives = Math.max(s.bestLives, res.lives.total); this.cur.livesBank = (this.cur.livesBank || 0) + res.lives.total; } else s.losses++;
-    this.cur.lastLives = res.win ? res.lives.total : E.BASE_LIVES;
-    this.save();
-  },
-  resetLevel(n) { delete this.cur.levels[n]; delete this.cur.stats[n]; this.save(); },
   resetAll() { this.cur = null; try { localStorage.removeItem(LK.guest); } catch (e) {} return this.loginGuest(); }
 };
 
 /* ================= state ================= */
-const G = { screen: "title", lvl: 1, L: null, pool: null, st: null, R: null, cur: null, busy: false, rng: Math.random, overlay: null };
-const LVL_HINT = { add: "2 + 3 = ?", sub: "9 − 4 = ?", mul: "6 × 7 = ?", div: "42 ÷ 6 = ?", mixed: "+ − × ÷ = ?" };
-function levelHint(L) {
-  if (L.blank === "answer") return LVL_HINT[L.op];
-  if (L.blank === "any") return "? + 4 = 9 · 6 × ? = 42 · 9 − 4 = ?";
-  return { add: "? + 5 = 9", sub: "9 − ? = 4", mul: "7 × ? = 42", div: "? ÷ 6 = 7" }[L.op];
+const G = { screen: "title", op: "add", stop: 1, pool: null, poolKey: null, st: null, R: null, cur: null, busy: false, rng: Math.random, overlay: null };
+const OP_HINT = { add: ["2 + 3 = ?", "? + 5 = 9"], sub: ["9 − 4 = ?", "9 − ? = 4"], mul: ["6 × 7 = ?", "7 × ? = 42"], div: ["42 ÷ 6 = ?", "? ÷ 6 = 7"] };
+// placeholder arcade names/styles per stop (the real arcade games come later)
+const ARCADES = [
+  { name: "Vine Swing", c1: "#1f6b3a", c2: "#0b2414" }, { name: "Croc Creek Dash", c1: "#2a6f6b", c2: "#0a2222" },
+  { name: "Boulder Run", c1: "#7a5a32", c2: "#24170c" }, { name: "Rope Bridge", c1: "#8a4f2a", c2: "#2a1206" },
+  { name: "Waterfall Leap", c1: "#2b5d8a", c2: "#0b1a2e" }, { name: "Quicksand Hop", c1: "#a07b2c", c2: "#2e2108" },
+  { name: "Canyon Glide", c1: "#a5462a", c2: "#2e0f06" }, { name: "Monkey Mayhem", c1: "#5d7a24", c2: "#18220a" },
+  { name: "Lava Rock Leap", c1: "#b0381f", c2: "#2a0a04" }, { name: "Summit Climb", c1: "#5a6f8a", c2: "#141c28" }
+];
+const opName = op => E.OP_NAMES[op];
+const formText = stop => stop >= E.FORM_B_FROM ? "Mix: answer after = plus missing first or second number" : "Answer after the equal sign";
+function setStop(op, stop) {
+  G.op = op; G.stop = stop; G.st = Progress.opState(op); G.pool = E.poolFor(op, stop); G.poolKey = E.poolKey(op, stop);
 }
+function syncFromJourney() { const J = Progress.J; setStop(E.OP_ORDER[J.op], Math.min(J.stop, E.STOPS)); }
 
 function timeLeft() { const R = G.R; if (!R) return E.ROUND_SECS; if (R.over) return R.leftAtEnd; return Math.max(0, E.ROUND_SECS - (gnow() - R.t0) / 1000); }
-
 /* ================= rendering ================= */
 function meterColor(p) { return p > 60 ? "#3d8b3a" : p > 30 ? "#d18f1c" : "#c23b2a"; }
 function renderTimer() {
@@ -528,9 +591,9 @@ function renderTimer() {
   el.setAttribute("aria-label", "Time left " + Math.ceil(t) + " seconds");
 }
 function renderHeader(drain) {
-  const R = G.R, L = G.L;
-  $("#h-lvname").textContent = L ? "Level " + L.n + " · " + L.name : "Fact Families";
-  $("#h-level").textContent = L ? "L" + L.n + " · Rd " + ((G.st.rounds || 0) + 1) : "";
+  const R = G.R;
+  $("#h-lvname").textContent = G.st ? opName(G.op) + " Journey · Stop " + G.stop : "Fact Families";
+  $("#h-level").textContent = G.st ? ({ add: "Add", sub: "Sub", mul: "Mult", div: "Div" })[G.op] + " · Stop " + G.stop : "";
   $("#h-prob").textContent = R ? Math.min(R.solved + 1, E.PROBLEMS_PER_ROUND) + "/" + E.PROBLEMS_PER_ROUND : "";
   const s = R ? R.strength : 100, m = $("#h-meter");
   m.querySelector(".fillbar").style.width = s + "%"; m.querySelector(".fillbar").style.background = meterColor(s);
@@ -582,44 +645,129 @@ function cine(html, type) {
 }
 function titleScreen() {
   hold("menu", true); overlay(null); G.R = null; G.cur = null;
-  cine('<div class="cscreen title"><div class="tbgblur" style="background-image:url(assets/title-rex.jpg)"></div><img class="hero" src="assets/title-rex.jpg" alt=""><div class="tgrad"></div>' +
+  cine('<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.rex + ')"></div><img class="hero" src="' + ASSETS.rex + '" alt=""><div class="tgrad"></div>' +
     '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">Conquering Fact Families</div>' +
     '<div class="tbtns"><button class="tstart primary" data-act="guest">Play as Guest</button></div>' +
     '<div class="tnote">Prototype · progress saves on this device<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span></div></div></div>', "title");
 }
-function levelScreen() {
-  hold("menu", true); overlay(null); G.R = null; G.cur = null;
-  const r = Progress.cur, rows = E.LEVELS.map(L => {
-    const pool = E.poolFor(L.n), st = r.levels[L.n], c = st ? E.conquered(st, pool) : 0, pct = Math.round(100 * c / pool.length);
-    return '<button class="tep' + (c === pool.length ? " cleared" : "") + '" data-lv="' + L.n + '">Level ' + L.n + " · " + esc(L.name) +
-      "<span>" + esc(levelHint(L)) + " · " + c + "/" + pool.length + " conquered</span><span class='bar'><i style='width:" + pct + "%'></i></span></button>";
-  }).join("");
-  cine('<div class="cscreen levels"><div class="lvhead"><div class="rexav"></div><div><h1>Choose a Level</h1><p>Lives saved for the arcade: ' + (r.livesBank || 0) + '</p></div>' +
-    '<button class="icon-btn" data-act="title" aria-label="Back to title">⌂</button></div><div class="lvgrid">' + rows + "</div>" +
-    '<div class="lvnote">All 10 levels are open in this prototype. Every round: 20 facts, 1 minute.</div></div>', "levels");
+
+/* ================= journey map ================= */
+// Stop positions (0-1) for a wide map and a tall map; index 0..9 = stops 1..10, index 10 = end point (11).
+const MAP_W = [[.07,.80],[.17,.62],[.29,.74],[.38,.52],[.27,.33],[.43,.20],[.57,.34],[.66,.60],[.79,.72],[.86,.48],[.88,.18]];
+const MAP_T = [[.22,.92],[.55,.86],[.80,.77],[.55,.68],[.22,.61],[.40,.51],[.75,.45],[.62,.35],[.30,.28],[.45,.17],[.76,.08]];
+function smoothPath(pts) {
+  let d = "M" + pts[0][0].toFixed(1) + " " + pts[0][1].toFixed(1);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += " C" + c1.map(v => v.toFixed(1)).join(" ") + " " + c2.map(v => v.toFixed(1)).join(" ") + " " + p2.map(v => v.toFixed(1)).join(" ");
+  }
+  return d;
 }
-function arcadeScreen(lives) {
-  hold("menu", true); overlay(null);
-  const n = lives != null ? lives : (Progress.cur.lastLives || E.BASE_LIVES);
-  cine('<div class="cscreen arcade"><div class="ax">ARCADE</div><div class="as">Coming soon!<br>Rex will start with</div><div class="hearts">' + "♥".repeat(Math.min(n, 12)) + '</div>' +
-    '<div class="as">' + n + " " + (n === 1 ? "life" : "lives") + '</div><button class="big" data-act="next-round">Next round</button><button class="big secondary" data-act="levels">Levels</button></div>', "arcade");
+function mapSvg(opIdx, stopNow, rexFrom) {
+  const wide = innerWidth >= innerHeight, W = wide ? 1600 : 900, H = wide ? 900 : 1400, P = (wide ? MAP_W : MAP_T).map(p => [p[0] * W, p[1] * H]);
+  const sc = wide ? 1 : 0.95, R = 34 * sc;
+  let s = '<svg class="mapsvg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" aria-label="Journey map">' +
+    '<defs><radialGradient id="pg" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#f6e7c4"/><stop offset=".7" stop-color="#e5cc98"/><stop offset="1" stop-color="#c9a76a"/></radialGradient>' +
+    '<clipPath id="rexclip"><circle r="' + (R * 1.25) + '"/></clipPath><filter id="sh"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-opacity=".45"/></filter></defs>' +
+    '<rect width="' + W + '" height="' + H + '" rx="26" fill="url(#pg)" stroke="#6b4a2a" stroke-width="10"/>';
+  // terrain (hand-drawn feel; no hints of what is at each stop)
+  if (wide) {
+    s += '<path d="M0 520 C200 470 260 600 420 560 S640 430 760 500 S980 640 1120 590 S1400 420 1600 470" fill="none" stroke="#6fa6c8" stroke-width="34" stroke-linecap="round" opacity=".75"/>' +
+      '<path d="M0 520 C200 470 260 600 420 560 S640 430 760 500 S980 640 1120 590 S1400 420 1600 470" fill="none" stroke="#a9d3ea" stroke-width="10" stroke-dasharray="30 40" opacity=".8"/>';
+    s += mountains([[1040, 260], [1180, 220], [1320, 250], [1460, 200]], 1);
+    s += trees([[120, 200], [190, 250], [80, 330], [560, 640], [620, 700], [500, 760], [980, 780], [1060, 820], [1500, 760], [1420, 820], [300, 860], [1250, 700]]);
+  } else {
+    s += '<path d="M0 820 C200 780 300 900 480 860 S760 760 900 800" fill="none" stroke="#6fa6c8" stroke-width="30" stroke-linecap="round" opacity=".75"/>' +
+      '<path d="M0 820 C200 780 300 900 480 860 S760 760 900 800" fill="none" stroke="#a9d3ea" stroke-width="9" stroke-dasharray="26 34" opacity=".8"/>';
+    s += mountains([[150, 170], [300, 130], [560, 190]], 0.8);
+    s += trees([[90, 1130], [150, 1200], [780, 1180], [820, 1260], [120, 720], [800, 600], [60, 480], [820, 300], [140, 330], [480, 1060]]);
+  }
+  // trail
+  const d = smoothPath(P);
+  s += '<path d="' + d + '" fill="none" stroke="#7a5530" stroke-width="' + (16 * sc) + '" stroke-linecap="round" opacity=".35"/>' +
+    '<path d="' + d + '" fill="none" stroke="#5a3b20" stroke-width="' + (6 * sc) + '" stroke-dasharray="4 18" stroke-linecap="round"/>';
+  // compass
+  const cx = wide ? 120 : 770, cy = wide ? 110 : 1300;
+  s += '<g transform="translate(' + cx + " " + cy + ')" opacity=".8"><circle r="46" fill="none" stroke="#6b4a2a" stroke-width="3"/><path d="M0 -58 L10 0 L0 58 L-10 0Z" fill="#6b4a2a"/><path d="M-58 0 L0 -8 L58 0 L0 8Z" fill="#a07b4a"/><text y="-64" text-anchor="middle" font-family="Cinzel MVM, Georgia, serif" font-weight="900" font-size="22" fill="#3b2a1a">N</text></g>';
+  // stops
+  P.forEach((p, i) => {
+    const n = i + 1, end = n === E.END_STOP, passed = n < stopNow, cur = n === stopNow;
+    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" transform="translate(' + p[0].toFixed(1) + " " + p[1].toFixed(1) + ')">';
+    if (end) {
+      s += '<circle r="' + (R * 1.15) + '" fill="' + (passed || cur ? "#f3c65a" : "#efe3c4") + '" stroke="#3b2a1a" stroke-width="5" filter="url(#sh)"/>' +
+        '<path d="M-8 18 L-8 -26 L22 -16 L-8 -6" fill="#c23b2a" stroke="#3b2a1a" stroke-width="3" stroke-linejoin="round"/>' +
+        '<text y="' + (R * 1.15 + 34) + '" text-anchor="middle" class="slbl">END</text>';
+    } else {
+      s += (cur ? '<circle class="ring" r="' + (R + 12) + '" fill="none" stroke="#f3c65a" stroke-width="6"/>' : "") +
+        '<circle r="' + R + '" fill="' + (passed ? "#3d8b3a" : cur ? "#f3c65a" : "#efe3c4") + '" stroke="#3b2a1a" stroke-width="5" filter="url(#sh)"/>' +
+        '<text y="' + (11 * sc) + '" text-anchor="middle" class="snum" fill="' + (passed ? "#fff" : "#3b2a1a") + '">' + (passed ? "✓" : n) + "</text>" +
+        (n === E.FORM_B_FROM ? '<text y="' + (R + 32) + '" text-anchor="middle" class="slbl small">? missing</text>' : "");
+    }
+    s += "</g>";
+  });
+  // Rex marker
+  const at = P[Math.min(stopNow, E.END_STOP) - 1], from = rexFrom ? P[rexFrom - 1] : at, rr = R * 1.25;
+  s += '<g id="rexm" style="transform:translate(' + from[0].toFixed(1) + "px," + from[1].toFixed(1) + 'px)" data-to="' + at[0].toFixed(1) + "," + at[1].toFixed(1) + '">' +
+    '<g transform="translate(0 ' + (-rr - R - 6) + ')"><circle r="' + (rr + 5) + '" fill="#f3c65a" stroke="#3b2a1a" stroke-width="4" filter="url(#sh)"/>' +
+    '<image href="' + ASSETS.rex + '" x="' + (-rr * 4.6) + '" y="' + (-rr * 1.45) + '" width="' + (rr * 8) + '" height="' + (rr * 4.5) + '" clip-path="url(#rexclip)" preserveAspectRatio="xMidYMid slice"/>' +
+    '<path d="M-12 ' + (rr + 3) + ' L12 ' + (rr + 3) + ' L0 ' + (rr + 22) + 'Z" fill="#3b2a1a"/></g></g>';
+  return s + "</svg>";
+}
+function mountains(list, k) {
+  return list.map(([x, y]) => '<path d="M' + (x - 120 * k) + " " + (y + 110 * k) + " L" + x + " " + (y - 60 * k) + " L" + (x + 120 * k) + " " + (y + 110 * k) + 'Z" fill="#9a8466" stroke="#5a4630" stroke-width="4"/>' +
+    '<path d="M' + (x - 42 * k) + " " + (y + 2 * k) + " L" + x + " " + (y - 60 * k) + " L" + (x + 42 * k) + " " + (y + 2 * k) + " L" + (x + 14 * k) + " " + (y - 10 * k) + " L" + (x - 8 * k) + " " + (y + 6 * k) + 'Z" fill="#fbf6ea"/>').join("");
+}
+function trees(list) {
+  return list.map(([x, y]) => '<g transform="translate(' + x + " " + y + ')"><rect x="-4" y="6" width="8" height="22" fill="#5a3b20"/><circle r="26" fill="#4f7a34" stroke="#2f4f1c" stroke-width="3"/><circle cx="-10" cy="-8" r="10" fill="#6fa04a" opacity=".7"/></g>').join("");
+}
+function mapScreen(rexFrom) {
+  hold("menu", true); overlay(null); G.R = null; G.cur = null; clearTimeout(loseScreen.t);
+  const J = Progress.J; syncFromJourney();
+  const tabs = E.OP_ORDER.map((op, i) => '<span class="optab' + (i === J.op && !J.done ? " on" : "") + (i < J.op || J.done ? " done" : "") + '">' + (i < J.op || J.done ? "✓ " : "") + E.OPS[op] + " " + opName(op) + "</span>").join("");
+  let info, btn;
+  if (J.done) { info = "<b>All four journeys complete!</b> Rex made it through every fact family."; btn = ""; }
+  else if (J.stop === E.END_STOP) { info = "<b>" + opName(G.op) + " journey complete!</b>"; btn = '<button class="big primary" data-act="next-journey">' + (J.op < 3 ? "Start the " + opName(E.OP_ORDER[J.op + 1]) + " journey ▶" : "Finish ▶") + "</button>"; }
+  else if (J.phase === "arcade") { info = "<b>Stop " + J.stop + "</b> · " + ARCADES[J.stop - 1].name + " arcade · " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " waiting"; btn = '<button class="big primary" data-act="arcade">Continue to the arcade ▶</button>'; }
+  else { info = "<b>Stop " + J.stop + "</b> · " + formText(J.stop) + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""); btn = '<button class="big primary" data-act="stop">Go to Stop ' + J.stop + " ▶</button>"; }
+  const conq = J.done ? "" : '<span class="mconq">Facts conquered ' + E.conquered(G.st, G.pool) + "/" + G.pool.length + "</span>";
+  G.mapWide = innerWidth >= innerHeight;
+  cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Journeys Complete" : opName(G.op) + " Journey") + '</div><div class="optabs">' + tabs + "</div>" +
+    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="icon-btn mhome" data-act="title" aria-label="Title">⌂</button></div>' +
+    '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div><div class="mbar"><div class="minfo">' + info + conq + "</div>" + btn + "</div></div>", "map");
+  const m = document.getElementById("rexm");
+  if (m && rexFrom) { const [x, y] = m.dataset.to.split(","); requestAnimationFrame(() => requestAnimationFrame(() => { m.style.transition = "transform " + (1.4 * ANIM) + "s cubic-bezier(.45,.05,.3,1)"; m.style.transform = "translate(" + x + "px," + y + "px)"; })); }
+  // long-press the title (1 s) opens teacher tools
+  const t = document.getElementById("mtitle"); let lp;
+  t.addEventListener("pointerdown", () => { lp = setTimeout(teacherPanel, 1000); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => t.addEventListener(ev, () => clearTimeout(lp)));
+}
+function teacherPanel() {
+  const J = Progress.J; G.tp = G.tp || { op: J.op, stop: Math.min(J.stop, 10) };
+  overlay('<div class="kick">Teacher / test tools</div><h2>Jump to a stop</h2>' +
+    '<div class="seg">' + E.OP_ORDER.map((op, i) => '<button data-tpop="' + i + '" class="' + (G.tp.op === i ? "sel" : "") + '">' + E.OPS[op] + " " + opName(op) + "</button>").join("") + "</div>" +
+    '<div class="seg" style="margin-top:8px">' + Array.from({ length: 10 }, (_, i) => '<button data-tpstop="' + (i + 1) + '" class="' + (G.tp.stop === i + 1 ? "sel" : "") + '">' + (i + 1) + "</button>").join("") + "</div>" +
+    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
+    '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives and carry-over start at 0.</p>' +
+    '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this stop (test review)</button></div>' +
+    '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
 }
 
 /* ================= flow ================= */
-function startLevel(n) {
-  G.lvl = n; G.L = E.LEVELS[n - 1]; G.pool = E.poolFor(n); G.st = Progress.levelState(n);
-  cine(null); G.R = null; G.cur = null;
-  if (!E.remaining(G.st, G.pool).length) return levelClearCard(null);
+function goStop() {
+  const J = Progress.J; syncFromJourney(); cine(null);
+  if (J.phase === "arcade") return arcadeScreen();
   roundStartCard();
 }
 function roundStartCard() {
-  hold("menu", true); G.R = null; G.cur = null; renderEq(); renderPips(); renderConq(); renderHeader(); setMsg("");
-  const L = G.L;
-  overlay('<div class="rexav"></div><div class="kick">Level ' + L.n + " · Round " + ((G.st.rounds || 0) + 1) + "</div><h1>" + esc(L.name) + "</h1>" +
-    "<p>" + E.PROBLEMS_PER_ROUND + " facts in 1 minute. Answer fast to light them up: white → <b style='color:#d98a00'>yellow-orange</b> → <b style='color:#e04a12'>red-orange</b> → 💥!</p>" +
-    "<p style='font-size:.9rem'>Wrong answers cost 10% strength. Example: <b>" + esc(levelHint(L)) + "</b></p>" +
+  hold("menu", true); cine(null); G.R = null; G.cur = null; renderEq(); renderPips(); renderConq(); renderHeader(); setMsg("");
+  const J = Progress.J, h = OP_HINT[G.op];
+  overlay('<div class="rexav"></div><div class="kick">' + opName(G.op) + " Journey · Stop " + G.stop + "</div><h1>" + (G.stop >= E.FORM_B_FROM ? "Missing Numbers" : "Fact Run") + "</h1>" +
+    "<p>" + E.PROBLEMS_PER_ROUND + " facts in 1 minute. Get all 20 to reach the <b>" + ARCADES[G.stop - 1].name + "</b> arcade.</p>" +
+    "<p style='font-size:.9rem'>" + formText(G.stop) + " · e.g. <b>" + esc(G.stop >= E.FORM_B_FROM ? h[0] + "  ·  " + h[1] : h[0]) + "</b><br>Fast answers light up: white → <b style='color:#d98a00'>yellow-orange</b> → <b style='color:#e04a12'>red-orange</b> → 💥. Wrong answers cost 10% strength.</p>" +
+    (J.carry ? '<div class="carry big-carry">Carried over: ' + J.carry + " " + (J.carry === 1 ? "life" : "lives") + "</div>" : "") +
     '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
-    '<div class="btnrow"><button class="big primary" data-act="go">Go!</button><button class="big secondary" data-act="levels">Levels</button></div>', "start");
+    '<div class="btnrow"><button class="big primary" data-act="go">Go!</button><button class="big secondary" data-act="map">Map</button></div>', "start");
 }
 function startRound() {
   overlay(null); cine(null); hold("menu", false); hold("pause", false); hold("fx", false);
@@ -629,9 +777,8 @@ function startRound() {
 function nextProblem() {
   const R = G.R; if (!R || R.over) return;
   if (R.solved >= E.PROBLEMS_PER_ROUND) return endRound(true);
-  const f = E.pick(G.st, G.pool, G.rng);
-  if (!f) return endRound(true, true);
-  G.cur = { f, pos: E.blankFor(f, G.L.blank, G.rng), t0: gnow(), entry: "", graded: false, wrongs: 0, step: G.st.m[f.id] || 0, fixed: null };
+  const f = E.pick(G.st, G.pool, G.rng, G.poolKey);
+  G.cur = { f, pos: f.pos, t0: gnow(), entry: "", graded: false, wrongs: 0, step: f.review ? 0 : (G.st.m[f.id] || 0), fixed: null, review: !!f.review };
   renderEq(); renderPips(); renderHeader();
 }
 function typeDigit(d) {
@@ -650,7 +797,7 @@ function submit() {
     if (!c.graded) { c.graded = true; c.result = E.grade(G.st, c.f.id, false, secs, G.rng); Progress.save(); }
     c.entry = ""; SFX.buzz(); haptic([30, 40, 30]); flashPlaque("no"); setMsg(c.wrongs > 1 ? "Not yet — keep trying!" : "Not quite — try again!", "bad");
     renderEq(); renderHeader(true);
-    if (R.strength <= E.STRENGTH_LOSE_AT) endRound(false, false, "strength");
+    if (R.strength <= E.STRENGTH_LOSE_AT) endRound(false, "strength");
     return;
   }
   R.solved++; R.streak++;
@@ -664,51 +811,64 @@ function submit() {
     explode(() => { G.busy = false; hold("fx", false); nextProblem(); });
     return;
   }
-  const msgs = { quick: g.step === 1 ? "⚡ Quick! It'll come back yellow-orange." : "⚡⚡ Quick! One more and it explodes!", ok: "✓ Correct", slow: "✓ Correct — but over 5 s, it'll come back more", retry: "✓ Got it! This one will come back." };
-  setMsg(msgs[g.kind], g.kind === "quick" ? "quick" : "good");
+  const msgs = { quick: g.review ? "⚡ Still got it!" : g.step === 1 ? "⚡ Quick! It'll come back yellow-orange." : "⚡⚡ Quick! One more and it explodes!", ok: g.review ? "✓ Still got it" : "✓ Correct",
+    slow: g.back ? "✓ Correct — but slow, so it's back in the mix" : "✓ Correct — but over 5 s, it'll come back more", retry: "✓ Got it! This one will come back." };
+  setMsg(msgs[g.kind], g.kind === "quick" ? "quick" : "good"); renderConq();
   if (g.kind === "quick") SFX.quick(R.streak); else SFX.tick(R.streak);
   flashPlaque("ok"); haptic(12);
   G.busy = true; hold("fx", true);
   setTimeout(() => { G.busy = false; hold("fx", false); nextProblem(); }, 260 * ANIM);
 }
-function endRound(win, levelDone, reason) {
+function endRound(win, reason) {
   const R = G.R; if (!R || R.over) return;
   R.leftAtEnd = win ? Math.max(0, E.ROUND_SECS - (gnow() - R.t0) / 1000) : (reason === "time" ? 0 : timeLeft());
-  R.over = true; R.win = win; G.busy = false; holds.delete("fx"); hold("fx", false);
-  const lives = E.livesFor(win, R.leftAtEnd, R.strength); R.lives = lives;
+  R.over = true; R.win = win; G.busy = false; hold("fx", false);
+  const earned = E.livesFor(win, R.leftAtEnd, R.strength); R.lives = earned;
   G.st.rounds = (G.st.rounds || 0) + 1; if (win) G.st.wins = (G.st.wins || 0) + 1;
-  Progress.roundDone(G.lvl, { win, lives }); renderHeader();
-  if (levelDone) return levelClearCard(lives);
-  if (win) return winCard(lives);
+  const s = Progress.stopStats(G.op, G.stop); s.rounds++; if (win) s.wins++; else s.losses++;
+  if (win) { R.carry = Progress.J.carry || 0; E.mathPassed(Progress.J, earned); }
+  Progress.save(); renderHeader();
+  if (win) return winCard(earned);
   loseScreen(reason);
 }
-function livesHtml(l) {
+function livesHtml(l, carry) {
   return '<div class="lives"><div><span>Base life</span><span>1</span></div>' +
     "<div><span>Time bonus<small>" + Math.floor(G.R.leftAtEnd) + " s left · 1 per " + E.SECS_PER_LIFE + " s</small></span><span>+" + l.time + "</span></div>" +
     "<div><span>Perfect bonus<small>strength " + G.R.strength + "% · " + (G.R.strength >= 100 ? "perfect round!" : "only at 100%") + "</small></span><span>+" + l.strength + "</span></div>" +
-    '<div class="tot"><span>Total lives</span><span>' + l.total + "</span></div></div>";
+    (carry ? '<div class="carry"><span>Carried over<small>left over from the last arcade</small></span><span>+' + carry + "</span></div>" : "") +
+    '<div class="tot"><span>Total lives</span><span>' + (l.total + (carry || 0)) + "</span></div></div>";
 }
 function winCard(l) {
   hold("menu", true); SFX.win(); confetti(innerWidth / 2, innerHeight / 3, 60);
   const R = G.R;
-  overlay('<div class="rexav"></div><div class="kick">Level ' + G.L.n + " · Round complete</div><h1>Round won!</h1>" +
+  overlay('<div class="rexav"></div><div class="kick">' + opName(G.op) + " · Stop " + G.stop + "</div><h1>Round passed!</h1>" +
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
-    livesHtml(l) + '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
-    '<div class="btnrow"><button class="big primary" data-act="arcade">Arcade ▶</button><button class="big secondary" data-act="next-round">Next round</button><button class="big secondary" data-act="levels">Levels</button></div>' +
-    '<div class="ph">Arcade is coming soon. Lives numbers are placeholders.</div>', "win");
+    livesHtml(l, R.carry) + '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
+    '<div class="btnrow"><button class="big primary" data-act="arcade">To the ' + esc(ARCADES[G.stop - 1].name) + ' arcade ▶</button><button class="big secondary" data-act="map">Map</button></div>' +
+    '<div class="ph">Lives numbers are placeholders.</div>', "win");
 }
-function levelClearCard(l) {
-  hold("menu", true); SFX.level(); confetti(innerWidth / 2, innerHeight / 3, 90);
-  const nx = G.lvl < E.LEVELS.length ? G.lvl + 1 : null;
-  overlay('<div class="rexav"></div><div class="kick">Level ' + G.L.n + "</div><h1>Level conquered!</h1><p>All " + G.pool.length + " facts exploded. Great work!</p>" + (l && G.R ? livesHtml(l) : "") +
-    '<div class="btnrow">' + (nx ? '<button class="big primary" data-act="lv" data-lv="' + nx + '">Level ' + nx + " ▶</button>" : "") +
-    '<button class="big secondary" data-act="levels">Levels</button><button class="big secondary" data-act="reset-level">Play it again</button></div>', "clear");
+function arcadeScreen() {
+  hold("menu", true); overlay(null); G.R = null; G.cur = null;
+  const J = Progress.J, A = ARCADES[J.stop - 1], n = J.lives;
+  cine('<div class="cscreen arcade" style="--a1:' + A.c1 + ";--a2:" + A.c2 + '"><div class="as small">' + opName(E.OP_ORDER[J.op]) + " Journey · Stop " + J.stop + '</div><div class="ax">' + esc(A.name.toUpperCase()) + "</div>" +
+    '<div class="as">Arcade game coming soon!</div><div class="hearts" aria-label="' + n + ' lives">' + "♥".repeat(Math.min(n, 15)) + (n > 15 ? "+" : "") + "</div>" +
+    '<div class="as">' + n + " " + (n === 1 ? "life" : "lives") + (J.lastCarry ? '<br><span class="carry">Carried over: ' + J.lastCarry + "</span>" : "") + "</div>" +
+    '<div class="abtns"><button class="big primary" data-act="beat">Beat it (test)</button><button class="big danger" data-act="lose-life">Lose a life (test)</button></div>' +
+    '<button class="lquit show" data-act="map">Map</button></div>', "arcade");
+}
+function arcadeLost() {
+  hold("menu", true); SFX.lose();
+  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.lose + ')"></div><img class="cv" src="' + ASSETS.lose + '" alt="">' +
+    '<div class="ylose long">OUT OF LIVES</div><div class="lreason">Back to the math at Stop ' + Progress.J.stop + "!<br>Pass a round to try the arcade again.</div>" +
+    '<button class="again primary" data-act="stop">Math round ▶</button><button class="lquit" data-act="map">Map</button></div>', "lose");
+  clearTimeout(loseScreen.t);
+  loseScreen.t = setTimeout(() => { $$("#cine .again, #cine .lquit").forEach(b => b.classList.add("show")); }, 2000 * ANIM);
 }
 function loseScreen(reason) {
   hold("menu", true); G.cur = null; SFX.lose(); haptic([60, 40, 60]);
-  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(assets/lose-rex.jpg)"></div><img class="cv" src="assets/lose-rex.jpg" alt="">' +
+  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.lose + ')"></div><img class="cv" src="' + ASSETS.lose + '" alt="">' +
     '<div class="ylose">YOU LOSE</div><div class="lreason">' + (reason === "time" ? "Time ran out!" : "Out of strength!") + "<br>Facts solved: " + G.R.solved + "/" + E.PROBLEMS_PER_ROUND + "</div>" +
-    '<button class="again primary" data-act="again">Try again ▶</button><button class="lquit" data-act="levels">Levels</button></div>', "lose");
+    '<button class="again primary" data-act="again">Try again ▶</button><button class="lquit" data-act="map">Map</button></div>', "lose");
   clearTimeout(loseScreen.t);
   loseScreen.t = setTimeout(() => { $$("#cine .again, #cine .lquit").forEach(b => b.classList.add("show")); }, 2000 * ANIM);
 }
@@ -720,7 +880,6 @@ function pauseMenu() {
     '<div class="btnrow"><button class="big primary" data-act="resume">Resume</button><button class="big secondary" data-act="quit">Quit round</button></div>', "pause");
 }
 function resume() { overlay(null); hold("pause", false); renderTimer(); }
-
 /* ================= effects ================= */
 function confetti(x, y, n) {
   if (!ANIM || !document.body.animate) return;
@@ -768,10 +927,10 @@ function explode(done) {
 setInterval(() => {
   const R = G.R; if (!R || R.over) return;
   renderTimer();
-  if (timeLeft() <= 0 && !G.busy) endRound(false, false, "time");
+  if (timeLeft() <= 0 && !G.busy) endRound(false, "time");
 }, 100);
 document.addEventListener("visibilitychange", () => { if (document.hidden) { hold("hidden", true); if (G.R && !G.R.over && !G.overlay) pauseMenu(); } else hold("hidden", false); });
-window.addEventListener("resize", () => { clearTimeout(fitEq.t); fitEq.t = setTimeout(fitEq, 60); });
+window.addEventListener("resize", () => { clearTimeout(fitEq.t); fitEq.t = setTimeout(() => { fitEq(); if (G.screen === "map" && !G.overlay) { const w = innerWidth >= innerHeight; if (w !== G.mapWide) mapScreen(); } }, 80); });
 
 /* ================= input ================= */
 function press(el) { if (!el) return; el.classList.add("pressed"); setTimeout(() => el.classList.remove("pressed"), 90); }
@@ -782,21 +941,29 @@ document.addEventListener("pointerdown", e => {
   e.preventDefault(); audio(); press(k); keyAct(k.dataset.key);
 });
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-act], [data-lv], #btn-pause"); if (!t) return;
+  const t = e.target.closest("[data-act], [data-tpop], [data-tpstop], #btn-pause"); if (!t) return;
   audio();
   if (t.id === "btn-pause") return pauseMenu();
-  const a = t.dataset.act;
-  if (t.dataset.lv && (!a || a === "lv")) { SFX.step(); return startLevel(+t.dataset.lv); }
-  if (a === "guest") { Progress.loginGuest(); SFX.step(); return levelScreen(); }
+  if (t.dataset.tpop) { G.tp.op = +t.dataset.tpop; G.tpConfirm = false; return teacherPanel(); }
+  if (t.dataset.tpstop) { G.tp.stop = +t.dataset.tpstop; G.tpConfirm = false; return teacherPanel(); }
+  const a = t.dataset.act, J = Progress.cur && Progress.J;
+  if (a === "guest") { Progress.loginGuest(); SFX.step(); return mapScreen(); }
   if (a === "title") return titleScreen();
-  if (a === "levels") { clearTimeout(loseScreen.t); return levelScreen(); }
+  if (a === "map") { clearTimeout(loseScreen.t); return mapScreen(); }
+  if (a === "stop") { SFX.step(); return goStop(); }
   if (a === "go" || a === "again") { SFX.step(); return startRound(); }
-  if (a === "next-round") { cine(null); return roundStartCard(); }
-  if (a === "arcade") return arcadeScreen(G.R && G.R.lives ? G.R.lives.total : null);
+  if (a === "arcade") return arcadeScreen();
+  if (a === "beat") { const from = J.stop; Progress.stopStats(E.OP_ORDER[J.op], from).arcadeWins++; E.arcadeBeat(J); Progress.save(); SFX.level(); return mapScreen(from); }
+  if (a === "lose-life") { E.arcadeLoseLife(J); Progress.save(); SFX.buzz(); haptic(40); return J.phase === "math" ? arcadeLost() : arcadeScreen(); }
+  if (a === "next-journey") { E.nextJourney(J); Progress.save(); SFX.step(); return mapScreen(); }
   if (a === "resume") return resume();
   if (a === "quit") { hold("pause", false); G.R.over = true; return roundStartCard(); }
   if (a === "sound") { settings.sound = !settings.sound; lset(LK.settings, settings); t.classList.toggle("on", settings.sound); t.textContent = settings.sound ? "On" : "Off"; SFX.step(); return; }
-  if (a === "reset-level") { Progress.resetLevel(G.lvl); return startLevel(G.lvl); }
+  if (a === "teacher") { G.tp = null; G.tpConfirm = false; return teacherPanel(); }
+  if (a === "tp-close") { overlay(null); return; }
+  if (a === "tp-jump") { Object.assign(J, { op: G.tp.op, stop: G.tp.stop, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); G.tp = null; return mapScreen(); }
+  if (a === "tp-explode") { const op = E.OP_ORDER[G.tp.op], st = Progress.opState(op); E.poolFor(op, G.tp.stop).forEach(f => { st.done[f.id] = 1; delete st.m[f.id]; delete st.w[f.id]; }); Progress.save(); toast("All facts at that stop exploded (review mode)"); return; }
+  if (a === "tp-reset") { if (!G.tpConfirm) { G.tpConfirm = true; return teacherPanel(); } G.tpConfirm = false; G.tp = null; Progress.resetAll(); toast("Progress erased"); return mapScreen(); }
 });
 document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -820,12 +987,14 @@ window.__FF = {
   E, G, Progress, settings, holds, gnow, timeLeft,
   setAnim(v) { ANIM = v; }, setRng(fn) { G.rng = fn; },
   advance(ms) { skew += ms; },               // jump the clock forward (timer tests)
-  cur() { const c = G.cur; return c && { id: c.f.id, op: c.f.op, x: c.f.x, y: c.f.y, z: c.f.z, pos: c.pos, step: c.step, answer: E.answerOf(c.f, c.pos), entry: c.entry }; },
-  // answer the current problem as if it took `ms` milliseconds (uses the real keypad path)
+  cur() { const c = G.cur; return c && { id: c.f.id, op: c.f.op, x: c.f.x, y: c.f.y, z: c.f.z, pos: c.pos, step: c.step, review: c.review, answer: E.answerOf(c.f, c.pos), entry: c.entry }; },
+  // answer the current problem as if it took `ms` milliseconds (uses the real submit path)
   answer(v, ms) { const c = G.cur; if (!c) return null; c.t0 = gnow() - (ms || 0); c.entry = String(v); submit(); return c.result || null; },
   solve(ms) { const c = G.cur; return c ? this.answer(E.answerOf(c.f, c.pos), ms) : null; },
   wrong(ms) { const c = G.cur; return c ? this.answer(E.answerOf(c.f, c.pos) + 1, ms) : null; },
-  startLevel, startRound, levelScreen, titleScreen, guest() { Progress.loginGuest(); },
+  get J() { return Progress.J; },
+  jump(op, stop) { const J = Progress.J; Object.assign(J, { op, stop, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); mapScreen(); },
+  mapScreen, goStop, startRound, arcadeScreen, titleScreen, teacherPanel, guest() { Progress.loginGuest(); },
   reset() { Progress.resetAll(); }
 };
 titleScreen();
