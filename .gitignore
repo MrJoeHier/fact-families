@@ -1,0 +1,7 @@
+# QA screenshots are large; keep the test scripts themselves
+qa/*.png
+qa/**/*.png
+__pycache__/
+*.pyc
+.DS_Store
+.cache/
