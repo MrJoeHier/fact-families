@@ -1,0 +1,199 @@
+# Playwright QA for all four arcade games through the Arcade Test menu + the real journey wiring.
+# python3 qa/arcade.test.py [base_url]   (env ONLY=desktop to run one size)
+import sys, os, functools
+print = functools.partial(print, flush=True)
+from playwright.sync_api import sync_playwright
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
+OUT = "/workspace/fact-families/qa/"
+SIZES = [("desktop", 1280, 800, False), ("ipad-landscape", 1180, 820, True), ("ipad-portrait", 820, 1180, True)]
+if os.environ.get("ONLY"): SIZES = [s for s in SIZES if s[0] == os.environ["ONLY"]]
+fails = []
+def check(cond, msg):
+    print(("  ok  " if cond else "  FAIL ") + msg)
+    if not cond: fails.append(msg)
+def ev(page, js): return page.evaluate(js)
+def wait_for(page, js, ms=8000):
+    for i in range(ms // 50):
+        if page.evaluate(js): return True
+        page.wait_for_timeout(50)
+    return False
+def center(page, sel, fx=0.5, fy=0.5):
+    b = page.locator(sel).bounding_box(); return b["x"] + b["width"] * fx, b["y"] + b["height"] * fy
+
+# per game: name, calm (hazards off), position read, a move direction, coin setup, death setup, win setup
+GAMES = {
+ "climb": dict(name="Harbor Heist", calm="__FF.arc.holdThrows(true); __FF.arc.clearBalls()", pos="__FF.arc.rex.x", dir="right", key="ArrowRight",
+    act="#jumpb", actok="__FF.arc.rex.state === 'air'",
+    coin="__FF.arc.teleport(204, 1); __FF.arc.input.right = true", coinend="__FF.arc.input.right = false",
+    death="__FF.arc.teleport(120, 0); __FF.arc.rex.inv = 0; __FF.arc.spawnBallAt(128, 0, -1)",
+    win="__FF.arc.teleport(132, 4); __FF.arc.input.up = true"),
+ "crossing": dict(name="Harbor Crossing", calm="__FF.arc.holdTraffic(true)", pos="-__FF.arc.rex.row", dir="up", key="ArrowUp",
+    act="#jumpb", actok="__FF.arc.rex.hop != null || __FF.arc.rex.row <= 11",
+    coin="__FF.arc.teleport(2, 6)", coinend="",
+    death="(() => { const a = __FF.arc; a.rex.inv = 0; for (let c = 1; c < 13; c++) if (!a.platformAt(3, c * 16 + 8)) { a.teleport(c, 4); a.holdTraffic(true); a.input.up = true; return c; } })()",
+    win="(() => { const a = __FF.arc; for (let c = 1; c < 13; c++) if (a.platformAt(1, c * 16 + 8)) { a.teleport(c, 1); a.input.up = true; return c; } })()"),
+ "runner": dict(name="Deck Chase", calm="__FF.arc.holdHazards(true); __FF.arc.clearBarrels()", pos="__FF.arc.rex.x", dir="right", key="ArrowRight",
+    act="#jumpb", actok="__FF.arc.rex.state === 'air'",
+    coin="__FF.arc.teleport(2, 182); __FF.arc.input.right = true", coinend="__FF.arc.input.right = false",
+    death="__FF.arc.rex.inv = 0; __FF.arc.teleport(1, 152)",
+    win="__FF.arc.teleport(3, 178); __FF.arc.input.right = true"),
+ "cave": dict(name="The Ship's Hold", calm="__FF.arc.holdGuards(true)", pos="__FF.arc.rex.c", dir="right", key="ArrowRight",
+    act="#digl", actok="__FF.arc.holes().length > 0", actsetup="__FF.arc.teleport(7, 10)",
+    coin="__FF.arc.teleport(9, 14); __FF.arc.input.left = true", coinend="__FF.arc.input.left = false",
+    death="__FF.arc.rex.inv = 0; __FF.arc.teleport(3, 14); __FF.arc.placeGuard(0, 3, 14)",
+    win="(() => { const a = __FF.arc; a.collectAllBut(1); const g = a.gold.find(q => !q.got); a.teleport(g.c, g.r); return [g.c, g.r]; })()"),
+}
+DPAD = {"right": (0.88, 0.5), "up": (0.5, 0.1), "left": (0.12, 0.5)}
+
+with sync_playwright() as p:
+    br = p.chromium.launch(channel="chrome", args=["--no-sandbox"])
+    for size, w, h, touch in SIZES:
+        print("==", size)
+        ctx = br.new_context(viewport={"width": w, "height": h}, has_touch=touch, device_scale_factor=2 if touch else 1)
+        page = ctx.new_page(); errs = []
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+        page.goto(BASE); page.wait_for_timeout(1500)
+        cdp = ctx.new_cdp_session(page) if touch else None
+        def touches(pts, kind):
+            cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i, "radiusX": 8, "radiusY": 8} for (i, x, y) in pts]})
+        # --- title screen: Arcade Test button visible, opens the menu with 4 games
+        btn = page.locator(".tarc")
+        check(btn.is_visible() and btn.bounding_box()["y"] + btn.bounding_box()["height"] <= h, "Arcade Test button visible on the title screen")
+        btn.click(force=True); page.wait_for_timeout(400)
+        picks = page.locator(".arcpick")
+        check(ev(page, "__FF.G.overlay") == "arctest" and picks.count() == 4, "Arcade Test menu lists 4 games")
+        names = [picks.nth(i).inner_text() for i in range(4)]
+        check(all(n in " ".join(names) for n in ["Harbor Heist", "Harbor Crossing", "Deck Chase", "Ship's Hold"]), "menu names: Harbor Heist, Harbor Crossing, Deck Chase, The Ship's Hold")
+        if size == "desktop": page.screenshot(path=OUT + "arcade-test-menu.png")
+        ev(page, "__FF.setAnim(0)")
+        treasure0 = ev(page, "__FF.Progress.cur ? (__FF.Progress.cur.treasure || 0) : 0")
+        for eng, g in GAMES.items():
+            print(" --", eng)
+            if not ev(page, "__FF.G.overlay === 'arctest'"): ev(page, "__FF.arcTestMenu()"); page.wait_for_timeout(300)
+            page.locator('.arcpick[data-eng="%s"]' % eng).click(); page.wait_for_timeout(400)
+            check(ev(page, "__FF.G.screen") == "climb" and ev(page, "__FF.arc && __FF.arc.engine") == eng and ev(page, "__FF.arc.S.lives") == 3, "%s opens with 3 lives" % g["name"])
+            check(wait_for(page, "__FF.arc.S.mode === 'play'"), "READY -> play")
+            sel = g["act"]
+            r = ev(page, """(() => { const c = document.getElementById('arcv').getBoundingClientRect(), q = s => document.querySelector(s).getBoundingClientRect();
+                const ov = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+                const vis = s => getComputedStyle(document.querySelector(s)).display !== 'none';
+                const on = b => b.left >= -1 && b.top >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1;
+                const acts = [...document.querySelectorAll('#climbscr .actb')];
+                return { aspect: c.width / c.height, fieldOn: on(c), pad: vis('#dpad'), acts: acts.map(a => [getComputedStyle(a).display !== 'none', on(a.getBoundingClientRect()), ov(c, a.getBoundingClientRect()), a.getBoundingClientRect().width]),
+                  padOver: ov(c, q('#dpad')), padOn: on(q('#dpad')), padW: q('#dpad').width, scroll: document.scrollingElement.scrollHeight <= innerHeight + 1,
+                  actOver: acts.length === 2 && ov(acts[0].getBoundingClientRect(), acts[1].getBoundingClientRect()) }; })()""")
+            check(abs(r["aspect"] - 224 / 256) < 0.02 and r["fieldOn"] and r["scroll"], "field fits, keeps its shape, no scroll")
+            if touch:
+                check(r["pad"] and r["padOn"] and not r["padOver"] and r["padW"] >= 150, "d-pad big, on screen, outside the field")
+                check(all(a[0] and a[1] and not a[2] and a[3] >= 100 for a in r["acts"]) and not r["actOver"], "%d action button(s) big, on screen, outside the field" % len(r["acts"]))
+            else:
+                check(not r["pad"] and not any(a[0] for a in r["acts"]), "no touch buttons on desktop")
+            if size != "desktop" or True: page.screenshot(path=OUT + "%s-%s-1-start.png" % (size, eng))
+            ev(page, g["calm"])
+            if eng == "crossing":  # traffic frozen; stand under a gap in the cart lane so the hop up is safe
+                ev(page, "window.SAFE = () => { const a = __FF.arc; for (let c = 2; c < 12; c++) if (a.hazardAt(11, c * 16 + 8) == null && a.hazardAt(10, c * 16 + 8) == null) return c; return 7; }; __FF.arc.teleport(SAFE(), 12)"); page.wait_for_timeout(100)
+            # --- movement (keyboard / touch d-pad)
+            p0 = ev(page, g["pos"])
+            if touch:
+                fx, fy = DPAD[g["dir"]]; px, py = center(page, "#dpad", fx, fy)
+                touches([(1, px, py)], "touchStart"); page.wait_for_timeout(450 if eng != "crossing" else 150); touches([], "touchEnd")
+            else:
+                if eng == "crossing": page.keyboard.press(g["key"])
+                else: page.keyboard.down(g["key"]); page.wait_for_timeout(450); page.keyboard.up(g["key"])
+            page.wait_for_timeout(300); p1 = ev(page, g["pos"])
+            check(p1 > p0, "moves %s (%s -> %s)" % (g["dir"], p0, p1))
+            # --- action button (JUMP / HOP / DIG) — on touch a 2nd finger while holding the d-pad (multi-touch)
+            if g.get("actsetup"): ev(page, g["actsetup"]); page.wait_for_timeout(100)
+            if eng == "crossing": ev(page, "__FF.arc.teleport(SAFE(), 12)"); page.wait_for_timeout(100)
+            if touch:
+                ax, ay = center(page, sel)
+                if eng in ("climb", "runner"):
+                    px, py = center(page, "#dpad", 0.88, 0.5); touches([(1, px, py)], "touchStart"); page.wait_for_timeout(150)
+                    touches([(1, px, py), (2, ax, ay)], "touchStart"); page.wait_for_timeout(100)
+                    ok = ev(page, g["actok"]) and ev(page, "__FF.arc.input.right")
+                    touches([], "touchEnd")
+                    check(ok, "multi-touch: %s while holding right" % sel[1:].upper())
+                else:
+                    touches([(2, ax, ay)], "touchStart"); page.wait_for_timeout(100); touches([], "touchEnd"); page.wait_for_timeout(60)
+                    check(ev(page, g["actok"]), "tap %s works" % page.inner_text(sel))
+            else:
+                page.keyboard.press("z" if eng == "cave" else "Space"); page.wait_for_timeout(100)
+                check(ev(page, g["actok"]), ("Z digs left" if eng == "cave" else "Space ") + ("" if eng == "cave" else ("hops" if eng == "crossing" else "jumps")))
+            page.wait_for_timeout(700)
+            if eng == "cave":
+                page.wait_for_timeout(300); page.screenshot(path=OUT + "%s-cave-2-dig.png" % size)
+            ev(page, g["calm"])
+            # --- coin
+            c0 = ev(page, "__FF.arc.S.coins"); ev(page, g["coin"]); page.wait_for_timeout(700)
+            if g["coinend"]: ev(page, g["coinend"])
+            check(ev(page, "__FF.arc.S.coins") == c0 + 1, "coin picked up (%d -> %d)" % (c0, ev(page, "__FF.arc.S.coins")))
+            # --- pause by tab hidden
+            ev(page, "Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))")
+            page.wait_for_timeout(150); check(ev(page, "__FF.arc.S.paused"), "tab hidden -> paused")
+            ev(page, "Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange'))")
+            page.click("text=Resume"); page.wait_for_timeout(150)
+            # --- death
+            wait_for(page, "__FF.arc.rex.inv <= 0", 2000); l0 = ev(page, "__FF.arc.S.lives"); ev(page, g["calm"]); ev(page, g["death"])
+            check(wait_for(page, "__FF.arc.S.mode === 'dying'", 3000), "death: %s" % ev(page, "__FF.arc.S.dieKind"))
+            ev(page, "__FF.arc.input.up = false; __FF.arc.input.right = false")
+            page.wait_for_timeout(450); page.screenshot(path=OUT + "%s-%s-3-death.png" % (size, eng))
+            check(ev(page, "__FF.arc.S.lives") == l0 - 1, "one life lost (%d -> %d)" % (l0, l0 - 1))
+            check(wait_for(page, "__FF.arc.S.mode === 'play'", 5000), "respawn and play again")
+            ev(page, g["calm"])
+            # --- win -> test result card -> map
+            ev(page, g["win"])
+            if eng == "cave":
+                check(wait_for(page, "__FF.arc.exitOpen()", 2000), "all gold -> EXIT OPEN")
+                page.wait_for_timeout(300); page.screenshot(path=OUT + "%s-cave-4-exit.png" % size)
+                ev(page, "__FF.arc.teleport(6, 2); __FF.arc.input.up = true")
+            check(wait_for(page, "__FF.arc.S.mode === 'win'", 4000), "reaching the goal wins")
+            ev(page, "__FF.arc.input.up = false; __FF.arc.input.right = false")
+            page.wait_for_timeout(2000); page.screenshot(path=OUT + "%s-%s-4-win.png" % (size, eng))
+            check(wait_for(page, "__FF.G.overlay === 'arctestend'", 8000) and "cleared" in page.inner_text("#overlay-root"), "win scene -> '%s cleared!' card" % g["name"])
+            if eng == "cave": page.screenshot(path=OUT + "%s-arcade-test-result.png" % size)
+            if eng == "crossing":  # Play again from the result card, then run out of lives
+                page.click("text=Play again"); page.wait_for_timeout(300)
+                check(ev(page, "__FF.arc.engine") == "crossing" and ev(page, "__FF.arc.S.lives") == 3, "Play again restarts with 3 lives")
+                wait_for(page, "__FF.arc.S.mode === 'play'")
+                for i in range(3):
+                    wait_for(page, "__FF.arc.S.mode === 'play' && __FF.arc.rex.inv <= 0", 5000); ev(page, g["death"])
+                    wait_for(page, "__FF.arc.S.mode !== 'play'", 2000); ev(page, "__FF.arc.input.up = false")
+                check(wait_for(page, "__FF.G.overlay === 'arctestend'", 8000) and "Out of lives" in page.inner_text("#overlay-root"), "3 deaths -> Out of lives card")
+            page.locator('#overlay-root [data-act="arctest-map"]').click(); page.wait_for_timeout(400)
+            check(ev(page, "__FF.G.screen") == "map" and ev(page, "__FF.arc") is None, "result card -> Map, game cleaned up")
+            check(ev(page, "[__FF.J.stop, __FF.J.phase]") == [1, "math"] and ev(page, "__FF.Progress.cur.treasure || 0") == treasure0, "test run left the journey and treasure total alone")
+            # map has its own Arcade Test button
+            mb = page.locator(".marc"); check(mb.is_visible(), "Arcade Test button on the map")
+            mb.click(); page.wait_for_timeout(300)
+        # --- teacher menu has the Arcade Test too
+        ev(page, "__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(300)
+        page.locator('#overlay-root [data-act="arctest"]').click(); page.wait_for_timeout(300)
+        check(ev(page, "__FF.G.overlay") == "arctest", "teacher menu -> Arcade Test")
+        ev(page, "__FF.mapScreen()")
+        # --- real journey wiring (desktop): stops 2, 3, 4 use the new games; a win counts treasure + advances the map
+        if size == "desktop":
+            for stop, eng in [(2, "crossing"), (3, "runner"), (4, "cave")]:
+                g = GAMES[eng]
+                ev(page, "__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(250)
+                page.click('[data-tpop="0"]'); page.click('[data-tpstop="%d"]' % stop); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(400)
+                check(ev(page, "__FF.arc && __FF.arc.engine") == eng, "stop %d plays %s" % (stop, g["name"]))
+                wait_for(page, "__FF.arc.S.mode === 'play'"); ev(page, g["calm"])
+                t0 = ev(page, "__FF.Progress.cur.treasure || 0"); ev(page, g["coin"]); page.wait_for_timeout(700)
+                if g["coinend"]: ev(page, g["coinend"])
+                check(ev(page, "__FF.Progress.cur.treasure") == t0 + 1, "stop %d coin adds to the treasure total (%d -> %d)" % (stop, t0, t0 + 1))
+                ev(page, g["calm"]); ev(page, g["win"])
+                if eng == "cave": wait_for(page, "__FF.arc.exitOpen()", 2000); ev(page, "__FF.arc.teleport(6, 2); __FF.arc.input.up = true")
+                check(wait_for(page, "__FF.G.overlay === 'arcwin'", 12000), "stop %d win -> stage-clear card" % stop)
+                if stop == 2: page.screenshot(path=OUT + "desktop-journey-stop2-clear.png")
+                page.click('[data-act="arc-next"]'); page.wait_for_timeout(400)
+                check(ev(page, "[__FF.J.stop, __FF.J.phase]") == [stop + 1, "math"], "map advances to stop %d" % (stop + 1))
+            for stop, eng in [(5, "climb"), (6, "crossing"), (7, "runner"), (9, "cave"), (10, "climb")]:
+                ev(page, "__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(200)
+                page.click('[data-tpop="0"]'); page.click('[data-tpstop="%d"]' % stop); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(300)
+                check(ev(page, "__FF.arc && __FF.arc.engine") == eng, "stop %d plays the %s engine" % (stop, eng))
+            ev(page, "__FF.mapScreen()")
+        check(not errs, "no page/console errors " + ("; ".join(errs)[:300] if errs else ""))
+        ctx.close()
+    br.close()
+print("\n%d failures" % len(fails)); sys.exit(1 if fails else 0)

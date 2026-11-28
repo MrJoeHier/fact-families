@@ -339,6 +339,24 @@ header { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 
 .mapsvg.zoom { transform:scale(1.07); }
 @media (max-width: 600px) { .mbar.storied { flex-wrap:wrap; } .mstory { padding:8px 14px; } }
 @media (orientation: landscape) and (max-height: 520px) { .mbar.storied .big { white-space:nowrap; padding:0 18px; } .mst { min-height:0; font-size:.85rem; } .msk { font-size:.85rem; } }
+
+/* ---- Arcade Test buttons + menu, extra arcade buttons ---- */
+.tarc { min-height:56px; border-radius:16px; border:2px dashed #f3c65a; background:rgba(20,12,4,.72); color:#ffe9a8; font-family:"Arcade MVM", monospace; font-size:.9rem; letter-spacing:.04em; cursor:pointer; padding:8px 14px; }
+.tarc small { display:block; font-family:system-ui, sans-serif; font-size:.72rem; color:#e6d3a6; letter-spacing:0; margin-top:4px; }
+.marc { flex:0 0 auto; min-height:40px; padding:0 14px; border-radius:12px; border:2px solid #f3c65a; background:linear-gradient(#2a3f6b, #121c36); color:#ffe9a8; font-family:"Arcade MVM", monospace; font-size:.7rem; cursor:pointer; box-shadow:0 3px 0 #070d1c; }
+@media (max-width: 600px) { .marc { font-size:.6rem; padding:0 8px; min-height:34px; } }
+.arclist { display:flex; flex-direction:column; gap:10px; margin-top:12px; text-align:left; }
+.arcpick { display:flex; align-items:center; gap:12px; width:100%; min-height:72px; padding:10px 14px; border-radius:14px; border:2px solid #3a466e; background:linear-gradient(#18224a, #0c1230); color:#e8ecff; cursor:pointer; text-align:left; }
+.arcpick:active { transform:translateY(2px); }
+.arcpick .an { flex:0 0 40px; height:40px; border-radius:10px; background:#ffd43b; color:#3a0a06; font:900 18px "Arcade MVM", monospace; display:grid; place-items:center; }
+.arcpick .at { flex:1 1 auto; display:flex; flex-direction:column; gap:2px; }
+.arcpick .at b { font-family:"Arcade MVM", monospace; font-size:.85rem; color:#ffd43b; }
+.arcpick .at i { font-style:normal; font-size:.78rem; color:#9fd3ff; font-weight:700; }
+.arcpick .at small { font-size:.78rem; color:#c8cfe8; }
+.arcpick .ago { font-size:1.3rem; color:#ffd43b; }
+.digb { border-radius:50%; background:radial-gradient(circle at 40% 35%, #ffd75a, #c98a12 70%); border:4px solid #6b4a0a; color:#3a2200; font-family:"Arcade MVM", monospace; display:none; text-align:center; box-shadow:0 8px 0 #4a3206, 0 12px 24px rgba(0,0,0,.5); }
+.cscreen.climb.touch .digb { display:flex; align-items:center; justify-content:center; }
+.digb.on { transform:translateY(6px); box-shadow:0 2px 0 #4a3206, 0 4px 10px rgba(0,0,0,.5); filter:brightness(1.12); }
 </style>
 </head>
 <body>
@@ -522,6 +540,174 @@ const FFEngine = (() => {
     remaining, conquered, livesFor };
 })();
 /*ENGINE-END*/
+/*KIT-START*/
+/* Shared arcade kit for the Crossing, Runner and Cave engines: 224x256 pixel buffer, Rex + Cutlass sprites,
+   ready/play/dying/over/win flow, cute knock-back (stars), splash and fall animations, HUD, fixed-timestep loop.
+   Each engine supplies hooks; every level is a data object (layout + skin + knobs). */
+const ArcadeKit = (() => {
+  const W = 224, H = 256;
+  const BASE_KNOBS = { readyFrames: 75, dieFrames: 110, invulnFrames: 60, winFrames: 270, overFrames: 100, coinPoints: 500, jumpPoints: 100 };
+  const PAL = { H: "#6b3e1f", S: "#f1c27d", B: "#3b2412", E: "#1a1a1a", K: "#c8b273", k: "#9c8a52", G: "#5d7a3a", P: "#6b5232", O: "#3a2a1a",
+    T: "#1d1d24", W: "#f2f2f2", R: "#c0392b", Y: "#f3c65a", N: "#2c3e6b", L: "#151519", l: "#8a8fa0", g: "#3fae49", y: "#ffd23f", e: "#e74c3c",
+    o: "#c98a12", h: "#ff4d6d", b: "#2f6fb0", w: "#9fd3ff", r: "#8a1f14", u: "#3b5ea8", d: "#7a4a22", D: "#4a2a10", c: "#d9a066", s: "#5b5b66" };
+  const TOP = ["...HHHH...", "..HHHHHHH.", "..HHSSSSH.", "..HSSSESS.", "..HSSSSSS.", "..HBSSSSB.", "...BBBBB..", "...GGGGG..",
+    "..KKKKKKK.", ".KKKkKKKKS", ".SKKkKKKK.", "..KKkKKK.."];
+  const SPR = {
+    stand: TOP.concat(["..PPPPPP..", "..PP..PP..", "..PP..PP..", "..OOO.OOO."]),
+    walk: TOP.concat(["..PPPPPP..", ".PP...PP..", "PP.....PP.", "OO.....OOO"]),
+    jump: TOP.concat(["..PPPPPP..", ".PPP..PPP.", "OO......OO", ".........."]),
+    climb: ["S..HHHH...", "S.HHHHHH..", "K.HHHHHH..", "K.HHHHHH..", "KKHHHHHH.S", ".KKHHHH..S", "..KGGGGKKK", "..KKKKKK.K",
+      "..KKKKKK..", "..KKKKKK..", "..KKKKKK..", "..KKKKKK..", "..PPPPPP..", "..PP..PP..", "..PP..PP..", "..OO..OO.."],
+    hang: ["S........S", "K..HHHH..K", "K.HHHHHHHK", "KKHHSSSSHK", ".KHSSSESK.", "..HSSSSSS.", "..HBSSSSB.", "...BBBBB..",
+      "..KKKKKKK.", "..KKkKKKK.", "..KKkKKKK.", "..KKkKKK..", "..PPPPPP..", "..PP..PP..", "..PP..PP..", "..OO..OO.."],
+    cap: ["....TTTTTT....", "..TTTTTTTTTT..", "TTTTTTWWTTTTTT", "....SSSSSS....", "....SESSES....", "....SSSSSS....", "...BBBBBBBB...",
+      "....BBBBBB....", "..RRRRRRRRRR..", ".RRRYRRRRYRRR.", ".RRRRRRRRRRRR.", "SRRRRRRRRRRRRS", ".RRRRYRRYRRRR.", "..RRRRRRRRRR..",
+      "..LLLLYYLLLL..", "...NNN..NNN...", "...NNN..NNN...", "...NNN..NNN...", "..OOOO..OOOO.."],
+    capRun: ["....TTTTTT....", "..TTTTTTTTTT..", "TTTTTTWWTTTTTT", "....SSSSSS....", "....SESSES....", "....SSSSSS....", "...BBBBBBBB...",
+      "....BBBBBB....", "..RRRRRRRRRR..", ".RRRYRRRRYRRR.", "SRRRRRRRRRRRR.", ".RRRRRRRRRRRRS", ".RRRRYRRYRRRR.", "..RRRRRRRRRR..",
+      "..LLLLYYLLLL..", "..NNN....NNN..", ".NNN......NNN.", "NNN........NN.", "OOO........OOO"],
+    parrot: [".ee...", "eeey..", ".ggg..", ".gggg.", "..g.g."], parrot2: [".ee...", "eeey..", "gggggg", ".ggg..", "..g.g."],
+    coin: [".yyyyy.", "yyYyyyy", "yYyyyyy", "yYyyyyy", "yyyyyyy", "yyyyyoy", ".yyyyy."], coinThin: ["..yyy..", "..yYy..", "..yYy..", "..yYy..", "..yyy..", "..yoy..", "..yyy.."],
+    heart: [".hh.hh.", "hhhhhhh", "hhhhhhh", ".hhhhh.", "..hhh..", "...h..."],
+    star: ["..y..", ".yyy.", "yyyyy", ".yyy.", ".y.y."],
+    drop: [".w.", "www", ".w."],
+    clock: [".WWW.", "WW.WW", "W.WWW", "WWWWW", ".WWW."]
+  };
+  function spr(c, s, x, y, flip, pal) {
+    const w = s[0].length, P = pal || PAL;
+    for (let r = 0; r < s.length; r++) for (let i = 0; i < w; i++) {
+      const ch = s[r][flip ? w - 1 - i : i]; if (ch === ".") continue;
+      c.fillStyle = P[ch] || PAL[ch] || ch; c.fillRect(Math.round(x) + i, Math.round(y) + r, 1, 1);
+    }
+  }
+  function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
+  const font = '8px "Arcade MVM", monospace', fontS = '6px "Arcade MVM", monospace';
+
+  // hooks: { knobs, rex (object, x = center, y = feet), init(), update() -> during play, respawn(), drawWorld(b), drawFront(b),
+  //          drawWin(b, t), hud(b) -> extra HUD, coinIcon, coinTotal(), api (extra methods) }
+  function makeGame(canvas, layout, opts, hooks) {
+    const K = Object.assign({}, BASE_KNOBS, hooks.knobs, layout.knobs), rng = opts.rng || Math.random, sfx = opts.sfx || (() => {});
+    const buf = document.createElement("canvas"); buf.width = W; buf.height = H;
+    const b = buf.getContext("2d"), ctx = canvas.getContext("2d");
+    const S = { mode: "ready", t: 0, frame: 0, lives: opts.lives, coins: 0, score: 0, jumps: 0, deaths: 0, fx: [], paused: false, ended: false, dieKind: null, dieText: "" };
+    const rex = hooks.rex, input = { left: false, right: false, up: false, down: false, jumpQ: 0 };
+    const G = { K, S, rex, input, b, rng, sfx, layout, W, H, clamp, spr, SPR, PAL, font, fontS };
+    G.setMode = m => { S.mode = m; S.t = 0; };
+    G.fx = (type, x, y, text) => S.fx.push({ type, x, y, text, t: 0 });
+    G.stats = () => ({ lives: S.lives, coins: S.coins, coinsTotal: hooks.coinTotal(), score: S.score, jumps: S.jumps, deaths: S.deaths });
+    G.coin = (x, y) => { S.coins++; S.score += K.coinPoints; G.fx("text", x, y - 6, "+" + K.coinPoints); G.fx("spark", x, y); sfx("coin"); opts.onCoin && opts.onCoin(G.stats()); };
+    G.bonus = (pts, x, y) => { S.score += pts; G.fx("text", x, y, "+" + pts); sfx("bonus"); };
+    // kind: "hit" (knock-back with stars), "splash" (fell in the water), "fall" (dropped through a hole), "time"
+    G.die = (kind, fromX, text) => {
+      if (S.mode !== "play") return;
+      S.lives = Math.max(0, S.lives - 1); S.deaths++; S.dieKind = kind; S.dieText = text || { hit: "BONK!", splash: "SPLASH!", fall: "OOPS!", time: "TIME!" }[kind] || "";
+      sfx(kind === "splash" ? "splash" : "hit");
+      rex.dx0 = rex.x; rex.dy0 = rex.y; rex.hop = 0; rex.hvx = fromX != null && fromX > rex.x ? -0.6 : 0.6; rex.hvy = kind === "hit" ? -2.2 : kind === "fall" ? 0 : -1;
+      G.setMode("dying"); opts.onLifeLost && opts.onLifeLost(S.lives, G.stats());
+    };
+    G.win = () => { if (S.mode === "play") G.setMode("win"); };
+    G.centerText = (text, y, color, size) => {
+      b.font = size === "s" ? fontS : font; const w = b.measureText(text).width, x = Math.round((W - w) / 2);
+      b.fillStyle = "#000"; b.fillText(text, x + 1, y + 1); b.fillStyle = color; b.fillText(text, x, y);
+    };
+    G.bubble = (x, y, text) => {
+      b.font = fontS; const w = Math.ceil(b.measureText(text).width) + 8, bx = clamp(Math.round(x - w / 2), 2, W - w - 2), by = Math.max(16, Math.round(y - 12));
+      b.fillStyle = "#fff"; b.fillRect(bx, by, w, 12); b.fillStyle = "#000"; b.fillRect(bx, by, w, 1); b.fillRect(bx, by + 11, w, 1); b.fillRect(bx, by, 1, 12); b.fillRect(bx + w - 1, by, 1, 12);
+      b.fillText(text, bx + 4, by + 9);
+    };
+    G.drawCoin = (x, y) => spr(b, (S.frame >> 4) % 4 === 3 ? SPR.coinThin : SPR.coin, x - 3, y - 3 + (((S.frame >> 4) & 1) ? 0 : -1), false);
+    G.drawCaptain = (x, y, pose, flip) => { spr(b, pose === "run" ? SPR.capRun : SPR.cap, x - 7, y - 19, flip); spr(b, (S.frame >> 3) & 1 ? SPR.parrot : SPR.parrot2, flip ? x - 11 : x + 4, y - 15, flip); };
+    // Rex sprite for a state: stand, walk, jump, climb, hang
+    G.drawRex = (state, x, y, flip, anim) => {
+      let s = SPR.stand;
+      if (state === "climb") { s = SPR.climb; flip = ((anim >> 3) & 1) === 1; }
+      else if (state === "hang") { s = SPR.hang; flip = ((anim >> 3) & 1) === 1; }
+      else if (state === "jump") s = SPR.jump;
+      else if (state === "walk" && ((anim >> 3) & 1)) s = SPR.walk;
+      spr(b, s, x - 5, y - 16, flip);
+    };
+    function drawDying() {
+      const t = S.t, k = S.dieKind;
+      if (k === "splash") {
+        const sink = Math.min(16, t / 2);
+        if (t < 34) { b.save(); b.beginPath(); b.rect(0, 0, W, rex.dy0 - 2); b.clip(); spr(b, SPR.jump, rex.dx0 - 5, rex.dy0 - 16 + sink, false); b.restore(); }
+        b.fillStyle = "#e8f6ff"; for (let i = 0; i < 2; i++) { const r = (t * 0.5 + i * 6) % 18; b.fillRect(rex.dx0 - r, rex.dy0 - 1, 1, 1); b.fillRect(rex.dx0 + r, rex.dy0 - 1, 1, 1); b.fillRect(rex.dx0 - r * .7, rex.dy0 - 3, 2, 1); b.fillRect(rex.dx0 + r * .7, rex.dy0 - 3, 2, 1); }
+        if (t < 40) for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i - 2.5) * 0.45, d = t * 0.9; spr(b, SPR.drop, rex.dx0 - 1 + Math.cos(a) * d, rex.dy0 - 6 + Math.sin(a) * d + t * t * 0.02, false); }
+        if (t > 50 && t < 100) { spr(b, SPR.stand.slice(0, 7), rex.dx0 - 5, rex.dy0 - 7, false); for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 7, rex.dy0 - 13 + Math.sin(a) * 2, false); } }
+      } else if (k === "fall") {
+        const y = rex.dy0 + Math.min(70, t * t * 0.06);
+        if (t < 45) spr(b, SPR.jump, rex.dx0 - 5, y - 16, (t >> 3) & 1);
+        else for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 9, Math.min(H - 12, rex.dy0 + 40) + Math.sin(a) * 2, false); }
+      } else {
+        if (t < 40) { rex.hvy += 0.15; rex.hop = Math.min(0, rex.hop + rex.hvy); rex.dx0 = clamp(rex.dx0 + rex.hvx, 4, W - 4); }
+        const ry = rex.dy0 + rex.hop - 16; spr(b, SPR.jump, rex.dx0 - 5, ry, false);
+        for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 7, ry - 6 + Math.sin(a) * 2, false); }
+      }
+      if (t > 6 && t < 70) G.centerText(S.dieText, 112, k === "splash" ? "#9fd3ff" : "#ffd23f");
+    }
+    function step() {
+      if (S.ended) return;
+      S.frame++; S.t++;
+      S.fx.forEach(f => f.t++); S.fx = S.fx.filter(f => f.t < 45);
+      if (input.jumpQ > 0 && S.mode !== "play") input.jumpQ--;
+      if (hooks.always) hooks.always();
+      if (S.mode === "ready") { if (S.t >= K.readyFrames) G.setMode("play"); return; }
+      if (S.mode === "dying") {
+        if (S.t >= K.dieFrames) { if (S.lives > 0) { hooks.respawn(); rex.inv = K.invulnFrames; G.setMode("ready"); } else G.setMode("over"); }
+        return;
+      }
+      if (S.mode === "over") { if (S.t === K.overFrames) { S.ended = true; opts.onOutOfLives && opts.onOutOfLives(G.stats()); } return; }
+      if (S.mode === "win") { if (S.t === 1) sfx("win"); if (hooks.winStep) hooks.winStep(S.t); if (S.t === K.winFrames) { S.ended = true; opts.onWin && opts.onWin(G.stats()); } return; }
+      if (rex.inv > 0) rex.inv--;
+      hooks.update();
+      if (input.jumpQ > 0) input.jumpQ--;
+    }
+    function draw() {
+      b.fillStyle = (layout.skin && layout.skin.clear) || "#0b1020"; b.fillRect(0, 0, W, H);   // never leave old frames behind see-through art
+      hooks.drawWorld(b);
+      if (S.mode === "dying") drawDying();
+      else if (!(rex.inv > 0 && S.mode === "play" && (S.frame >> 2) & 1)) hooks.drawRex(b);
+      if (hooks.drawFront) hooks.drawFront(b);
+      if (S.mode === "win" && hooks.drawWin) hooks.drawWin(b, S.t);
+      S.fx.forEach(f => {
+        if (f.type === "text") { b.font = fontS; b.fillStyle = "#000"; b.fillText(f.text, f.x - 9, f.y - f.t / 3 + 1); b.fillStyle = "#ffd23f"; b.fillText(f.text, f.x - 10, f.y - f.t / 3); }
+        else { b.fillStyle = "#fff6c8"; for (let i = 0; i < 6; i++) { const a = i * 1.05, d = f.t / 2; b.fillRect(Math.round(f.x + Math.cos(a) * d), Math.round(f.y + Math.sin(a) * d), 1, 1); } }
+      });
+      // HUD
+      b.fillStyle = "rgba(0,0,0,.72)"; b.fillRect(0, 0, W, 13); b.font = font;
+      spr(b, SPR.heart, 3, 3, false); b.fillStyle = "#fff"; b.fillText("x" + S.lives, 12, 10);
+      spr(b, SPR.coin, 52, 3, false); b.fillStyle = "#fff"; b.fillText(S.coins + "/" + hooks.coinTotal(), 62, 10);
+      if (hooks.hud) hooks.hud(b);
+      const sc = String(S.score).padStart(6, "0"); b.font = font; b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
+      if (S.mode === "ready") { G.centerText(layout.title.toUpperCase(), 120, "#ffd23f"); G.centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) G.centerText(layout.hint, 148, "#9fd3ff", "s"); }
+      if (S.mode === "over") G.centerText("OUT OF LIVES", 128, "#ff6b5a");
+      if (S.mode === "win" && S.t > K.winFrames - 110) { G.centerText("STAGE CLEAR!", 128, "#ffd23f"); G.centerText(layout.winLine || "WELL DONE, REX!", 142, "#fff", "s"); }
+      if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); G.centerText("PAUSED", 128, "#fff"); }
+      ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(buf, 0, 0, canvas.width, canvas.height);
+    }
+    let raf = 0, last = 0, acc = 0, alive = true;
+    function loop(ts) {
+      if (!alive) return; raf = requestAnimationFrame(loop);
+      if (!last) last = ts; const dt = Math.min(0.25, (ts - last) / 1000); last = ts;
+      if (!S.paused && !S.ended) { acc += dt; let n = 0; while (acc >= 1 / 60 && n < 5) { step(); acc -= 1 / 60; n++; } if (n === 5) acc = 0; }
+      draw();
+    }
+    G.api = Object.assign({
+      W, H, S, rex, input, layout, K,
+      start() { draw(); raf = requestAnimationFrame(loop); },
+      destroy() { alive = false; cancelAnimationFrame(raf); },
+      pause() { S.paused = true; draw(); }, resume() { S.paused = false; last = 0; acc = 0; },
+      pressJump() { input.jumpQ = 8; },
+      pressDig() {},
+      steps(n) { for (let i = 0; i < n; i++) step(); draw(); },
+      draw, stats: G.stats
+    }, hooks.api ? hooks.api(G) : {});
+    return G;
+  }
+  return { W, H, PAL, SPR, spr, seeded, clamp, makeGame, font, fontS };
+})();
+/*KIT-END*/
 /*CLIMB-START*/
 /* Climb arcade engine (Donkey Kong style). Engine + data: a layout object holds floors, ladders, coins, skin and
    difficulty knobs, so later Climb stops (5, 10, other episodes) are new data only. Draws pixel art into a 224x256 buffer. */
@@ -729,7 +915,7 @@ const ClimbEngine = (() => {
       spr(b, (S.frame >> 3) & 1 ? SPR.parrot : SPR.parrot2, x + 11, y + 4, false);
       if (S.capHold && S.mode === "play") spr(b, SPR.ball, x + 2, y - 9, false);
       if (hasMap) spr(b, SPR.map, x + 2, y - 8, false);
-      if (S.mode === "win" && t > 30 && t < 150) bubble(Math.max(40, x + 8), Math.max(36, y - 14), "ARRR! THE MAP BE MINE!");
+      if (S.mode === "win" && t > 30 && t < 150) bubble(Math.max(40, x + 8), Math.max(36, y - 14), layout.capLine || "ARRR! THE MAP BE MINE!");
       return { x, y };
     }
     function bubble(x, y, text) {
@@ -773,7 +959,7 @@ const ClimbEngine = (() => {
       const sc = String(S.score).padStart(6, "0"); b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
       if (S.mode === "ready") { centerText(layout.title.toUpperCase(), 120, "#ffd23f"); centerText("READY!", 134, "#fff"); }
       if (S.mode === "over") centerText("OUT OF LIVES", 128, "#ff6b5a");
-      if (S.mode === "win" && S.t > 160) { centerText("STAGE CLEAR!", 128, "#ffd23f"); centerText("AFTER HIM, REX!", 142, "#fff", "s"); }
+      if (S.mode === "win" && S.t > 160) { centerText("STAGE CLEAR!", 128, "#ffd23f"); centerText(layout.winLine || "AFTER HIM, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); centerText("PAUSED", 128, "#fff"); }
       ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(buf, 0, 0, canvas.width, canvas.height);
     }
@@ -786,7 +972,7 @@ const ClimbEngine = (() => {
       draw();
     }
     return {
-      S, rex, input, floors, layout, K,
+      W, H, S, rex, input, floors, layout, K, pressDig() {},
       start() { draw(); raf = requestAnimationFrame(loop); },
       destroy() { alive = false; cancelAnimationFrame(raf); },
       pause() { S.paused = true; draw(); }, resume() { S.paused = false; last = 0; acc = 0; },
@@ -825,6 +1011,599 @@ const CLIMB_LAYOUTS = {
   }
 };
 /*CLIMB-END*/
+/*CROSSING-START*/
+/* Crossing arcade engine (Frogger style). Rex hops one tile per press across dock lanes (rolling carts and barrels to dodge)
+   and water lanes (ride boats, barrels and logs; sharks bump you; missing a platform = splash). Reach the top row to win.
+   Lanes, coins and skin are data (CROSSING_LAYOUTS); speedMul scales the whole level. */
+const CrossingEngine = (() => {
+  const { W, H, spr, seeded, clamp, makeGame } = ArcadeKit;
+  const T = 16, COLS = 14;
+  const DEFAULT_KNOBS = { hopFrames: 8, holdRepeat: 14, speedMul: 1, edgeKill: 3, platformPad: 3, hazardPad: 4, hopPoints: 10, winFrames: 260 };
+  const SP = {
+    barrel: [".dddddd.", "dDdddDdd", "dcccccDd", "dDdddDdd", "dDdddDdd", "dcccccDd", "dDdddDdd", ".dddddd."],
+    rbarrel: ["..dddd..", ".dDddDd.", "dcDddDcd", "dcddddcd", "dcDddDcd", ".dDddDd.", "..dddd.."],
+    fin: ["....ss", "...sss", "..ssss", ".sssss", "ssssss"],
+    cart: ["..YYYYYYYYYYYYYYYYYY..", ".dDdddDdddDddddDdddDd.", ".dcccccccccccccccccDd.", ".dDdddDdddDddddDdddDd.", ".dcccccccccccccccccDd.",
+      "DDDDDDDDDDDDDDDDDDDDDD", "..LLL..........LLL....", "..LlL..........LlL....", "...L............L....."]
+  };
+  function prerender(layout, top) {
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d"), sk = layout.skin, r = seeded(11);
+    const rowTop = rr => top + rr * T;
+    // sky + harbor town far away
+    c.fillStyle = sk.sky; c.fillRect(0, 0, W, top + T); c.fillStyle = sk.skyLow; c.fillRect(0, 22, W, top + T - 22);
+    c.fillStyle = sk.far; for (let x = 0; x < W; x += 18) { const h = 6 + Math.floor(r() * 10); c.fillRect(x, top - h, 14, h + T); }
+    // the ship (goal) across the top: hull, masts, sails
+    c.fillStyle = sk.hullDark; c.fillRect(0, rowTop(0) + 10, W, 6);
+    c.fillStyle = sk.hull; c.fillRect(0, rowTop(0) - 2, W, 12);
+    c.fillStyle = sk.trim; c.fillRect(0, rowTop(0) - 2, W, 2); for (let x = 10; x < W; x += 28) { c.fillStyle = sk.port; c.fillRect(x, rowTop(0) + 4, 5, 4); }
+    c.fillStyle = sk.mast; c.fillRect(56, 14, 3, rowTop(0) - 14); c.fillRect(150, 14, 3, rowTop(0) - 14);
+    c.fillStyle = sk.sail; c.fillRect(40, 18, 36, 14); c.fillRect(134, 18, 36, 14); c.fillStyle = sk.sailShade; c.fillRect(40, 30, 36, 2); c.fillRect(134, 30, 36, 2);
+    c.fillStyle = "#1a1a1a"; c.fillRect(58, 14, 12, 6); c.fillStyle = "#f2f2f2"; c.fillRect(62, 16, 3, 2); // little flag
+    // lanes
+    for (let rr = 1; rr < layout.rows; rr++) {
+      const lane = layout.lanes.find(l => l.row === rr), y = rowTop(rr);
+      if (lane && lane.type === "water") { c.fillStyle = (rr & 1) ? sk.water : sk.water2; c.fillRect(0, y, W, T); }
+      else if (lane && lane.type === "dock") {
+        c.fillStyle = sk.stone; c.fillRect(0, y, W, T); c.fillStyle = sk.stoneDark;
+        for (let x = (rr * 7) % 16; x < W; x += 16) c.fillRect(x, y, 1, T); c.fillRect(0, y, W, 1);
+        c.fillStyle = sk.rail; c.fillRect(0, y + 7, W, 1); c.fillRect(0, y + 10, W, 1);
+      } else {
+        c.fillStyle = sk.plank; c.fillRect(0, y, W, T); c.fillStyle = sk.plankDark;
+        for (let x = 0; x < W; x += 8) c.fillRect(x, y, 1, T); c.fillRect(0, y + T - 1, W, 1); c.fillStyle = sk.plankTop; c.fillRect(0, y, W, 1);
+        if (rr === layout.rows - 1 || (lane && lane.type === "pier")) for (let x = 6; x < W; x += 40) { c.fillStyle = sk.post; c.fillRect(x, y + 2, 4, 5); }
+      }
+    }
+    c.fillStyle = sk.wall; c.fillRect(0, rowTop(layout.rows), W, H - rowTop(layout.rows));
+    return cv;
+  }
+  function create(canvas, layout, opts) {
+    const top = layout.top || 40, rows = layout.rows, rowTop = rr => top + rr * T, feet = rr => rowTop(rr) + 14;
+    const rex = { x: 0, y: 0, row: 0, hop: null, face: "up", anim: 0, inv: 0 };
+    let G, held = { left: 0, right: 0, up: 0, down: 0 }, clock = 0, traffic = true, bestRow = rows;
+    const coins = layout.coins.map(c => Object.assign({ got: false }, c));
+    const laneAt = rr => layout.lanes.find(l => l.row === rr);
+    const period = l => l.count * l.spacing;
+    const itemsOf = (l, set) => { const out = [], P = period(set || l), sp = (set || l); for (let i = 0; i < sp.count; i++) {
+      const v = ((sp.offset || 0) + i * sp.spacing + sp.dir * sp.speed * G.K.speedMul * clock) % P; out.push(((v + P) % P) - sp.len); } return out; };
+    function platformAt(rr, x) {
+      const l = laneAt(rr); if (!l || l.type !== "water") return null;
+      const pad = G.K.platformPad, xs = itemsOf(l); for (let i = 0; i < xs.length; i++) if (x >= xs[i] + pad && x <= xs[i] + l.len - pad) return { lane: l, i, x: xs[i] };
+      return null;
+    }
+    function hazardAt(rr, x) {
+      const l = laneAt(rr); if (!l) return null; const pad = G.K.hazardPad;
+      if (l.type === "dock") { const xs = itemsOf(l); for (const ix of xs) if (x + 5 - pad > ix && x - 5 + pad < ix + l.len) return ix + l.len / 2; }
+      if (l.fins) { const xs = itemsOf(l, l.fins); for (const ix of xs) if (Math.abs(ix + l.fins.len / 2 - x) < 7) return ix + l.fins.len / 2; }
+      return null;
+    }
+    function respawn() { rex.x = layout.start.col * T + 8; rex.row = layout.start.row; rex.y = feet(rex.row); rex.hop = null; rex.face = "up"; held = { left: 0, right: 0, up: 0, down: 0 }; }
+    respawn();
+    function coinPos(c) { if (c.lane != null) { const l = laneAt(c.row), xs = itemsOf(l); return xs[c.item % xs.length] + l.len / 2; } return c.x; }
+    function startHop(dx, dr, face) {
+      const nr = rex.row + dr, nx = rex.x + dx * T; rex.face = face;
+      if (nr < 0 || nr > rows - 1 || nx < 6 || nx > W - 6) return;
+      rex.hop = { fx: rex.x, fr: rex.row, tx: nx, tr: nr, t: 0 }; G.sfx("hop");
+    }
+    function update() {
+      const K = G.K, inp = G.input;
+      // edge-detected hops (plus slow auto-repeat while held); JUMP = hop forward
+      const dirs = [["up", 0, -1], ["down", 0, 1], ["left", -1, 0], ["right", 1, 0]];
+      let want = null;
+      if (inp.jumpQ > 0) { inp.jumpQ = 0; want = ["up", 0, -1]; }
+      if (inp.tap && !rex.hop && !want) { want = dirs.find(d => d[0] === inp.tap); held[inp.tap] = 1; } if (!rex.hop) inp.tap = null;   // a quick key tap between frames still hops
+      dirs.forEach(d => { if (inp[d[0]]) { held[d[0]]++; if (!want && (held[d[0]] === 1 || (held[d[0]] > K.holdRepeat && (held[d[0]] - K.holdRepeat) % K.holdRepeat === 0))) want = d; } else held[d[0]] = 0; });
+      if (!rex.hop && want) startHop(want[1], want[2], want[0]);
+      if (rex.hop) {
+        const h = rex.hop; h.t++; const p = h.t / K.hopFrames;
+        // a platform keeps carrying the hop target so Rex lands where he aimed
+        const lt = laneAt(h.tr); if (lt && lt.type === "water") h.tx += lt.dir * lt.speed * K.speedMul;
+        rex.x = h.fx + (h.tx - h.fx) * p; rex.y = feet(h.fr) + (feet(h.tr) - feet(h.fr)) * p - Math.sin(Math.PI * p) * 5; rex.anim++;
+        if (h.t >= K.hopFrames) {
+          rex.row = h.tr; rex.x = h.tx; rex.y = feet(rex.row); rex.hop = null;
+          if (rex.row < bestRow) { bestRow = rex.row; if (rex.row < rows - 1) { G.S.score += K.hopPoints; } }
+          if (rex.row === 0) { G.sfx("bonus"); return G.win(); }
+        }
+      }
+      if (!rex.hop) {
+        const l = laneAt(rex.row);
+        if (l && l.type === "water") {
+          rex.x += l.dir * l.speed * K.speedMul;
+          if (!platformAt(rex.row, rex.x)) return G.die("splash", null);
+          if (rex.x < K.edgeKill || rex.x > W - K.edgeKill) return G.die("splash", null);
+        }
+      }
+      const hz = hazardAt(rex.hop ? Math.round(rex.hop.fr + (rex.hop.tr - rex.hop.fr) * rex.hop.t / K.hopFrames) : rex.row, rex.x);
+      if (hz != null && rex.inv <= 0) return G.die("hit", hz, laneAt(rex.row) && laneAt(rex.row).fins ? "BUMP!" : "BONK!");
+      if (!rex.hop) coins.forEach(c => { if (!c.got && c.row === rex.row && Math.abs(coinPos(c) - rex.x) < 9) { c.got = true; G.coin(rex.x, rex.y - 12); } });
+    }
+    function drawItem(b, l, kind, x, y, len) {
+      const f = G.S.frame;
+      if (kind === "boat") {
+        b.fillStyle = "#6b3e1f"; b.fillRect(x + 2, y + 5, len - 4, 7); b.fillRect(x, y + 4, len, 3); b.fillStyle = "#a8703a"; b.fillRect(x + 1, y + 4, len - 2, 1);
+        b.fillStyle = "#4a2a10"; b.fillRect(x + 4, y + 11, len - 8, 1); b.fillStyle = "#c8904f"; for (let i = 8; i < len - 4; i += 12) b.fillRect(x + i, y + 6, 3, 1);
+        b.fillStyle = "#d8b27a"; const o = (f >> 4) & 1; b.fillRect(x + len / 2 - 6 + o * 2, y + 2, 1, 10); b.fillRect(x + len / 2 + 6 - o * 2, y + 2, 1, 10);
+      } else if (kind === "barrels") { for (let i = 0; i + 8 <= len; i += 16) spr(b, SP.barrel, x + i + 4, y + 4, false); }
+      else if (kind === "log") {
+        b.fillStyle = "#7a4a22"; b.fillRect(x, y + 4, len, 9); b.fillStyle = "#a8703a"; b.fillRect(x, y + 4, len, 2); b.fillStyle = "#4a2a10"; b.fillRect(x, y + 12, len, 1);
+        for (let i = 10; i < len; i += 14) b.fillRect(x + i, y + 7, 4, 1); b.fillStyle = "#c8904f"; b.fillRect(x, y + 5, 3, 7); b.fillRect(x + len - 3, y + 5, 3, 7);
+      } else if (kind === "fin") { spr(b, SP.fin, x + 2, y + 6, l.fins.dir < 0); b.fillStyle = "#e8f6ff"; b.fillRect(l.fins.dir < 0 ? x + 9 : x - 2, y + 11, 4, 1); }
+      else if (kind === "cart") spr(b, SP.cart, x + 1, y + 5, l.dir < 0);
+      else if (kind === "rbarrel") spr(b, SP.rbarrel, x + 1, y + 7, ((f >> 3) & 1) === 1);
+    }
+    let bg;
+    const hooks = {
+      knobs: DEFAULT_KNOBS, rex,
+      coinTotal: () => coins.length,
+      always: () => { if (traffic && G.S.mode !== "win" && G.S.mode !== "over") clock++; },
+      respawn,
+      update,
+      drawWorld(b) {
+        if (!bg) bg = prerender(layout, top);
+        b.drawImage(bg, 0, 0);
+        const f = G.S.frame;
+        layout.lanes.forEach(l => {
+          const y = rowTop(l.row);
+          if (l.type === "water") { b.fillStyle = layout.skin.foam; for (let x = ((f * l.dir * 0.3) % 24 + 24) % 24 - 24; x < W; x += 24) b.fillRect(Math.round(x), y + 13, 6, 1); }
+          itemsOf(l).forEach(x => drawItem(b, l, l.kind, Math.round(x), y, l.len));
+          if (l.fins) itemsOf(l, l.fins).forEach(x => drawItem(b, l, "fin", Math.round(x), y, l.fins.len));
+        });
+        coins.forEach(c => { if (!c.got) G.drawCoin(coinPos(c), rowTop(c.row) + 7); });
+        // Cutlass on deck, taunting (runs off in the win scene)
+        if (G.S.mode !== "win") G.drawCaptain(layout.captain.x, rowTop(0) - 2, (f >> 5) & 1 ? "run" : "stand", true);
+      },
+      drawRex(b) {
+        const st = rex.hop ? "jump" : rex.face === "up" ? "climb" : "stand";
+        G.drawRex(st, rex.x, rex.y, rex.face === "left", rex.anim);
+      },
+      drawWin(b, t) {
+        const cx = layout.captain.x + Math.max(0, t - 70) * 1.6;
+        if (cx < W + 20) G.drawCaptain(cx, rowTop(0) - 2, (t >> 3) & 1 ? "run" : "stand", t < 70);
+        if (t > 10 && t < 110) G.bubble(Math.min(170, cx), rowTop(0) - 26, layout.capLine || "BLAST! A STOWAWAY!");
+      },
+      api: g => ({
+        // test helpers
+        teleport(col, row) { rex.hop = null; rex.row = row; rex.x = col * T + 8; rex.y = feet(row); },
+        holdTraffic(v) { traffic = !v; },
+        platformAt, hazardAt, coinPos: i => coinPos(coins[i]), coinList: coins, laneAt, items: rr => { const l = laneAt(rr); return l ? itemsOf(l) : []; },
+        rowOfFeet: () => rex.row, T, rowTop
+      })
+    };
+    G = makeGame(canvas, layout, opts, hooks);
+    return G.api;
+  }
+  return { W, H, DEFAULT_KNOBS, create };
+})();
+
+const CROSSING_SKIN_HARBOR = { sky: "#f6c58f", skyLow: "#f3d9a8", far: "#c79a73", hull: "#7a4a22", hullDark: "#4a2a10", trim: "#f3c65a", port: "#2a1a0a",
+  mast: "#5a3b20", sail: "#f6efe0", sailShade: "#d9cdb4", water: "#2f7fb5", water2: "#2a74a8", foam: "#bfe6ff", stone: "#8a8f99", stoneDark: "#6f7480",
+  rail: "#5c606b", plank: "#a8703a", plankDark: "#7a4a22", plankTop: "#c8904f", post: "#5a3b20", wall: "#4b4f5a" };
+const CROSSING_LAYOUTS = {
+  harborCrossing: {
+    title: "Harbor Crossing", hint: "HOP! RIDE THE BOATS + BARRELS", winLine: "ABOARD THE SHIP!", capLine: "BLAST! A STOWAWAY!",
+    skin: CROSSING_SKIN_HARBOR, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 186 },
+    lanes: [
+      { row: 1, type: "water", kind: "boat", dir: -1, speed: 0.38, len: 44, count: 3, spacing: 96 },
+      { row: 2, type: "water", kind: "barrels", dir: 1, speed: 0.5, len: 32, count: 4, spacing: 72, offset: 20 },
+      { row: 3, type: "water", kind: "log", dir: -1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 40 },
+      { row: 4, type: "water", kind: "boat", dir: 1, speed: 0.42, len: 44, count: 3, spacing: 96, offset: 10, fins: { dir: -1, speed: 0.55, len: 10, count: 1, spacing: 300, offset: 150 } },
+      { row: 5, type: "water", kind: "barrels", dir: -1, speed: 0.48, len: 32, count: 4, spacing: 72, offset: 50 },
+      { row: 6, type: "pier" },
+      { row: 7, type: "dock", kind: "cart", dir: 1, speed: 0.5, len: 24, count: 3, spacing: 96 },
+      { row: 8, type: "dock", kind: "rbarrel", dir: -1, speed: 0.75, len: 10, count: 3, spacing: 96, offset: 30 },
+      { row: 9, type: "dock", kind: "cart", dir: -1, speed: 0.42, len: 24, count: 2, spacing: 144, offset: 60 },
+      { row: 10, type: "dock", kind: "cart", dir: 1, speed: 0.7, len: 24, count: 2, spacing: 144, offset: 100 },
+      { row: 11, type: "dock", kind: "rbarrel", dir: 1, speed: 0.55, len: 10, count: 4, spacing: 72, offset: 10 }
+    ],
+    coins: [{ row: 6, x: 40 }, { row: 6, x: 184 }, { row: 3, lane: true, item: 1 }, { row: 9, x: 120 }],
+    knobs: { speedMul: 1 }
+  }
+};
+/*CROSSING-END*/
+/*RUNNER-START*/
+/* Runner arcade engine (Pitfall style). A short run across several screens: jump rolling barrels (they hop crates and holes),
+   jump small holes, swing on ropes over big gaps (Rex grabs the rope by jumping into it; JUMP lets go), beat the timer.
+   Falling through a hole = "OOPS!" and a life. Screens, coins, skin and knobs are data (RUNNER_LAYOUTS). */
+const RunnerEngine = (() => {
+  const { W, H, spr, seeded, clamp, makeGame } = ArcadeKit;
+  const DECK = 200, BR = 4.5;
+  const DEFAULT_KNOBS = { runSpeed: 1.1, jumpV: -2.6, gravity: 0.16, grabR: 11, releaseVX: 1.55, releaseVY: -2.0, regrabFrames: 18,
+    speedMul: 1, barrelGap: 150, barrelJitter: 60, barrelHopV: -2.5, timeLimit: 120, hitR: 3.4, winFrames: 260 };
+  const SP = {
+    barrel: ["..dddd..", ".dDddDd.", "dcDddDcd", "dcddddcd", "dcddddcd", "dcDddDcd", ".dDddDd.", "..dddd.."],
+    barrel2: ["..dddd..", ".dcccdd.", "dDddddDd", "dDddddDd", "dDddddDd", "dDddddDd", ".dcccdd.", "..dddd.."],
+    sign: ["YYYYYYYYYY", "Y........Y", "Y..WW....Y", "Y..WWWW..Y", "Y..WW....Y", "Y........Y", "YYYYYYYYYY", "....dd....", "....dd...."]
+  };
+  function prerender(layout, scr, idx) {
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d"), sk = layout.skin, r = seeded(31 + idx * 7);
+    const bands = sk.sky; for (let i = 0; i < bands.length; i++) { c.fillStyle = bands[i]; c.fillRect(0, 13 + Math.floor(i * 120 / bands.length), W, Math.ceil(120 / bands.length) + 1); }
+    c.fillStyle = sk.sea; c.fillRect(0, 133, W, DECK - 133); c.fillStyle = sk.seaLight; for (let i = 0; i < 26; i++) c.fillRect(Math.floor(r() * W), 136 + Math.floor(r() * 34), 5, 1);
+    // masts, sails and rigging (positions vary by screen)
+    const masts = [[40 + idx * 37 % 60, 1], [150 + idx * 23 % 50, 0.8]];
+    masts.forEach(([mx, s]) => {
+      c.fillStyle = sk.mast; c.fillRect(mx, 13, 4, DECK - 13);
+      c.fillStyle = sk.sail; c.fillRect(mx - 30 * s, 30, 64 * s, 36 * s); c.fillStyle = sk.sailShade; c.fillRect(mx - 30 * s, 30 + 34 * s, 64 * s, 3);
+      c.fillStyle = sk.rope; for (let i = 0; i < 9; i++) { c.fillRect(mx - 18 + i * 2, 60 + i * 15, 1, 1); c.fillRect(mx + 22 - i * 2, 60 + i * 15, 1, 1); }
+    });
+    // railing
+    c.fillStyle = sk.rail; c.fillRect(0, 176, W, 3); for (let x = 4; x < W; x += 16) c.fillRect(x, 176, 3, DECK - 176);
+    c.fillStyle = sk.railDark; c.fillRect(0, 179, W, 1);
+    // deck planks + hull
+    c.fillStyle = sk.plank; c.fillRect(0, DECK, W, 10); c.fillStyle = sk.plankTop; c.fillRect(0, DECK, W, 1); c.fillStyle = sk.plankDark;
+    for (let x = (idx * 5) % 12; x < W; x += 12) c.fillRect(x, DECK + 1, 1, 9); c.fillRect(0, DECK + 9, W, 1);
+    c.fillStyle = sk.hull; c.fillRect(0, DECK + 10, W, H - DECK - 10); c.fillStyle = sk.hullDark; for (let y = DECK + 18; y < H; y += 9) c.fillRect(0, y, W, 1);
+    for (let x = 18; x < W; x += 46) { c.fillStyle = sk.port; c.beginPath(); c.arc(x, DECK + 32, 4, 0, 7); c.fill(); c.fillStyle = sk.portRim; c.fillRect(x - 4, DECK + 32, 8, 1); }
+    // holes down into the hold
+    (scr.holes || []).forEach(h => {
+      c.fillStyle = sk.hold; c.fillRect(h.x1, DECK, h.x2 - h.x1, H - DECK);
+      c.fillStyle = sk.holdCrate; c.fillRect(h.x1 + 3, H - 14, 10, 10); c.fillStyle = sk.plankDark; c.fillRect(h.x1, DECK, 1, H - DECK); c.fillRect(h.x2 - 1, DECK, 1, H - DECK);
+    });
+    (scr.crates || []).forEach(k => {
+      const y = DECK - k.h; c.fillStyle = sk.crate; c.fillRect(k.x, y, k.w, k.h); c.fillStyle = sk.crateDark;
+      c.fillRect(k.x, y, k.w, 1); c.fillRect(k.x, y + k.h - 1, k.w, 1); c.fillRect(k.x, y, 1, k.h); c.fillRect(k.x + k.w - 1, y, 1, k.h);
+      for (let i = 0; i < k.w; i++) c.fillRect(k.x + i, y + Math.round(i * (k.h - 1) / (k.w - 1)), 1, 1);
+    });
+    return cv;
+  }
+  function create(canvas, layout, opts) {
+    const rex = { x: 16, y: DECK, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, rope: null, regrab: 0, over: [], landedT: 0 };
+    let G, scrI = 0, barrels = [], hazards = true, time = 0, bgs = [];
+    const scrs = layout.screens, last = scrs.length - 1;
+    const coins = []; scrs.forEach((s, i) => (s.coins || []).forEach(c => coins.push(Object.assign({ scr: i, got: false }, c))));
+    const scr = () => scrs[scrI];
+    const inHole = x => (scr().holes || []).some(h => x > h.x1 + 2 && x < h.x2 - 2);
+    const crateAt = x => (scr().crates || []).find(k => x > k.x - 3 && x < k.x + k.w + 3);
+    function supportY(x) { const k = crateAt(x); if (k) return DECK - k.h; return inHole(x) ? null : DECK; }
+    function ropeEnd(rp, f) { const a = rp.amp * Math.sin((f + (rp.phase || 0)) * 2 * Math.PI / rp.period); return { x: rp.px + rp.len * Math.sin(a), y: rp.py + rp.len * Math.cos(a), a }; }
+    function resetBarrels() {
+      barrels = []; const bs = scr().barrels; if (!bs || !bs.count) return;
+      for (let i = 0; i < bs.count; i++) barrels.push({ x: W + 10, y: DECK - BR, vy: 0, rot: 0, delay: 60 + i * G.K.barrelGap, live: false, id: Math.random() });
+    }
+    function respawn() { rex.x = 16; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.over = []; rex.face = 1; time = G.K.timeLimit * 60; resetBarrels(); }
+    function goScreen(i, x) { scrI = i; rex.x = x; resetBarrels(); G.sfx("step"); }
+    function blockCrates(nx) {
+      // crates are solid from the side unless Rex is above them
+      for (const k of scr().crates || []) { const top = DECK - k.h;
+        if (rex.y > top + 1 && nx + 3 > k.x && nx - 3 < k.x + k.w) return rex.x <= k.x ? k.x - 3 : k.x + k.w + 3; }
+      return nx;
+    }
+    function updateBarrels() {
+      const bs = scr().barrels; if (!bs || !hazards) return; const sp = bs.speed * G.K.speedMul;
+      barrels.forEach(bl => {
+        if (!bl.live) { if (--bl.delay <= 0) { bl.live = true; bl.x = scr().captain ? scr().captain.x - 10 : W + 8; bl.y = DECK - BR; bl.vy = 0; } return; }
+        bl.x -= sp; bl.rot++;
+        const ground = DECK - BR;
+        if (bl.y >= ground - 0.01) {   // rolling: hop when a crate or hole is just ahead
+          const ahead = bl.x - 10, k = (scr().crates || []).find(q => ahead < q.x + q.w && ahead > q.x - 4), h = (scr().holes || []).find(q => ahead < q.x2 && ahead > q.x2 - 4);
+          if (k || h) bl.vy = G.K.barrelHopV;
+        }
+        if (bl.vy !== 0 || bl.y < ground) { bl.vy += G.K.gravity; bl.y += bl.vy; if (bl.y >= ground) { if (inHole(bl.x)) { if (bl.y > H + 10) bl.live = false; } else { bl.y = ground; bl.vy = 0; } } }
+        if (bl.x < -12 || bl.y > H + 10) { bl.live = false; bl.delay = G.K.barrelGap + Math.floor(G.rng() * G.K.barrelJitter); }
+      });
+    }
+    function hitBarrel() {
+      if (rex.inv > 0) return null; const x1 = rex.x - 3, x2 = rex.x + 3, y1 = rex.y - 13, y2 = rex.y - 1, r = G.K.hitR;
+      return barrels.find(bl => bl.live && (() => { const nx = clamp(bl.x, x1, x2), ny = clamp(bl.y, y1, y2), dx = bl.x - nx, dy = bl.y - ny; return dx * dx + dy * dy < r * r; })());
+    }
+    function update() {
+      const K = G.K, inp = G.input, dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+      if (hazards && --time <= 0) return G.die("time", null);
+      updateBarrels();
+      if (rex.regrab > 0) rex.regrab--;
+      if (rex.state === "hang") {
+        const e = ropeEnd(rex.rope, G.S.frame); rex.x = e.x; rex.y = e.y + 15; rex.anim++;
+        if (inp.jumpQ > 0) { inp.jumpQ = 0; const nxt = ropeEnd(rex.rope, G.S.frame + 1), dir = dx || Math.sign(nxt.x - e.x) || rex.face;
+          rex.state = "air"; rex.vx = dir * K.releaseVX; rex.vy = K.releaseVY; rex.face = dir; rex.rope = null; rex.regrab = K.regrabFrames; G.sfx("jump"); }
+      } else if (rex.state === "ground") {
+        if (inp.jumpQ > 0) { inp.jumpQ = 0; rex.state = "air"; rex.vy = K.jumpV; rex.vx = dx * K.runSpeed; rex.over = []; if (dx) rex.face = dx; G.sfx("jump"); }
+        else {
+          if (dx) { rex.face = dx; rex.x = blockCrates(rex.x + dx * K.runSpeed); rex.anim++; } else rex.anim = 0;
+          const sy = supportY(rex.x); if (sy == null || sy > rex.y + 1) { rex.state = "air"; rex.vy = 0; rex.vx = dx * K.runSpeed * 0.7; rex.over = []; } else rex.y = sy;
+        }
+      } else {
+        const py = rex.y; rex.vy = Math.min(rex.vy + K.gravity, 4); rex.y += rex.vy; rex.x = blockCrates(rex.x + rex.vx);
+        if (rex.vy > 0) { const sy = supportY(rex.x); if (sy != null && py <= sy + 0.01 && rex.y >= sy) { rex.y = sy; rex.state = "ground"; rex.vx = 0; rex.landedT = 6; } }
+        if (rex.regrab <= 0) for (const rp of scr().ropes || []) { const e = ropeEnd(rp, G.S.frame); if (Math.hypot(e.x - rex.x, e.y - (rex.y - 14)) < K.grabR) { rex.state = "hang"; rex.rope = rp; rex.vx = 0; rex.vy = 0; G.sfx("grab"); break; } }
+        barrels.forEach(bl => { if (bl.live && !rex.over.includes(bl.id) && Math.abs(bl.x - rex.x) < 6 && bl.y > rex.y) rex.over.push(bl.id); });
+        if (rex.y > DECK + 8) return G.die("fall", null);
+      }
+      // screen flips (Pitfall style)
+      if (rex.x > W - 3) { if (scrI < last) goScreen(scrI + 1, 6); else rex.x = W - 3; }
+      if (rex.x < 3) { if (scrI > 0) goScreen(scrI - 1, W - 6); else rex.x = 3; }
+      const hb = hitBarrel(); if (hb) { rex.over = []; return G.die("hit", hb.x); }
+      if (rex.landedT > 0 && --rex.landedT === 0 && rex.over.length) { const n = rex.over.length; rex.over = []; G.S.jumps += n; G.bonus(K.jumpPoints * n, rex.x, rex.y - 18); }
+      coins.forEach(c => { if (!c.got && c.scr === scrI && Math.abs(c.x - rex.x) < 8 && Math.abs(c.y - (rex.y - 8)) < 11) { c.got = true; G.coin(c.x, c.y); } });
+      const cap = scr().captain; if (cap && rex.state === "ground" && rex.x >= cap.x - 16) { barrels = []; G.win(); }
+    }
+    const hooks = {
+      knobs: DEFAULT_KNOBS, rex,
+      coinTotal: () => coins.length,
+      respawn,
+      update,
+      drawWorld(b) {
+        if (!bgs[scrI]) bgs[scrI] = prerender(layout, scr(), scrI);
+        b.drawImage(bgs[scrI], 0, 0); const f = G.S.frame;
+        (scr().ropes || []).forEach(rp => { const e = rex.state === "hang" && rex.rope === rp ? ropeEnd(rp, f) : ropeEnd(rp, f);
+          b.fillStyle = layout.skin.ropeLine; const n = 40; for (let i = 0; i <= n; i++) b.fillRect(Math.round(rp.px + (e.x - rp.px) * i / n), Math.round(rp.py + (e.y - rp.py) * i / n), 1, 2);
+          b.fillStyle = layout.skin.mast; b.fillRect(rp.px - 6, rp.py - 3, 12, 3); b.fillStyle = layout.skin.ropeKnot; b.fillRect(Math.round(e.x) - 1, Math.round(e.y), 3, 3); });
+        coins.forEach(c => { if (!c.got && c.scr === scrI) G.drawCoin(c.x, c.y); });
+        barrels.forEach(bl => { if (bl.live) spr(b, (bl.rot >> 3) & 1 ? SP.barrel2 : SP.barrel, bl.x - 4, bl.y - 4, false); });
+        const cap = scr().captain; if (cap && G.S.mode !== "win") G.drawCaptain(cap.x, DECK, (f >> 4) & 1 ? "run" : "stand", true);
+        if (scrI < last && (f >> 4) & 1) spr(b, SP.sign, W - 14, 158, false);
+      },
+      drawRex(b) {
+        const st = rex.state === "hang" ? "hang" : rex.state === "air" ? "jump" : rex.anim ? "walk" : "stand";
+        G.drawRex(st, rex.x, rex.y, rex.face < 0, rex.anim);
+      },
+      drawWin(b, t) {
+        const cap = scr().captain || { x: 200 }, hatchX = cap.x - 2;
+        b.fillStyle = "#1a0f06"; b.fillRect(hatchX - 9, DECK, 18, 4);
+        if (t < 70) G.drawCaptain(cap.x, DECK - (t > 40 ? Math.sin((t - 40) / 30 * Math.PI) * 10 : 0), (t >> 3) & 1 ? "run" : "stand", true);
+        else if (t < 100) { b.save(); b.beginPath(); b.rect(0, 0, W, DECK); b.clip(); G.drawCaptain(cap.x, DECK + (t - 70) * 1.2, "stand", true); b.restore(); }
+        if (t > 8 && t < 90) G.bubble(cap.x - 30, DECK - 34, layout.capLine || "YE'LL NEVER FIND ME GOLD!");
+      },
+      hud(b) {   // timer + screen dots
+        const f = G.S.frame, secs = Math.max(0, Math.ceil(time / 60)); b.font = G.font; spr(b, ArcadeKit.SPR.clock, 98, 4, false);
+        b.fillStyle = secs <= 15 && (f >> 3) & 1 ? "#ff6b5a" : "#fff"; b.fillText(String(secs), 106, 10);
+        for (let i = 0; i <= last; i++) { b.fillStyle = i === scrI ? "#ffd23f" : i < scrI ? "#7ee081" : "#555"; b.fillRect(140 + i * 6, 5, 4, 4); }
+      },
+      api: g => ({
+        teleport(i, x) { scrI = i; rex.x = x; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; resetBarrels(); },
+        holdHazards(v) { hazards = !v; if (v) barrels.forEach(bl => { bl.live = false; bl.delay = 1e9; }); },
+        spawnBarrelAt(x) { barrels.push({ x, y: DECK - BR, vy: 0, rot: 0, delay: 0, live: true, id: Math.random() }); },
+        clearBarrels() { barrels = []; },
+        ropeEnd: (i) => ropeEnd(scr().ropes[i], G.S.frame), screen: () => scrI, coinList: coins, setTime(s) { time = s * 60; }, timeLeft: () => time / 60, DECK
+      })
+    };
+    G = makeGame(canvas, layout, opts, hooks);
+    time = G.K.timeLimit * 60; resetBarrels();
+    return G.api;
+  }
+  return { W, H, DEFAULT_KNOBS, create, DECK };
+})();
+
+const RUNNER_SKIN_SHIP = { sky: ["#3a2f6b", "#5a3f7a", "#8a4f78", "#c26a6a", "#e8955a"], sea: "#2a4f7a", seaLight: "#7fb0d8", mast: "#5a3b20", sail: "#efe6d0",
+  sailShade: "#cfc2a4", rope: "#d8b27a", ropeLine: "#d8b27a", ropeKnot: "#8a5a2b", rail: "#8a5a2b", railDark: "#4a2a10", plank: "#a8703a", plankTop: "#d29a5a",
+  plankDark: "#6b3e1f", hull: "#5a3216", hullDark: "#43240f", port: "#20140a", portRim: "#c8904f", hold: "#120a04", holdCrate: "#3a2410", crate: "#b07a3c", crateDark: "#6b4220" };
+const RUNNER_LAYOUTS = {
+  deckChase: {
+    title: "Deck Chase", hint: "JUMP BARRELS! SWING ON THE ROPE", winLine: "DOWN TO THE HOLD!", capLine: "YE'LL NEVER FIND ME GOLD!",
+    skin: RUNNER_SKIN_SHIP,
+    screens: [
+      { crates: [{ x: 120, w: 16, h: 14 }], barrels: { count: 1, speed: 0.9 }, coins: [{ x: 128, y: 176 }, { x: 186, y: 168 }] },
+      { crates: [{ x: 64, w: 16, h: 12 }], holes: [{ x1: 140, x2: 164 }], barrels: { count: 1, speed: 1.0 }, coins: [{ x: 72, y: 178 }, { x: 152, y: 168 }] },
+      { holes: [{ x1: 64, x2: 168 }], ropes: [{ px: 116, py: 46, len: 128, amp: 0.62, period: 170 }], coins: [{ x: 116, y: 180 }, { x: 196, y: 186 }] },
+      { holes: [{ x1: 50, x2: 72 }], crates: [{ x: 120, w: 16, h: 14 }], barrels: { count: 2, speed: 0.95 }, coins: [{ x: 61, y: 168 }, { x: 128, y: 176 }], captain: { x: 206 } }
+    ],
+    knobs: { speedMul: 1, timeLimit: 120 }
+  }
+};
+/*RUNNER-END*/
+/*CAVE-START*/
+/* Treasure Cave arcade engine (Lode Runner style). A 14x15 tile grid of planks (#, diggable), beams (=), ladders (H) and
+   hand-over-hand ropes (-). Collect all the gold ($) while deckhand guards (G) chase Rex (bump = a life). Rex digs a
+   hole left or right in a plank to trap a guard for a moment; holes fill back in. When all gold is taken, the exit
+   ladder (S) appears; climb to the top row to win. Map, skin and knobs are data (CAVE_LAYOUTS). */
+const CaveEngine = (() => {
+  const { W, H, spr, seeded, clamp, makeGame } = ArcadeKit;
+  const T = 16, COLS = 14, ROWS = 15, Y0 = 16;
+  const DEFAULT_KNOBS = { rexFrames: 8, climbFrames: 9, fallFrames: 6, guardFrames: 14, guardFall: 8, digFrames: 14, holeFrames: 330, refillFrames: 50,
+    trapFrames: 140, wakeFrames: 100, trapPoints: 75, winFrames: 250 };
+  const SP = {
+    guard: ["..eeeeee..", ".eeeeeeee.", ".eSSSSSSe.", "..SESSES..", "..SSSSSS..", "...SSSS...", "..WbWbWbW.", ".SWbWbWbWS",
+      ".SbWbWbWb.", "..WbWbWbW.", "..bWbWbWb.", "..NNNNNN..", "..NN..NN..", "..NN..NN..", "..NN..NN..", "..OO..OO.."],
+    guardW: ["..eeeeee..", ".eeeeeeee.", ".eSSSSSSe.", "..SESSES..", "..SSSSSS..", "...SSSS...", "..WbWbWbW.", ".SWbWbWbW.",
+      ".SbWbWbWbS", "..WbWbWbW.", "..bWbWbWb.", "..NNNNNN..", ".NN....NN.", "NN......NN", "NN......NN", "OO......OO"],
+    guardSleep: ["..eeeeee..", ".eeeeeeee.", ".eSSSSSSe.", "..SlSSlS..", "..SSSSSS..", "...SSSS...", "..WbWbWbW.", ".SWbWbWbWS",
+      ".SbWbWbWb.", "..WbWbWbW.", "..bWbWbWb.", "..NNNNNN..", "..NN..NN..", "..NN..NN..", "..NN..NN..", "..OO..OO.."],
+    z: ["WWW", "..W", ".W.", "WWW"]
+  };
+  function parse(layout) {
+    const g = layout.map.map(row => row.split("")), out = { grid: g, gold: [], guards: [], rex: null, exit: [] };
+    g.forEach((row, r) => row.forEach((ch, c) => {
+      if (ch === "$") { out.gold.push({ c, r, got: false }); row[c] = "."; }
+      else if (ch === "G") { out.guards.push({ c, r }); row[c] = "."; }
+      else if (ch === "R") { out.rex = { c, r }; row[c] = "."; }
+      else if (ch === "S") { out.exit.push({ c, r }); row[c] = "."; }
+    }));
+    return out;
+  }
+  function prerender(layout) {
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d"), sk = layout.skin, r = seeded(53);
+    c.fillStyle = sk.wall; c.fillRect(0, 0, W, H);
+    for (let x = 0; x < W; x += 12) { c.fillStyle = (x / 12) & 1 ? sk.wall2 : sk.wall; c.fillRect(x, 13, 12, H); c.fillStyle = sk.wallLine; c.fillRect(x, 13, 1, H); }
+    for (let i = 0; i < 40; i++) { c.fillStyle = sk.wallLine; c.fillRect(Math.floor(r() * W), 13 + Math.floor(r() * H), 2, 1); }
+    // ribs of the hull + lanterns
+    c.fillStyle = sk.rib; [30, 110, 190].forEach(x => c.fillRect(x, 13, 6, H));
+    [[70, 40], [150, 104], [40, 168], [180, 216]].forEach(([x, y]) => { const gr = c.createRadialGradient(x, y, 1, x, y, 26); gr.addColorStop(0, "rgba(255,200,90,.35)"); gr.addColorStop(1, "rgba(255,200,90,0)"); c.fillStyle = gr; c.fillRect(x - 26, y - 26, 52, 52); c.fillStyle = "#ffcc55"; c.fillRect(x - 2, y - 3, 4, 5); c.fillStyle = "#3a2410"; c.fillRect(x - 1, y - 6, 2, 3); });
+    return cv;
+  }
+  function create(canvas, layout, opts) {
+    const P = parse(layout), grid = P.grid, gold = P.gold, exitCells = P.exit;
+    const rex = { c: 0, r: 0, tc: 0, tr: 0, p: 1, frames: 8, mv: null, face: 1, anim: 0, inv: 0, digT: 0, x: 0, y: 0, kind: "rex" };
+    let G, holes = new Map(), exitOpen = false, guards = [], guardsOn = true, playT = 0;
+    const key = (c, r) => c + "," + r;
+    const tile = (c, r) => (c < 0 || c >= COLS || r >= ROWS) ? "=" : r < 0 ? "." : grid[r][c];
+    const hole = (c, r) => holes.get(key(c, r));
+    const holeOpen = (c, r) => { const h = hole(c, r); return !!h && h.t >= G.K.digFrames; };
+    const isSolid = (c, r) => { const ch = tile(c, r); return ch === "=" || (ch === "#" && !holeOpen(c, r)); };
+    const isExit = (c, r) => exitOpen && exitCells.some(e => e.c === c && e.r === r);
+    const isLadder = (c, r) => tile(c, r) === "H" || isExit(c, r);
+    const isRope = (c, r) => tile(c, r) === "-";
+    const trappedAt = (c, r, not) => guards.find(g => g !== not && g.trap > 0 && g.c === c && g.r === r && g.p >= 1);
+    const guardAt = (c, r, not) => guards.find(g => g !== not && ((g.c === c && g.r === r) || (g.p < 1 && g.tc === c && g.tr === r)));
+    const supported = (e, c, r) => isLadder(c, r) || isRope(c, r) || isSolid(c, r + 1) || isLadder(c, r + 1) || !!trappedAt(c, r + 1, e) || r + 1 >= ROWS;
+    function px(e) { const c = e.c + (e.tc - e.c) * e.p, r = e.r + (e.tr - e.r) * e.p; e.x = c * T + 8; e.y = Y0 + r * T + T; }
+    function begin(e, c, r, frames, mv) { e.tc = c; e.tr = r; e.p = 0; e.frames = frames; e.mv = mv; if (c !== e.c) e.face = c > e.c ? 1 : -1; }
+    function advance(e) { if (e.p >= 1) return false; e.p = Math.min(1, e.p + 1 / e.frames); e.anim++; if (e.p >= 1) { e.c = e.tc; e.r = e.tr; return true; } return false; }
+    function resetEntities() {
+      Object.assign(rex, { c: P.rex.c, r: P.rex.r, tc: P.rex.c, tr: P.rex.r, p: 1, mv: null, face: 1, digT: 0 }); px(rex);
+      guards = P.guards.map((s, i) => ({ c: s.c, r: s.r, tc: s.c, tr: s.r, p: 1, frames: 14, mv: null, face: -1, anim: 0, trap: 0, home: s, id: i, x: 0, y: 0, poof: 0 }));
+      guards.forEach(px); holes = new Map(); playT = 0;
+    }
+    resetEntities();
+    function rexMoveFor(dir) {
+      const { c, r } = rex, K = G.K;
+      if (dir === "up" && (isLadder(c, r) || holeOpen(c, r)) && !isSolid(c, r - 1)) return [c, r - 1, K.climbFrames, "climb"];
+      if (dir === "down" && !isSolid(c, r + 1) && !trappedAt(c, r + 1) && !(tile(c, r + 1) === "." && !isLadder(c, r) && !isRope(c, r) && !isLadder(c, r + 1))) return [c, r + 1, isLadder(c, r + 1) || isLadder(c, r) ? K.climbFrames : K.fallFrames, isLadder(c, r + 1) || isLadder(c, r) ? "climb" : "fall"];
+      if (dir === "left" && !isSolid(c - 1, r)) return [c - 1, r, K.rexFrames, isRope(c - 1, r) ? "rope" : "walk"];
+      if (dir === "right" && !isSolid(c + 1, r)) return [c + 1, r, K.rexFrames, isRope(c + 1, r) ? "rope" : "walk"];
+      return null;
+    }
+    function dig(d) {
+      if (rex.p < 1 || rex.digT > 0 || G.S.mode !== "play" || !supported(rex, rex.c, rex.r) || isRope(rex.c, rex.r)) return false;
+      const c = rex.c + d, r = rex.r + 1; rex.face = d;
+      if (tile(c, r) !== "#" || hole(c, r) || isSolid(c, rex.r) || isLadder(c, rex.r) || isRope(c, rex.r) || guardAt(c, rex.r) || gold.some(g => !g.got && g.c === c && g.r === rex.r)) { G.sfx("bump"); return false; }
+      holes.set(key(c, r), { c, r, t: 0 }); rex.digT = G.K.digFrames; G.sfx("dig"); return true;
+    }
+    function collect() {
+      gold.forEach(g => { if (!g.got && g.c === rex.c && g.r === rex.r) { g.got = true; px(rex); G.coin(rex.x, rex.y - 12);
+        if (gold.every(q => q.got) && !exitOpen) { exitOpen = true; G.fx("text", 112 - 20, 30, "EXIT OPEN!"); G.sfx("exit"); } } });
+    }
+    function bfsStep(g) {
+      const goalC = rex.p < 1 ? rex.tc : rex.c, goalR = rex.p < 1 ? rex.tr : rex.r;
+      const prev = new Map(), start = key(g.c, g.r), q = [[g.c, g.r]]; prev.set(start, null);
+      const nb = (c, r) => {
+        if (!supported(g, c, r)) return isSolid(c, r + 1) ? [] : [[c, r + 1]];
+        const out = []; if (!isSolid(c - 1, r)) out.push([c - 1, r]); if (!isSolid(c + 1, r)) out.push([c + 1, r]);
+        if (isLadder(c, r) && !isSolid(c, r - 1)) out.push([c, r - 1]); if (!isSolid(c, r + 1) && !trappedAt(c, r + 1, g)) out.push([c, r + 1]); return out;
+      };
+      while (q.length) {
+        const [c, r] = q.shift(); if (c === goalC && r === goalR) break;
+        for (const [nc, nr] of nb(c, r)) { const k = key(nc, nr); if (nr < 0 || prev.has(k)) continue; prev.set(k, key(c, r)); q.push([nc, nr]); }
+      }
+      let k = key(goalC, goalR); if (!prev.has(k)) return null;
+      while (prev.get(k) && prev.get(k) !== start) k = prev.get(k);
+      if (k === start) return null; const [c, r] = k.split(",").map(Number); return [c, r];
+    }
+    function updateGuard(g) {
+      const K = G.K;
+      if (g.poof > 0) { g.poof--; return; }
+      if (g.p < 1) { if (advance(g)) { if (holeOpen(g.c, g.r) && g.mv !== "out") { g.trap = K.trapFrames; G.S.score += K.trapPoints; G.fx("text", g.c * T + 8, Y0 + g.r * T, "TRAPPED!"); G.sfx("trap"); } } return; }
+      if (g.trap > 0) { if (--g.trap === 0) { if (!isSolid(g.c, g.r - 1) && !guardAt(g.c, g.r - 1, g)) begin(g, g.c, g.r - 1, K.guardFrames + 6, "out"); else g.trap = 30; } return; }
+      if (!supported(g, g.c, g.r) && !isSolid(g.c, g.r + 1)) return begin(g, g.c, g.r + 1, K.guardFall, "fall");
+      const s = bfsStep(g); let t = s;
+      if (!t) { const d = Math.sign(rex.c - g.c); if (d && !isSolid(g.c + d, g.r)) t = [g.c + d, g.r]; }
+      if (t && !guardAt(t[0], t[1], g)) begin(g, t[0], t[1], t[1] < g.r && isLadder(g.c, g.r) ? K.guardFrames + 2 : K.guardFrames, t[1] < g.r ? "climb" : isRope(t[0], t[1]) ? "rope" : "walk");
+    }
+    function update() {
+      const K = G.K, inp = G.input; playT++;
+      // holes: dig -> open -> refill -> solid (anything inside then gets squeezed out)
+      for (const [k, h] of holes) {
+        h.t++;
+        if (h.t >= K.holeFrames) {
+          holes.delete(k);
+          if ((rex.c === h.c && rex.r === h.r) || (rex.p < 1 && rex.tc === h.c && rex.tr === h.r)) { px(rex); return G.die("hit", null, "STUCK!"); }
+          guards.forEach(g => { if ((g.c === h.c && g.r === h.r) || (g.p < 1 && g.tc === h.c && g.tr === h.r)) {
+            G.fx("spark", g.c * T + 8, Y0 + g.r * T + 8); G.fx("text", g.c * T + 8, Y0 + g.r * T, "POOF!"); Object.assign(g, { c: g.home.c, r: g.home.r, tc: g.home.c, tr: g.home.r, p: 1, trap: 0, poof: 60 }); } });
+        }
+      }
+      if (inp.jumpQ > 0) { inp.jumpQ = 0; dig(rex.face); }
+      if (rex.digT > 0) rex.digT--;
+      else if (rex.p < 1) { if (advance(rex)) collect(); }
+      if (exitOpen && rex.p >= 1 && rex.r <= 0) { px(rex); return G.win(); }   // out the top of the hold
+      if (rex.p >= 1 && rex.digT <= 0) {
+        if (!supported(rex, rex.c, rex.r) && !isSolid(rex.c, rex.r + 1)) begin(rex, rex.c, rex.r + 1, K.fallFrames, "fall");
+        else {
+          const order = (isLadder(rex.c, rex.r) || isRope(rex.c, rex.r) || isLadder(rex.c, rex.r + 1)) ? ["up", "down", "left", "right"] : ["left", "right", "up", "down"];
+          for (const d of order) if (inp[d]) { const m = rexMoveFor(d); if (m) { begin(rex, m[0], m[1], m[2], m[3]); if (d === "left" || d === "right") rex.face = d === "left" ? -1 : 1; break; } }
+        }
+      }
+      px(rex);
+      if (guardsOn && playT > K.wakeFrames) guards.forEach(updateGuard);
+      guards.forEach(px);
+      if (rex.inv <= 0) { const hit = guards.find(g => g.poof <= 0 && g.trap <= 0 && Math.abs(g.x - rex.x) < 10 && Math.abs(g.y - rex.y) < 10); if (hit) return G.die("hit", hit.x); }
+    }
+    function drawTiles(b) {
+      const sk = layout.skin, K = G.K, f = G.S.frame;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        const ch = grid[r][c], x = c * T, y = Y0 + r * T;
+        if (ch === "#") {
+          const h = hole(c, r); let top = 0, hgt = T;
+          if (h) { if (h.t < K.digFrames) { top = Math.round(T * h.t / K.digFrames); } else if (h.t > K.holeFrames - K.refillFrames) { const q = (h.t - (K.holeFrames - K.refillFrames)) / K.refillFrames; top = Math.round(T * (1 - q)); } else top = T; hgt = T - top; }
+          if (hgt > 0) { b.fillStyle = sk.plank; b.fillRect(x, y + top, T, hgt); b.fillStyle = sk.plankDark; b.fillRect(x, y + top + hgt - 1, T, 1); b.fillRect(x + 7, y + top, 1, hgt);
+            if (top === 0) { b.fillStyle = sk.plankTop; b.fillRect(x, y, T, 2); b.fillStyle = sk.nail; b.fillRect(x + 3, y + 4, 1, 1); b.fillRect(x + 12, y + 4, 1, 1); } b.fillStyle = sk.plankDark; if (hgt > 9) b.fillRect(x, y + top + Math.floor(hgt / 2), T, 1); }
+          if (h && h.t < K.digFrames) { b.fillStyle = "#e8d2a0"; for (let i = 0; i < 4; i++) b.fillRect(x + 2 + ((h.t * 3 + i * 5) % 12), y + top - 2 - (i & 1), 1, 1); }
+        } else if (ch === "=") { b.fillStyle = sk.beam; b.fillRect(x, y, T, T); b.fillStyle = sk.beamLight; b.fillRect(x, y, T, 2); b.fillStyle = sk.rivet; b.fillRect(x + 3, y + 5, 2, 2); b.fillRect(x + 11, y + 5, 2, 2); b.fillRect(x + 3, y + 11, 2, 2); b.fillRect(x + 11, y + 11, 2, 2); b.fillStyle = sk.beamDark; b.fillRect(x, y + T - 1, T, 1); }
+        else if (ch === "H") drawLadder(b, x, y, sk.ladder, sk.rung);
+        else if (ch === "-") { b.fillStyle = sk.rope; b.fillRect(x, y + 3, T, 1); b.fillStyle = sk.ropeDark; for (let i = 0; i < T; i += 3) b.fillRect(x + i, y + 4, 1, 1); }
+      }
+      if (exitOpen) exitCells.forEach(e => drawLadder(b, e.c * T, Y0 + e.r * T, (f >> 3) & 1 ? "#ffe27a" : sk.ladder, "#fff1b0"));
+    }
+    function drawLadder(b, x, y, side, rung) { b.fillStyle = side; b.fillRect(x + 3, y, 1, T); b.fillRect(x + 12, y, 1, T); b.fillStyle = rung; for (let i = 2; i < T; i += 4) b.fillRect(x + 4, y + i, 8, 1); }
+    let bg;
+    const hooks = {
+      knobs: DEFAULT_KNOBS, rex,
+      coinTotal: () => gold.length,
+      respawn: resetEntities,
+      update,
+      drawWorld(b) {
+        if (!bg) bg = prerender(layout); b.drawImage(bg, 0, 0); drawTiles(b);
+        const f = G.S.frame;
+        gold.forEach(g => { if (!g.got) G.drawCoin(g.c * T + 8, Y0 + g.r * T + 11); });
+        guards.forEach(g => {
+          if (g.poof > 0 && (f >> 2) & 1) return;
+          const asleep = (G.S.mode === "ready" || playT <= G.K.wakeFrames) && G.S.mode !== "win";
+          const s = asleep ? SP.guardSleep : g.p < 1 && (g.anim >> 3) & 1 ? SP.guardW : SP.guard;
+          if (g.trap > 0) { b.save(); b.beginPath(); b.rect(0, 0, W, g.y - 7); b.clip(); spr(b, s, g.x - 5, g.y - 16 + 6, g.face < 0); b.restore(); if ((f >> 4) & 1) { b.font = G.fontS; b.fillStyle = "#ffd23f"; b.fillText("!", g.x - 1, g.y - 14); } }
+          else if (g.mv === "climb" || g.mv === "out") { spr(b, s, g.x - 5, g.y - 16, ((g.anim >> 3) & 1) === 1); }
+          else spr(b, s, g.x - 5, g.y - 16, g.face < 0);
+          if (asleep) { const zy = g.y - 20 - ((f >> 3) % 4); spr(b, SP.z, g.x + 3, zy, false); }
+        });
+      },
+      drawRex(b) {
+        const onLadder = isLadder(rex.c, rex.r) && (rex.mv === "climb" || rex.p >= 1) && !(rex.p >= 1 && supported({}, rex.c, rex.r) && isSolid(rex.c, rex.r + 1) && rex.mv !== "climb");
+        const st = rex.digT > 0 ? "stand" : isRope(rex.c, rex.r) || (rex.p < 1 && isRope(rex.tc, rex.tr)) ? "hang" : rex.mv === "climb" && (rex.p < 1 || isLadder(rex.c, rex.r)) ? "climb" : rex.mv === "fall" && rex.p < 1 ? "jump" : rex.p < 1 ? "walk" : onLadder && rex.mv === "climb" ? "climb" : "stand";
+        G.drawRex(st, rex.x, rex.y, rex.face < 0, rex.anim);
+        if (rex.digT > 0) { b.fillStyle = "#cfd6e0"; const hx = rex.x + rex.face * 7; b.fillRect(hx - 1, rex.y - 9, 3, 1); b.fillRect(hx + rex.face * 2, rex.y - 9 + (rex.digT & 2 ? 2 : 0), 1, 6); }
+      },
+      drawWin(b, t) {
+        const y = 30 - Math.max(0, t - 80) * 0.8;
+        if (y > -20) { G.drawCaptain(206, y + 20, (t >> 3) & 1 ? "run" : "stand", true); }
+        if (t > 10 && t < 100) G.bubble(150, 46, layout.capLine || "HEY! THAT BE ME GOLD!");
+      },
+      api: g2 => ({
+        teleport(c, r) { Object.assign(rex, { c, r, tc: c, tr: r, p: 1, mv: null, digT: 0 }); px(rex); collect(); },
+        holdGuards(v) { guardsOn = !v; },
+        guards: () => guards, holes: () => [...holes.values()], gold, exitOpen: () => exitOpen, grid,
+        collectAllBut(n) { let left = n; gold.forEach(g => { if (!g.got) { if (left > 0) { left--; } else { g.got = true; G.S.coins++; } } }); },
+        placeGuard(i, c, r) { const g = guards[i]; Object.assign(g, { c, r, tc: c, tr: r, p: 1, trap: 0, poof: 0 }); px(g); },
+        pressDig(d) { return dig(d); }, T, Y0
+      })
+    };
+    G = makeGame(canvas, layout, opts, hooks);
+    G.api.pressDig = d => dig(d);
+    return G.api;
+  }
+  return { W, H, DEFAULT_KNOBS, create, parse };
+})();
+
+const CAVE_SKIN_HOLD = { wall: "#2a1a0e", wall2: "#2f1f12", wallLine: "#1c1008", rib: "#3d2614", plank: "#a8703a", plankTop: "#d29a5a", plankDark: "#6b3e1f", nail: "#e0c080",
+  beam: "#4b4f5a", beamLight: "#7a808c", beamDark: "#2f323a", rivet: "#9aa0ac", ladder: "#d8b27a", rung: "#e9cc94", rope: "#d8b27a", ropeDark: "#8a6a3a" };
+const CAVE_LAYOUTS = {
+  shipsHold: {
+    title: "The Ship's Hold", hint: "GET ALL THE GOLD! DIG TO TRAP", winLine: "UP TO THE CROW'S NEST!", capLine: "HEY! THAT BE ME GOLD!",
+    skin: CAVE_SKIN_HOLD,
+    map: [
+      "......S.......",
+      "......S.......",
+      ".$....S..G..$.",
+      "#H####=####H##",
+      ".H---------H..",
+      ".H.........H..",
+      ".H..$......H.$",
+      "###H######H###",
+      "...H......H...",
+      "...H------H...",
+      ".$.H......H.$.",
+      "#####H##==##H#",
+      ".....H......H.",
+      ".....H......H.",
+      ".R...H..$.G.H."
+    ],
+    knobs: { guardFrames: 14 }
+  }
+};
+/*CAVE-END*/
 (function () {
 const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
 const E = FFEngine;
@@ -879,7 +1658,14 @@ const SFX = {
   bonus() { tone(988, 0, 0.07, "square", 0.05); tone(1319, 0.06, 0.09, "square", 0.05); },
   coin() { tone(1319, 0, 0.06, "square", 0.07); tone(1760, 0.06, 0.16, "square", 0.07); },
   hit() { tone(523, 0, 0.12, "square", 0.08, 262); tone(392, 0.12, 0.12, "square", 0.08, 196); tone(262, 0.24, 0.3, "square", 0.08, 98); },
-  throw() { noise(0, 0.12, 0.08, 700); tone(120, 0, 0.12, "sine", 0.12, 70); }
+  throw() { noise(0, 0.12, 0.08, 700); tone(120, 0, 0.12, "sine", 0.12, 70); },
+  hop() { tone(520, 0, 0.06, "square", 0.05, 780); },
+  splash() { noise(0, 0.35, 0.12, 900); tone(300, 0, 0.25, "sine", 0.08, 90); },
+  grab() { tone(392, 0, 0.06, "triangle", 0.1); tone(523, 0.05, 0.08, "triangle", 0.1); },
+  dig() { noise(0, 0.1, 0.07, 2200); noise(0.1, 0.1, 0.06, 1800); },
+  trap() { tone(660, 0, 0.08, "square", 0.05); tone(440, 0.08, 0.12, "square", 0.05); },
+  exit() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.14, "square", 0.05)); },
+  bump() { tone(140, 0, 0.06, "square", 0.05); }
 };
 const canVibrate = typeof navigator !== "undefined" && !!navigator.vibrate;
 function haptic(p) { if (settings.haptics && canVibrate) { try { navigator.vibrate(p); } catch (e) {} } }
@@ -948,7 +1734,13 @@ const EPISODES = [
   { op: "sub", name: "Arctic Expedition" }, { op: "mul", name: "Lost Jungle Temple" }, { op: "div", name: "Savanna Safari" },
   { op: "mixed", name: "Volcano Kingdom", soon: true }   // 5th journey (mixed operations): placeholder tab for now
 ];
-const BUILT_ARCADES = { "0-1": { engine: "climb", layout: "harborHeist" } };   // "episode-stop" -> playable arcade
+// "episode-stop" -> playable arcade. Pirate Island stops 1-4 have their own levels; 5-10 reuse those levels for now (a bit harder).
+const BUILT_ARCADES = {
+  "0-1": { engine: "climb", layout: "harborHeist" }, "0-2": { engine: "crossing", layout: "harborCrossing" }, "0-3": { engine: "runner", layout: "deckChase" },
+  "0-4": { engine: "cave", layout: "shipsHold" }, "0-5": { engine: "climb", layout: "crowsNest" }, "0-6": { engine: "crossing", layout: "shipwreck" },
+  "0-7": { engine: "runner", layout: "skullTrail" }, "0-8": { engine: "crossing", layout: "sharkLagoon" }, "0-9": { engine: "cave", layout: "skullVault" },
+  "0-10": { engine: "climb", layout: "skullSummit" }
+};
 const stopName = (ep, stop) => (EPISODES[ep].stops && EPISODES[ep].stops[stop - 1]) || (ENGINE_INFO[ENGINE_AT_STOP[stop - 1]].name + " " + stop);
 const endName = ep => EPISODES[ep].end || "Treasure";
 const opName = op => E.OP_NAMES[op];
@@ -1026,7 +1818,7 @@ function titleScreen() {
   arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
   cine('<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.rex + ')"></div><img class="hero" src="' + ASSETS.rex + '" alt=""><div class="tgrad"></div>' +
     '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">Fact Families Treasure Hunt</div>' +
-    '<div class="tbtns"><button class="tstart primary" data-act="guest">Play as Guest</button></div>' +
+    '<div class="tbtns"><button class="tstart primary" data-act="guest">Play as Guest</button><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>play the 4 games, no math</small></button></div>' +
     '<div class="tnote">Prototype · progress saves on this device<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span></div></div></div>', "title");
 }
 
@@ -1117,7 +1909,7 @@ function mapScreen(rexFrom) {
   const story = storyFor(J);
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start stop ' + J.stop + '"') + '><div class="msk">' + esc(story.head) + (J.carry && J.stop !== E.END_STOP ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
   cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Journeys Complete" : esc(EPISODES[J.op].name) + '<small>' + opName(G.op) + " journey</small>") + '</div><div class="optabs">' + tabs + "</div>" +
-    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="icon-btn mhome" data-act="title" aria-label="Title">⌂</button></div>' +
+    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="icon-btn mhome" data-act="title" aria-label="Title">⌂</button></div>' +
     '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div><div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
@@ -1137,7 +1929,7 @@ function teacherPanel() {
   overlay('<div class="kick">Teacher / test tools</div><h2>Jump to a stop</h2>' +
     '<div class="seg">' + E.OP_ORDER.map((op, i) => '<button data-tpop="' + i + '" class="' + (G.tp.op === i ? "sel" : "") + '">' + esc(EPISODES[i].name) + "<small> " + E.OPS[op] + "</small></button>").join("") + "</div>" +
     '<div class="seg" style="margin-top:8px">' + Array.from({ length: 10 }, (_, i) => '<button data-tpstop="' + (i + 1) + '" class="' + (G.tp.stop === i + 1 ? "sel" : "") + '">' + (i + 1) + "</button>").join("") + "</div>" +
-    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this stop</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
+    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this stop</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives and carry-over start at 0.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this stop (test review)</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
@@ -1242,7 +2034,7 @@ function winCard(l) {
 function arcadeScreen() {
   hold("menu", true); overlay(null); G.R = null; G.cur = null;
   const J = Progress.J, n = J.lives, built = BUILT_ARCADES[J.op + "-" + J.stop];
-  if (built && built.engine === "climb") return climbScreen(CLIMB_LAYOUTS[built.layout]);
+  if (built) return arcScreen(built.engine, built.layout, false);
   const A = ENGINE_INFO[ENGINE_AT_STOP[J.stop - 1]];
   cine('<div class="cscreen arcade" style="--a1:' + A.c1 + ";--a2:" + A.c2 + '"><div class="as small">' + esc(EPISODES[J.op].name) + " · Stop " + J.stop + '</div><div class="ax">' + esc(stopName(J.op, J.stop).toUpperCase()) + "</div>" +
     '<div class="as">' + A.name + " game (" + A.like + ')<br>coming soon!</div><div class="hearts" aria-label="' + n + ' lives">' + "♥".repeat(Math.min(n, 15)) + (n > 15 ? "+" : "") + "</div>" +
@@ -1293,37 +2085,97 @@ function typeStory(el, text, delay) {
   }, delay);
 }
 
-/* ================= Climb arcade screen (engine = ClimbEngine, data = CLIMB_LAYOUTS) ================= */
-let ARC = null, ARCK = null;
+/* ================= Arcade screens: 4 engines (Climb, Crossing, Runner, Treasure Cave); each = engine + layout data ================= */
+let ARC = null, ARCK = null, ARCT = null;   // ARCT = an Arcade Test run (3 lives, no math, journey untouched)
 const isTouchUI = () => (navigator.maxTouchPoints || 0) > 0 || "ontouchstart" in window;
-function climbScreen(layout) {
-  hold("menu", true); overlay(null); G.R = null; G.cur = null; arcCleanup();
-  const J = Progress.J;
-  cine('<div class="cscreen climb' + (isTouchUI() ? " touch" : "") + '" id="climbscr"><canvas id="arcv" aria-label="' + esc(layout.title) + ' arcade game"></canvas>' +
-    '<div class="tc dpad" id="dpad" aria-label="Move"><span class="ar u">▲</span><span class="ar d">▼</span><span class="ar l">◀</span><span class="ar r">▶</span></div>' +
-    '<div class="tc jumpb" id="jumpb" aria-label="Jump">JUMP</div>' +
-    '<button class="arcpause" id="arcpause" aria-label="Pause">❚❚</button>' +
-    '<div class="archint" id="archint">← → walk · ↑ ↓ ladders · Space jump · P pause</div>' +
-    '<div class="arcmenu" id="arcmenu" hidden><div class="arcmbox"><div class="ax">PAUSED</div><button class="big primary" data-act="arc-resume">Resume</button><button class="big secondary" data-act="arc-map">Back to map</button>' +
-    '<div class="as small">Lives left: <span id="arclives"></span> · Leaving keeps them</div></div></div></div>', "climb");
-  const cv = document.getElementById("arcv"), stats0 = { lives: J.lives };
-  ARC = ClimbEngine.create(cv, layout, {
-    lives: J.lives, rng: G.rng,
-    sfx: n => { const f = { jump: SFX.jump, bonus: SFX.bonus, coin: SFX.coin, hit: SFX.hit, throw: SFX.throw, win: SFX.level }[n]; if (f) f(); if (n === "hit") haptic([40, 30, 40]); },
-    onCoin: () => Progress.addTreasure(1),
-    onLifeLost: () => { E.arcadeLoseLife(J); Progress.save(); },
-    onOutOfLives: () => { arcCleanup(); arcadeLost(); },
-    onWin: st => { const from = J.stop; Progress.stopStats(E.OP_ORDER[J.op], from).arcadeWins++; E.arcadeBeat(J); Progress.save(); arcCleanup(); climbWinCard(layout, st, from); }
-  });
-  arcBindControls(); arcFit(); ARC.start();
+const ARCADE_ENGINES = { climb: () => ClimbEngine, crossing: () => CrossingEngine, runner: () => RunnerEngine, cave: () => CaveEngine };
+const ARCADE_LAYOUTS = { climb: CLIMB_LAYOUTS, crossing: CROSSING_LAYOUTS, runner: RUNNER_LAYOUTS, cave: CAVE_LAYOUTS };
+const ARC_CTRL = {
+  climb: { btn: "JUMP", hint: "← → walk · ↑ ↓ ladders · Space jump · P pause" },
+  crossing: { btn: "HOP", hint: "Arrows / WASD hop one square · Space hops forward · P pause" },
+  runner: { btn: "JUMP", hint: "← → run · Space jump · jump into a rope to grab it, Space to let go · P pause" },
+  cave: { dig: true, hint: "Arrows / WASD move · Z or Q dig left · X or E dig right · Space dig ahead · P pause" }
+};
+const ARC_CARD = {
+  climb: "Captain Cutlass grabbed the treasure map and swung away. After him, Rex!",
+  crossing: "Rex made it across the harbor and climbed aboard Cutlass's ship!",
+  runner: "Cutlass jumped down a hatch into the ship's hold. Down after him!",
+  cave: "Rex grabbed all the pirate gold. Now up to the crow's nest!"
+};
+// later Pirate Island stops reuse the four levels for now, a little harder each time
+function arcVariant(eng, base, key, extra) {
+  const B = ARCADE_LAYOUTS[eng][base];
+  ARCADE_LAYOUTS[eng][key] = Object.assign({}, B, extra, { knobs: Object.assign({}, B.knobs, extra.knobs) });
 }
-function climbWinCard(layout, st, from) {
+arcVariant("climb", "harborHeist", "crowsNest", { title: "Crow's Nest", capLine: "YE'LL NEVER CATCH ME!", winLine: "HE GOT AWAY AGAIN!", cardText: "Cutlass swung off the crow's nest on a rope. Keep after him!", knobs: { ballSpeed: 0.9, throwEvery: 145, ladderChance: 0.3 } });
+arcVariant("crossing", "harborCrossing", "shipwreck", { title: "Shipwreck", capLine: "SEE YE ON SKULL ISLAND!", winLine: "ONTO THE ISLAND!", cardText: "Rex crossed the wreck before it sank!", knobs: { speedMul: 1.15 } });
+arcVariant("runner", "deckChase", "skullTrail", { title: "Skull Island Trail", capLine: "THIS WAY TO SKULL ROCK!", winLine: "FOLLOW THOSE BOOT PRINTS!", cardText: "Rex followed the trail across Skull Island!", knobs: { speedMul: 1.12, timeLimit: 110 } });
+arcVariant("crossing", "harborCrossing", "sharkLagoon", { title: "Shark Lagoon", capLine: "THE SHARKS'LL GET YE!", winLine: "SAFE ACROSS!", cardText: "Rex hopped across Shark Lagoon. Skull Rock is next!", knobs: { speedMul: 1.3 } });
+arcVariant("cave", "shipsHold", "skullVault", { title: "Skull Rock Vault", capLine: "THE RUBIES BE MINE!", winLine: "UP TO THE SUMMIT!", cardText: "Rex grabbed the vault's gold. Cutlass is climbing to the summit!", knobs: { guardFrames: 12, wakeFrames: 70 } });
+arcVariant("climb", "harborHeist", "skullSummit", { title: "Skull Rock Summit", capLine: "NOOOO! ME RUBIES!", winLine: "THE TREASURE IS YOURS!", cardText: "Rex made the last climb to the top of Skull Rock!", knobs: { ballSpeed: 1.0, throwEvery: 130, ladderChance: 0.35, maxBalls: 6 } });
+const ARC_TEST_LIST = [
+  ["climb", "harborHeist", "Harbor Heist", "Climb · like Donkey Kong", "Climb ladders, jump the cannonballs, catch the Captain at the top."],
+  ["crossing", "harborCrossing", "Harbor Crossing", "Crossing · like Frogger", "Hop across the dock and ride boats and barrels to the ship."],
+  ["runner", "deckChase", "Deck Chase", "Runner · like Pitfall", "Run the deck, jump barrels and holes, swing on the rope."],
+  ["cave", "shipsHold", "The Ship's Hold", "Treasure Cave · like Lode Runner", "Grab all the gold, dig holes to trap the deckhands, take the exit ladder."]
+];
+function arcSfx(n) {
+  const f = { jump: SFX.jump, bonus: SFX.bonus, coin: SFX.coin, hit: SFX.hit, throw: SFX.throw, win: SFX.level, hop: SFX.hop, splash: SFX.splash, grab: SFX.grab, dig: SFX.dig, trap: SFX.trap, exit: SFX.exit, bump: SFX.bump, step: SFX.step }[n];
+  if (f) f(); if (n === "hit" || n === "splash") haptic([40, 30, 40]);
+}
+function arcScreen(eng, key, test) {
+  hold("menu", true); overlay(null); G.R = null; G.cur = null; arcCleanup();
+  const layout = ARCADE_LAYOUTS[eng][key], C = ARC_CTRL[eng], J = Progress.cur ? Progress.J : null;
+  ARCT = test ? { eng, key } : null;
+  const lives = test ? 3 : J.lives;
+  const act = C.dig ? '<div class="tc actb digb" id="digl" aria-label="Dig left">◀ DIG</div><div class="tc actb digb" id="digr" aria-label="Dig right">DIG ▶</div>'
+    : '<div class="tc actb jumpb" id="jumpb" aria-label="' + C.btn + '">' + C.btn + "</div>";
+  cine('<div class="cscreen climb eng-' + eng + (isTouchUI() ? " touch" : "") + '" id="climbscr"><canvas id="arcv" aria-label="' + esc(layout.title) + ' arcade game"></canvas>' +
+    '<div class="tc dpad" id="dpad" aria-label="Move"><span class="ar u">▲</span><span class="ar d">▼</span><span class="ar l">◀</span><span class="ar r">▶</span></div>' + act +
+    '<button class="arcpause" id="arcpause" aria-label="Pause">❚❚</button>' +
+    '<div class="archint" id="archint">' + C.hint + (test ? " · Arcade Test" : "") + "</div>" +
+    '<div class="arcmenu" id="arcmenu" hidden><div class="arcmbox"><div class="ax">PAUSED</div><button class="big primary" data-act="arc-resume">Resume</button>' +
+    (test ? '<button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button>' : '<button class="big secondary" data-act="arc-map">Back to map</button>') +
+    '<div class="as small">Lives left: <span id="arclives"></span>' + (test ? "" : " · Leaving keeps them") + "</div></div></div></div>", "climb");
+  const cv = document.getElementById("arcv");
+  ARC = ARCADE_ENGINES[eng]().create(cv, layout, {
+    lives, rng: G.rng, sfx: arcSfx,
+    onCoin: () => { if (!test) Progress.addTreasure(1); },
+    onLifeLost: () => { if (!test) { E.arcadeLoseLife(J); Progress.save(); } },
+    onOutOfLives: st => { arcCleanup(); if (test) return arcTestEnd(false, st); arcadeLost(); },
+    onWin: st => {
+      arcCleanup(); if (test) return arcTestEnd(true, st);
+      const from = J.stop; Progress.stopStats(E.OP_ORDER[J.op], from).arcadeWins++; E.arcadeBeat(J); Progress.save(); arcWinCard(eng, layout, st, from);
+    }
+  });
+  ARC.engine = eng; ARC.layoutKey = key;
+  arcBindControls(C); arcFit(); ARC.start();
+}
+function climbScreen(layout) { return arcScreen("climb", Object.keys(CLIMB_LAYOUTS).find(k => CLIMB_LAYOUTS[k] === layout) || "harborHeist", false); }
+function arcWinCard(eng, layout, st, from) {
   hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 70);
   overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Stop " + from + "</div><h1>" + esc(layout.title) + " cleared!</h1>" +
-    "<p>Captain Cutlass grabbed the treasure map and swung away. After him, Rex!</p>" +
-    '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>coins</span><span><b>" + st.score + "</b>score</span><span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
+    "<p>" + esc(layout.cardText || ARC_CARD[eng]) + "</p>" +
+    '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span><span><b>" + st.score + "</b>score</span><span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
     '<div class="lives"><div class="carry"><span>Lives left<small>they carry over to the next stop</small></span><span>' + st.lives + "</span></div></div>" +
     '<div class="btnrow"><button class="big primary" data-act="arc-next" data-from="' + from + '">Follow the map ▶</button></div>', "arcwin");
+}
+// ---- Arcade Test: Joe can play any of the four games directly, 3 lives, no math; nothing about the journey changes ----
+function arcTestMenu() {
+  arcCleanup(); ARCT = null;
+  if (G.screen !== "title" && G.screen !== "map") { if (Progress.cur) mapScreen(); else titleScreen(); }
+  hold("menu", true);
+  overlay('<div class="kick">Arcade Test · 3 lives · no math</div><h2>Pick a game to test</h2><div class="arclist">' +
+    ARC_TEST_LIST.map(([eng, key, name, kind, what], i) => '<button class="arcpick" data-act="arctest-play" data-eng="' + eng + '" data-key="' + key + '"><span class="an">' + (i + 1) + "</span><span class=\"at\"><b>" + esc(name) + "</b><i>" + esc(kind) + "</i><small>" + esc(what) + "</small></span><span class=\"ago\">▶</span></button>").join("") +
+    '</div><p style="font-size:.82rem;margin-top:10px">Test runs don\'t change the journey or the treasure total.</p><div class="btnrow"><button class="big secondary" data-act="arctest-close">Close</button></div>', "arctest");
+}
+function arcTestEnd(won, st) {
+  const t = ARCT || { eng: "climb", key: "harborHeist" }, layout = ARCADE_LAYOUTS[t.eng][t.key];
+  hold("menu", true); if (won) confetti(innerWidth / 2, innerHeight / 3, 60); else SFX.lose();
+  overlay('<div class="rexav"></div><div class="kick">Arcade Test · ' + esc(layout.title) + "</div><h1>" + (won ? esc(layout.title) + " cleared!" : "Out of lives") + "</h1>" +
+    "<p>" + (won ? esc(layout.cardText || ARC_CARD[t.eng]) : "In the real game this sends Rex back to the math round for this stop.") + "</p>" +
+    '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (t.eng === "cave" ? "gold" : "coins") + "</span><span><b>" + st.score + "</b>score</span><span><b>" + st.lives + "</b>lives left</span></div>" +
+    '<div class="btnrow"><button class="big primary" data-act="arctest-play" data-eng="' + t.eng + '" data-key="' + t.key + '">Play again</button><button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button></div>', "arctestend");
 }
 function arcCleanup() {
   if (ARC) { ARC.destroy(); ARC = null; }
@@ -1338,7 +2190,7 @@ function arcPause(on) {
 // Field 224x256 is letterboxed; touch buttons go beside it (landscape) or under it (portrait) when there is room.
 function arcFit() {
   const scr = document.getElementById("climbscr"); if (!scr || !ARC) return;
-  const vw = innerWidth, vh = innerHeight, touch = scr.classList.contains("touch"), A = ClimbEngine.W / ClimbEngine.H, land = vw >= vh;
+  const vw = innerWidth, vh = innerHeight, touch = scr.classList.contains("touch"), A = (ARC.W || 224) / (ARC.H || 256), land = vw >= vh;
   const pad = 8, side = touch ? Math.min(230, Math.max(150, vw * 0.17)) : 0, below = touch ? Math.min(260, Math.max(200, vh * 0.22)) : 26;
   let fw, fh;
   if (land) { fh = vh - pad * 2; fw = fh * A; if (vw - fw < side * 2) { fw = Math.max(vw - side * 2, vw * 0.5); fh = fw / A; } }
@@ -1347,28 +2199,33 @@ function arcFit() {
   const cv = document.getElementById("arcv"), dpr = Math.min(3, window.devicePixelRatio || 1);
   Object.assign(cv.style, { left: fx + "px", top: fy + "px", width: fw + "px", height: fh + "px" });
   const pw = Math.round(fw * dpr), ph = Math.round(fh * dpr); if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
-  const dp = document.getElementById("dpad"), jb = document.getElementById("jumpb");
+  const dp = document.getElementById("dpad"), acts = [...scr.querySelectorAll(".actb")], two = acts.length === 2;
   let ds, js;
-  if (land) { const room = Math.max(fx, 120); ds = Math.min(220, room - 16, vh * 0.42); js = Math.min(170, room - 20, vh * 0.32);
-    Object.assign(dp.style, { width: ds + "px", height: ds + "px", left: Math.max(8, (fx - ds) / 2) + "px", top: (vh - ds - Math.max(16, vh * 0.08)) + "px" });
-    Object.assign(jb.style, { width: js + "px", height: js + "px", left: (vw - Math.max(8, (fx - js) / 2) - js) + "px", top: (vh - js - Math.max(24, vh * 0.1)) + "px" });
-  } else { const room = vh - (fy + fh); ds = Math.min(230, room - 16, vw * 0.42); js = Math.min(170, room - 24, vw * 0.32);
-    Object.assign(dp.style, { width: ds + "px", height: ds + "px", left: Math.max(12, vw * 0.06) + "px", top: (fy + fh + (room - ds) / 2) + "px" });
-    Object.assign(jb.style, { width: js + "px", height: js + "px", left: (vw - Math.max(12, vw * 0.06) - js) + "px", top: (fy + fh + (room - js) / 2) + "px" });
+  const place = (el, sz, l, t) => Object.assign(el.style, { width: sz + "px", height: sz + "px", left: l + "px", top: t + "px" });
+  if (land) { const room = Math.max(fx, 120); ds = Math.min(220, room - 16, vh * 0.42); js = Math.min(two ? 150 : 170, room - 20, vh * (two ? 0.26 : 0.32));
+    place(dp, ds, Math.max(8, (fx - ds) / 2), vh - ds - Math.max(16, vh * 0.08));
+    const jl = vw - Math.max(8, (fx - js) / 2) - js, jt = vh - js - Math.max(24, vh * 0.1);
+    if (two) { place(acts[1], js, jl, jt); place(acts[0], js, jl, jt - js - Math.max(14, vh * 0.03)); } else place(acts[0], js, jl, jt);
+  } else { const room = vh - (fy + fh); ds = Math.min(230, room - 16, vw * 0.42); js = Math.min(two ? 140 : 170, room - 24, vw * (two ? 0.24 : 0.32));
+    place(dp, ds, Math.max(12, vw * 0.06), fy + fh + (room - ds) / 2);
+    const jl = vw - Math.max(12, vw * 0.06) - js, jt = fy + fh + (room - js) / 2;
+    if (two) { place(acts[1], js, jl, jt); place(acts[0], js, jl - js - Math.max(12, vw * 0.03), jt); } else place(acts[0], js, jl, jt);
   }
-  jb.style.fontSize = Math.max(14, js * 0.17) + "px"; dp.style.fontSize = Math.max(14, ds * 0.13) + "px";
+  acts.forEach(el => { el.style.fontSize = Math.max(13, js * (two ? 0.15 : 0.17)) + "px"; }); dp.style.fontSize = Math.max(14, ds * 0.13) + "px";
   const pb = document.getElementById("arcpause"); Object.assign(pb.style, { left: (fx + fw - 46) + "px", top: (fy + fh * 0.065) + "px" });
   const hint = document.getElementById("archint"); hint.style.top = (fy + fh + 4) + "px";
   ARC.draw();
 }
-function arcBindControls() {
+function arcBindControls(C) {
+  C = C || {};
   const kb = { left: false, right: false, up: false, down: false }, pad = { left: false, right: false, up: false, down: false }, L = [];
   const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); L.push([t, ev, fn, o]); };
   const sync = () => { if (!ARC) return; ["left", "right", "up", "down"].forEach(k => { ARC.input[k] = kb[k] || pad[k]; }); };
   const KM = { ArrowLeft: "left", a: "left", A: "left", ArrowRight: "right", d: "right", D: "right", ArrowUp: "up", w: "up", W: "up", ArrowDown: "down", s: "down", S: "down" };
   on(document, "keydown", e => {
     if (!ARC || G.overlay) return;
-    if (KM[e.key]) { kb[KM[e.key]] = true; sync(); e.preventDefault(); return; }
+    if (KM[e.key]) { if (!e.repeat && !kb[KM[e.key]]) ARC.input.tap = KM[e.key]; kb[KM[e.key]] = true; sync(); e.preventDefault(); return; }
+    if (C.dig && /^[zZqQxXeE]$/.test(e.key)) { e.preventDefault(); if (!e.repeat && !ARC.S.paused) ARC.pressDig(/^[zZqQ]$/.test(e.key) ? -1 : 1); return; }
     if (e.key === " " || e.key === "Spacebar" || e.key === "z" || e.key === "Z" || e.key === "x" || e.key === "X") { e.preventDefault(); if (!e.repeat) { if (ARC.S.paused) return; ARC.pressJump(); } return; }
     if (e.key === "p" || e.key === "P" || e.key === "Escape") { e.preventDefault(); arcPause(!ARC.S.paused); return; }
     if (e.key === "Enter" && ARC.S.paused) { e.preventDefault(); arcPause(false); }
@@ -1376,21 +2233,25 @@ function arcBindControls() {
   on(document, "keyup", e => { if (KM[e.key]) { kb[KM[e.key]] = false; sync(); } });
   on(window, "blur", () => { Object.keys(kb).forEach(k => { kb[k] = false; }); sync(); });
   // d-pad: every finger on it counts (slide your thumb to change direction); diagonals press two directions
-  const dp = document.getElementById("dpad"), jb = document.getElementById("jumpb"), ptr = new Map();
+  const dp = document.getElementById("dpad"), ptr = new Map();
   const updPad = () => {
     const r = dp.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, dz = r.width * 0.14;
     const s = { left: false, right: false, up: false, down: false };
     ptr.forEach(p => { const dx = p.x - cx, dy = p.y - cy; if (Math.hypot(dx, dy) < dz) return;
       if (Math.abs(dx) > Math.abs(dy) * 0.55) s[dx < 0 ? "left" : "right"] = true;
       if (Math.abs(dy) > Math.abs(dx) * 0.55) s[dy < 0 ? "up" : "down"] = true; });
+    ["up", "down", "left", "right"].forEach(k => { if (s[k] && !pad[k] && ARC) ARC.input.tap = k; });
     Object.assign(pad, s); ["u", "d", "l", "r"].forEach((c, i) => dp.querySelector("." + c).classList.toggle("on", s[["up", "down", "left", "right"][i]])); sync();
   };
   const cap = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch (x) {} };
   on(dp, "pointerdown", e => { e.preventDefault(); audio(); cap(dp, e); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); updPad(); });
   on(dp, "pointermove", e => { if (ptr.has(e.pointerId)) { e.preventDefault(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); updPad(); } });
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(dp, ev, e => { if (ptr.delete(e.pointerId)) updPad(); }));
-  on(jb, "pointerdown", e => { e.preventDefault(); audio(); cap(jb, e); jb.classList.add("on"); if (ARC && !ARC.S.paused) ARC.pressJump(); });
-  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(jb, ev, () => jb.classList.remove("on")));
+  document.querySelectorAll("#climbscr .actb").forEach(btn => {
+    const fire = btn.id === "digl" ? () => ARC.pressDig(-1) : btn.id === "digr" ? () => ARC.pressDig(1) : () => ARC.pressJump();
+    on(btn, "pointerdown", e => { e.preventDefault(); audio(); cap(btn, e); btn.classList.add("on"); if (ARC && !ARC.S.paused) fire(); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(btn, ev, () => btn.classList.remove("on")));
+  });
   on(document.getElementById("arcpause"), "click", () => arcPause(true));
   const scr = document.getElementById("climbscr");
   on(scr, "pointerdown", e => { if (e.pointerType === "touch" && !scr.classList.contains("touch")) { scr.classList.add("touch"); arcFit(); } });
@@ -1477,6 +2338,10 @@ document.addEventListener("click", e => {
   if (a === "lose-life") { E.arcadeLoseLife(J); Progress.save(); SFX.buzz(); haptic(40); return J.phase === "math" ? arcadeLost() : arcadeScreen(); }
   if (a === "next-journey") { E.nextJourney(J); Progress.save(); SFX.step(); return mapScreen(); }
   if (a === "arc-resume") return arcPause(false);
+  if (a === "arctest") { overlay(null); return arcTestMenu(); }
+  if (a === "arctest-play") { overlay(null); return arcScreen(t.dataset.eng, t.dataset.key, true); }
+  if (a === "arctest-close") { overlay(null); return; }
+  if (a === "arctest-map") { overlay(null); arcCleanup(); ARCT = null; if (!Progress.cur) Progress.loginGuest(); return mapScreen(); }
   if (a === "arc-map") { arcCleanup(); return mapScreen(); }
   if (a === "arc-next") { overlay(null); return afterBeat(+t.dataset.from); }
   if (a === "resume") return resume();
@@ -1520,6 +2385,8 @@ window.__FF = {
   get J() { return Progress.J; },
   jump(op, stop) { const J = Progress.J; Object.assign(J, { op, stop, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); mapScreen(); },
   get arc() { return ARC; },
+  arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); const it = ARC_TEST_LIST.find(x => x[0] === eng) || ARC_TEST_LIST[0]; return arcScreen(it[0], key || it[1], true); },
+  arcTestMenu, ARCADE_LAYOUTS, BUILT_ARCADES,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,

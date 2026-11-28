@@ -52,7 +52,14 @@ const SFX = {
   bonus() { tone(988, 0, 0.07, "square", 0.05); tone(1319, 0.06, 0.09, "square", 0.05); },
   coin() { tone(1319, 0, 0.06, "square", 0.07); tone(1760, 0.06, 0.16, "square", 0.07); },
   hit() { tone(523, 0, 0.12, "square", 0.08, 262); tone(392, 0.12, 0.12, "square", 0.08, 196); tone(262, 0.24, 0.3, "square", 0.08, 98); },
-  throw() { noise(0, 0.12, 0.08, 700); tone(120, 0, 0.12, "sine", 0.12, 70); }
+  throw() { noise(0, 0.12, 0.08, 700); tone(120, 0, 0.12, "sine", 0.12, 70); },
+  hop() { tone(520, 0, 0.06, "square", 0.05, 780); },
+  splash() { noise(0, 0.35, 0.12, 900); tone(300, 0, 0.25, "sine", 0.08, 90); },
+  grab() { tone(392, 0, 0.06, "triangle", 0.1); tone(523, 0.05, 0.08, "triangle", 0.1); },
+  dig() { noise(0, 0.1, 0.07, 2200); noise(0.1, 0.1, 0.06, 1800); },
+  trap() { tone(660, 0, 0.08, "square", 0.05); tone(440, 0.08, 0.12, "square", 0.05); },
+  exit() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.14, "square", 0.05)); },
+  bump() { tone(140, 0, 0.06, "square", 0.05); }
 };
 const canVibrate = typeof navigator !== "undefined" && !!navigator.vibrate;
 function haptic(p) { if (settings.haptics && canVibrate) { try { navigator.vibrate(p); } catch (e) {} } }
@@ -121,7 +128,13 @@ const EPISODES = [
   { op: "sub", name: "Arctic Expedition" }, { op: "mul", name: "Lost Jungle Temple" }, { op: "div", name: "Savanna Safari" },
   { op: "mixed", name: "Volcano Kingdom", soon: true }   // 5th journey (mixed operations): placeholder tab for now
 ];
-const BUILT_ARCADES = { "0-1": { engine: "climb", layout: "harborHeist" } };   // "episode-stop" -> playable arcade
+// "episode-stop" -> playable arcade. Pirate Island stops 1-4 have their own levels; 5-10 reuse those levels for now (a bit harder).
+const BUILT_ARCADES = {
+  "0-1": { engine: "climb", layout: "harborHeist" }, "0-2": { engine: "crossing", layout: "harborCrossing" }, "0-3": { engine: "runner", layout: "deckChase" },
+  "0-4": { engine: "cave", layout: "shipsHold" }, "0-5": { engine: "climb", layout: "crowsNest" }, "0-6": { engine: "crossing", layout: "shipwreck" },
+  "0-7": { engine: "runner", layout: "skullTrail" }, "0-8": { engine: "crossing", layout: "sharkLagoon" }, "0-9": { engine: "cave", layout: "skullVault" },
+  "0-10": { engine: "climb", layout: "skullSummit" }
+};
 const stopName = (ep, stop) => (EPISODES[ep].stops && EPISODES[ep].stops[stop - 1]) || (ENGINE_INFO[ENGINE_AT_STOP[stop - 1]].name + " " + stop);
 const endName = ep => EPISODES[ep].end || "Treasure";
 const opName = op => E.OP_NAMES[op];
@@ -199,7 +212,7 @@ function titleScreen() {
   arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
   cine('<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.rex + ')"></div><img class="hero" src="' + ASSETS.rex + '" alt=""><div class="tgrad"></div>' +
     '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">Fact Families Treasure Hunt</div>' +
-    '<div class="tbtns"><button class="tstart primary" data-act="guest">Play as Guest</button></div>' +
+    '<div class="tbtns"><button class="tstart primary" data-act="guest">Play as Guest</button><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>play the 4 games, no math</small></button></div>' +
     '<div class="tnote">Prototype · progress saves on this device<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span></div></div></div>', "title");
 }
 
@@ -290,7 +303,7 @@ function mapScreen(rexFrom) {
   const story = storyFor(J);
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start stop ' + J.stop + '"') + '><div class="msk">' + esc(story.head) + (J.carry && J.stop !== E.END_STOP ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
   cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Journeys Complete" : esc(EPISODES[J.op].name) + '<small>' + opName(G.op) + " journey</small>") + '</div><div class="optabs">' + tabs + "</div>" +
-    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="icon-btn mhome" data-act="title" aria-label="Title">⌂</button></div>' +
+    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="icon-btn mhome" data-act="title" aria-label="Title">⌂</button></div>' +
     '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div><div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
@@ -310,7 +323,7 @@ function teacherPanel() {
   overlay('<div class="kick">Teacher / test tools</div><h2>Jump to a stop</h2>' +
     '<div class="seg">' + E.OP_ORDER.map((op, i) => '<button data-tpop="' + i + '" class="' + (G.tp.op === i ? "sel" : "") + '">' + esc(EPISODES[i].name) + "<small> " + E.OPS[op] + "</small></button>").join("") + "</div>" +
     '<div class="seg" style="margin-top:8px">' + Array.from({ length: 10 }, (_, i) => '<button data-tpstop="' + (i + 1) + '" class="' + (G.tp.stop === i + 1 ? "sel" : "") + '">' + (i + 1) + "</button>").join("") + "</div>" +
-    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this stop</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
+    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this stop</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives and carry-over start at 0.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this stop (test review)</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
@@ -415,7 +428,7 @@ function winCard(l) {
 function arcadeScreen() {
   hold("menu", true); overlay(null); G.R = null; G.cur = null;
   const J = Progress.J, n = J.lives, built = BUILT_ARCADES[J.op + "-" + J.stop];
-  if (built && built.engine === "climb") return climbScreen(CLIMB_LAYOUTS[built.layout]);
+  if (built) return arcScreen(built.engine, built.layout, false);
   const A = ENGINE_INFO[ENGINE_AT_STOP[J.stop - 1]];
   cine('<div class="cscreen arcade" style="--a1:' + A.c1 + ";--a2:" + A.c2 + '"><div class="as small">' + esc(EPISODES[J.op].name) + " · Stop " + J.stop + '</div><div class="ax">' + esc(stopName(J.op, J.stop).toUpperCase()) + "</div>" +
     '<div class="as">' + A.name + " game (" + A.like + ')<br>coming soon!</div><div class="hearts" aria-label="' + n + ' lives">' + "♥".repeat(Math.min(n, 15)) + (n > 15 ? "+" : "") + "</div>" +
@@ -466,37 +479,97 @@ function typeStory(el, text, delay) {
   }, delay);
 }
 
-/* ================= Climb arcade screen (engine = ClimbEngine, data = CLIMB_LAYOUTS) ================= */
-let ARC = null, ARCK = null;
+/* ================= Arcade screens: 4 engines (Climb, Crossing, Runner, Treasure Cave); each = engine + layout data ================= */
+let ARC = null, ARCK = null, ARCT = null;   // ARCT = an Arcade Test run (3 lives, no math, journey untouched)
 const isTouchUI = () => (navigator.maxTouchPoints || 0) > 0 || "ontouchstart" in window;
-function climbScreen(layout) {
-  hold("menu", true); overlay(null); G.R = null; G.cur = null; arcCleanup();
-  const J = Progress.J;
-  cine('<div class="cscreen climb' + (isTouchUI() ? " touch" : "") + '" id="climbscr"><canvas id="arcv" aria-label="' + esc(layout.title) + ' arcade game"></canvas>' +
-    '<div class="tc dpad" id="dpad" aria-label="Move"><span class="ar u">▲</span><span class="ar d">▼</span><span class="ar l">◀</span><span class="ar r">▶</span></div>' +
-    '<div class="tc jumpb" id="jumpb" aria-label="Jump">JUMP</div>' +
-    '<button class="arcpause" id="arcpause" aria-label="Pause">❚❚</button>' +
-    '<div class="archint" id="archint">← → walk · ↑ ↓ ladders · Space jump · P pause</div>' +
-    '<div class="arcmenu" id="arcmenu" hidden><div class="arcmbox"><div class="ax">PAUSED</div><button class="big primary" data-act="arc-resume">Resume</button><button class="big secondary" data-act="arc-map">Back to map</button>' +
-    '<div class="as small">Lives left: <span id="arclives"></span> · Leaving keeps them</div></div></div></div>', "climb");
-  const cv = document.getElementById("arcv"), stats0 = { lives: J.lives };
-  ARC = ClimbEngine.create(cv, layout, {
-    lives: J.lives, rng: G.rng,
-    sfx: n => { const f = { jump: SFX.jump, bonus: SFX.bonus, coin: SFX.coin, hit: SFX.hit, throw: SFX.throw, win: SFX.level }[n]; if (f) f(); if (n === "hit") haptic([40, 30, 40]); },
-    onCoin: () => Progress.addTreasure(1),
-    onLifeLost: () => { E.arcadeLoseLife(J); Progress.save(); },
-    onOutOfLives: () => { arcCleanup(); arcadeLost(); },
-    onWin: st => { const from = J.stop; Progress.stopStats(E.OP_ORDER[J.op], from).arcadeWins++; E.arcadeBeat(J); Progress.save(); arcCleanup(); climbWinCard(layout, st, from); }
-  });
-  arcBindControls(); arcFit(); ARC.start();
+const ARCADE_ENGINES = { climb: () => ClimbEngine, crossing: () => CrossingEngine, runner: () => RunnerEngine, cave: () => CaveEngine };
+const ARCADE_LAYOUTS = { climb: CLIMB_LAYOUTS, crossing: CROSSING_LAYOUTS, runner: RUNNER_LAYOUTS, cave: CAVE_LAYOUTS };
+const ARC_CTRL = {
+  climb: { btn: "JUMP", hint: "← → walk · ↑ ↓ ladders · Space jump · P pause" },
+  crossing: { btn: "HOP", hint: "Arrows / WASD hop one square · Space hops forward · P pause" },
+  runner: { btn: "JUMP", hint: "← → run · Space jump · jump into a rope to grab it, Space to let go · P pause" },
+  cave: { dig: true, hint: "Arrows / WASD move · Z or Q dig left · X or E dig right · Space dig ahead · P pause" }
+};
+const ARC_CARD = {
+  climb: "Captain Cutlass grabbed the treasure map and swung away. After him, Rex!",
+  crossing: "Rex made it across the harbor and climbed aboard Cutlass's ship!",
+  runner: "Cutlass jumped down a hatch into the ship's hold. Down after him!",
+  cave: "Rex grabbed all the pirate gold. Now up to the crow's nest!"
+};
+// later Pirate Island stops reuse the four levels for now, a little harder each time
+function arcVariant(eng, base, key, extra) {
+  const B = ARCADE_LAYOUTS[eng][base];
+  ARCADE_LAYOUTS[eng][key] = Object.assign({}, B, extra, { knobs: Object.assign({}, B.knobs, extra.knobs) });
 }
-function climbWinCard(layout, st, from) {
+arcVariant("climb", "harborHeist", "crowsNest", { title: "Crow's Nest", capLine: "YE'LL NEVER CATCH ME!", winLine: "HE GOT AWAY AGAIN!", cardText: "Cutlass swung off the crow's nest on a rope. Keep after him!", knobs: { ballSpeed: 0.9, throwEvery: 145, ladderChance: 0.3 } });
+arcVariant("crossing", "harborCrossing", "shipwreck", { title: "Shipwreck", capLine: "SEE YE ON SKULL ISLAND!", winLine: "ONTO THE ISLAND!", cardText: "Rex crossed the wreck before it sank!", knobs: { speedMul: 1.15 } });
+arcVariant("runner", "deckChase", "skullTrail", { title: "Skull Island Trail", capLine: "THIS WAY TO SKULL ROCK!", winLine: "FOLLOW THOSE BOOT PRINTS!", cardText: "Rex followed the trail across Skull Island!", knobs: { speedMul: 1.12, timeLimit: 110 } });
+arcVariant("crossing", "harborCrossing", "sharkLagoon", { title: "Shark Lagoon", capLine: "THE SHARKS'LL GET YE!", winLine: "SAFE ACROSS!", cardText: "Rex hopped across Shark Lagoon. Skull Rock is next!", knobs: { speedMul: 1.3 } });
+arcVariant("cave", "shipsHold", "skullVault", { title: "Skull Rock Vault", capLine: "THE RUBIES BE MINE!", winLine: "UP TO THE SUMMIT!", cardText: "Rex grabbed the vault's gold. Cutlass is climbing to the summit!", knobs: { guardFrames: 12, wakeFrames: 70 } });
+arcVariant("climb", "harborHeist", "skullSummit", { title: "Skull Rock Summit", capLine: "NOOOO! ME RUBIES!", winLine: "THE TREASURE IS YOURS!", cardText: "Rex made the last climb to the top of Skull Rock!", knobs: { ballSpeed: 1.0, throwEvery: 130, ladderChance: 0.35, maxBalls: 6 } });
+const ARC_TEST_LIST = [
+  ["climb", "harborHeist", "Harbor Heist", "Climb · like Donkey Kong", "Climb ladders, jump the cannonballs, catch the Captain at the top."],
+  ["crossing", "harborCrossing", "Harbor Crossing", "Crossing · like Frogger", "Hop across the dock and ride boats and barrels to the ship."],
+  ["runner", "deckChase", "Deck Chase", "Runner · like Pitfall", "Run the deck, jump barrels and holes, swing on the rope."],
+  ["cave", "shipsHold", "The Ship's Hold", "Treasure Cave · like Lode Runner", "Grab all the gold, dig holes to trap the deckhands, take the exit ladder."]
+];
+function arcSfx(n) {
+  const f = { jump: SFX.jump, bonus: SFX.bonus, coin: SFX.coin, hit: SFX.hit, throw: SFX.throw, win: SFX.level, hop: SFX.hop, splash: SFX.splash, grab: SFX.grab, dig: SFX.dig, trap: SFX.trap, exit: SFX.exit, bump: SFX.bump, step: SFX.step }[n];
+  if (f) f(); if (n === "hit" || n === "splash") haptic([40, 30, 40]);
+}
+function arcScreen(eng, key, test) {
+  hold("menu", true); overlay(null); G.R = null; G.cur = null; arcCleanup();
+  const layout = ARCADE_LAYOUTS[eng][key], C = ARC_CTRL[eng], J = Progress.cur ? Progress.J : null;
+  ARCT = test ? { eng, key } : null;
+  const lives = test ? 3 : J.lives;
+  const act = C.dig ? '<div class="tc actb digb" id="digl" aria-label="Dig left">◀ DIG</div><div class="tc actb digb" id="digr" aria-label="Dig right">DIG ▶</div>'
+    : '<div class="tc actb jumpb" id="jumpb" aria-label="' + C.btn + '">' + C.btn + "</div>";
+  cine('<div class="cscreen climb eng-' + eng + (isTouchUI() ? " touch" : "") + '" id="climbscr"><canvas id="arcv" aria-label="' + esc(layout.title) + ' arcade game"></canvas>' +
+    '<div class="tc dpad" id="dpad" aria-label="Move"><span class="ar u">▲</span><span class="ar d">▼</span><span class="ar l">◀</span><span class="ar r">▶</span></div>' + act +
+    '<button class="arcpause" id="arcpause" aria-label="Pause">❚❚</button>' +
+    '<div class="archint" id="archint">' + C.hint + (test ? " · Arcade Test" : "") + "</div>" +
+    '<div class="arcmenu" id="arcmenu" hidden><div class="arcmbox"><div class="ax">PAUSED</div><button class="big primary" data-act="arc-resume">Resume</button>' +
+    (test ? '<button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button>' : '<button class="big secondary" data-act="arc-map">Back to map</button>') +
+    '<div class="as small">Lives left: <span id="arclives"></span>' + (test ? "" : " · Leaving keeps them") + "</div></div></div></div>", "climb");
+  const cv = document.getElementById("arcv");
+  ARC = ARCADE_ENGINES[eng]().create(cv, layout, {
+    lives, rng: G.rng, sfx: arcSfx,
+    onCoin: () => { if (!test) Progress.addTreasure(1); },
+    onLifeLost: () => { if (!test) { E.arcadeLoseLife(J); Progress.save(); } },
+    onOutOfLives: st => { arcCleanup(); if (test) return arcTestEnd(false, st); arcadeLost(); },
+    onWin: st => {
+      arcCleanup(); if (test) return arcTestEnd(true, st);
+      const from = J.stop; Progress.stopStats(E.OP_ORDER[J.op], from).arcadeWins++; E.arcadeBeat(J); Progress.save(); arcWinCard(eng, layout, st, from);
+    }
+  });
+  ARC.engine = eng; ARC.layoutKey = key;
+  arcBindControls(C); arcFit(); ARC.start();
+}
+function climbScreen(layout) { return arcScreen("climb", Object.keys(CLIMB_LAYOUTS).find(k => CLIMB_LAYOUTS[k] === layout) || "harborHeist", false); }
+function arcWinCard(eng, layout, st, from) {
   hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 70);
   overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Stop " + from + "</div><h1>" + esc(layout.title) + " cleared!</h1>" +
-    "<p>Captain Cutlass grabbed the treasure map and swung away. After him, Rex!</p>" +
-    '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>coins</span><span><b>" + st.score + "</b>score</span><span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
+    "<p>" + esc(layout.cardText || ARC_CARD[eng]) + "</p>" +
+    '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span><span><b>" + st.score + "</b>score</span><span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
     '<div class="lives"><div class="carry"><span>Lives left<small>they carry over to the next stop</small></span><span>' + st.lives + "</span></div></div>" +
     '<div class="btnrow"><button class="big primary" data-act="arc-next" data-from="' + from + '">Follow the map ▶</button></div>', "arcwin");
+}
+// ---- Arcade Test: Joe can play any of the four games directly, 3 lives, no math; nothing about the journey changes ----
+function arcTestMenu() {
+  arcCleanup(); ARCT = null;
+  if (G.screen !== "title" && G.screen !== "map") { if (Progress.cur) mapScreen(); else titleScreen(); }
+  hold("menu", true);
+  overlay('<div class="kick">Arcade Test · 3 lives · no math</div><h2>Pick a game to test</h2><div class="arclist">' +
+    ARC_TEST_LIST.map(([eng, key, name, kind, what], i) => '<button class="arcpick" data-act="arctest-play" data-eng="' + eng + '" data-key="' + key + '"><span class="an">' + (i + 1) + "</span><span class=\"at\"><b>" + esc(name) + "</b><i>" + esc(kind) + "</i><small>" + esc(what) + "</small></span><span class=\"ago\">▶</span></button>").join("") +
+    '</div><p style="font-size:.82rem;margin-top:10px">Test runs don\'t change the journey or the treasure total.</p><div class="btnrow"><button class="big secondary" data-act="arctest-close">Close</button></div>', "arctest");
+}
+function arcTestEnd(won, st) {
+  const t = ARCT || { eng: "climb", key: "harborHeist" }, layout = ARCADE_LAYOUTS[t.eng][t.key];
+  hold("menu", true); if (won) confetti(innerWidth / 2, innerHeight / 3, 60); else SFX.lose();
+  overlay('<div class="rexav"></div><div class="kick">Arcade Test · ' + esc(layout.title) + "</div><h1>" + (won ? esc(layout.title) + " cleared!" : "Out of lives") + "</h1>" +
+    "<p>" + (won ? esc(layout.cardText || ARC_CARD[t.eng]) : "In the real game this sends Rex back to the math round for this stop.") + "</p>" +
+    '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (t.eng === "cave" ? "gold" : "coins") + "</span><span><b>" + st.score + "</b>score</span><span><b>" + st.lives + "</b>lives left</span></div>" +
+    '<div class="btnrow"><button class="big primary" data-act="arctest-play" data-eng="' + t.eng + '" data-key="' + t.key + '">Play again</button><button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button></div>', "arctestend");
 }
 function arcCleanup() {
   if (ARC) { ARC.destroy(); ARC = null; }
@@ -511,7 +584,7 @@ function arcPause(on) {
 // Field 224x256 is letterboxed; touch buttons go beside it (landscape) or under it (portrait) when there is room.
 function arcFit() {
   const scr = document.getElementById("climbscr"); if (!scr || !ARC) return;
-  const vw = innerWidth, vh = innerHeight, touch = scr.classList.contains("touch"), A = ClimbEngine.W / ClimbEngine.H, land = vw >= vh;
+  const vw = innerWidth, vh = innerHeight, touch = scr.classList.contains("touch"), A = (ARC.W || 224) / (ARC.H || 256), land = vw >= vh;
   const pad = 8, side = touch ? Math.min(230, Math.max(150, vw * 0.17)) : 0, below = touch ? Math.min(260, Math.max(200, vh * 0.22)) : 26;
   let fw, fh;
   if (land) { fh = vh - pad * 2; fw = fh * A; if (vw - fw < side * 2) { fw = Math.max(vw - side * 2, vw * 0.5); fh = fw / A; } }
@@ -520,28 +593,33 @@ function arcFit() {
   const cv = document.getElementById("arcv"), dpr = Math.min(3, window.devicePixelRatio || 1);
   Object.assign(cv.style, { left: fx + "px", top: fy + "px", width: fw + "px", height: fh + "px" });
   const pw = Math.round(fw * dpr), ph = Math.round(fh * dpr); if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
-  const dp = document.getElementById("dpad"), jb = document.getElementById("jumpb");
+  const dp = document.getElementById("dpad"), acts = [...scr.querySelectorAll(".actb")], two = acts.length === 2;
   let ds, js;
-  if (land) { const room = Math.max(fx, 120); ds = Math.min(220, room - 16, vh * 0.42); js = Math.min(170, room - 20, vh * 0.32);
-    Object.assign(dp.style, { width: ds + "px", height: ds + "px", left: Math.max(8, (fx - ds) / 2) + "px", top: (vh - ds - Math.max(16, vh * 0.08)) + "px" });
-    Object.assign(jb.style, { width: js + "px", height: js + "px", left: (vw - Math.max(8, (fx - js) / 2) - js) + "px", top: (vh - js - Math.max(24, vh * 0.1)) + "px" });
-  } else { const room = vh - (fy + fh); ds = Math.min(230, room - 16, vw * 0.42); js = Math.min(170, room - 24, vw * 0.32);
-    Object.assign(dp.style, { width: ds + "px", height: ds + "px", left: Math.max(12, vw * 0.06) + "px", top: (fy + fh + (room - ds) / 2) + "px" });
-    Object.assign(jb.style, { width: js + "px", height: js + "px", left: (vw - Math.max(12, vw * 0.06) - js) + "px", top: (fy + fh + (room - js) / 2) + "px" });
+  const place = (el, sz, l, t) => Object.assign(el.style, { width: sz + "px", height: sz + "px", left: l + "px", top: t + "px" });
+  if (land) { const room = Math.max(fx, 120); ds = Math.min(220, room - 16, vh * 0.42); js = Math.min(two ? 150 : 170, room - 20, vh * (two ? 0.26 : 0.32));
+    place(dp, ds, Math.max(8, (fx - ds) / 2), vh - ds - Math.max(16, vh * 0.08));
+    const jl = vw - Math.max(8, (fx - js) / 2) - js, jt = vh - js - Math.max(24, vh * 0.1);
+    if (two) { place(acts[1], js, jl, jt); place(acts[0], js, jl, jt - js - Math.max(14, vh * 0.03)); } else place(acts[0], js, jl, jt);
+  } else { const room = vh - (fy + fh); ds = Math.min(230, room - 16, vw * 0.42); js = Math.min(two ? 140 : 170, room - 24, vw * (two ? 0.24 : 0.32));
+    place(dp, ds, Math.max(12, vw * 0.06), fy + fh + (room - ds) / 2);
+    const jl = vw - Math.max(12, vw * 0.06) - js, jt = fy + fh + (room - js) / 2;
+    if (two) { place(acts[1], js, jl, jt); place(acts[0], js, jl - js - Math.max(12, vw * 0.03), jt); } else place(acts[0], js, jl, jt);
   }
-  jb.style.fontSize = Math.max(14, js * 0.17) + "px"; dp.style.fontSize = Math.max(14, ds * 0.13) + "px";
+  acts.forEach(el => { el.style.fontSize = Math.max(13, js * (two ? 0.15 : 0.17)) + "px"; }); dp.style.fontSize = Math.max(14, ds * 0.13) + "px";
   const pb = document.getElementById("arcpause"); Object.assign(pb.style, { left: (fx + fw - 46) + "px", top: (fy + fh * 0.065) + "px" });
   const hint = document.getElementById("archint"); hint.style.top = (fy + fh + 4) + "px";
   ARC.draw();
 }
-function arcBindControls() {
+function arcBindControls(C) {
+  C = C || {};
   const kb = { left: false, right: false, up: false, down: false }, pad = { left: false, right: false, up: false, down: false }, L = [];
   const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); L.push([t, ev, fn, o]); };
   const sync = () => { if (!ARC) return; ["left", "right", "up", "down"].forEach(k => { ARC.input[k] = kb[k] || pad[k]; }); };
   const KM = { ArrowLeft: "left", a: "left", A: "left", ArrowRight: "right", d: "right", D: "right", ArrowUp: "up", w: "up", W: "up", ArrowDown: "down", s: "down", S: "down" };
   on(document, "keydown", e => {
     if (!ARC || G.overlay) return;
-    if (KM[e.key]) { kb[KM[e.key]] = true; sync(); e.preventDefault(); return; }
+    if (KM[e.key]) { if (!e.repeat && !kb[KM[e.key]]) ARC.input.tap = KM[e.key]; kb[KM[e.key]] = true; sync(); e.preventDefault(); return; }
+    if (C.dig && /^[zZqQxXeE]$/.test(e.key)) { e.preventDefault(); if (!e.repeat && !ARC.S.paused) ARC.pressDig(/^[zZqQ]$/.test(e.key) ? -1 : 1); return; }
     if (e.key === " " || e.key === "Spacebar" || e.key === "z" || e.key === "Z" || e.key === "x" || e.key === "X") { e.preventDefault(); if (!e.repeat) { if (ARC.S.paused) return; ARC.pressJump(); } return; }
     if (e.key === "p" || e.key === "P" || e.key === "Escape") { e.preventDefault(); arcPause(!ARC.S.paused); return; }
     if (e.key === "Enter" && ARC.S.paused) { e.preventDefault(); arcPause(false); }
@@ -549,21 +627,25 @@ function arcBindControls() {
   on(document, "keyup", e => { if (KM[e.key]) { kb[KM[e.key]] = false; sync(); } });
   on(window, "blur", () => { Object.keys(kb).forEach(k => { kb[k] = false; }); sync(); });
   // d-pad: every finger on it counts (slide your thumb to change direction); diagonals press two directions
-  const dp = document.getElementById("dpad"), jb = document.getElementById("jumpb"), ptr = new Map();
+  const dp = document.getElementById("dpad"), ptr = new Map();
   const updPad = () => {
     const r = dp.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, dz = r.width * 0.14;
     const s = { left: false, right: false, up: false, down: false };
     ptr.forEach(p => { const dx = p.x - cx, dy = p.y - cy; if (Math.hypot(dx, dy) < dz) return;
       if (Math.abs(dx) > Math.abs(dy) * 0.55) s[dx < 0 ? "left" : "right"] = true;
       if (Math.abs(dy) > Math.abs(dx) * 0.55) s[dy < 0 ? "up" : "down"] = true; });
+    ["up", "down", "left", "right"].forEach(k => { if (s[k] && !pad[k] && ARC) ARC.input.tap = k; });
     Object.assign(pad, s); ["u", "d", "l", "r"].forEach((c, i) => dp.querySelector("." + c).classList.toggle("on", s[["up", "down", "left", "right"][i]])); sync();
   };
   const cap = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch (x) {} };
   on(dp, "pointerdown", e => { e.preventDefault(); audio(); cap(dp, e); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); updPad(); });
   on(dp, "pointermove", e => { if (ptr.has(e.pointerId)) { e.preventDefault(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); updPad(); } });
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(dp, ev, e => { if (ptr.delete(e.pointerId)) updPad(); }));
-  on(jb, "pointerdown", e => { e.preventDefault(); audio(); cap(jb, e); jb.classList.add("on"); if (ARC && !ARC.S.paused) ARC.pressJump(); });
-  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(jb, ev, () => jb.classList.remove("on")));
+  document.querySelectorAll("#climbscr .actb").forEach(btn => {
+    const fire = btn.id === "digl" ? () => ARC.pressDig(-1) : btn.id === "digr" ? () => ARC.pressDig(1) : () => ARC.pressJump();
+    on(btn, "pointerdown", e => { e.preventDefault(); audio(); cap(btn, e); btn.classList.add("on"); if (ARC && !ARC.S.paused) fire(); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(btn, ev, () => btn.classList.remove("on")));
+  });
   on(document.getElementById("arcpause"), "click", () => arcPause(true));
   const scr = document.getElementById("climbscr");
   on(scr, "pointerdown", e => { if (e.pointerType === "touch" && !scr.classList.contains("touch")) { scr.classList.add("touch"); arcFit(); } });
@@ -650,6 +732,10 @@ document.addEventListener("click", e => {
   if (a === "lose-life") { E.arcadeLoseLife(J); Progress.save(); SFX.buzz(); haptic(40); return J.phase === "math" ? arcadeLost() : arcadeScreen(); }
   if (a === "next-journey") { E.nextJourney(J); Progress.save(); SFX.step(); return mapScreen(); }
   if (a === "arc-resume") return arcPause(false);
+  if (a === "arctest") { overlay(null); return arcTestMenu(); }
+  if (a === "arctest-play") { overlay(null); return arcScreen(t.dataset.eng, t.dataset.key, true); }
+  if (a === "arctest-close") { overlay(null); return; }
+  if (a === "arctest-map") { overlay(null); arcCleanup(); ARCT = null; if (!Progress.cur) Progress.loginGuest(); return mapScreen(); }
   if (a === "arc-map") { arcCleanup(); return mapScreen(); }
   if (a === "arc-next") { overlay(null); return afterBeat(+t.dataset.from); }
   if (a === "resume") return resume();
@@ -693,6 +779,8 @@ window.__FF = {
   get J() { return Progress.J; },
   jump(op, stop) { const J = Progress.J; Object.assign(J, { op, stop, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); mapScreen(); },
   get arc() { return ARC; },
+  arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); const it = ARC_TEST_LIST.find(x => x[0] === eng) || ARC_TEST_LIST[0]; return arcScreen(it[0], key || it[1], true); },
+  arcTestMenu, ARCADE_LAYOUTS, BUILT_ARCADES,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,

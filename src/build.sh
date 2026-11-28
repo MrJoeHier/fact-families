@@ -1,2 +1,3 @@
 #!/bin/bash
-cd /workspace/ff-scratch && cat head-part.html engine-part.js climb-part.js app-part.js > /workspace/fact-families/index.html && printf '</script>\n</body>\n</html>\n' >> /workspace/fact-families/index.html
+# writes ../index.html from the parts in this folder
+cd "$(dirname "$0")" && cat head-part.html engine-part.js arcade-kit-part.js climb-part.js crossing-part.js runner-part.js cave-part.js app-part.js > ../index.html && printf '</script>\n</body>\n</html>\n' >> ../index.html

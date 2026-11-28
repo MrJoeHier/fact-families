@@ -149,11 +149,14 @@ with sync_playwright() as p:
             check("Carried over" in t and page.evaluate("__FF.J.lives") == L2 + L1 - 1, "win at stop 2: earned %d + carried %d" % (L2, L1 - 1))
             page.screenshot(path=OUT + "desktop-11-win-carry.png")
             page.click("text=To Harbor Crossing"); page.wait_for_timeout(400)
-            check("Carried over: %d" % (L1 - 1) in page.inner_text("#cine"), "arcade shows Carried over")
-            page.screenshot(path=OUT + "desktop-12-arcade-carry.png")
-            for i in range(30):
-                if page.evaluate("__FF.G.screen") != "arcade": break
-                page.click("text=Lose a life (test)"); page.wait_for_timeout(120)
+            check(page.evaluate("__FF.arc.engine") == "crossing" and page.evaluate("__FF.arc.S.lives") == L2 + L1 - 1, "stop 2 = Harbor Crossing with earned + carried lives (%d)" % (L2 + L1 - 1))
+            page.wait_for_timeout(1500); page.screenshot(path=OUT + "desktop-12-arcade-carry.png")
+            page.evaluate("__FF.arc.S.lives = 1; __FF.J.lives = 1")   # skip ahead to the last life
+            for i in range(40):   # splash: hop into open water
+                if page.evaluate("__FF.G.screen") != "climb": break
+                page.evaluate("(() => { const a = __FF.arc; if (!a || a.S.mode !== 'play' || a.rex.inv > 0) return; a.holdTraffic(true); for (let c = 1; c < 13; c++) if (!a.platformAt(3, c * 16 + 8)) { a.teleport(c, 3); return; } })()")
+                page.wait_for_timeout(400)
+            page.wait_for_timeout(400)
             check(page.evaluate("__FF.G.screen") == "lose" and page.evaluate("__FF.J.phase") == "math" and page.evaluate("__FF.J.stop") == 2 and page.evaluate("__FF.J.carry") == 0, "out of lives -> back to math at stop 2, nothing carried")
             page.wait_for_timeout(2100); page.click("#cine .again"); page.wait_for_timeout(300)
             check(page.evaluate("__FF.G.overlay") == "start" and "stop 2" in page.inner_text("#overlay-root").lower(), "one tap back to a stop-2 math round")
@@ -182,7 +185,16 @@ with sync_playwright() as p:
             page.keyboard.press("Escape"); page.click("text=Quit round"); page.wait_for_timeout(300)
             # end point -> next journey
             page.evaluate("__FF.jump(0, 10)"); page.wait_for_timeout(300); page.click("text=Go to Stop 10"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
-            finish_round(page, 1000); page.click("text=To Skull Rock Summit"); page.wait_for_timeout(400); page.click("text=Beat it (test)"); page.wait_for_timeout(5800)
+            finish_round(page, 1000); page.click("text=To Skull Rock Summit"); page.wait_for_timeout(400)
+            check(page.evaluate("__FF.arc.engine") == "climb", "stop 10 = Skull Rock Summit (Climb)")
+            for i in range(60):
+                if page.evaluate("__FF.arc.S.mode") == "play": break
+                page.wait_for_timeout(100)
+            page.evaluate("__FF.arc.holdThrows(true); __FF.arc.clearBalls(); __FF.arc.teleport(132, 4); __FF.arc.input.up = true")
+            for i in range(80):
+                if page.evaluate("__FF.G.overlay") == "arcwin": break
+                page.wait_for_timeout(200)
+            page.click('[data-act="arc-next"]'); page.wait_for_timeout(5800)
             check("Ruby Treasure is Rex" in page.inner_text("#mstext"), "end story banner typed on the map after stop 10")
             check(page.evaluate("__FF.J.stop") == 11 and "Pirate Island complete" in page.inner_text("#cine"), "stop 10 beaten -> end point (chest of rubies)")
             page.screenshot(path=OUT + "desktop-15-end.png")
@@ -194,8 +206,8 @@ with sync_playwright() as p:
             page.goto(BASE + "?debug=1"); page.wait_for_timeout(1500); page.click("text=Play as Guest", force=True); page.wait_for_timeout(500)
             check(page.locator(".mdbg").count() == 1, "?debug=1 shows teacher button")
         if name == "iphone":
-            page.evaluate("__FF.G.R.over = true; __FF.J.phase = 'arcade'; __FF.J.lives = 4; __FF.J.lastCarry = 2; __FF.J.stop = 2; __FF.arcadeScreen(true)"); page.wait_for_timeout(400)
-            check(fits(page, ".abtns"), "arcade buttons on screen (phone)")
+            page.evaluate("__FF.G.R.over = true; __FF.J.phase = 'arcade'; __FF.J.lives = 4; __FF.J.lastCarry = 2; __FF.J.op = 1; __FF.J.stop = 2; __FF.arcadeScreen(true)"); page.wait_for_timeout(400)
+            check(fits(page, ".abtns"), "placeholder arcade buttons on screen (phone, episode 2)")
             page.screenshot(path=OUT + "iphone-5-arcade.png")
         check(not errs, "no page errors " + "; ".join(errs))
         ctx.close()

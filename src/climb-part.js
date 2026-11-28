@@ -205,7 +205,7 @@ const ClimbEngine = (() => {
       spr(b, (S.frame >> 3) & 1 ? SPR.parrot : SPR.parrot2, x + 11, y + 4, false);
       if (S.capHold && S.mode === "play") spr(b, SPR.ball, x + 2, y - 9, false);
       if (hasMap) spr(b, SPR.map, x + 2, y - 8, false);
-      if (S.mode === "win" && t > 30 && t < 150) bubble(Math.max(40, x + 8), Math.max(36, y - 14), "ARRR! THE MAP BE MINE!");
+      if (S.mode === "win" && t > 30 && t < 150) bubble(Math.max(40, x + 8), Math.max(36, y - 14), layout.capLine || "ARRR! THE MAP BE MINE!");
       return { x, y };
     }
     function bubble(x, y, text) {
@@ -249,7 +249,7 @@ const ClimbEngine = (() => {
       const sc = String(S.score).padStart(6, "0"); b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
       if (S.mode === "ready") { centerText(layout.title.toUpperCase(), 120, "#ffd23f"); centerText("READY!", 134, "#fff"); }
       if (S.mode === "over") centerText("OUT OF LIVES", 128, "#ff6b5a");
-      if (S.mode === "win" && S.t > 160) { centerText("STAGE CLEAR!", 128, "#ffd23f"); centerText("AFTER HIM, REX!", 142, "#fff", "s"); }
+      if (S.mode === "win" && S.t > 160) { centerText("STAGE CLEAR!", 128, "#ffd23f"); centerText(layout.winLine || "AFTER HIM, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); centerText("PAUSED", 128, "#fff"); }
       ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(buf, 0, 0, canvas.width, canvas.height);
     }
@@ -262,7 +262,7 @@ const ClimbEngine = (() => {
       draw();
     }
     return {
-      S, rex, input, floors, layout, K,
+      W, H, S, rex, input, floors, layout, K, pressDig() {},
       start() { draw(); raf = requestAnimationFrame(loop); },
       destroy() { alive = false; cancelAnimationFrame(raf); },
       pause() { S.paused = true; draw(); }, resume() { S.paused = false; last = 0; acc = 0; },

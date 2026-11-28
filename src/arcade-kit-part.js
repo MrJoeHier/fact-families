@@ -1,0 +1,168 @@
+/*KIT-START*/
+/* Shared arcade kit for the Crossing, Runner and Cave engines: 224x256 pixel buffer, Rex + Cutlass sprites,
+   ready/play/dying/over/win flow, cute knock-back (stars), splash and fall animations, HUD, fixed-timestep loop.
+   Each engine supplies hooks; every level is a data object (layout + skin + knobs). */
+const ArcadeKit = (() => {
+  const W = 224, H = 256;
+  const BASE_KNOBS = { readyFrames: 75, dieFrames: 110, invulnFrames: 60, winFrames: 270, overFrames: 100, coinPoints: 500, jumpPoints: 100 };
+  const PAL = { H: "#6b3e1f", S: "#f1c27d", B: "#3b2412", E: "#1a1a1a", K: "#c8b273", k: "#9c8a52", G: "#5d7a3a", P: "#6b5232", O: "#3a2a1a",
+    T: "#1d1d24", W: "#f2f2f2", R: "#c0392b", Y: "#f3c65a", N: "#2c3e6b", L: "#151519", l: "#8a8fa0", g: "#3fae49", y: "#ffd23f", e: "#e74c3c",
+    o: "#c98a12", h: "#ff4d6d", b: "#2f6fb0", w: "#9fd3ff", r: "#8a1f14", u: "#3b5ea8", d: "#7a4a22", D: "#4a2a10", c: "#d9a066", s: "#5b5b66" };
+  const TOP = ["...HHHH...", "..HHHHHHH.", "..HHSSSSH.", "..HSSSESS.", "..HSSSSSS.", "..HBSSSSB.", "...BBBBB..", "...GGGGG..",
+    "..KKKKKKK.", ".KKKkKKKKS", ".SKKkKKKK.", "..KKkKKK.."];
+  const SPR = {
+    stand: TOP.concat(["..PPPPPP..", "..PP..PP..", "..PP..PP..", "..OOO.OOO."]),
+    walk: TOP.concat(["..PPPPPP..", ".PP...PP..", "PP.....PP.", "OO.....OOO"]),
+    jump: TOP.concat(["..PPPPPP..", ".PPP..PPP.", "OO......OO", ".........."]),
+    climb: ["S..HHHH...", "S.HHHHHH..", "K.HHHHHH..", "K.HHHHHH..", "KKHHHHHH.S", ".KKHHHH..S", "..KGGGGKKK", "..KKKKKK.K",
+      "..KKKKKK..", "..KKKKKK..", "..KKKKKK..", "..KKKKKK..", "..PPPPPP..", "..PP..PP..", "..PP..PP..", "..OO..OO.."],
+    hang: ["S........S", "K..HHHH..K", "K.HHHHHHHK", "KKHHSSSSHK", ".KHSSSESK.", "..HSSSSSS.", "..HBSSSSB.", "...BBBBB..",
+      "..KKKKKKK.", "..KKkKKKK.", "..KKkKKKK.", "..KKkKKK..", "..PPPPPP..", "..PP..PP..", "..PP..PP..", "..OO..OO.."],
+    cap: ["....TTTTTT....", "..TTTTTTTTTT..", "TTTTTTWWTTTTTT", "....SSSSSS....", "....SESSES....", "....SSSSSS....", "...BBBBBBBB...",
+      "....BBBBBB....", "..RRRRRRRRRR..", ".RRRYRRRRYRRR.", ".RRRRRRRRRRRR.", "SRRRRRRRRRRRRS", ".RRRRYRRYRRRR.", "..RRRRRRRRRR..",
+      "..LLLLYYLLLL..", "...NNN..NNN...", "...NNN..NNN...", "...NNN..NNN...", "..OOOO..OOOO.."],
+    capRun: ["....TTTTTT....", "..TTTTTTTTTT..", "TTTTTTWWTTTTTT", "....SSSSSS....", "....SESSES....", "....SSSSSS....", "...BBBBBBBB...",
+      "....BBBBBB....", "..RRRRRRRRRR..", ".RRRYRRRRYRRR.", "SRRRRRRRRRRRR.", ".RRRRRRRRRRRRS", ".RRRRYRRYRRRR.", "..RRRRRRRRRR..",
+      "..LLLLYYLLLL..", "..NNN....NNN..", ".NNN......NNN.", "NNN........NN.", "OOO........OOO"],
+    parrot: [".ee...", "eeey..", ".ggg..", ".gggg.", "..g.g."], parrot2: [".ee...", "eeey..", "gggggg", ".ggg..", "..g.g."],
+    coin: [".yyyyy.", "yyYyyyy", "yYyyyyy", "yYyyyyy", "yyyyyyy", "yyyyyoy", ".yyyyy."], coinThin: ["..yyy..", "..yYy..", "..yYy..", "..yYy..", "..yyy..", "..yoy..", "..yyy.."],
+    heart: [".hh.hh.", "hhhhhhh", "hhhhhhh", ".hhhhh.", "..hhh..", "...h..."],
+    star: ["..y..", ".yyy.", "yyyyy", ".yyy.", ".y.y."],
+    drop: [".w.", "www", ".w."],
+    clock: [".WWW.", "WW.WW", "W.WWW", "WWWWW", ".WWW."]
+  };
+  function spr(c, s, x, y, flip, pal) {
+    const w = s[0].length, P = pal || PAL;
+    for (let r = 0; r < s.length; r++) for (let i = 0; i < w; i++) {
+      const ch = s[r][flip ? w - 1 - i : i]; if (ch === ".") continue;
+      c.fillStyle = P[ch] || PAL[ch] || ch; c.fillRect(Math.round(x) + i, Math.round(y) + r, 1, 1);
+    }
+  }
+  function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
+  const font = '8px "Arcade MVM", monospace', fontS = '6px "Arcade MVM", monospace';
+
+  // hooks: { knobs, rex (object, x = center, y = feet), init(), update() -> during play, respawn(), drawWorld(b), drawFront(b),
+  //          drawWin(b, t), hud(b) -> extra HUD, coinIcon, coinTotal(), api (extra methods) }
+  function makeGame(canvas, layout, opts, hooks) {
+    const K = Object.assign({}, BASE_KNOBS, hooks.knobs, layout.knobs), rng = opts.rng || Math.random, sfx = opts.sfx || (() => {});
+    const buf = document.createElement("canvas"); buf.width = W; buf.height = H;
+    const b = buf.getContext("2d"), ctx = canvas.getContext("2d");
+    const S = { mode: "ready", t: 0, frame: 0, lives: opts.lives, coins: 0, score: 0, jumps: 0, deaths: 0, fx: [], paused: false, ended: false, dieKind: null, dieText: "" };
+    const rex = hooks.rex, input = { left: false, right: false, up: false, down: false, jumpQ: 0 };
+    const G = { K, S, rex, input, b, rng, sfx, layout, W, H, clamp, spr, SPR, PAL, font, fontS };
+    G.setMode = m => { S.mode = m; S.t = 0; };
+    G.fx = (type, x, y, text) => S.fx.push({ type, x, y, text, t: 0 });
+    G.stats = () => ({ lives: S.lives, coins: S.coins, coinsTotal: hooks.coinTotal(), score: S.score, jumps: S.jumps, deaths: S.deaths });
+    G.coin = (x, y) => { S.coins++; S.score += K.coinPoints; G.fx("text", x, y - 6, "+" + K.coinPoints); G.fx("spark", x, y); sfx("coin"); opts.onCoin && opts.onCoin(G.stats()); };
+    G.bonus = (pts, x, y) => { S.score += pts; G.fx("text", x, y, "+" + pts); sfx("bonus"); };
+    // kind: "hit" (knock-back with stars), "splash" (fell in the water), "fall" (dropped through a hole), "time"
+    G.die = (kind, fromX, text) => {
+      if (S.mode !== "play") return;
+      S.lives = Math.max(0, S.lives - 1); S.deaths++; S.dieKind = kind; S.dieText = text || { hit: "BONK!", splash: "SPLASH!", fall: "OOPS!", time: "TIME!" }[kind] || "";
+      sfx(kind === "splash" ? "splash" : "hit");
+      rex.dx0 = rex.x; rex.dy0 = rex.y; rex.hop = 0; rex.hvx = fromX != null && fromX > rex.x ? -0.6 : 0.6; rex.hvy = kind === "hit" ? -2.2 : kind === "fall" ? 0 : -1;
+      G.setMode("dying"); opts.onLifeLost && opts.onLifeLost(S.lives, G.stats());
+    };
+    G.win = () => { if (S.mode === "play") G.setMode("win"); };
+    G.centerText = (text, y, color, size) => {
+      b.font = size === "s" ? fontS : font; const w = b.measureText(text).width, x = Math.round((W - w) / 2);
+      b.fillStyle = "#000"; b.fillText(text, x + 1, y + 1); b.fillStyle = color; b.fillText(text, x, y);
+    };
+    G.bubble = (x, y, text) => {
+      b.font = fontS; const w = Math.ceil(b.measureText(text).width) + 8, bx = clamp(Math.round(x - w / 2), 2, W - w - 2), by = Math.max(16, Math.round(y - 12));
+      b.fillStyle = "#fff"; b.fillRect(bx, by, w, 12); b.fillStyle = "#000"; b.fillRect(bx, by, w, 1); b.fillRect(bx, by + 11, w, 1); b.fillRect(bx, by, 1, 12); b.fillRect(bx + w - 1, by, 1, 12);
+      b.fillText(text, bx + 4, by + 9);
+    };
+    G.drawCoin = (x, y) => spr(b, (S.frame >> 4) % 4 === 3 ? SPR.coinThin : SPR.coin, x - 3, y - 3 + (((S.frame >> 4) & 1) ? 0 : -1), false);
+    G.drawCaptain = (x, y, pose, flip) => { spr(b, pose === "run" ? SPR.capRun : SPR.cap, x - 7, y - 19, flip); spr(b, (S.frame >> 3) & 1 ? SPR.parrot : SPR.parrot2, flip ? x - 11 : x + 4, y - 15, flip); };
+    // Rex sprite for a state: stand, walk, jump, climb, hang
+    G.drawRex = (state, x, y, flip, anim) => {
+      let s = SPR.stand;
+      if (state === "climb") { s = SPR.climb; flip = ((anim >> 3) & 1) === 1; }
+      else if (state === "hang") { s = SPR.hang; flip = ((anim >> 3) & 1) === 1; }
+      else if (state === "jump") s = SPR.jump;
+      else if (state === "walk" && ((anim >> 3) & 1)) s = SPR.walk;
+      spr(b, s, x - 5, y - 16, flip);
+    };
+    function drawDying() {
+      const t = S.t, k = S.dieKind;
+      if (k === "splash") {
+        const sink = Math.min(16, t / 2);
+        if (t < 34) { b.save(); b.beginPath(); b.rect(0, 0, W, rex.dy0 - 2); b.clip(); spr(b, SPR.jump, rex.dx0 - 5, rex.dy0 - 16 + sink, false); b.restore(); }
+        b.fillStyle = "#e8f6ff"; for (let i = 0; i < 2; i++) { const r = (t * 0.5 + i * 6) % 18; b.fillRect(rex.dx0 - r, rex.dy0 - 1, 1, 1); b.fillRect(rex.dx0 + r, rex.dy0 - 1, 1, 1); b.fillRect(rex.dx0 - r * .7, rex.dy0 - 3, 2, 1); b.fillRect(rex.dx0 + r * .7, rex.dy0 - 3, 2, 1); }
+        if (t < 40) for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i - 2.5) * 0.45, d = t * 0.9; spr(b, SPR.drop, rex.dx0 - 1 + Math.cos(a) * d, rex.dy0 - 6 + Math.sin(a) * d + t * t * 0.02, false); }
+        if (t > 50 && t < 100) { spr(b, SPR.stand.slice(0, 7), rex.dx0 - 5, rex.dy0 - 7, false); for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 7, rex.dy0 - 13 + Math.sin(a) * 2, false); } }
+      } else if (k === "fall") {
+        const y = rex.dy0 + Math.min(70, t * t * 0.06);
+        if (t < 45) spr(b, SPR.jump, rex.dx0 - 5, y - 16, (t >> 3) & 1);
+        else for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 9, Math.min(H - 12, rex.dy0 + 40) + Math.sin(a) * 2, false); }
+      } else {
+        if (t < 40) { rex.hvy += 0.15; rex.hop = Math.min(0, rex.hop + rex.hvy); rex.dx0 = clamp(rex.dx0 + rex.hvx, 4, W - 4); }
+        const ry = rex.dy0 + rex.hop - 16; spr(b, SPR.jump, rex.dx0 - 5, ry, false);
+        for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 7, ry - 6 + Math.sin(a) * 2, false); }
+      }
+      if (t > 6 && t < 70) G.centerText(S.dieText, 112, k === "splash" ? "#9fd3ff" : "#ffd23f");
+    }
+    function step() {
+      if (S.ended) return;
+      S.frame++; S.t++;
+      S.fx.forEach(f => f.t++); S.fx = S.fx.filter(f => f.t < 45);
+      if (input.jumpQ > 0 && S.mode !== "play") input.jumpQ--;
+      if (hooks.always) hooks.always();
+      if (S.mode === "ready") { if (S.t >= K.readyFrames) G.setMode("play"); return; }
+      if (S.mode === "dying") {
+        if (S.t >= K.dieFrames) { if (S.lives > 0) { hooks.respawn(); rex.inv = K.invulnFrames; G.setMode("ready"); } else G.setMode("over"); }
+        return;
+      }
+      if (S.mode === "over") { if (S.t === K.overFrames) { S.ended = true; opts.onOutOfLives && opts.onOutOfLives(G.stats()); } return; }
+      if (S.mode === "win") { if (S.t === 1) sfx("win"); if (hooks.winStep) hooks.winStep(S.t); if (S.t === K.winFrames) { S.ended = true; opts.onWin && opts.onWin(G.stats()); } return; }
+      if (rex.inv > 0) rex.inv--;
+      hooks.update();
+      if (input.jumpQ > 0) input.jumpQ--;
+    }
+    function draw() {
+      b.fillStyle = (layout.skin && layout.skin.clear) || "#0b1020"; b.fillRect(0, 0, W, H);   // never leave old frames behind see-through art
+      hooks.drawWorld(b);
+      if (S.mode === "dying") drawDying();
+      else if (!(rex.inv > 0 && S.mode === "play" && (S.frame >> 2) & 1)) hooks.drawRex(b);
+      if (hooks.drawFront) hooks.drawFront(b);
+      if (S.mode === "win" && hooks.drawWin) hooks.drawWin(b, S.t);
+      S.fx.forEach(f => {
+        if (f.type === "text") { b.font = fontS; b.fillStyle = "#000"; b.fillText(f.text, f.x - 9, f.y - f.t / 3 + 1); b.fillStyle = "#ffd23f"; b.fillText(f.text, f.x - 10, f.y - f.t / 3); }
+        else { b.fillStyle = "#fff6c8"; for (let i = 0; i < 6; i++) { const a = i * 1.05, d = f.t / 2; b.fillRect(Math.round(f.x + Math.cos(a) * d), Math.round(f.y + Math.sin(a) * d), 1, 1); } }
+      });
+      // HUD
+      b.fillStyle = "rgba(0,0,0,.72)"; b.fillRect(0, 0, W, 13); b.font = font;
+      spr(b, SPR.heart, 3, 3, false); b.fillStyle = "#fff"; b.fillText("x" + S.lives, 12, 10);
+      spr(b, SPR.coin, 52, 3, false); b.fillStyle = "#fff"; b.fillText(S.coins + "/" + hooks.coinTotal(), 62, 10);
+      if (hooks.hud) hooks.hud(b);
+      const sc = String(S.score).padStart(6, "0"); b.font = font; b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
+      if (S.mode === "ready") { G.centerText(layout.title.toUpperCase(), 120, "#ffd23f"); G.centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) G.centerText(layout.hint, 148, "#9fd3ff", "s"); }
+      if (S.mode === "over") G.centerText("OUT OF LIVES", 128, "#ff6b5a");
+      if (S.mode === "win" && S.t > K.winFrames - 110) { G.centerText("STAGE CLEAR!", 128, "#ffd23f"); G.centerText(layout.winLine || "WELL DONE, REX!", 142, "#fff", "s"); }
+      if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); G.centerText("PAUSED", 128, "#fff"); }
+      ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(buf, 0, 0, canvas.width, canvas.height);
+    }
+    let raf = 0, last = 0, acc = 0, alive = true;
+    function loop(ts) {
+      if (!alive) return; raf = requestAnimationFrame(loop);
+      if (!last) last = ts; const dt = Math.min(0.25, (ts - last) / 1000); last = ts;
+      if (!S.paused && !S.ended) { acc += dt; let n = 0; while (acc >= 1 / 60 && n < 5) { step(); acc -= 1 / 60; n++; } if (n === 5) acc = 0; }
+      draw();
+    }
+    G.api = Object.assign({
+      W, H, S, rex, input, layout, K,
+      start() { draw(); raf = requestAnimationFrame(loop); },
+      destroy() { alive = false; cancelAnimationFrame(raf); },
+      pause() { S.paused = true; draw(); }, resume() { S.paused = false; last = 0; acc = 0; },
+      pressJump() { input.jumpQ = 8; },
+      pressDig() {},
+      steps(n) { for (let i = 0; i < n; i++) step(); draw(); },
+      draw, stats: G.stats
+    }, hooks.api ? hooks.api(G) : {});
+    return G;
+  }
+  return { W, H, PAL, SPR, spr, seeded, clamp, makeGame, font, fontS };
+})();
+/*KIT-END*/
