@@ -87,20 +87,35 @@ t("lives (placeholder): base 1 + time bonus (per 15 s) + perfect bonus", () => {
   assert.deepEqual(E.livesFor(true, 30, 90), { base: 1, time: 2, strength: 0, total: 3 });
   assert.deepEqual(E.livesFor(false, 30, 100), { base: 1, time: 0, strength: 0, total: 1 });
 });
-t("journey: math pass -> arcade with lives + carry; lose all -> math; beat -> next stop with carry", () => {
-  const j = E.newJourney(); assert.deepEqual([j.op, j.stop, j.phase], [0, 1, "math"]);
+t("journey: math pass -> arcade with lives + carry; lose all -> math at the same level; 4 levels then next stop with carry", () => {
+  const j = E.newJourney(); assert.deepEqual([j.op, j.stop, j.level, j.phase], [0, 1, 1, "math"]);
   E.mathPassed(j, { total: 3 }); assert.deepEqual([j.phase, j.lives, j.carry], ["arcade", 3, 0]);
+  E.arcadeBeat(j); assert.deepEqual([j.phase, j.level, j.lives, j.stop], ["arcade", 2, 3, 1]);   // level 1 cleared: same lives, level 2
   E.arcadeLoseLife(j); E.arcadeLoseLife(j); assert.equal(j.lives, 1); assert.equal(j.phase, "arcade");
-  E.arcadeLoseLife(j); assert.deepEqual([j.phase, j.lives, j.carry, j.stop], ["math", 0, 0, 1]);
-  E.mathPassed(j, { total: 4 }); E.arcadeLoseLife(j); E.arcadeBeat(j);
-  assert.deepEqual([j.phase, j.stop, j.carry, j.lives], ["math", 2, 3, 0]);
+  E.arcadeLoseLife(j); assert.deepEqual([j.phase, j.lives, j.carry, j.stop, j.level], ["math", 0, 0, 1, 2]);   // back to math, level 2 kept
+  E.mathPassed(j, { total: 4 }); E.arcadeBeat(j); E.arcadeBeat(j); assert.equal(j.level, 4); E.arcadeLoseLife(j); E.arcadeBeat(j);
+  assert.deepEqual([j.phase, j.stop, j.level, j.carry, j.lives], ["math", 2, 1, 3, 0]);
   E.mathPassed(j, { total: 2 }); assert.equal(j.lives, 5); assert.equal(j.lastCarry, 3); assert.equal(j.carry, 0);
 });
-t("journey: after stop 10 -> end point 11 -> next operation at stop 1; division end = done", () => {
-  const j = E.newJourney(); j.stop = 10; E.mathPassed(j, { total: 1 }); E.arcadeBeat(j);
-  assert.equal(j.stop, 11); assert.equal(j.reachedEnd, "add");
-  E.nextJourney(j); assert.deepEqual([j.op, j.stop, j.done], [1, 1, false]);
-  j.op = 3; j.stop = 10; E.mathPassed(j, { total: 1 }); E.arcadeBeat(j); E.nextJourney(j); assert(j.done);
+t("journey: stop 10 level 4 -> end point 11 -> done; old saves start the new map", () => {
+  const j = E.newJourney(); j.stop = 10; j.level = 4; E.mathPassed(j, { total: 1 }); E.arcadeBeat(j);
+  assert.equal(j.stop, 11); E.nextJourney(j); assert(j.done);
+  assert.deepEqual(E.upgradeJourney({ op: 2, stop: 5, phase: "math" }), E.newJourney());
+});
+t("stop plan: ops cycle add, sub, mul, div, mixed twice; mixed pool = all four ops", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(E.opAtStop), ["add", "sub", "mul", "div", "mixed", "add", "sub", "mul", "div", "mixed"]);
+  assert.equal(E.poolFor("mixed", 5).length, 196 * 3 + 169);
+  assert.equal(E.poolFor("mixed", 10).length, E.OP_ORDER.reduce((n, op) => n + E.poolFor(op, 10).length, 0));
+});
+t("mixed stops share mastery with each operation's own state", () => {
+  const S = { add: E.newState("add"), sub: E.newState("sub"), mul: E.newState("mul"), div: E.newState("div") };
+  const mx = E.mixedState(E.newState("mixed"), op => S[op]), r = rngFrom(11), pool = E.poolFor("mixed", 5);
+  [1, 1, 1].forEach(() => E.grade(mx, "mul:A:6,7", true, 1, r));
+  assert(S.mul.done["mul:A:6,7"], "exploded in the x state"); assert.equal(E.conquered(mx, pool), 1);
+  S.add.done["add:A:2,2"] = 1; assert.equal(E.conquered(mx, pool), 2);
+  const seen = new Set(); for (let i = 0; i < 3000; i++) { const f = E.pick(mx, pool, r, "mixed:A"); seen.add(f.op); assert.notEqual(f.id, "add:A:2,2"); }
+  assert.equal(seen.size, 4);
+  E.grade(mx, "div:A:12,3", false, 1, r); assert.equal(S.div.w["div:A:12,3"], 2);
 });
 t("auto-check while typing (no Go key)", () => {
   assert.equal(E.autoCheck("", 12), "wait");

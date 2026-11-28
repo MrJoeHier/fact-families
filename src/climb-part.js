@@ -290,7 +290,7 @@ const CLIMB_LAYOUTS = {
       { x1: 0, x2: 208, yl: 174, yr: 182 },             // 2 rolls right
       { x1: 16, x2: 224, yl: 150, yr: 142 },            // 3 rolls left
       { x1: 0, x2: 208, yl: 110, yr: 118 },             // 4 rolls right
-      { x1: 0, x2: 152, yl: 78, yr: 78, flow: 1 }       // 5 Captain Cutlass (goal)
+      { x1: 0, x2: 152, yl: 78, yr: 78, flow: 1 }       // 5 Pirate Pete (goal)
     ],
     ladders: [{ x: 196, a: 0, b: 1 }, { x: 30, a: 1, b: 2 }, { x: 112, a: 1, b: 2 }, { x: 72, a: 2, b: 3 }, { x: 188, a: 2, b: 3 },
       { x: 36, a: 3, b: 4 }, { x: 150, a: 3, b: 4 }, { x: 132, a: 4, b: 5 }],

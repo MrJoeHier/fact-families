@@ -1,0 +1,121 @@
+# Playwright QA: title screen (new art, tap-to-start narration, mute), arcade intro cutscene, final ending cutscene.
+# python3 qa/intro.test.py [base_url]   (env ONLY=desktop to run one size)
+import sys, os, functools
+print = functools.partial(print, flush=True)
+from playwright.sync_api import sync_playwright
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
+OUT = "/workspace/fact-families/qa/"
+SIZES = [("desktop", 1280, 800, False), ("ipad-landscape", 1180, 820, True), ("ipad-portrait", 820, 1180, True)]
+if os.environ.get("ONLY"): SIZES = [s for s in SIZES if s[0] == os.environ["ONLY"]]
+fails = []
+def check(cond, msg):
+    print(("  ok  " if cond else "  FAIL ") + msg)
+    if not cond: fails.append(msg)
+def ev(page, js): return page.evaluate(js)
+def wait_for(page, js, ms=8000):
+    for i in range(ms // 50):
+        if page.evaluate(js): return True
+        page.wait_for_timeout(50)
+    return False
+def tap(page, touch, sel):
+    if touch: page.locator(sel).tap(force=True)
+    else: page.locator(sel).click(force=True)
+def onscreen(page, sel):
+    return ev(page, "(() => { const e = document.querySelector('%s'); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; })()" % sel)
+
+with sync_playwright() as p:
+    br = p.chromium.launch(channel="chrome", args=["--no-sandbox", "--autoplay-policy=user-gesture-required"])
+    for size, w, h, touch in SIZES:
+        print("==", size)
+        ctx = br.new_context(viewport={"width": w, "height": h}, has_touch=touch, device_scale_factor=2 if touch else 1)
+        page = ctx.new_page(); errs = []
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+        page.on("response", lambda r: errs.append("HTTP %d %s" % (r.status, r.url)) if r.status >= 400 else None)
+        page.goto(BASE); page.wait_for_timeout(1800)
+        # --- title
+        check("title-young-rex" in ev(page, "document.querySelector('.cscreen.title img.hero').currentSrc") and ev(page, "document.querySelector('.cscreen.title img.hero').naturalWidth") > 0, "new young-Rex title art loaded")
+        check(onscreen(page, ".tlogo") and onscreen(page, ".tstart") and onscreen(page, ".tmute"), "logo, Play button and sound button on screen")
+        check(page.locator(".tveil").is_visible(), "'Tap to start' shown (audio waits for the first tap)")
+        check(ev(page, "__FF.voice.playing") is None, "no audio before the first tap")
+        page.screenshot(path=OUT + "title-%s.png" % size)
+        tap(page, touch, ".tveil")
+        check(wait_for(page, "__FF.voice.playing === 'title'", 5000), "tap -> Rex's narration plays")
+        page.wait_for_timeout(600)
+        check(not page.locator(".tveil").count(), "veil gone after the tap")
+        page.screenshot(path=OUT + "title-%s-playing.png" % size)
+        # mute stops it, unmute restores the setting
+        tap(page, touch, ".tmute"); page.wait_for_timeout(200)
+        check(ev(page, "__FF.voice.playing") is None and ev(page, "__FF.settings.sound") is False and page.inner_text(".tmute") == "🔇", "mute button stops the narration")
+        tap(page, touch, ".tmute"); page.wait_for_timeout(100)
+        check(ev(page, "__FF.settings.sound") is True, "sound back on")
+        if size == "desktop":   # narration ends by itself -> intro starts (first time on this device)
+            ev(page, "__FF.titleScreen()"); page.wait_for_timeout(200)
+            ev(page, "__FF.titleStart()")
+            check(wait_for(page, "__FF.G.screen === 'intro'", 26000), "narration finishes -> intro starts on its own")
+        else:
+            tap(page, touch, ".tstart")
+            check(wait_for(page, "__FF.G.screen === 'intro'", 3000), "Play as Guest (first time) -> intro")
+        # --- intro: walk, door, Mom; typed text + voices
+        page.wait_for_timeout(1500)
+        check(ev(page, "__FF.intro.phase") == "street" and ev(page, "__FF.intro.x") > 0, "little Rex walks down the street")
+        page.screenshot(path=OUT + "intro-%s-1-street.png" % size)
+        if size == "desktop":
+            check(wait_for(page, "__FF.intro && __FF.intro.phase === 'door'", 6000), "reaches his front door")
+            check(wait_for(page, "__FF.intro && __FF.intro.inside", 3000), "goes inside")
+            check(wait_for(page, "__FF.intro && __FF.intro.phase === 'talk'", 6000), "walks up to Mom")
+        else:
+            if touch: page.touchscreen.tap(w / 2, h * 0.3)
+            check(wait_for(page, "__FF.intro && __FF.intro.phase === 'talk'", 1500), "tap during the walk jumps to the talking")
+        check(wait_for(page, "__FF.voice.playing === 'mom1'", 4000), "Mom's voice: 'Hi Rex, how was school?'")
+        check(wait_for(page, "document.getElementById('itext').textContent === 'Hi Rex, how was school?'", 5000) and page.inner_text("#iname") == "MOM", "Mom's line typed in the arcade text box")
+        page.wait_for_timeout(300); page.screenshot(path=OUT + "intro-%s-2-mom.png" % size)
+        check(onscreen(page, "#introcv") and onscreen(page, "#ibox") and onscreen(page, ".iskip"), "scene, text box and Skip on screen")
+        check(wait_for(page, "__FF.intro.line === 1", 6000), "auto-advances to Rex's answer")
+        check(wait_for(page, "__FF.voice.playing === 'rex1'", 3000) and page.inner_text("#iname") == "REX", "Rex's voice + REX box")
+        page.wait_for_timeout(1500)
+        def adv():
+            if touch: page.touchscreen.tap(w / 2, h * 0.3)
+            else: page.keyboard.press("Space")
+            page.wait_for_timeout(150)
+        adv()
+        check(ev(page, "document.getElementById('itext').textContent.length") == len(ev(page, "__FF.INTRO_LINES[1].text")), "tap/Space finishes the typing")
+        page.screenshot(path=OUT + "intro-%s-3-rex.png" % size)
+        adv(); check(ev(page, "__FF.intro.line") == 2 and wait_for(page, "__FF.voice.playing === 'mom2'", 3000), "next tap -> 'Only after you finish your homework.'")
+        adv(); adv()
+        check(ev(page, "__FF.intro.line") == 3 and wait_for(page, "__FF.voice.playing === 'rex2'", 3000), "-> 'OK Mom, I'm on it!'")
+        adv(); adv()
+        check(wait_for(page, "__FF.G.screen === 'map'", 5000), "last line -> the game begins on the map")
+        check(ev(page, "__FF.introSeen()") is True and "Pirate Island" in page.inner_text("#cine"), "intro remembered on this device; Pirate Island map")
+        # replay from title + Skip
+        ev(page, "__FF.titleScreen()"); page.wait_for_timeout(300)
+        tap(page, touch, ".tintro"); page.wait_for_timeout(600)
+        check(ev(page, "__FF.G.screen") == "intro", "title 'Intro' button replays it")
+        tap(page, touch, ".iskip"); page.wait_for_timeout(300)
+        check(ev(page, "__FF.G.screen") == "map" and ev(page, "__FF.voice.playing") is None, "Skip -> map, audio stopped")
+        ev(page, "__FF.titleScreen()"); page.wait_for_timeout(200); tap(page, touch, ".tstart"); page.wait_for_timeout(300)
+        check(ev(page, "__FF.G.screen") == "map", "Play as Guest after the intro was seen -> straight to the map")
+        # --- final ending from the teacher menu
+        ev(page, "__FF.teacherPanel()"); page.wait_for_timeout(200)
+        page.locator('#overlay-root [data-act="ending-replay"]').click(); page.wait_for_timeout(300)
+        check(ev(page, "__FF.G.screen") == "intro" and ev(page, "__FF.intro.kind") == "ending", "teacher 'Play ending' starts the ending")
+        page.wait_for_timeout(1200); page.screenshot(path=OUT + "ending-%s-1-street.png" % size)
+        adv()
+        check(wait_for(page, "__FF.voice.playing === 'emom1'", 3000) and wait_for(page, "document.getElementById('itext').textContent === \"Rex, you're late for dinner!\"", 4000), "Mom: 'Rex, you're late for dinner!'")
+        played = []
+        for i in range(1, 4):
+            adv(); adv()
+            ok = wait_for(page, "__FF.intro && __FF.intro.line === %d" % i, 2000) and wait_for(page, "__FF.voice.playing === '%s'" % ["emom1", "erex1", "emom2", "erex2"][i], 3000)
+            played.append(ok)
+            if i == 2: page.wait_for_timeout(2500); page.screenshot(path=OUT + "ending-%s-2-mom.png" % size)
+        check(all(played), "ending lines play in order with voices (Rex, Mom, Rex)")
+        adv(); adv()
+        check(wait_for(page, "__FF.intro && __FF.intro.phase === 'cheer'", 2000), "THE END")
+        page.wait_for_timeout(1200); page.screenshot(path=OUT + "ending-%s-3-end.png" % size)
+        check(wait_for(page, "__FF.G.screen === 'map'", 6000), "ending -> back to the map")
+        log = ev(page, "__FF.voice.log.join('|')")
+        check("error" not in log, "every voice clip decoded and played (" + log[:120] + "...)")
+        check(not errs, "no page/console errors " + ("; ".join(errs)[:300] if errs else ""))
+        ctx.close()
+    br.close()
+print("\n%d failures" % len(fails)); sys.exit(1 if fails else 0)

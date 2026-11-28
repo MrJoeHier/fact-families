@@ -26,10 +26,10 @@ with sync_playwright() as p:
     for name, w, h, touch in SIZES:
         print("==", name)
         ctx = br.new_context(viewport={"width": w, "height": h}, has_touch=touch, device_scale_factor=2 if touch else 1)
-        page = ctx.new_page(); errs = []
+        page = ctx.new_page(); page.add_init_script("localStorage.setItem('ff.intro.v1', '1')"); errs = []
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.goto(BASE); page.wait_for_timeout(1500)
-        page.click("text=Play as Guest", force=True); page.wait_for_timeout(500)
+        page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.click("text=Play as Guest", force=True); page.wait_for_timeout(500)
         cdp = ctx.new_cdp_session(page) if touch else None
         def touches(pts, kind):
             cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i, "radiusX": 8, "radiusY": 8} for (i, x, y) in pts]})
@@ -124,9 +124,9 @@ with sync_playwright() as p:
         check(ev(page, "__FF.arc.S.lives") == l0 - 1 and ev(page, "__FF.J.lives") == l0 - 1, "one life lost (%d -> %d)" % (l0, l0 - 1))
         check(wait_for(page, "__FF.arc.S.mode === 'play' || __FF.arc.S.mode === 'ready'", 4000) and abs(ev(page, "__FF.arc.rex.x") - 14) < 1 and ev(page, "__FF.arc.rex.floor") == 0, "respawn at the start")
         wait_for(page, "__FF.arc.S.mode === 'play'"); calm(page)
-        # --- win: reach the top -> Captain grabs the map and swings off -> card -> map, lives carry over
-        ev(page, "__FF.arc.teleport(132, 4); __FF.arc.input.up = true"); 
-        check(wait_for(page, "__FF.arc.S.mode === 'win'", 3000), "reaching the Captain's beam wins")
+        # --- win: reach the top -> Pete grabs the map and swings off -> card -> map, lives carry over
+        ev(page, "__FF.J.level = 4; __FF.arc.teleport(132, 4); __FF.arc.input.up = true"); 
+        check(wait_for(page, "__FF.arc.S.mode === 'win'", 3000), "reaching Pete's beam wins")
         ev(page, "__FF.arc.input.up = false")
         page.wait_for_timeout(2300); page.screenshot(path=OUT + name + "-climb-4-cutscene.png")
         check(wait_for(page, "__FF.G.overlay === 'arcwin'", 6000), "cutscene ends -> stage-clear card")
@@ -148,19 +148,19 @@ with sync_playwright() as p:
         # --- teacher menu: Play arcade for this stop
         page.keyboard.press("Escape") if False else None
         ev(page, "__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(300)
-        page.click('[data-tpop="0"]'); page.click('[data-tpstop="1"]'); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(400)
+        page.click('[data-tpstop="1"]'); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(400)
         check(ev(page, "__FF.G.screen") == "climb", "teacher 'Play arcade for this stop' opens the Climb")
         ev(page, "__FF.mapScreen()"); page.wait_for_timeout(200)
         check(ev(page, "__FF.arc") is None and ev(page, "__FF.G.screen") == "map", "leaving the arcade cleans it up")
         check(not errs, "no page errors " + ("; ".join(errs)[:200] if errs else ""))
         ctx.close()
     # live play: a short real run (real rAF loop, balls on) at desktop size for a screenshot
-    ctx = br.new_context(viewport={"width": 1280, "height": 800}); page = ctx.new_page()
-    page.goto(BASE); page.wait_for_timeout(1200); page.click("text=Play as Guest", force=True); page.wait_for_timeout(400)
+    ctx = br.new_context(viewport={"width": 1280, "height": 800}); page = ctx.new_page(); page.add_init_script("localStorage.setItem('ff.intro.v1', '1')");
+    page.goto(BASE); page.wait_for_timeout(1200); page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.click("text=Play as Guest", force=True); page.wait_for_timeout(400)
     ev(page, "__FF.climb(3)"); page.wait_for_timeout(1300)
     page.keyboard.down("ArrowRight"); page.wait_for_timeout(2600); page.keyboard.up("ArrowRight")
     ev(page, "__FF.arc.teleport(112, 1)"); page.keyboard.down("ArrowUp"); page.wait_for_timeout(700); page.keyboard.up("ArrowUp")
     page.wait_for_timeout(2500); page.screenshot(path=OUT + "desktop-climb-6-action.png")
-    check(ev(page, "__FF.arc.S.balls.length") >= 1, "the Captain is rolling cannonballs")
+    check(ev(page, "__FF.arc.S.balls.length") >= 1, "Pete is throwing cannonballs")
     br.close()
 print("\n%d failures" % len(fails)); sys.exit(1 if fails else 0)

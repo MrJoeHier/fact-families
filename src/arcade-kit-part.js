@@ -1,5 +1,5 @@
 /*KIT-START*/
-/* Shared arcade kit for the Crossing, Runner and Cave engines: 224x256 pixel buffer, Rex + Cutlass sprites,
+/* Shared arcade kit for the Crossing, Runner and Cave engines: 224x256 pixel buffer, Rex + Pete sprites,
    ready/play/dying/over/win flow, cute knock-back (stars), splash and fall animations, HUD, fixed-timestep loop.
    Each engine supplies hooks; every level is a data object (layout + skin + knobs). */
 const ArcadeKit = (() => {

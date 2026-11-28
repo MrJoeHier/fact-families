@@ -50,7 +50,7 @@ with sync_playwright() as p:
     for size, w, h, touch in SIZES:
         print("==", size)
         ctx = br.new_context(viewport={"width": w, "height": h}, has_touch=touch, device_scale_factor=2 if touch else 1)
-        page = ctx.new_page(); errs = []
+        page = ctx.new_page(); page.add_init_script("localStorage.setItem('ff.intro.v1', '1')"); errs = []
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
         page.goto(BASE); page.wait_for_timeout(1500)
@@ -58,7 +58,8 @@ with sync_playwright() as p:
         def touches(pts, kind):
             cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i, "radiusX": 8, "radiusY": 8} for (i, x, y) in pts]})
         # --- title screen: Arcade Test button visible, opens the menu with 4 games
-        btn = page.locator(".tarc")
+        page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())");
+        btn = page.locator(".tarc").first
         check(btn.is_visible() and btn.bounding_box()["y"] + btn.bounding_box()["height"] <= h, "Arcade Test button visible on the title screen")
         btn.click(force=True); page.wait_for_timeout(400)
         picks = page.locator(".arcpick")
@@ -146,7 +147,7 @@ with sync_playwright() as p:
             if eng == "cave":
                 check(wait_for(page, "__FF.arc.exitOpen()", 2000), "all gold -> EXIT OPEN")
                 page.wait_for_timeout(300); page.screenshot(path=OUT + "%s-cave-4-exit.png" % size)
-                ev(page, "__FF.arc.teleport(6, 2); __FF.arc.input.up = true")
+                ev(page, "(() => { const m = __FF.arc.layout.map; let c = 6; for (const row of m) { const i = row.indexOf('S'); if (i >= 0) { c = i; break; } } __FF.arc.teleport(c, 2); __FF.arc.input.up = true; })()")
             check(wait_for(page, "__FF.arc.S.mode === 'win'", 4000), "reaching the goal wins")
             ev(page, "__FF.arc.input.up = false; __FF.arc.input.right = false")
             page.wait_for_timeout(2000); page.screenshot(path=OUT + "%s-%s-4-win.png" % (size, eng))
@@ -176,21 +177,21 @@ with sync_playwright() as p:
             for stop, eng in [(2, "crossing"), (3, "runner"), (4, "cave")]:
                 g = GAMES[eng]
                 ev(page, "__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(250)
-                page.click('[data-tpop="0"]'); page.click('[data-tpstop="%d"]' % stop); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(400)
+                page.click('[data-tpstop="%d"]' % stop); page.click('[data-tplevel="4"]'); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(400)
                 check(ev(page, "__FF.arc && __FF.arc.engine") == eng, "stop %d plays %s" % (stop, g["name"]))
                 wait_for(page, "__FF.arc.S.mode === 'play'"); ev(page, g["calm"])
                 t0 = ev(page, "__FF.Progress.cur.treasure || 0"); ev(page, g["coin"]); page.wait_for_timeout(700)
                 if g["coinend"]: ev(page, g["coinend"])
                 check(ev(page, "__FF.Progress.cur.treasure") == t0 + 1, "stop %d coin adds to the treasure total (%d -> %d)" % (stop, t0, t0 + 1))
                 ev(page, g["calm"]); ev(page, g["win"])
-                if eng == "cave": wait_for(page, "__FF.arc.exitOpen()", 2000); ev(page, "__FF.arc.teleport(6, 2); __FF.arc.input.up = true")
+                if eng == "cave": wait_for(page, "__FF.arc.exitOpen()", 2000); ev(page, "(() => { const m = __FF.arc.layout.map; let c = 6; for (const row of m) { const i = row.indexOf('S'); if (i >= 0) { c = i; break; } } __FF.arc.teleport(c, 2); __FF.arc.input.up = true; })()")
                 check(wait_for(page, "__FF.G.overlay === 'arcwin'", 12000), "stop %d win -> stage-clear card" % stop)
                 if stop == 2: page.screenshot(path=OUT + "desktop-journey-stop2-clear.png")
                 page.click('[data-act="arc-next"]'); page.wait_for_timeout(400)
-                check(ev(page, "[__FF.J.stop, __FF.J.phase]") == [stop + 1, "math"], "map advances to stop %d" % (stop + 1))
-            for stop, eng in [(5, "climb"), (6, "crossing"), (7, "runner"), (9, "cave"), (10, "climb")]:
+                check(ev(page, "[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [stop + 1, 1, "math"], "level 4 cleared -> map advances to stop %d, level 1" % (stop + 1))
+            for stop, eng in [(5, "climb"), (6, "crossing"), (7, "runner"), (8, "cave"), (9, "climb"), (10, "crossing")]:
                 ev(page, "__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(200)
-                page.click('[data-tpop="0"]'); page.click('[data-tpstop="%d"]' % stop); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(300)
+                page.click('[data-tpstop="%d"]' % stop); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(300)
                 check(ev(page, "__FF.arc && __FF.arc.engine") == eng, "stop %d plays the %s engine" % (stop, eng))
             ev(page, "__FF.mapScreen()")
         check(not errs, "no page/console errors " + ("; ".join(errs)[:300] if errs else ""))

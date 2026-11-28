@@ -3,7 +3,7 @@ import base64, re, sys, os
 here = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(here, "index.html"), encoding="utf-8").read()
 out = sys.argv[1] if len(sys.argv) > 1 else "/workspace/Fact-Families-prototype.html"
-MIME = {".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml"}
+MIME = {".mp3": "audio/mpeg", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml"}
 paths = sorted(set(re.findall(r"assets/[A-Za-z0-9/._-]+", src)), key=len, reverse=True)
 for pth in paths:
     data = open(os.path.join(here, pth), "rb").read()

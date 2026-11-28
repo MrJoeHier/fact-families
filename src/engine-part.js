@@ -14,7 +14,7 @@ const FFEngine = (() => {
   const PERFECT_LIVES = 1;       // strength bonus: lives for a perfect round (100% strength), else 0
   const strengthLives = s => s >= 100 ? PERFECT_LIVES : 0;
   const OPS = { add: "+", sub: "−", mul: "×", div: "÷" };
-  const OP_NAMES = { add: "Addition", sub: "Subtraction", mul: "Multiplication", div: "Division" };
+  const OP_NAMES = { add: "Addition", sub: "Subtraction", mul: "Multiplication", div: "Division", mixed: "Mixed" };
 
   function factsFor(op) {
     const out = [];
@@ -35,6 +35,9 @@ const FFEngine = (() => {
   // ("0 × __ = 0", "__ × 0 = 0") are left out of form B (14 + 14 multiplication items).
   const OP_ORDER = ["add", "sub", "mul", "div"];
   const STOPS = 10, END_STOP = 11, FORM_B_FROM = 6;   // stops 1-5: form A; stops 6-10: form A + form B mix
+  // ONE Pirate Island map (Joe 2026-11-28): operations cycle Add, Sub, Mult, Div, Mixed twice; each stop has 4 arcade levels.
+  const STOP_OPS = ["add", "sub", "mul", "div", "mixed", "add", "sub", "mul", "div", "mixed"], LEVELS = 4;
+  const opAtStop = stop => STOP_OPS[Math.min(STOPS, Math.max(1, stop)) - 1];
   const itemCache = {};
   function itemsFor(op, form) {
     const k = op + ":" + form; if (itemCache[k]) return itemCache[k];
@@ -49,6 +52,7 @@ const FFEngine = (() => {
   function poolKey(op, stop) { return op + (stop >= FORM_B_FROM ? ":AB" : ":A"); }
   function poolFor(op, stop) {
     const k = poolKey(op, stop); if (itemCache[k]) return itemCache[k];
+    if (op === "mixed") return (itemCache[k] = [].concat(...OP_ORDER.map(o => poolFor(o, stop))));   // mixed = all four operations' pools
     return (itemCache[k] = stop >= FORM_B_FROM ? itemsFor(op, "A").concat(itemsFor(op, "B")) : itemsFor(op, "A"));
   }
   function holds(op, x, y, z) {
@@ -67,6 +71,17 @@ const FFEngine = (() => {
     return entry.length >= want.length ? "wrong" : "wait";
   }
   function solutions(f, pos) { let c = 0; for (let v = 0; v <= 200; v++) if (check(f, pos, v)) c++; return c; }
+  // Mixed stops: one shuffle bag of their own, but every item's mastery (m / w / done) lives in its own operation's state,
+  // so a fact exploded at a "+" stop is exploded at the mixed stops too (and the other way round).
+  function mixedState(own, stateOf) {
+    const view = key => new Proxy({}, {
+      get: (_, id) => typeof id === "string" ? stateOf(id.slice(0, id.indexOf(":")))[key][id] : undefined,
+      set: (_, id, v) => { stateOf(id.slice(0, id.indexOf(":")))[key][id] = v; return true; },
+      deleteProperty: (_, id) => { delete stateOf(id.slice(0, id.indexOf(":")))[key][id]; return true; },
+      has: (_, id) => id in stateOf(id.slice(0, id.indexOf(":")))[key]
+    });
+    own.m = view("m"); own.w = view("w"); own.done = view("done"); return own;
+  }
   function newState(op) { return { v: 2, op, m: {}, w: {}, done: {}, bag: [], bagKey: null, last: null, rounds: 0, wins: 0 }; }
   function shuffle(a, rng) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   // Shuffle-bag "cycle": every fact still in play goes in once per cycle, a missed fact (weight 2) twice.
@@ -125,23 +140,26 @@ const FFEngine = (() => {
     const t = Math.floor(Math.max(0, secsLeft) / SECS_PER_LIFE), s = strengthLives(strength);
     return { base: BASE_LIVES, time: t, strength: s, total: BASE_LIVES + t + s };
   }
-  // ---- journey: Addition stops 1-10, then Subtraction, Multiplication, Division ----
-  // j = { op: 0..3, stop: 1..10 (11 = end point), phase: "math" | "arcade", lives, carry, done }
-  function newJourney() { return { op: 0, stop: 1, phase: "math", lives: 0, carry: 0, done: false }; }
-  // passed a math round: earned lives + any carried-over lives go into this stop's arcade
+  // ---- journey: one Pirate Island map, stops 1-10 (11 = the end), 4 arcade levels per stop ----
+  // j = { v: 3, op: 0, stop: 1..11, level: 1..4, phase: "math" | "arcade", lives, carry, done }
+  function newJourney() { return { v: 3, op: 0, stop: 1, level: 1, phase: "math", lives: 0, carry: 0, done: false }; }
+  // older saves (one journey per operation) start over on the new map; facts already conquered are kept
+  function upgradeJourney(j) { return j && j.v === 3 ? j : newJourney(); }
+  // passed a math round: earned lives + any carried-over lives go into this stop's arcade (at the level reached)
   function mathPassed(j, earned) { j.lives = earned.total + (j.carry || 0); j.lastCarry = j.carry || 0; j.carry = 0; j.phase = "arcade"; return j; }
-  // lost a life in the arcade; at 0 lives it's back to math rounds at the same stop (nothing carried)
+  // lost a life in the arcade; at 0 lives it's back to a math minute at the same stop; the arcade level reached is kept
   function arcadeLoseLife(j) { j.lives = Math.max(0, j.lives - 1); if (!j.lives) { j.phase = "math"; j.carry = 0; } return j; }
-  // beat the arcade: leftover lives carry over, Rex moves to the next stop (after stop 10: end point, then next operation)
+  // cleared an arcade level: levels 1-3 -> next level with the same lives; level 4 -> leftover lives carry, Rex moves to the next stop
   function arcadeBeat(j) {
-    j.carry = j.lives; j.lives = 0; j.phase = "math"; j.stop++;
-    if (j.stop > STOPS) { j.stop = END_STOP; j.reachedEnd = OP_ORDER[j.op]; }
+    j.level = j.level || 1;
+    if (j.level < LEVELS) { j.level++; return j; }
+    j.carry = j.lives; j.lives = 0; j.phase = "math"; j.level = 1; j.stop++;
+    if (j.stop > STOPS) j.stop = END_STOP;
     return j;
   }
-  // after the end-point celebration: next operation's journey starts over at stop 1
-  function nextJourney(j) { if (j.stop !== END_STOP) return j; if (j.op < OP_ORDER.length - 1) { j.op++; j.stop = 1; } else j.done = true; delete j.reachedEnd; return j; }
+  function nextJourney(j) { if (j.stop === END_STOP) j.done = true; return j; }
   return { QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
-    SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
+    SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, STOP_OPS, LEVELS, opAtStop, mixedState, upgradeJourney, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
     autoCheck, newJourney, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
     remaining, conquered, livesFor };
 })();

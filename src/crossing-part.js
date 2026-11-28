@@ -135,7 +135,7 @@ const CrossingEngine = (() => {
           if (l.fins) itemsOf(l, l.fins).forEach(x => drawItem(b, l, "fin", Math.round(x), y, l.fins.len));
         });
         coins.forEach(c => { if (!c.got) G.drawCoin(coinPos(c), rowTop(c.row) + 7); });
-        // Cutlass on deck, taunting (runs off in the win scene)
+        // Pete on deck, taunting (runs off in the win scene)
         if (G.S.mode !== "win") G.drawCaptain(layout.captain.x, rowTop(0) - 2, (f >> 5) & 1 ? "run" : "stand", true);
       },
       drawRex(b) {
