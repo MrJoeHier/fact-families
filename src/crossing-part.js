@@ -1,11 +1,12 @@
 /*CROSSING-START*/
 /* Crossing arcade engine (Frogger style). Rex hops one tile per press across dock lanes (rolling carts and barrels to dodge)
    and water lanes (ride boats, barrels and logs; sharks bump you; missing a platform = splash). Reach the top row to win.
+   24 seconds per life (HUD countdown; last 5 seconds tick and flash). Time out is a splash + parrot squawk, then the timer resets.
    Lanes, coins and skin are data (CROSSING_LAYOUTS); speedMul scales the whole level. */
 const CrossingEngine = (() => {
   const { W, H, spr, seeded, clamp, makeGame } = ArcadeKit;
   const T = 16, COLS = 14;
-  const DEFAULT_KNOBS = { hopFrames: 8, holdRepeat: 14, speedMul: 1, edgeKill: 3, platformPad: 3, hazardPad: 4, hopPoints: 10, winFrames: 260 };
+  const DEFAULT_KNOBS = { hopFrames: 8, holdRepeat: 14, speedMul: 1, edgeKill: 3, platformPad: 3, hazardPad: 4, hopPoints: 10, winFrames: 260, timeLimit: 24 };
   const SP = {
     barrel: [".dddddd.", "dDdddDdd", "dcccccDd", "dDdddDdd", "dDdddDdd", "dcccccDd", "dDdddDdd", ".dddddd."],
     rbarrel: ["..dddd..", ".dDddDd.", "dcDddDcd", "dcddddcd", "dcDddDcd", ".dDddDd.", "..dddd.."],
@@ -46,7 +47,7 @@ const CrossingEngine = (() => {
   function create(canvas, layout, opts) {
     const top = layout.top || 40, rows = layout.rows, rowTop = rr => top + rr * T, feet = rr => rowTop(rr) + 14;
     const rex = { x: 0, y: 0, row: 0, hop: null, face: "up", anim: 0, inv: 0 };
-    let G, held = { left: 0, right: 0, up: 0, down: 0 }, clock = 0, traffic = true, bestRow = rows;
+    let G, held = { left: 0, right: 0, up: 0, down: 0 }, clock = 0, traffic = true, bestRow = rows, time = 0;
     const coins = layout.coins.map(c => Object.assign({ got: false }, c));
     const laneAt = rr => layout.lanes.find(l => l.row === rr);
     const period = l => l.count * l.spacing;
@@ -63,7 +64,8 @@ const CrossingEngine = (() => {
       if (l.fins) { const xs = itemsOf(l, l.fins); for (const ix of xs) if (Math.abs(ix + l.fins.len / 2 - x) < 7) return ix + l.fins.len / 2; }
       return null;
     }
-    function respawn() { rex.x = layout.start.col * T + 8; rex.row = layout.start.row; rex.y = feet(rex.row); rex.hop = null; rex.face = "up"; held = { left: 0, right: 0, up: 0, down: 0 }; }
+    function timeLimit() { return (G && G.K.timeLimit != null) ? G.K.timeLimit : DEFAULT_KNOBS.timeLimit; }
+    function respawn() { rex.x = layout.start.col * T + 8; rex.row = layout.start.row; rex.y = feet(rex.row); rex.hop = null; rex.face = "up"; held = { left: 0, right: 0, up: 0, down: 0 }; time = timeLimit() * 60; }
     respawn();
     function coinPos(c) { if (c.lane != null) { const l = laneAt(c.row), xs = itemsOf(l); return xs[c.item % xs.length] + l.len / 2; } return c.x; }
     function startHop(dx, dr, face) {
@@ -73,6 +75,11 @@ const CrossingEngine = (() => {
     }
     function update() {
       const K = G.K, inp = G.input;
+      if (K.timeLimit) {
+        const prev = Math.ceil(time / 60);
+        if (--time <= 0) { G.sfx("squawk"); return G.die("splash", null, "TIME!"); }
+        if (Math.ceil(time / 60) <= 5 && Math.ceil(time / 60) < prev) G.sfx("tock");
+      }
       // edge-detected hops (plus slow auto-repeat while held); JUMP = hop forward
       const dirs = [["up", 0, -1], ["down", 0, 1], ["left", -1, 0], ["right", 1, 0]];
       let want = null;
@@ -138,6 +145,14 @@ const CrossingEngine = (() => {
         // Pete on deck, taunting (runs off in the win scene)
         if (G.S.mode !== "win") G.drawCaptain(layout.captain.x, rowTop(0) - 2, (f >> 5) & 1 ? "run" : "stand", true);
       },
+      hud(b) {
+        if (!G.K.timeLimit) return;
+        const secs = Math.max(0, Math.ceil(time / 60)), f = G.S.frame;
+        spr(b, ArcadeKit.SPR.clock, 98, 4, false);
+        b.font = G.font;
+        b.fillStyle = secs <= 5 && (f >> 3) & 1 ? "#ff6b5a" : secs <= 5 ? "#ffd23f" : "#fff";
+        b.fillText(String(secs), 106, 10);
+      },
       drawRex(b) {
         const st = rex.hop ? "jump" : rex.face === "up" ? "climb" : "stand";
         G.drawRex(st, rex.x, rex.y, rex.face === "left", rex.anim);
@@ -151,11 +166,13 @@ const CrossingEngine = (() => {
         // test helpers
         teleport(col, row) { rex.hop = null; rex.row = row; rex.x = col * T + 8; rex.y = feet(row); },
         holdTraffic(v) { traffic = !v; },
+        setTime(s) { time = s * 60; }, timeLeft: () => time / 60, clock: () => clock,
         platformAt, hazardAt, coinPos: i => coinPos(coins[i]), coinList: coins, laneAt, items: rr => { const l = laneAt(rr); return l ? itemsOf(l) : []; },
         rowOfFeet: () => rex.row, T, rowTop
       })
     };
     G = makeGame(canvas, layout, opts, hooks);
+    time = timeLimit() * 60;
     return G.api;
   }
   return { W, H, DEFAULT_KNOBS, create };

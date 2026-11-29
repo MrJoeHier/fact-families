@@ -53,7 +53,7 @@ const ArcadeKit = (() => {
     const buf = document.createElement("canvas"); buf.width = W; buf.height = H;
     const b = buf.getContext("2d"), ctx = canvas.getContext("2d");
     const S = { mode: "ready", t: 0, frame: 0, lives: opts.lives, coins: 0, score: 0, jumps: 0, deaths: 0, fx: [], paused: false, ended: false, dieKind: null, dieText: "" };
-    const rex = hooks.rex, input = { left: false, right: false, up: false, down: false, jumpQ: 0 };
+    const rex = hooks.rex, input = { left: false, right: false, up: false, down: false, jumpQ: 0, jump: false, jumpTap: false };
     const G = { K, S, rex, input, b, rng, sfx, layout, W, H, clamp, spr, SPR, PAL, font, fontS };
     G.setMode = m => { S.mode = m; S.t = 0; };
     G.fx = (type, x, y, text) => S.fx.push({ type, x, y, text, t: 0 });
@@ -162,7 +162,7 @@ const ArcadeKit = (() => {
       start() { draw(); raf = requestAnimationFrame(loop); },
       destroy() { alive = false; cancelAnimationFrame(raf); },
       pause() { S.paused = true; draw(); }, resume() { S.paused = false; last = 0; acc = 0; },
-      pressJump() { input.jumpQ = 8; },
+      pressJump() { input.jumpQ = 8; input.jumpTap = true; },
       pressDig() {},
       steps(n) { for (let i = 0; i < n; i++) step(); draw(); },
       draw, stats: G.stats

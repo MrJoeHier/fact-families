@@ -59,5 +59,6 @@ Then visit `http://127.0.0.1:8000/`.
 - `python3 qa/play.test.py http://127.0.0.1:PORT/`
 - `python3 qa/climb.test.py http://127.0.0.1:PORT/`
 - `python3 qa/arcade.test.py http://127.0.0.1:PORT/`
+- `python3 qa/runner-rope.test.py http://127.0.0.1:PORT/`
 - `python3 qa/intro.test.py http://127.0.0.1:PORT/`
 - `python3 qa/mastery.test.py http://127.0.0.1:PORT/`

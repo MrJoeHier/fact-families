@@ -37,16 +37,31 @@ function noise(t0, dur, g, freq) {
   src.buffer = buf; bp.type = "bandpass"; bp.frequency.value = freq || 2500; bp.Q.value = 0.8; gn.gain.value = g || 0.1;
   src.connect(bp); bp.connect(gn); gn.connect(master); src.start(ac.currentTime + t0);
 }
-const SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5, 1568, 1760];
+// C major pentatonic starting at C5. Climbs forever with the streak; high notes get softer (sine, less sparkle) so they stay sweet on iPad, not shrill.
+const PENTA = [0, 2, 4, 7, 9];
+function streakFreq(n) {
+  const i = Math.max(0, (n | 0) - 1);                          // first correct (streak 1) = the starting note
+  return 440 * Math.pow(2, (72 + PENTA[i % 5] + 12 * Math.floor(i / 5) - 69) / 12);
+}
+function streakGain(f, g0) {
+  if (f <= 1046) return g0;                                    // full voice through C6
+  return Math.max(0.045, g0 * Math.pow(0.62, Math.log2(f / 1046)));
+}
 const SFX = {
   key() { tone(700, 0, 0.05, "triangle", 0.08); },
-  tick(n) { const f = SCALE[Math.min(n || 0, SCALE.length - 1)]; tone(f, 0, 0.13, "triangle", 0.17); tone(f * 2, 0, 0.07, "sine", 0.04); },
-  quick(n) { SFX.tick(n); tone(1568, 0.06, 0.12, "sine", 0.06); },
+  tick(n) {
+    const f = streakFreq(n), type = f > 1318 ? "sine" : "triangle", g = streakGain(f, 0.17);
+    tone(f, 0, 0.13, type, g);
+    if (f < 1200) tone(f * 2, 0, 0.07, "sine", 0.04);         // octave sparkle only while it's still sweet
+    else if (f > 1568) tone(f / 2, 0, 0.14, "sine", Math.min(0.08, g * 0.7)); // body under a very high lead, climb itself never stops
+  },
+  quick(n) { SFX.tick(n); const f = streakFreq(n); if (f < 1400) tone(f * 1.5, 0.06, 0.12, "sine", 0.05); },
   buzz() { tone(150, 0, 0.3, "sawtooth", 0.16, 85); tone(156, 0, 0.3, "square", 0.07, 90); },
   boom() { noise(0, 0.5, 0.35, 500); noise(0, 0.25, 0.2, 2400); tone(220, 0, 0.45, "sine", 0.25, 50); [1047, 1319, 1568].forEach((f, i) => tone(f, 0.12 + i * 0.06, 0.2, "triangle", 0.09)); },
   win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.32, "triangle", 0.17)); tone(1568, 0.38, 0.45, "sine", 0.07); },
   level() { [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.28, "triangle", 0.17)); tone(1047, 0.72, 0.7, "sine", 0.1); tone(1319, 0.72, 0.7, "sine", 0.07); },
-  lose() { [392, 349, 311, 262].forEach((f, i) => tone(f, i * 0.16, 0.26, "square", 0.08)); },
+  lose() { [392, 330, 392, 523].forEach((f, i) => tone(f, i * 0.12, 0.22, "triangle", 0.09)); },   // a little "oh well" that ends up, not a scary descent
+  fanfare() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.26, "triangle", 0.16)); tone(1319, 0.36, 0.32, "sine", 0.08); tone(1568, 0.44, 0.4, "sine", 0.07); },
   step() { tone(440, 0, 0.08, "triangle", 0.14); tone(659, 0.06, 0.13, "triangle", 0.14); },
   jump() { tone(330, 0, 0.12, "square", 0.06, 660); },
   bonus() { tone(988, 0, 0.07, "square", 0.05); tone(1319, 0.06, 0.09, "square", 0.05); },
@@ -55,18 +70,102 @@ const SFX = {
   throw() { noise(0, 0.12, 0.08, 700); tone(120, 0, 0.12, "sine", 0.12, 70); },
   hop() { tone(520, 0, 0.06, "square", 0.05, 780); },
   splash() { noise(0, 0.35, 0.12, 900); tone(300, 0, 0.25, "sine", 0.08, 90); },
+  squawk() { tone(880, 0, 0.07, "square", 0.07, 1320); tone(1568, 0.08, 0.06, "square", 0.06, 980); tone(1174, 0.14, 0.1, "square", 0.05, 700); },  // Pete's parrot, playful
+  tock() { tone(880, 0, 0.04, "square", 0.05); tone(1320, 0.03, 0.05, "sine", 0.04); },  // last-seconds clock tick (Crossing)
+  clockTick(urgent) { // math-round countdown: short, crisp, quieter than answer tones; a bit higher/louder in the last 5 s
+    if (urgent) tone(1480, 0, 0.032, "square", 0.06);
+    else tone(1180, 0, 0.028, "square", 0.045);
+  },
+
   grab() { tone(392, 0, 0.06, "triangle", 0.1); tone(523, 0.05, 0.08, "triangle", 0.1); },
   dig() { noise(0, 0.1, 0.07, 2200); noise(0.1, 0.1, 0.06, 1800); },
   trap() { tone(660, 0, 0.08, "square", 0.05); tone(440, 0.08, 0.12, "square", 0.05); },
   exit() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.14, "square", 0.05)); },
   bump() { tone(140, 0, 0.06, "square", 0.05); }
 };
+/* Looping 8-bit arcade music: one pirate-flavored chiptune per game, quieter than the sound effects.
+   Starts after a tap (the AudioContext is already unlocked). Fades on pause, win and lose. Mute uses the existing sound toggle. */
+const BGM = (() => {
+  let gain = null, timer = 0, name = null, rate = 1, step = 0, origin = 0, paused = false, playing = false;
+  const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+  // 32 sixteenths (2 bars). 0 = rest. Mixolydian / major so it stays bright, not scary.
+  const TUNES = {
+    climb: { bpm: 120, melody: [74,0,76,0,79,79,76,0,74,0,72,0,74,76,74,0,71,0,72,0,74,74,71,0,67,0,69,0,71,72,74,0],
+      bass: [43,0,43,0,43,0,50,0,43,0,43,0,38,0,43,0,43,0,43,0,43,0,50,0,36,0,38,0,43,0,43,0],
+      hat:  [1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,0] },
+    crossing: { bpm: 136, melody: [72,76,79,76,72,0,67,0,72,76,79,83,79,76,72,0,74,76,77,76,74,0,69,0,67,72,76,79,76,72,67,0],
+      bass: [36,0,43,0,36,0,48,0,36,0,43,0,31,0,36,0,38,0,45,0,38,0,50,0,36,0,43,0,36,0,43,0],
+      hat:  [1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,1] },
+    runner: { bpm: 148, melody: [77,0,81,0,84,84,81,0,77,72,74,76,77,0,72,0,77,0,81,0,84,86,84,0,81,0,77,0,72,74,77,0],
+      bass: [41,41,0,41,41,0,48,0,41,41,0,41,36,0,41,0,41,41,0,41,41,0,48,0,38,0,36,0,41,0,41,0],
+      hat:  [1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,1] },
+    cave: { bpm: 112, melody: [69,0,0,73,76,0,81,0,80,0,76,0,73,76,69,0,69,0,73,0,76,81,76,0,73,0,69,0,64,69,73,0],
+      bass: [45,0,0,0,45,0,52,0,45,0,0,0,40,0,45,0,45,0,0,0,45,0,52,0,38,0,40,0,45,0,45,0],
+      hat:  [1,0,0,1,1,0,1,0,1,0,0,1,1,0,1,0,1,0,0,1,1,0,1,0,1,0,1,0,1,0,1,1] }
+  };
+  function bus() {
+    const ac = audio(); if (!ac) return null;
+    if (!gain || gain.context !== ac) { gain = ac.createGain(); gain.gain.value = 0.28; gain.connect(master); }
+    return ac;
+  }
+  function blip(f, t, dur, type, g) {
+    const ac = bus(); if (!ac || !f) return;
+    const o = ac.createOscillator(), gn = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(g, t + 0.008); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(gn); gn.connect(gain); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function tick(t, g) {
+    const ac = bus(); if (!ac) return;
+    const n = Math.max(1, Math.floor(ac.sampleRate * 0.03)), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = ac.createBufferSource(), gn = ac.createGain(); gn.gain.value = g; src.buffer = buf; src.connect(gn); gn.connect(gain); src.start(t);
+  }
+  function schedule() {
+    if (!playing || paused) return;
+    const ac = bus(); if (!ac) { timer = setTimeout(schedule, 200); return; }
+    const tune = TUNES[name] || TUNES.climb, stepDur = (60 / (tune.bpm * rate)) / 4, horizon = ac.currentTime + 0.3;
+    while (origin + step * stepDur < horizon) {
+      const t = origin + step * stepDur, i = step % 32, m = tune.melody[i], b = tune.bass[i];
+      if (m) blip(midi(m), t, stepDur * 0.85, "square", 0.05);
+      if (b) blip(midi(b), t, stepDur * 1.05, "triangle", 0.07);
+      if (tune.hat[i]) tick(t, 0.03);
+      step++;
+    }
+    timer = setTimeout(schedule, 70);
+  }
+  function start(n, spd) {
+    stop(0);
+    if (!settings.sound) return;
+    const ac = bus(); if (!ac) return;
+    name = n; rate = Math.max(0.85, Math.min(1.4, spd || 1)); step = 0; origin = ac.currentTime + 0.06; paused = false; playing = true;
+    gain.gain.cancelScheduledValues(ac.currentTime); gain.gain.setValueAtTime(0.0001, ac.currentTime); gain.gain.linearRampToValueAtTime(0.28, ac.currentTime + 0.25);
+    schedule();
+  }
+  function stop(fade) {
+    playing = false; paused = false; clearTimeout(timer); timer = 0;
+    if (gain && fade) { const ac = gain.context, t = ac.currentTime; gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0.0001, t + fade / 1000); }
+    else if (gain) { try { gain.gain.cancelScheduledValues(0); gain.gain.value = 0.0001; } catch (e) {} }
+  }
+  function pause() { if (!playing || paused) return; paused = true; clearTimeout(timer); timer = 0; if (gain) { const ac = gain.context, t = ac.currentTime; gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0.0001, t + 0.12); } }
+  function resume() {
+    if (!settings.sound) return;
+    if (!playing) { if (name && ARC && !ARC.S.ended) start(name, rate); return; }
+    if (!paused) return;
+    const ac = bus(); if (!ac) return;
+    paused = false; origin = ac.currentTime + 0.05 - step * ((60 / ((TUNES[name] || TUNES.climb).bpm * rate)) / 4);
+    gain.gain.cancelScheduledValues(ac.currentTime); gain.gain.setValueAtTime(0.0001, ac.currentTime); gain.gain.linearRampToValueAtTime(0.28, ac.currentTime + 0.15);
+    schedule();
+  }
+  return { start, stop, pause, resume, get name() { return name; }, get playing() { return playing && !paused; }, get rate() { return rate; } };
+})();
+
 const canVibrate = typeof navigator !== "undefined" && !!navigator.vibrate;
 function haptic(p) { if (settings.haptics && canVibrate) { try { navigator.vibrate(p); } catch (e) {} } }
 
 /* ================= game clock (pausable) ================= */
 // Everything timed uses gnow(): it stops while any "hold" is on (pause menu, app hidden, feedback/explosion animations).
-let pausedAt = null, pausedTotal = 0, skew = 0; const holds = new Set();
+let pausedAt = null, pausedTotal = 0, skew = 0, lastClockBeat = null, mathClockTicks = 0; const holds = new Set();
 const rawNow = () => performance.now() + skew;
 const gnow = () => (pausedAt != null ? pausedAt : rawNow()) - pausedTotal;
 function hold(r, on) {
@@ -153,6 +252,20 @@ function setStop(op, stop) {
 function syncFromJourney() { const J = Progress.J; setStop(E.opAtStop(J.stop), Math.min(J.stop, E.STOPS)); }
 
 function timeLeft() { const R = G.R; if (!R) return E.ROUND_SECS; if (R.over) return R.leftAtEnd; return Math.max(0, E.ROUND_SECS - (gnow() - R.t0) / 1000); }
+// Math-round countdown ticks, locked to timeLeft()/gnow() so they freeze during pause and the mastery-color flash.
+// 10–6 s: one beat per second (5 ticks). 5–0 s: two beats per second (10 ticks). No tick at 0 (the round is over).
+function mathClockBeat(t) {
+  if (t > 10 || t <= 0) return null;
+  if (t > 5) return "s" + Math.ceil(t);
+  return "h" + (Math.ceil(t * 2) / 2);
+}
+function syncMathClock() {
+  const R = G.R;
+  if (!R || R.over || holds.size) { if (!R || R.over) lastClockBeat = null; return; }
+  const t = timeLeft(), beat = mathClockBeat(t);
+  if (beat != null && beat !== lastClockBeat) { lastClockBeat = beat; mathClockTicks++; SFX.clockTick(t <= 5); }
+  if (t > 10) lastClockBeat = null;
+}
 /* ================= rendering ================= */
 function meterColor(p) { return p > 60 ? "#3d8b3a" : p > 30 ? "#d18f1c" : "#c23b2a"; }
 function renderTimer() {
@@ -215,6 +328,7 @@ function cine(html, type) {
   const c = $("#cine"); Voice.stop(); introStop();
   if (!html) { c.hidden = true; c.innerHTML = ""; G.screen = "play"; return; }
   c.innerHTML = html; c.hidden = false; G.screen = type;
+  if (typeof BGM !== "undefined") BGM.stop(0);
 }
 /* ================= voices (Rex narration + intro dialogue): mp3s decoded once, played through WebAudio after the first tap ================= */
 const VOICE_SRC = { title: "assets/audio/narration-title.mp3", mom1: "assets/audio/intro-mom1.mp3", rex1: "assets/audio/intro-rex1.mp3", mom2: "assets/audio/intro-mom2.mp3", rex2: "assets/audio/intro-rex2.mp3",
@@ -414,7 +528,7 @@ function introScreen(kind) {
   }
   function nextLine() { Voice.stop();
     if (SHOW && I.line === 0) { I.phase = "slip"; I.t = 0; document.getElementById("ibox").hidden = true; return; }
-    if (I.line + 1 < LINES.length) startLine(I.line + 1); else { I.phase = "cheer"; I.t = 0; document.getElementById("ibox").hidden = true; tone(523, 0, 0.1, "square", 0.05); tone(784, 0.1, 0.16, "square", 0.05); } }
+    if (I.line + 1 < LINES.length) startLine(I.line + 1); else { I.phase = "cheer"; I.t = 0; document.getElementById("ibox").hidden = true; SFX.fanfare(); } }
   function advance() {
     if (I.done) return;
     if (SHOW && I.phase === "slip") { I.t = Math.max(I.t, 150); return; }
@@ -435,7 +549,7 @@ function introScreen(kind) {
   function step() {
     I.t++;
     if (I.phase === "lagoon") { if (I.t >= 40) { I.phase = "talk"; I.t = 0; startLine(0); } }
-    else if (I.phase === "slip") { if (I.t === 22) tone(300, 0, 0.3, "triangle", 0.06, 120); if (I.t === 50) SFX.splash(); if (I.t === 126) SFX.coin(); if (I.t >= 150) { I.phase = "talk"; I.t = 0; startLine(1); } }
+    else if (I.phase === "slip") { if (I.t === 22) tone(720, 0, 0.28, "triangle", 0.07, 360); if (I.t === 50) SFX.splash(); if (I.t === 126) SFX.coin(); if (I.t >= 150) { I.phase = "talk"; I.t = 0; startLine(1); } }
     else if (I.phase === "street") { I.x += 1.0; if ((I.t & 15) === 0) footstep(); if (I.x >= 179) { I.x = 179; I.phase = "door"; I.t = 0; } }
     else if (I.phase === "door") { if (I.t === 8) { I.door = 1; tone(220, 0, 0.18, "triangle", 0.06, 330); } if (I.t === 40) { I.door = 0; tone(140, 0, 0.08, "square", 0.05); } if (I.t > 44) I.fade = (I.t - 44) / 24; if (I.t >= 70) { I.phase = "fadein"; I.t = 0; I.inside = true; I.x = 19; I.door = 1; } }
     else if (I.phase === "fadein") { I.fade = Math.max(0, 1 - I.t / 24); if (I.t >= 26) { I.phase = "walkin"; I.t = 0; I.fade = 0; } }
@@ -598,6 +712,7 @@ function roundStartCard() {
 }
 function startRound() {
   overlay(null); cine(null); hold("menu", false); hold("pause", false); hold("fx", false);
+  lastClockBeat = null; mathClockTicks = 0;
   G.R = { t0: gnow(), solved: 0, strength: E.STRENGTH_START, mistakes: 0, quick: 0, conquered: 0, over: false, streak: 0 };
   setMsg(""); renderPips(); renderConq(); renderHeader(); nextProblem();
 }
@@ -656,6 +771,7 @@ function submit() {
 }
 function endRound(win, reason) {
   const R = G.R; if (!R || R.over) return;
+  lastClockBeat = null;
   R.leftAtEnd = win ? Math.max(0, E.ROUND_SECS - (gnow() - R.t0) / 1000) : (reason === "time" ? 0 : timeLeft());
   R.over = true; R.win = win; G.busy = false; hold("fx", false);
   const earned = E.livesFor(win, R.leftAtEnd, R.strength); R.lives = earned;
@@ -773,7 +889,7 @@ const ARC_TEST_LIST = [
   ["cave", "shipsHold", "The Ship's Hold", "Treasure Cave · like Lode Runner", "Grab all the gold, dig holes to trap the deckhands, take the exit ladder."]
 ];
 function arcSfx(n) {
-  const f = { jump: SFX.jump, bonus: SFX.bonus, coin: SFX.coin, hit: SFX.hit, throw: SFX.throw, win: SFX.level, hop: SFX.hop, splash: SFX.splash, grab: SFX.grab, dig: SFX.dig, trap: SFX.trap, exit: SFX.exit, bump: SFX.bump, step: SFX.step }[n];
+  const f = { jump: SFX.jump, bonus: SFX.bonus, coin: SFX.coin, hit: SFX.hit, throw: SFX.throw, win: SFX.level, hop: SFX.hop, splash: SFX.splash, squawk: SFX.squawk, tock: SFX.tock, grab: SFX.grab, dig: SFX.dig, trap: SFX.trap, exit: SFX.exit, bump: SFX.bump, step: SFX.step }[n];
   if (f) f(); if (n === "hit" || n === "splash") haptic([40, 30, 40]);
 }
 function arcScreen(eng, key, test) {
@@ -789,6 +905,7 @@ function arcScreen(eng, key, test) {
     '<div class="archint" id="archint">' + C.hint + (test ? " · Arcade Test" : "") + "</div>" +
     '<div class="arcmenu" id="arcmenu" hidden><div class="arcmbox"><div class="ax">PAUSED</div><button class="big primary" data-act="arc-resume">Resume</button>' +
     (test ? '<button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button>' : '<button class="big secondary" data-act="arc-map">Back to map</button>') +
+    '<div class="toggle"><span>Sound</span><button data-act="sound" class="' + (settings.sound ? "on" : "") + '">' + (settings.sound ? "On" : "Off") + "</button></div>" +
     '<div class="as small">Lives left: <span id="arclives"></span>' + (test ? "" : " · Leaving keeps them") + "</div></div></div></div>", "climb");
   const cv = document.getElementById("arcv");
   ARC = ARCADE_ENGINES[eng]().create(cv, layout, {
@@ -803,6 +920,8 @@ function arcScreen(eng, key, test) {
   });
   ARC.engine = eng; ARC.layoutKey = key;
   arcBindControls(C); arcFit(); ARC.start();
+  const tier = test ? 0 : ((J.stop >= 6 ? 3 : 0) + ((J.level || 1) - 1));
+  BGM.start(eng, 1 + 0.05 * tier);
 }
 function climbScreen(layout) { return arcScreen("climb", Object.keys(CLIMB_LAYOUTS).find(k => CLIMB_LAYOUTS[k] === layout) || "harborHeist", false); }
 function arcWinCard(eng, layout, st, from) {
@@ -879,14 +998,15 @@ function arcTestEnd(won, st) {
     '<div class="btnrow"><button class="big primary" data-act="arctest-play" data-eng="' + t.eng + '" data-key="' + t.key + '">Play again</button><button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button></div>', "arctestend");
 }
 function arcCleanup() {
+  BGM.stop(180);
   if (ARC) { ARC.destroy(); ARC = null; }
   if (ARCK) { ARCK.forEach(([t, ev, fn, o]) => t.removeEventListener(ev, fn, o)); ARCK = null; }
 }
 function arcPause(on) {
   if (!ARC || ARC.S.ended || ARC.S.mode === "win") return;
   const m = document.getElementById("arcmenu"); if (!m) return;
-  if (on) { ARC.pause(); document.getElementById("arclives").textContent = ARC.S.lives; m.hidden = false; }
-  else { m.hidden = true; ARC.resume(); }
+  if (on) { ARC.pause(); BGM.pause(); const el = document.getElementById("arclives"); if (el) el.textContent = ARC.S.lives; m.hidden = false; }
+  else { m.hidden = true; ARC.resume(); BGM.resume(); }
 }
 // Field 224x256 is letterboxed; touch buttons go beside it (landscape) or under it (portrait) when there is room.
 function arcFit() {
@@ -920,19 +1040,31 @@ function arcFit() {
 function arcBindControls(C) {
   C = C || {};
   const kb = { left: false, right: false, up: false, down: false }, pad = { left: false, right: false, up: false, down: false }, L = [];
+  const jumpSrc = new Set();
   const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); L.push([t, ev, fn, o]); };
-  const sync = () => { if (!ARC) return; ["left", "right", "up", "down"].forEach(k => { ARC.input[k] = kb[k] || pad[k]; }); };
+  const sync = () => { if (!ARC) return; ["left", "right", "up", "down"].forEach(k => { ARC.input[k] = kb[k] || pad[k]; }); if (ARC) ARC.input.jump = jumpSrc.size > 0; };
+  const setJump = (src, on) => { if (on) jumpSrc.add(src); else jumpSrc.delete(src); if (ARC) ARC.input.jump = jumpSrc.size > 0; };
+  const hanging = () => ARC && ARC.rex && ARC.rex.state === "hang";
+  const fireJump = (repeat) => { if (!ARC || ARC.S.paused) return; if (!repeat || hanging()) ARC.pressJump(); };
   const KM = { ArrowLeft: "left", a: "left", A: "left", ArrowRight: "right", d: "right", D: "right", ArrowUp: "up", w: "up", W: "up", ArrowDown: "down", s: "down", S: "down" };
   on(document, "keydown", e => {
     if (!ARC || G.overlay) return;
-    if (KM[e.key]) { if (!e.repeat && !kb[KM[e.key]]) ARC.input.tap = KM[e.key]; kb[KM[e.key]] = true; sync(); e.preventDefault(); return; }
+    if (KM[e.key]) {
+      if (!e.repeat && !kb[KM[e.key]]) ARC.input.tap = KM[e.key]; kb[KM[e.key]] = true; sync();
+      // Runner: Up / W also jump and let go of the rope (Space already does). Repeat lets go while hanging.
+      if (KM[e.key] === "up" && ARC.engine === "runner") { setJump("up", true); fireJump(e.repeat); }
+      e.preventDefault(); return;
+    }
     if (C.dig && /^[zZqQxXeE]$/.test(e.key)) { e.preventDefault(); if (!e.repeat && !ARC.S.paused) ARC.pressDig(/^[zZqQ]$/.test(e.key) ? -1 : 1); return; }
-    if (e.key === " " || e.key === "Spacebar" || e.key === "z" || e.key === "Z" || e.key === "x" || e.key === "X") { e.preventDefault(); if (!e.repeat) { if (ARC.S.paused) return; ARC.pressJump(); } return; }
+    if (e.key === " " || e.key === "Spacebar" || e.key === "z" || e.key === "Z" || e.key === "x" || e.key === "X") { e.preventDefault(); setJump("space", true); fireJump(e.repeat); return; }
     if (e.key === "p" || e.key === "P" || e.key === "Escape") { e.preventDefault(); arcPause(!ARC.S.paused); return; }
     if (e.key === "Enter" && ARC.S.paused) { e.preventDefault(); arcPause(false); }
   });
-  on(document, "keyup", e => { if (KM[e.key]) { kb[KM[e.key]] = false; sync(); } });
-  on(window, "blur", () => { Object.keys(kb).forEach(k => { kb[k] = false; }); sync(); });
+  on(document, "keyup", e => {
+    if (KM[e.key]) { kb[KM[e.key]] = false; if (KM[e.key] === "up") setJump("up", false); sync(); }
+    if (e.key === " " || e.key === "Spacebar" || e.key === "z" || e.key === "Z" || e.key === "x" || e.key === "X") setJump("space", false);
+  });
+  on(window, "blur", () => { Object.keys(kb).forEach(k => { kb[k] = false; }); jumpSrc.clear(); sync(); });
   // d-pad: every finger on it counts (slide your thumb to change direction); diagonals press two directions
   const dp = document.getElementById("dpad"), ptr = new Map();
   const updPad = () => {
@@ -949,9 +1081,11 @@ function arcBindControls(C) {
   on(dp, "pointermove", e => { if (ptr.has(e.pointerId)) { e.preventDefault(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); updPad(); } });
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(dp, ev, e => { if (ptr.delete(e.pointerId)) updPad(); }));
   document.querySelectorAll("#climbscr .actb").forEach(btn => {
+    const isJump = btn.id !== "digl" && btn.id !== "digr";
     const fire = btn.id === "digl" ? () => ARC.pressDig(-1) : btn.id === "digr" ? () => ARC.pressDig(1) : () => ARC.pressJump();
-    on(btn, "pointerdown", e => { e.preventDefault(); audio(); cap(btn, e); btn.classList.add("on"); if (ARC && !ARC.S.paused) fire(); });
-    ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(btn, ev, () => btn.classList.remove("on")));
+    // every finger counts: a 2nd touch on JUMP must fire even if the first is still held (lets you let go of a rope mid-swing)
+    on(btn, "pointerdown", e => { e.preventDefault(); audio(); cap(btn, e); btn.classList.add("on"); if (isJump) setJump("p" + e.pointerId, true); if (ARC && !ARC.S.paused) fire(); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(btn, ev, e => { if (isJump) setJump("p" + (e.pointerId != null ? e.pointerId : ""), false); if (![...jumpSrc].some(k => k[0] === "p")) btn.classList.remove("on"); }));
   });
   on(document.getElementById("arcpause"), "click", () => arcPause(true));
   const scr = document.getElementById("climbscr");
@@ -1006,8 +1140,9 @@ function explode(done) {
 
 /* ================= main loop ================= */
 setInterval(() => {
-  const R = G.R; if (!R || R.over) return;
+  const R = G.R; if (!R || R.over) { lastClockBeat = null; return; }
   renderTimer();
+  syncMathClock();
   if (timeLeft() <= 0 && !G.busy) endRound(false, "time");
 }, 100);
 document.addEventListener("visibilitychange", () => { if (document.hidden && ARC) arcPause(true); if (document.hidden) { hold("hidden", true); if (G.R && !G.R.over && !G.overlay) pauseMenu(); } else hold("hidden", false); });
@@ -1031,7 +1166,7 @@ document.addEventListener("click", e => {
   const a = t.dataset.act, J = Progress.cur && Progress.J;
   if (a === "guest") { titleStarted = true; return startGame(); }
   if (a === "tveil") return titleStart();
-  if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) Voice.stop(); else audio(); $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); return; }
+  if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) { Voice.stop(); BGM.stop(150); } else audio(); $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); if (settings.sound && ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); return; }
   if (a === "intro-replay") { titleStarted = true; overlay(null); G.tp = null; return introScreen(); }
   if (a === "intro-skip") { if (INTRO) INTRO.finish(); return; }
   if (a === "ending-replay") { titleStarted = true; overlay(null); G.tp = null; if (!Progress.cur) Progress.loginGuest(); return introScreen("ending"); }
@@ -1054,7 +1189,7 @@ document.addEventListener("click", e => {
   if (a === "arc-next") { overlay(null); if (Progress.J.stop === E.END_STOP && !Progress.J.done) return introScreen("showdown"); return afterBeat(+t.dataset.from); }
   if (a === "resume") return resume();
   if (a === "quit") { hold("pause", false); G.R.over = true; return roundStartCard(); }
-  if (a === "sound") { settings.sound = !settings.sound; lset(LK.settings, settings); t.classList.toggle("on", settings.sound); t.textContent = settings.sound ? "On" : "Off"; SFX.step(); return; }
+  if (a === "sound") { settings.sound = !settings.sound; lset(LK.settings, settings); t.classList.toggle("on", settings.sound); t.textContent = settings.sound ? "On" : "Off"; if (!settings.sound) BGM.stop(150); else if (ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); SFX.step(); return; }
   if (a === "teacher") { G.tp = null; G.tpConfirm = false; return teacherPanel(); }
   if (a === "tp-close") { overlay(null); return; }
   if (a === "tp-arcade") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false }); Progress.save(); G.tp = null; overlay(null); return arcadeScreen(); }
@@ -1082,7 +1217,7 @@ document.addEventListener("dblclick", e => e.preventDefault(), { passive: false 
 
 /* ================= debug hook for tests ================= */
 window.__FF = {
-  E, G, Progress, settings, holds, gnow, timeLeft,
+  E, G, Progress, settings, holds, hold, gnow, timeLeft,
   setAnim(v) { ANIM = v; }, setRng(fn) { G.rng = fn; },
   advance(ms) { skew += ms; },               // jump the clock forward (timer tests)
   cur() { const c = G.cur; return c && { id: c.f.id, op: c.f.op, x: c.f.x, y: c.f.y, z: c.f.z, pos: c.pos, step: c.step, review: c.review, answer: E.answerOf(c.f, c.pos), entry: c.entry }; },
@@ -1095,7 +1230,7 @@ window.__FF = {
   get arc() { return ARC; },
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); const it = ARC_TEST_LIST.find(x => x[0] === eng) || ARC_TEST_LIST[0]; return arcScreen(it[0], key || it[1], true); },
   arcTestMenu, ARCADE_LAYOUTS,
-  voice: Voice, get intro() { return INTRO; }, introScreen, introSeen, titleStart, INTRO_LINES, ENDING_LINES, SHOWDOWN_LINES, EPISODES, arcLevel,
+  voice: Voice, bgm: BGM, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, introScreen, introSeen, titleStart, INTRO_LINES, ENDING_LINES, SHOWDOWN_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,
