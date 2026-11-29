@@ -40,7 +40,7 @@ const CaveEngine = (() => {
   function create(canvas, layout, opts) {
     const P = parse(layout), grid = P.grid, gold = P.gold, exitCells = P.exit;
     const rex = { c: 0, r: 0, tc: 0, tr: 0, p: 1, frames: 8, mv: null, face: 1, anim: 0, inv: 0, digT: 0, x: 0, y: 0, kind: "rex" };
-    let G, holes = new Map(), exitOpen = false, guards = [], guardsOn = true, playT = 0;
+    let G, holes = new Map(), exitOpen = false, guards = [], guardsOn = true, playT = 0, peteWin = null;
     const key = (c, r) => c + "," + r;
     const tile = (c, r) => (c < 0 || c >= COLS || r >= ROWS) ? "=" : r < 0 ? "." : grid[r][c];
     const hole = (c, r) => holes.get(key(c, r));
@@ -177,9 +177,25 @@ const CaveEngine = (() => {
         if (rex.digT > 0) { b.fillStyle = "#cfd6e0"; const hx = rex.x + rex.face * 7; b.fillRect(hx - 1, rex.y - 9, 3, 1); b.fillRect(hx + rex.face * 2, rex.y - 9 + (rex.digT & 2 ? 2 : 0), 1, 6); }
       },
       drawWin(b, t) {
-        const y = 30 - Math.max(0, t - 80) * 0.8;
-        if (y > -20) { G.drawCaptain(206, y + 20, (t >> 3) & 1 ? "run" : "stand", true); }
-        if (t > 10 && t < 100) G.bubble(150, 46, layout.capLine || "HEY! THAT BE ME GOLD!");
+        // Levels 1-3: no Pete (he used to climb the right-hand wall through empty air).
+        // Level 4 only: a short escape up the real exit ladder, then off the top.
+        peteWin = null;
+        const last = layout.level === 4 || / 4\/4$/.test(layout.title || "");
+        if (!last) return;
+        let cells = exitCells.length ? exitCells : [];
+        if (!cells.length) {
+          for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (tile(c, r) === "H") cells.push({ c, r });
+        }
+        if (!cells.length) return;
+        const top = cells.reduce((a, e) => (e.r < a.r ? e : a), cells[0]);
+        const col = top.c;
+        const onCol = cells.filter(e => e.c === col);
+        const topR = Math.min.apply(null, onCol.map(e => e.r)), botR = Math.max.apply(null, onCol.map(e => e.r));
+        const x = col * T + 8, y0 = Y0 + (botR + 1) * T, y = y0 - Math.max(0, t - 12) * 0.85;
+        if (y < -22) return;
+        peteWin = { x, y, col, topR, botR };
+        G.drawCaptain(x, y, (t >> 2) & 1 ? "run" : "stand", false);
+        if (t > 8 && t < 88) G.bubble(Math.max(28, Math.min(W - 40, x)), Math.max(26, Math.min(80, y - 26)), layout.capLine || "HEY! THAT BE ME GOLD!");
       },
       api: g2 => ({
         applyCollected(idxs) { (idxs || []).forEach(i => { if (gold[i] && !gold[i].got) { gold[i].got = true; g2.S.coins++; } }); if (gold.length && gold.every(q => q.got)) exitOpen = true; },
@@ -187,6 +203,7 @@ const CaveEngine = (() => {
         holdGuards(v) { guardsOn = !v; },
         guards: () => guards, holes: () => [...holes.values()], gold, exitOpen: () => exitOpen, grid,
         collectAllBut(n) { let left = n; gold.forEach(g => { if (!g.got) { if (left > 0) { left--; } else { g.got = true; G.S.coins++; } } }); },
+        peteWin: () => peteWin,
         placeGuard(i, c, r) { const g = guards[i]; Object.assign(g, { c, r, tc: c, tr: r, p: 1, trap: 0, poof: 0 }); px(g); },
         pressDig(d) { return dig(d); }, T, Y0
       })

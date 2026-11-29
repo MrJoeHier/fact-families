@@ -6,7 +6,7 @@ const lget = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSO
 const lset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const LK = { guest: "ff.guest.v2", settings: "ff.settings.v1", intro: "ff.intro.v1" };
 const settings = Object.assign({ sound: true, haptics: true }, lget(LK.settings, {}));
-const ASSETS = { rex: "assets/rex-young-avatar.jpg", title: "assets/title-young-rex.jpg", lose: "assets/lose-math.jpg", loseArcade: "assets/lose-arcade.jpg" }; // single place so the one-file build inlines each image once
+const ASSETS = { rex: "assets/rex-young-avatar.jpg", title: "assets/title-young-rex.jpg", lose: "assets/lose-math-v2.jpg", loseArcade: "assets/lose-arcade.jpg" }; // single place so the one-file build inlines each image once
 document.documentElement.style.setProperty("--rex", 'url("' + ASSETS.rex + '")');
 const DEBUG = /[?&]debug=1/.test(location.search);
 let ANIM = 1; // 0 in tests to skip animations
@@ -80,20 +80,24 @@ const SFX = {
 const BGM = (() => {
   let gain = null, timer = 0, name = null, rate = 1, step = 0, origin = 0, paused = false, playing = false, vol = 0.28;
   const midi = n => 440 * Math.pow(2, (n - 69) / 12);
-  // 32 sixteenths (2 bars). 0 = rest. Mixolydian / major so it stays bright, not scary.
+  // Phrase-form chiptunes (AABA, 16 bars): square lead, triangle bass, noise hats. Major or mixolydian.
+  // climb: G mixolydian sea shanty in 6/8 (div=3, bpm = dotted quarter). Bouncy "hey ho" hook, haul-away middle.
+  // crossing: C major playful hopping tune in 4/4. Triad bounces that hop up a step, then a higher B phrase.
+  // runner: F major driving adventure theme in 4/4. Rising fanfare call, answering run, soaring B phrase.
+  // cave: A mixolydian sneaky tiptoe treasure-hunt (playful, not scary). Sparse hook, peek-up B phrase.
   const TUNES = {
-    climb: { bpm: 120, melody: [74,0,76,0,79,79,76,0,74,0,72,0,74,76,74,0,71,0,72,0,74,74,71,0,67,0,69,0,71,72,74,0],
-      bass: [43,0,43,0,43,0,50,0,43,0,43,0,38,0,43,0,43,0,43,0,43,0,50,0,36,0,38,0,43,0,43,0],
-      hat:  [1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,0] },
-    crossing: { bpm: 136, melody: [72,76,79,76,72,0,67,0,72,76,79,83,79,76,72,0,74,76,77,76,74,0,69,0,67,72,76,79,76,72,67,0],
-      bass: [36,0,43,0,36,0,48,0,36,0,43,0,31,0,36,0,38,0,45,0,38,0,50,0,36,0,43,0,36,0,43,0],
-      hat:  [1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,1] },
-    runner: { bpm: 148, melody: [77,0,81,0,84,84,81,0,77,72,74,76,77,0,72,0,77,0,81,0,84,86,84,0,81,0,77,0,72,74,77,0],
-      bass: [41,41,0,41,41,0,48,0,41,41,0,41,36,0,41,0,41,41,0,41,41,0,48,0,38,0,36,0,41,0,41,0],
-      hat:  [1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,1] },
-    cave: { bpm: 112, melody: [69,0,0,73,76,0,81,0,80,0,76,0,73,76,69,0,69,0,73,0,76,81,76,0,73,0,69,0,64,69,73,0],
-      bass: [45,0,0,0,45,0,52,0,45,0,0,0,40,0,45,0,45,0,0,0,45,0,52,0,38,0,40,0,45,0,45,0],
-      hat:  [1,0,0,1,1,0,1,0,1,0,0,1,1,0,1,0,1,0,0,1,1,0,1,0,1,0,1,0,1,0,1,1] },
+    climb: { bpm: 100, div: 3, melody: [67,67,71,74,0,71,72,72,76,74,0,0,67,67,71,74,0,76,74,72,71,69,67,0,67,67,71,74,0,71,72,72,76,74,0,0,67,67,71,74,0,76,74,72,71,69,67,0,72,72,76,79,0,76,74,74,71,72,71,69,72,72,76,79,0,81,79,76,74,72,71,69,67,67,71,74,0,71,72,72,76,74,0,0,67,67,71,74,0,76,74,72,71,69,67,0],
+      bass: [43,0,0,50,0,0,43,0,0,50,0,43,48,0,0,43,0,0,50,0,0,43,0,0,43,0,0,50,0,0,43,0,0,50,0,43,48,0,0,43,0,0,50,0,0,43,0,0,48,0,0,55,0,0,50,0,0,47,0,0,48,0,0,55,0,0,50,0,0,43,0,0,43,0,0,50,0,0,43,0,0,50,0,43,48,0,0,43,0,0,50,0,0,43,0,0],
+      hat:  [1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1] },
+    crossing: { bpm: 132, div: 2, melody: [72,0,76,0,79,76,72,0,74,0,77,0,81,77,74,0,76,0,79,0,84,79,76,72,79,76,74,72,71,72,67,0,72,0,76,0,79,76,72,0,74,0,77,0,81,77,74,0,76,0,79,0,84,79,76,72,79,76,74,72,71,72,67,0,77,0,81,0,84,81,77,0,76,0,79,0,83,79,76,0,74,0,77,0,81,79,76,74,72,76,79,84,79,76,72,0,72,0,76,0,79,76,72,0,74,0,77,0,81,77,74,0,76,0,79,0,84,79,76,72,79,76,74,72,71,72,67,0],
+      bass: [36,0,43,0,36,0,48,0,38,0,45,0,38,0,50,0,40,0,47,0,36,0,43,0,43,0,38,0,36,0,43,0,36,0,43,0,36,0,48,0,38,0,45,0,38,0,50,0,40,0,47,0,36,0,43,0,43,0,38,0,36,0,43,0,41,0,48,0,41,0,53,0,40,0,47,0,40,0,52,0,38,0,45,0,38,0,50,0,36,0,43,0,36,0,48,0,36,0,43,0,36,0,48,0,38,0,45,0,38,0,50,0,40,0,47,0,36,0,43,0,43,0,38,0,36,0,43,0],
+      hat:  [1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0] },
+    runner: { bpm: 144, div: 2, melody: [77,0,77,79,81,0,77,0,72,0,74,76,77,0,0,0,81,0,81,79,77,74,72,0,69,72,74,77,79,77,0,0,77,0,77,79,81,0,77,0,72,0,74,76,77,0,0,0,81,0,81,79,77,74,72,0,69,72,74,77,79,77,0,0,84,0,81,0,79,81,77,0,79,0,76,0,74,76,72,0,74,77,81,84,81,77,74,0,72,74,77,79,77,0,0,0,77,0,77,79,81,0,77,0,72,0,74,76,77,0,0,0,81,0,81,79,77,74,72,0,69,72,74,77,79,77,0,0],
+      bass: [41,41,0,41,41,0,48,0,41,41,0,41,36,0,41,0,41,41,0,41,41,0,48,0,38,0,36,0,41,0,41,0,41,41,0,41,41,0,48,0,41,41,0,41,36,0,41,0,41,41,0,41,41,0,48,0,38,0,36,0,41,0,41,0,36,36,0,36,36,0,43,0,40,40,0,40,40,0,47,0,38,38,0,38,38,0,45,0,41,0,48,0,41,0,41,0,41,41,0,41,41,0,48,0,41,41,0,41,36,0,41,0,41,41,0,41,41,0,48,0,38,0,36,0,41,0,41,0],
+      hat:  [1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0] },
+    cave: { bpm: 104, div: 2, melody: [69,0,0,73,76,0,73,0,69,0,71,0,73,0,0,0,64,0,69,0,73,76,73,0,69,0,0,0,64,69,0,0,69,0,0,73,76,0,73,0,69,0,71,0,73,0,0,0,64,0,69,0,73,76,73,0,69,0,0,0,64,69,0,0,74,0,0,78,81,0,78,0,76,0,74,0,73,0,0,0,71,0,73,0,74,78,76,0,73,0,69,0,64,69,0,0,69,0,0,73,76,0,73,0,69,0,71,0,73,0,0,0,64,0,69,0,73,76,73,0,69,0,0,0,64,69,0,0],
+      bass: [45,0,0,0,45,0,52,0,45,0,0,0,40,0,45,0,45,0,0,0,45,0,52,0,38,0,40,0,45,0,45,0,45,0,0,0,45,0,52,0,45,0,0,0,40,0,45,0,45,0,0,0,45,0,52,0,38,0,40,0,45,0,45,0,50,0,0,0,50,0,57,0,45,0,0,0,42,0,45,0,47,0,0,0,50,0,45,0,45,0,40,0,45,0,45,0,45,0,0,0,45,0,52,0,45,0,0,0,40,0,45,0,45,0,0,0,45,0,52,0,38,0,40,0,45,0,45,0],
+      hat:  [0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0] },
     // warm, bright walk-home tune under the intro (quieter so voices stay clear)
     intro: { bpm: 104, vol: 0.14, melody: [72,0,76,0,79,76,79,0,81,0,79,0,76,74,72,0,74,0,76,0,79,76,72,0,67,69,71,72,74,76,79,0],
       bass: [48,0,0,0,48,0,52,0,45,0,0,0,45,0,47,0,48,0,0,0,48,0,52,0,43,0,45,0,48,0,48,0],
@@ -120,12 +124,13 @@ const BGM = (() => {
   function schedule() {
     if (!playing || paused) return;
     const ac = bus(); if (!ac) { timer = setTimeout(schedule, 200); return; }
-    const tune = TUNES[name] || TUNES.climb, stepDur = (60 / (tune.bpm * rate)) / 4, horizon = ac.currentTime + 0.3;
+    const tune = TUNES[name] || TUNES.climb, div = tune.div || 4, len = tune.melody.length;
+    const stepDur = (60 / (tune.bpm * rate)) / div, horizon = ac.currentTime + 0.3;
     while (origin + step * stepDur < horizon) {
-      const t = origin + step * stepDur, i = step % 32, m = tune.melody[i], b = tune.bass[i];
-      if (m) blip(midi(m), t, stepDur * 0.85, "square", 0.05);
-      if (b) blip(midi(b), t, stepDur * 1.05, "triangle", 0.07);
-      if (tune.hat[i]) tick(t, 0.03);
+      const t = origin + step * stepDur, i = step % len, m = tune.melody[i], b = tune.bass[i];
+      if (m) blip(midi(m), t, stepDur * 0.9, "square", 0.07);
+      if (b) blip(midi(b), t, stepDur * 1.1, "triangle", 0.05);
+      if (tune.hat[i]) tick(t, 0.025);
       step++;
     }
     timer = setTimeout(schedule, 70);
@@ -150,11 +155,12 @@ const BGM = (() => {
     if (!playing) { if (name && ((ARC && !ARC.S.ended) || (typeof G !== "undefined" && G.screen === "intro" && INTRO && !INTRO.done))) start(name, rate); return; }
     if (!paused) return;
     const ac = bus(); if (!ac) return;
-    paused = false; origin = ac.currentTime + 0.05 - step * ((60 / ((TUNES[name] || TUNES.climb).bpm * rate)) / 4);
+    const tn = TUNES[name] || TUNES.climb;
+    paused = false; origin = ac.currentTime + 0.05 - step * ((60 / (tn.bpm * rate)) / (tn.div || 4));
     gain.gain.cancelScheduledValues(ac.currentTime); gain.gain.setValueAtTime(0.0001, ac.currentTime); gain.gain.linearRampToValueAtTime(vol, ac.currentTime + 0.15);
     schedule();
   }
-  return { start, stop, pause, resume, get name() { return name; }, get playing() { return playing && !paused; }, get rate() { return rate; } };
+  return { start, stop, pause, resume, TUNES, get name() { return name; }, get playing() { return playing && !paused; }, get rate() { return rate; } };
 })();
 
 const canVibrate = typeof navigator !== "undefined" && !!navigator.vibrate;
@@ -328,7 +334,7 @@ function toast(msg) { const t = document.createElement("div"); t.className = "to
 function overlay(html, type) {
   const root = $("#overlay-root");
   if (!html) { root.innerHTML = ""; G.overlay = null; return; }
-  root.innerHTML = '<div class="overlay"><div class="card">' + html + "</div></div>"; G.overlay = type || "card";
+  root.innerHTML = '<div class="overlay"><div class="card' + (type === 'arctest' ? ' card-arc' : '') + '">' + html + "</div></div>"; G.overlay = type || "card";
 }
 function cine(html, type) {
   const c = $("#cine"); Voice.stop(); introStop();
@@ -385,7 +391,7 @@ function titleScreen() {
     (titleStarted ? "" : '<button class="tveil primary" data-act="tveil" aria-label="Tap to start"><span>▶ Tap to start</span></button>') +
     '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">Fact Families Treasure Hunt</div>' +
-    '<div class="tbtns"><button class="tstart" data-act="guest">' + titlePlayLabel() + "</button>" + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>play the 4 games, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div></div>' +
+    '<div class="tbtns"><button class="tstart" data-act="guest">' + titlePlayLabel() + "</button>" + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>all 40 levels, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div></div>' +
     '<div class="tnote">Prototype · progress saves on this device<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span></div></div></div>', "title");
 }
 function titleStart() {   // first tap: unlock audio, Rex tells the start of the story, then (first time on this device) the intro plays
@@ -687,7 +693,7 @@ function mapScreen(rexFrom) {
   const story = storyFor(J);
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk">' + esc(story.head) + (J.carry && J.stop !== E.END_STOP ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
   cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, 10) + " · " + (J.stop > 10 ? "the end" : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
-    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="icon-btn mhome" data-act="title" aria-label="Title">⌂</button></div>' +
+    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
     '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div><div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
@@ -841,9 +847,9 @@ function loseScreen(reason) {
   hold("menu", true); G.cur = null; SFX.lose(); haptic([60, 40, 60]);
   const title = reason === "time" ? "TIME RAN OUT!" : "OUT OF STRENGTH!";
   const why = reason === "time" ? "The minute is up." : "Too many misses.";
-  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.lose + ')"></div><img class="cv" src="' + ASSETS.lose + '" alt="Young Rex Ranger at the kitchen table, ready to try his math facts again">' +
+  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.lose + ')"></div><img class="cv" src="' + ASSETS.lose + '" alt="Young Rex Ranger at the kitchen table, puzzled over a messy math worksheet">' +
     '<div class="ylose long">' + title + '</div><div class="lreason">' + why + " Facts solved: " + G.R.solved + "/" + E.PROBLEMS_PER_ROUND + ".<br>Try another math round!</div>" +
-    '<button class="again primary" data-act="again">Try again ▶</button><button class="lquit" data-act="map">Map</button></div>', "lose");
+    '<button class="again primary" data-act="again">Try again ▶</button><button class="lquit lhome" data-act="title">Title</button><button class="lquit" data-act="map">Map</button></div>', "lose");
   clearTimeout(loseScreen.t);
   loseScreen.t = setTimeout(() => { $$("#cine .again, #cine .lquit").forEach(b => b.classList.add("show")); }, 2000 * ANIM);
 }
@@ -852,7 +858,7 @@ function pauseMenu() {
   hold("pause", true); renderTimer();
   overlay('<h1>Paused</h1><p>The clock is stopped.</p>' +
     '<div class="toggle"><span>Sound</span><button data-act="sound" class="' + (settings.sound ? "on" : "") + '">' + (settings.sound ? "On" : "Off") + "</button></div>" +
-    '<div class="btnrow"><button class="big primary" data-act="resume">Resume</button><button class="big secondary" data-act="quit">Quit round</button></div>', "pause");
+    '<div class="btnrow"><button class="big primary" data-act="resume">Resume</button><button class="big secondary" data-act="quit">Quit to map</button><button class="big secondary" data-act="title">Title</button></div>', "pause");
 }
 function resume() { overlay(null); hold("pause", false); renderTimer(); }
 // after an arcade is beaten: back to the map (Rex walks on; the next landmark's story banner shows there)
@@ -925,6 +931,7 @@ function arcScreen(eng, key, test) {
     '<div class="archint" id="archint">' + C.hint + (test ? " · Arcade Test" : "") + "</div>" +
     '<div class="arcmenu" id="arcmenu" hidden><div class="arcmbox"><div class="ax">PAUSED</div><button class="big primary" data-act="arc-resume">Resume</button>' +
     (test ? '<button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button>' : '<button class="big secondary" data-act="arc-map">Back to map</button>') +
+    '<button class="big secondary" data-act="title">Title</button>' +
     '<div class="toggle"><span>Sound</span><button data-act="sound" class="' + (settings.sound ? "on" : "") + '">' + (settings.sound ? "On" : "Off") + "</button></div>" +
     '<div class="as small">Lives left: <span id="arclives"></span>' + (test ? "" : " · Leaving keeps them") + "</div></div></div></div>", "climb");
   const cv = document.getElementById("arcv");
@@ -964,7 +971,7 @@ function arcLevel(stop, level) {
   const B = L[ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
   const lay = JSON.parse(JSON.stringify(B)); lay.skin = B.skin;   // skins can hold canvases/functions: keep the same object
   lay.knobs = Object.assign({}, B.knobs);
-  lay.title = name + " " + level + "/" + E.LEVELS;
+  lay.title = name + " " + level + "/" + E.LEVELS; lay.level = level; lay.stop = stop;
   lay.winLine = last ? (B.winLine || "STAGE CLEAR!") : "ON TO LEVEL " + (level + 1) + "!";
   lay.cardText = ARC_STOP_CARD[stop - 1];
   const K = lay.knobs, flip = level % 2 === 0;
@@ -1001,14 +1008,19 @@ const ARC_STOP_CARD = [
   "Rex followed the trail to the caves under Skull Rock!", "Rex got through the caves! Pete is up in the treasure vault.", "Pete jumped down with the rubies and ran for the lagoon!",
   "Rex caught up with Pete at Skull Rock!"
 ];
-// ---- Arcade Test: Joe can play any of the four games directly, 3 lives, no math; nothing about the journey changes ----
+// ---- Arcade Test: every landmark × every level, 3 lives, no math; nothing about the journey changes ----
 function arcTestMenu() {
   arcCleanup(); ARCT = null;
   if (G.screen !== "title" && G.screen !== "map") { if (Progress.cur) mapScreen(); else titleScreen(); }
   hold("menu", true);
-  overlay('<div class="kick">Arcade Test · 3 lives · no math</div><h2>Pick a game to test</h2><div class="arclist">' +
-    ARC_TEST_LIST.map(([eng, key, name, kind, what], i) => '<button class="arcpick" data-act="arctest-play" data-eng="' + eng + '" data-key="' + key + '"><span class="an">' + (i + 1) + "</span><span class=\"at\"><b>" + esc(name) + "</b><i>" + esc(kind) + "</i><small>" + esc(what) + "</small></span><span class=\"ago\">▶</span></button>").join("") +
-    '</div><p style="font-size:.82rem;margin-top:10px">Test runs don\'t change the journey or the treasure total.</p><div class="btnrow"><button class="big secondary" data-act="arctest-close">Close</button></div>', "arctest");
+  const rows = [];
+  for (let s = 1; s <= E.STOPS; s++) {
+    const eng = ENGINE_AT_STOP[s - 1], info = ENGINE_INFO[eng], name = stopName(0, s);
+    const btns = [1, 2, 3, 4].map(lv => '<button class="arclev" data-act="arctest-play" data-eng="' + eng + '" data-stop="' + s + '" data-level="' + lv + '" aria-label="' + esc(name) + " level " + lv + '">' + lv + "</button>").join("");
+    rows.push('<div class="arcrow"><div class="aln"><b>' + s + ". " + esc(name) + '</b><small>' + esc(info.name) + '</small></div><div class="arclevels">' + btns + '</div></div>');
+  }
+  overlay('<div class="kick">Arcade Test · 3 lives · no math</div><h2>Every landmark, every level</h2><div class="arctable" id="arctable">' + rows.join("") +
+    '</div><p style="font-size:.82rem;margin-top:10px">Each button plays that exact journey level. Test runs don\'t change the journey or the treasure total.</p><div class="btnrow"><button class="big secondary" data-act="arctest-close">Close</button><button class="big secondary" data-act="title">Title</button></div>', "arctest");
 }
 function arcTestEnd(won, st) {
   const t = ARCT || { eng: "climb", key: "harborHeist" }, layout = ARCADE_LAYOUTS[t.eng][t.key];
@@ -1016,7 +1028,7 @@ function arcTestEnd(won, st) {
   overlay('<div class="rexav"></div><div class="kick">Arcade Test · ' + esc(layout.title) + "</div><h1>" + (won ? esc(layout.title) + " cleared!" : "Out of lives") + "</h1>" +
     "<p>" + (won ? esc(layout.cardText || ARC_CARD[t.eng]) : "In the real game this sends Rex back to the math round for this landmark.") + "</p>" +
     '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (t.eng === "cave" ? "gold" : "coins") + "</span><span><b>" + st.score + "</b>score</span><span><b>" + st.lives + "</b>lives left</span></div>" +
-    '<div class="btnrow"><button class="big primary" data-act="arctest-play" data-eng="' + t.eng + '" data-key="' + t.key + '">Play again</button><button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button></div>', "arctestend");
+    '<div class="btnrow"><button class="big primary" data-act="arctest-play" data-eng="' + t.eng + '" data-key="' + t.key + '">Play again</button><button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button><button class="big secondary" data-act="title">Title</button></div>', "arctestend");
 }
 function arcCleanup() {
   BGM.stop(180);
@@ -1191,7 +1203,7 @@ document.addEventListener("click", e => {
   if (a === "intro-replay") return replayIntro();
   if (a === "intro-skip") { if (INTRO) INTRO.finish(); return; }
   if (a === "ending-replay") { titleStarted = true; overlay(null); G.tp = null; if (!Progress.cur) Progress.loginGuest(); return introScreen("ending"); }
-  if (a === "title") { arcCleanup(); return titleScreen(); }
+  if (a === "title") { overlay(null); hold("pause", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; Voice.stop(); return titleScreen(); }
   if (a === "map") { clearTimeout(loseScreen.t); arcCleanup(); return mapScreen(); }
   if (a === "stop") { SFX.step(); return goStop(); }
   if (a === "mstart") { SFX.step(); syncFromJourney(); cine(null); return startRound(); }   // one tap on the story banner starts the math
@@ -1203,7 +1215,12 @@ document.addEventListener("click", e => {
   if (a === "arc-nextlevel") { overlay(null); return arcadeScreen(); }
   if (a === "arc-resume") return arcPause(false);
   if (a === "arctest") { overlay(null); return arcTestMenu(); }
-  if (a === "arctest-play") { overlay(null); return arcScreen(t.dataset.eng, t.dataset.key, true); }
+  if (a === "arctest-play") {
+    overlay(null);
+    const stop = +t.dataset.stop, level = +(t.dataset.level || 1);
+    if (stop) { const built = arcLevel(stop, level); return arcScreen(built.engine, built.layout, true); }
+    return arcScreen(t.dataset.eng, t.dataset.key, true);
+  }
   if (a === "arctest-close") { overlay(null); return; }
   if (a === "arctest-map") { overlay(null); arcCleanup(); ARCT = null; if (!Progress.cur) Progress.loginGuest(); return mapScreen(); }
   if (a === "arc-map") { arcCleanup(); return mapScreen(); }

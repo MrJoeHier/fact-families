@@ -35,7 +35,7 @@ Rex Ranger, age 10, gets home from school and tells Mom that a dirty rascal name
 5. Landmarks 1–5 ask for the answer after the equals sign. Landmarks 6–10 mix in missing first and second numbers. Answers are checked as you type. Each fact form needs 3 quick correct answers to "explode." Mixed landmarks draw from all four operations.
 6. Progress saves on this device: landmark, arcade level, lives, treasure, collected coins, and facts mastered. Coins you already picked up stay collected when you replay a level (Arcade Test keeps them fresh; Teacher Reset clears them). The title shows **Continue**.
 
-**Arcade Test:** the 🕹️ Arcade Test button (title screen, map, or teacher tools) plays any of the four games right away, with 3 lives and no math. Test runs don't change the journey or the treasure total.
+**Arcade Test:** the 🕹️ Arcade Test button (title screen, map, or teacher tools) opens a grid of every landmark and every level (40 in all). Each button plays that exact journey level, with 3 lives and no math. Test runs don't change the journey or the treasure total. Each arcade game has its own 16-bar chiptune (Climb a 6/8 sea shanty, Crossing a hopping tune, Runner a driving adventure theme, Cave a tiptoe treasure-hunt), quieter than the sound effects and a bit faster on harder levels.
 
 Controls: arrow keys or WASD, Space to jump or hop, P to pause. In The Ship's Hold, Z/Q digs left and X/E digs right. On iPads, big touch buttons sit beside the game.
 
@@ -59,6 +59,7 @@ Then visit `http://127.0.0.1:8000/`.
 - `python3 qa/play.test.py http://127.0.0.1:PORT/`
 - `python3 qa/climb.test.py http://127.0.0.1:PORT/`
 - `python3 qa/arcade.test.py http://127.0.0.1:PORT/`
+- `python3 qa/arcade-grid.test.py http://127.0.0.1:PORT/`
 - `python3 qa/runner-rope.test.py http://127.0.0.1:PORT/`
 - `python3 qa/runner-coins.test.py http://127.0.0.1:PORT/`
 - `python3 qa/coins-persist.test.py http://127.0.0.1:PORT/`

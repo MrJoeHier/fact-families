@@ -57,22 +57,32 @@ with sync_playwright() as p:
         cdp = ctx.new_cdp_session(page) if touch else None
         def touches(pts, kind):
             cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i, "radiusX": 8, "radiusY": 8} for (i, x, y) in pts]})
-        # --- title screen: Arcade Test button visible, opens the menu with 4 games
+        # --- title screen: Arcade Test button visible, opens the 10×4 landmark grid
         page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())");
         btn = page.locator(".tarc").first
         check(btn.is_visible() and btn.bounding_box()["y"] + btn.bounding_box()["height"] <= h, "Arcade Test button visible on the title screen")
         btn.click(force=True); page.wait_for_timeout(400)
-        picks = page.locator(".arcpick")
-        check(ev(page, "__FF.G.overlay") == "arctest" and picks.count() == 4, "Arcade Test menu lists 4 games")
-        names = [picks.nth(i).inner_text() for i in range(4)]
-        check(all(n in " ".join(names) for n in ["Harbor Heist", "Harbor Crossing", "Deck Chase", "Ship's Hold"]), "menu names: Harbor Heist, Harbor Crossing, Deck Chase, The Ship's Hold")
-        if size == "desktop": page.screenshot(path=OUT + "arcade-test-menu.png")
+        picks = page.locator(".arclev")
+        check(ev(page, "__FF.G.overlay") == "arctest" and picks.count() == 40, "Arcade Test menu lists 40 levels (10 landmarks × 4)")
+        text = page.locator("#arctable").inner_text()
+        names = ["Harbor Heist", "Harbor Crossing", "Deck Chase", "The Ship's Hold", "Crow's Nest", "Shipwreck Reef", "Skull Island Trail", "Skull Rock Caves", "Skull Rock Vault", "Shark Lagoon"]
+        kinds = ["Climb", "Crossing", "Runner", "Treasure Cave"]
+        check(all(n in text for n in names), "menu names every landmark")
+        check(all(k in text for k in kinds), "menu shows each game type")
+        if size == "desktop":
+            page.screenshot(path=OUT + "arcade-test-menu.png")
+            page.locator(".card-arc").screenshot(path=OUT + "arcade-test-grid.png")
+        if size == "ipad-portrait":
+            page.screenshot(path=OUT + "arcade-test-menu-portrait.png")
+            page.evaluate("(() => { const c = document.querySelector('.card-arc'); if (c) { c.style.maxHeight = 'none'; c.style.overflow = 'visible'; } })()")
+            page.locator(".card-arc").screenshot(path=OUT + "arcade-test-grid-portrait.png")
+            page.evaluate("(() => { const c = document.querySelector('.card-arc'); if (c) { c.style.maxHeight = ''; c.style.overflow = ''; } })()")
         ev(page, "__FF.setAnim(0)")
         treasure0 = ev(page, "__FF.Progress.cur ? (__FF.Progress.cur.treasure || 0) : 0")
         for eng, g in GAMES.items():
             print(" --", eng)
             if not ev(page, "__FF.G.overlay === 'arctest'"): ev(page, "__FF.arcTestMenu()"); page.wait_for_timeout(300)
-            page.locator('.arcpick[data-eng="%s"]' % eng).click(); page.wait_for_timeout(400)
+            page.locator('.arclev[data-eng="%s"]' % eng).first.click(); page.wait_for_timeout(400)
             check(ev(page, "__FF.G.screen") == "climb" and ev(page, "__FF.arc && __FF.arc.engine") == eng and ev(page, "__FF.arc.S.lives") == 3, "%s opens with 3 lives" % g["name"])
             check(wait_for(page, "__FF.arc.S.mode === 'play'"), "READY -> play")
             sel = g["act"]
@@ -165,7 +175,8 @@ with sync_playwright() as p:
             check(ev(page, "__FF.G.screen") == "map" and ev(page, "__FF.arc") is None, "result card -> Map, game cleaned up")
             check(ev(page, "[__FF.J.stop, __FF.J.phase]") == [1, "math"] and ev(page, "__FF.Progress.cur.treasure || 0") == treasure0, "test run left the journey and treasure total alone")
             # map has its own Arcade Test button
-            mb = page.locator(".marc"); check(mb.is_visible(), "Arcade Test button on the map")
+            mb = page.locator('.marc[data-act="arctest"]'); check(mb.is_visible(), "Arcade Test button on the map")
+            home = page.locator(".mhome"); check(home.is_visible() and "Title" in home.inner_text(), "map has a labeled Title button")
             mb.click(); page.wait_for_timeout(300)
         # --- teacher menu has the Arcade Test too
         ev(page, "__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(300)

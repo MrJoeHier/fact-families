@@ -25,7 +25,7 @@ def start_runner(page):
         else:
             ev(page, "__FF.arcTestMenu && __FF.arcTestMenu()")
             page.wait_for_timeout(300)
-    page.locator('.arcpick[data-eng="runner"]').click(force=True)
+    page.locator('.arclev[data-eng="runner"]').first.click(force=True)
     page.wait_for_timeout(400)
     for _ in range(40):
         if ev(page, "__FF.arc && __FF.arc.engine === 'runner' && __FF.arc.S.mode === 'play'"):
