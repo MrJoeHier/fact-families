@@ -2062,7 +2062,7 @@ function cine(html, type) {
   if (typeof BGM !== "undefined") BGM.stop(0);
 }
 /* ================= voices (Rex narration + intro dialogue): mp3s decoded once, played through WebAudio after the first tap ================= */
-const AUDIO_VER = "20261129";   // cache-bust so iPad/Safari pick up new clips; Rex files themselves stay as they are
+const AUDIO_VER = "20261129v";   // cache-bust so iPad/Safari pick up new clips (Rex now voiced by ElevenLabs VALF)
 const vsrc = p => p + "?v=" + AUDIO_VER;
 const VOICE_SRC = { title: vsrc("assets/audio/narration-title.mp3"), mom1: vsrc("assets/audio/intro-mom1.mp3"), rex1: vsrc("assets/audio/intro-rex1.mp3"), mom2: vsrc("assets/audio/intro-mom2.mp3"), rex2: vsrc("assets/audio/intro-rex2.mp3"),
   spete1: vsrc("assets/audio/showdown-pete1.mp3"), srex1: vsrc("assets/audio/showdown-rex1.mp3"), spete2: vsrc("assets/audio/showdown-pete2.mp3"),
