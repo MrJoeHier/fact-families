@@ -177,25 +177,8 @@ const CaveEngine = (() => {
         if (rex.digT > 0) { b.fillStyle = "#cfd6e0"; const hx = rex.x + rex.face * 7; b.fillRect(hx - 1, rex.y - 9, 3, 1); b.fillRect(hx + rex.face * 2, rex.y - 9 + (rex.digT & 2 ? 2 : 0), 1, 6); }
       },
       drawWin(b, t) {
-        // Levels 1-3: no Pete (he used to climb the right-hand wall through empty air).
-        // Level 4 only: a short escape up the real exit ladder, then off the top.
+        // Pete is not in The Ship's Hold (or the other cave landmarks). Skull Rock Vault is a Climb, not Cave.
         peteWin = null;
-        const last = layout.level === 4 || / 4\/4$/.test(layout.title || "");
-        if (!last) return;
-        let cells = exitCells.length ? exitCells : [];
-        if (!cells.length) {
-          for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (tile(c, r) === "H") cells.push({ c, r });
-        }
-        if (!cells.length) return;
-        const top = cells.reduce((a, e) => (e.r < a.r ? e : a), cells[0]);
-        const col = top.c;
-        const onCol = cells.filter(e => e.c === col);
-        const topR = Math.min.apply(null, onCol.map(e => e.r)), botR = Math.max.apply(null, onCol.map(e => e.r));
-        const x = col * T + 8, y0 = Y0 + (botR + 1) * T, y = y0 - Math.max(0, t - 12) * 0.85;
-        if (y < -22) return;
-        peteWin = { x, y, col, topR, botR };
-        G.drawCaptain(x, y, (t >> 2) & 1 ? "run" : "stand", false);
-        if (t > 8 && t < 88) G.bubble(Math.max(28, Math.min(W - 40, x)), Math.max(26, Math.min(80, y - 26)), layout.capLine || "HEY! THAT BE ME GOLD!");
       },
       api: g2 => ({
         applyCollected(idxs) { (idxs || []).forEach(i => { if (gold[i] && !gold[i].got) { gold[i].got = true; g2.S.coins++; } }); if (gold.length && gold.every(q => q.got)) exitOpen = true; },

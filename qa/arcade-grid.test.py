@@ -169,7 +169,7 @@ with sync_playwright() as p:
     page.locator('#overlay-root [data-act="title"]').click(); page.wait_for_timeout(400)
     check(ev(page, "__FF.G.screen") == "title" and ev(page, "__FF.G.overlay") is None and ev(page, "__FF.G.R") is None, "math pause Title -> title screen, round cleared")
 
-    print("== Cave win scenes (Pete only on level 4, on a real ladder)")
+    print("== Cave win scenes (no Pete in The Ship's Hold)")
     play_cave(page, 4, 1)
     ev(page, "__FF.arc.steps(50)")
     p1 = ev(page, "__FF.arc.peteWin && __FF.arc.peteWin()")
@@ -183,11 +183,7 @@ with sync_playwright() as p:
     play_cave(page, 4, 4)
     ev(page, "__FF.arc.steps(48)")
     p4 = ev(page, "__FF.arc.peteWin && __FF.arc.peteWin()")
-    exit_col = ev(page, """(() => { let col = -1; (__FF.arc.layout.map || []).forEach(row => { const i = row.indexOf('S'); if (i >= 0) col = i; }); return col; })()""")
-    check(p4 and p4.get("col") == exit_col, "level 4 Pete climbs the exit ladder (pete=%s exit col=%s)" % (p4, exit_col))
-    check(p4 and p4.get("y") is not None and p4["y"] <= ev(page, "__FF.arc.Y0") + (p4.get("botR", 0) + 1) * ev(page, "__FF.arc.T") + 1, "level 4 Pete starts on the ladder and moves up it")
-    page.locator("#arcv").screenshot(path=OUT + "cave-level4-exit.png")
-    print("  shot qa/cave-level4-exit.png")
+    check(p4 is None, "Ship's Hold level 4 win has no Pete (got %s)" % p4)
     ev(page, "__FF.arcCleanup && __FF.arcCleanup()")
 
     print("== math lose screens (new art)")
