@@ -78,17 +78,21 @@ header { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 
   box-shadow:inset 0 0 40px rgba(0,0,0,.55), 0 0 0 4px #1f140b, 0 0 0 9px #8a5d32, 0 0 0 11px #1f140b, 0 10px 24px rgba(0,0,0,.45); }
 #plaque.ok { box-shadow:inset 0 0 40px rgba(0,0,0,.55), 0 0 0 4px #1f140b, 0 0 0 9px #4caf50, 0 0 0 11px #1f140b, 0 0 30px rgba(76,175,80,.6); }
 #plaque.no { animation:shake .38s ease; box-shadow:inset 0 0 40px rgba(0,0,0,.55), 0 0 0 4px #1f140b, 0 0 0 9px #d24848, 0 0 0 11px #1f140b, 0 0 30px rgba(210,72,72,.55); }
+#plaque.up1 { box-shadow:inset 0 0 48px rgba(255,182,39,.28), 0 0 0 4px #1f140b, 0 0 0 9px #ffb627, 0 0 0 11px #1f140b, 0 0 36px rgba(255,182,39,.75); }
+#plaque.up2 { box-shadow:inset 0 0 48px rgba(255,90,31,.28), 0 0 0 4px #1f140b, 0 0 0 9px #ff5a1f, 0 0 0 11px #1f140b, 0 0 36px rgba(255,90,31,.75); }
 #eq { display:flex; align-items:center; gap:.28em; font-weight:900; font-size:100px; line-height:1; white-space:nowrap; font-variant-numeric:tabular-nums;
-  font-family:"Avenir Next", "Segoe UI", system-ui, sans-serif; letter-spacing:.01em; text-shadow:0 3px 0 rgba(0,0,0,.45); }
+  font-family:"Avenir Next", "Segoe UI", system-ui, sans-serif; letter-spacing:.01em; text-shadow:0 3px 0 rgba(0,0,0,.45); transform-origin:center center; }
 #eq.m0 { color:var(--f0); } #eq.m1 { color:var(--f1); } #eq.m2 { color:var(--f2); }
+#eq.levelup { animation:levelup .6s ease; }
+@keyframes levelup { 0% { transform:scale(1); filter:brightness(1); } 30% { transform:scale(1.14); filter:brightness(1.45); } 100% { transform:scale(1); filter:brightness(1); } }
 #eq .op { opacity:.92; }
 #eq .blank { min-width:1.6em; padding:0 .12em; text-align:center; color:var(--entry); border-bottom:.09em solid currentColor; border-radius:2px; position:relative; }
 #eq .blank.empty::after { content:''; position:absolute; left:50%; bottom:.12em; width:.06em; height:.7em; translate:-50% 0; background:var(--entry); animation:blink 1s steps(2) infinite; }
-#eq .blank.fixed { color:#7ee081; }
+#eq .blank.fixed { color:inherit; } /* answered blank uses the fact's mastery color, not a leftover green */
 @keyframes blink { 50% { opacity:0; } }
 #eq .n.gone, #eq .op.gone, #eq .blank.gone { visibility:hidden; }
-#tag { position:absolute; top:10px; left:14px; font-weight:800; font-size:clamp(.72rem, 1.6vh, .95rem); color:#cfe3c9; opacity:.75; letter-spacing:.04em; }
-#tag b { color:var(--f1); }
+#tag { position:absolute; top:10px; left:14px; font-weight:800; font-size:clamp(.8rem, 1.8vh, 1.05rem); color:#cfe3c9; letter-spacing:.04em; }
+#tag b { color:var(--f1); } #tag .t2 { color:var(--f2); }
 #msg { min-height:1.5em; font-family:Georgia, "Times New Roman", serif; font-weight:700; font-size:clamp(1rem, 2.4vh, 1.4rem); color:#3b2a1a; text-align:center; }
 #msg.good { color:#2f6b2a; } #msg.bad { color:var(--bad); } #msg.quick { color:#b4541f; }
 .conq { font-weight:800; color:#3b2a1a; font-size:clamp(.9rem, 2vh, 1.15rem); }
@@ -272,7 +276,7 @@ header { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 
 @keyframes yloseIn { from { opacity:0; transform:scale(3) rotate(-8deg); } to { opacity:1; transform:none; } }
 @keyframes yloseWob { 0%,100% { transform:rotate(-2deg) scale(1); } 50% { transform:rotate(2deg) scale(1.04); } }
 .lreason { position:absolute; z-index:2; bottom:calc(5vh + 96px + env(safe-area-inset-bottom)); left:50%; translate:-50% 0; width:max-content; max-width:92vw; text-align:center; font-family:"Arcade MVM", "Courier New", monospace;
-  font-size:clamp(.8rem, 1.9vw, 1.2rem); color:#fff; text-shadow:3px 3px 0 #000; animation:fadeUp .5s .8s both; padding:10px 16px; line-height:1.6; background:rgba(0,0,0,.55); border-radius:12px; }
+  font-size:clamp(.8rem, 1.9vw, 1.2rem); color:#fff; text-shadow:3px 3px 0 #000; animation:fadeUp .4s .15s both; padding:10px 16px; line-height:1.6; background:rgba(0,0,0,.55); border-radius:12px; }
 .again { position:absolute; z-index:2; bottom:calc(5vh + env(safe-area-inset-bottom)); left:50%; min-height:78px; padding:0 40px; border-radius:20px; border:3px solid #ffd43b; background:linear-gradient(#e0342a, #9b1410); color:#fff;
   font-family:"Arcade MVM", "Courier New", monospace; font-size:clamp(.95rem, 2.3vw, 1.4rem); box-shadow:0 6px 0 #4a0a06, 0 14px 30px rgba(0,0,0,.6); white-space:nowrap;
   transform:translateX(-50%) scale(.5); opacity:0; pointer-events:none; transition:transform .4s cubic-bezier(.2,1.7,.4,1), opacity .3s; }

@@ -141,7 +141,7 @@ with sync_playwright() as p:
         # --- out of lives -> back to math at the same stop
         ev(page, "__FF.climb(1)"); wait_for(page, "__FF.arc.S.mode === 'play'"); calm(page)
         ev(page, "__FF.arc.rex.inv = 0; __FF.arc.spawnBallAt(__FF.arc.rex.x + 8, 0, -1)")
-        check(wait_for(page, "__FF.G.screen === 'lose'", 6000) and "OUT OF LIVES" in page.inner_text("#cine"), "last life lost -> OUT OF LIVES")
+        check(wait_for(page, "__FF.G.screen === 'lose'", 6000) and "Pete got away" in page.inner_text("#cine"), "last life lost -> Pete got away")
         check(ev(page, "[__FF.J.stop, __FF.J.phase]") == [1, "math"] and ev(page, "__FF.arc") is None, "back to math at stop 1, game cleaned up")
         page.wait_for_timeout(2200); page.click("#cine .again"); page.wait_for_timeout(300)
         check(ev(page, "__FF.G.overlay") == "start", "one tap back to the stop 1 math round")

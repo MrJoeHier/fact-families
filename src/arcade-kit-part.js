@@ -8,6 +8,8 @@ const ArcadeKit = (() => {
   const PAL = { H: "#6b3e1f", S: "#f1c27d", B: "#3b2412", E: "#1a1a1a", K: "#c8b273", k: "#9c8a52", G: "#5d7a3a", P: "#6b5232", O: "#3a2a1a",
     T: "#1d1d24", W: "#f2f2f2", R: "#c0392b", Y: "#f3c65a", N: "#2c3e6b", L: "#151519", l: "#8a8fa0", g: "#3fae49", y: "#ffd23f", e: "#e74c3c",
     o: "#c98a12", h: "#ff4d6d", b: "#2f6fb0", w: "#9fd3ff", r: "#8a1f14", u: "#3b5ea8", d: "#7a4a22", D: "#4a2a10", c: "#d9a066", s: "#5b5b66" };
+  // in-game Rex is 10 years old: beard pixels (B) become skin, plus the oversized explorer hat
+  const REX_PAL = Object.assign({}, PAL, { B: "#f1c27d" });
   const TOP = ["...HHHH...", "..HHHHHHH.", "..HHSSSSH.", "..HSSSESS.", "..HSSSSSS.", "..HBSSSSB.", "...BBBBB..", "...GGGGG..",
     "..KKKKKKK.", ".KKKkKKKKS", ".SKKkKKKK.", "..KKkKKK.."];
   const SPR = {
@@ -24,6 +26,7 @@ const ArcadeKit = (() => {
     capRun: ["....TTTTTT....", "..TTTTTTTTTT..", "TTTTTTWWTTTTTT", "....SSSSSS....", "....SESSES....", "....SSSSSS....", "...BBBBBBBB...",
       "....BBBBBB....", "..RRRRRRRRRR..", ".RRRYRRRRYRRR.", "SRRRRRRRRRRRR.", ".RRRRRRRRRRRRS", ".RRRRYRRYRRRR.", "..RRRRRRRRRR..",
       "..LLLLYYLLLL..", "..NNN....NNN..", ".NNN......NNN.", "NNN........NN.", "OOO........OOO"],
+    hat: ["....cccccc....", "...cccccccc...", "...DDDDDDDD...", "cccccccccccccc", ".cc........cc."],
     parrot: [".ee...", "eeey..", ".ggg..", ".gggg.", "..g.g."], parrot2: [".ee...", "eeey..", "gggggg", ".ggg..", "..g.g."],
     coin: [".yyyyy.", "yyYyyyy", "yYyyyyy", "yYyyyyy", "yyyyyyy", "yyyyyoy", ".yyyyy."], coinThin: ["..yyy..", "..yYy..", "..yYy..", "..yYy..", "..yyy..", "..yoy..", "..yyy.."],
     heart: [".hh.hh.", "hhhhhhh", "hhhhhhh", ".hhhhh.", "..hhh..", "...h..."],
@@ -38,6 +41,7 @@ const ArcadeKit = (() => {
       c.fillStyle = P[ch] || PAL[ch] || ch; c.fillRect(Math.round(x) + i, Math.round(y) + r, 1, 1);
     }
   }
+  function paintRex(c, s, x, y, flip) { spr(c, s, x, y, flip, REX_PAL); spr(c, SPR.hat, x - 2, y - 2, flip); }
   function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
   const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
   const font = '8px "Arcade MVM", monospace', fontS = '6px "Arcade MVM", monospace';
@@ -76,30 +80,32 @@ const ArcadeKit = (() => {
     };
     G.drawCoin = (x, y) => spr(b, (S.frame >> 4) % 4 === 3 ? SPR.coinThin : SPR.coin, x - 3, y - 3 + (((S.frame >> 4) & 1) ? 0 : -1), false);
     G.drawCaptain = (x, y, pose, flip) => { spr(b, pose === "run" ? SPR.capRun : SPR.cap, x - 7, y - 19, flip); spr(b, (S.frame >> 3) & 1 ? SPR.parrot : SPR.parrot2, flip ? x - 11 : x + 4, y - 15, flip); };
-    // Rex sprite for a state: stand, walk, jump, climb, hang
+    // paint a Rex body sprite with kid palette + oversized hat. (x, y) is the top-left of the 10px-wide body.
+    G.paintRex = paintRex;
+    // Rex sprite for a state: stand, walk, jump, climb, hang. (x, y) is feet-center, matching the old 16px-tall body.
     G.drawRex = (state, x, y, flip, anim) => {
       let s = SPR.stand;
       if (state === "climb") { s = SPR.climb; flip = ((anim >> 3) & 1) === 1; }
       else if (state === "hang") { s = SPR.hang; flip = ((anim >> 3) & 1) === 1; }
       else if (state === "jump") s = SPR.jump;
       else if (state === "walk" && ((anim >> 3) & 1)) s = SPR.walk;
-      spr(b, s, x - 5, y - 16, flip);
+      G.paintRex(b, s, x - 5, y - 16, flip);
     };
     function drawDying() {
       const t = S.t, k = S.dieKind;
       if (k === "splash") {
         const sink = Math.min(16, t / 2);
-        if (t < 34) { b.save(); b.beginPath(); b.rect(0, 0, W, rex.dy0 - 2); b.clip(); spr(b, SPR.jump, rex.dx0 - 5, rex.dy0 - 16 + sink, false); b.restore(); }
+        if (t < 34) { b.save(); b.beginPath(); b.rect(0, 0, W, rex.dy0 - 2); b.clip(); G.paintRex(b, SPR.jump, rex.dx0 - 5, rex.dy0 - 16 + sink, false); b.restore(); }
         b.fillStyle = "#e8f6ff"; for (let i = 0; i < 2; i++) { const r = (t * 0.5 + i * 6) % 18; b.fillRect(rex.dx0 - r, rex.dy0 - 1, 1, 1); b.fillRect(rex.dx0 + r, rex.dy0 - 1, 1, 1); b.fillRect(rex.dx0 - r * .7, rex.dy0 - 3, 2, 1); b.fillRect(rex.dx0 + r * .7, rex.dy0 - 3, 2, 1); }
         if (t < 40) for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i - 2.5) * 0.45, d = t * 0.9; spr(b, SPR.drop, rex.dx0 - 1 + Math.cos(a) * d, rex.dy0 - 6 + Math.sin(a) * d + t * t * 0.02, false); }
-        if (t > 50 && t < 100) { spr(b, SPR.stand.slice(0, 7), rex.dx0 - 5, rex.dy0 - 7, false); for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 7, rex.dy0 - 13 + Math.sin(a) * 2, false); } }
+        if (t > 50 && t < 100) { G.paintRex(b, SPR.stand.slice(0, 7), rex.dx0 - 5, rex.dy0 - 7, false); for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 7, rex.dy0 - 13 + Math.sin(a) * 2, false); } }
       } else if (k === "fall") {
         const y = rex.dy0 + Math.min(70, t * t * 0.06);
-        if (t < 45) spr(b, SPR.jump, rex.dx0 - 5, y - 16, (t >> 3) & 1);
+        if (t < 45) G.paintRex(b, SPR.jump, rex.dx0 - 5, y - 16, (t >> 3) & 1);
         else for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 9, Math.min(H - 12, rex.dy0 + 40) + Math.sin(a) * 2, false); }
       } else {
         if (t < 40) { rex.hvy += 0.15; rex.hop = Math.min(0, rex.hop + rex.hvy); rex.dx0 = clamp(rex.dx0 + rex.hvx, 4, W - 4); }
-        const ry = rex.dy0 + rex.hop - 16; spr(b, SPR.jump, rex.dx0 - 5, ry, false);
+        const ry = rex.dy0 + rex.hop - 16; G.paintRex(b, SPR.jump, rex.dx0 - 5, ry, false);
         for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 7, ry - 6 + Math.sin(a) * 2, false); }
       }
       if (t > 6 && t < 70) G.centerText(S.dieText, 112, k === "splash" ? "#9fd3ff" : "#ffd23f");
@@ -139,7 +145,7 @@ const ArcadeKit = (() => {
       if (hooks.hud) hooks.hud(b);
       const sc = String(S.score).padStart(6, "0"); b.font = font; b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
       if (S.mode === "ready") { G.centerText(layout.title.toUpperCase(), 120, "#ffd23f"); G.centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) G.centerText(layout.hint, 148, "#9fd3ff", "s"); }
-      if (S.mode === "over") G.centerText("OUT OF LIVES", 128, "#ff6b5a");
+      if (S.mode === "over") G.centerText("PETE GOT AWAY!", 128, "#ffd23f");
       if (S.mode === "win" && S.t > K.winFrames - 110) { G.centerText("STAGE CLEAR!", 128, "#ffd23f"); G.centerText(layout.winLine || "WELL DONE, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); G.centerText("PAUSED", 128, "#fff"); }
       ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(buf, 0, 0, canvas.width, canvas.height);
@@ -163,6 +169,6 @@ const ArcadeKit = (() => {
     }, hooks.api ? hooks.api(G) : {});
     return G;
   }
-  return { W, H, PAL, SPR, spr, seeded, clamp, makeGame, font, fontS };
+  return { W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS };
 })();
 /*KIT-END*/

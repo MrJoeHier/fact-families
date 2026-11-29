@@ -127,4 +127,14 @@ t("auto-check while typing (no Go key)", () => {
   assert.equal(E.autoCheck("0", 0), "right"); assert.equal(E.autoCheck("1", 0), "wrong");
   assert.equal(E.autoCheck("10", 100), "wait"); assert.equal(E.autoCheck("101", 100), "wrong");
 });
+t("form-A mastery carries across add stops and is gone from both pools once exploded", () => {
+  const st = E.newState("add"), r = rngFrom(1), id = "add:A:3,4";
+  const p1 = E.poolFor("add", 1), p6 = E.poolFor("add", 6);
+  assert(p1.some(f => f.id === id) && p6.some(f => f.id === id));
+  E.grade(st, id, true, 1, r); assert.equal(st.m[id], 1);
+  E.grade(st, id, true, 1, r); E.grade(st, id, true, 1, r);
+  assert(st.done[id] && !st.m[id]);
+  assert(!E.remaining(st, p1).some(f => f.id === id));
+  assert(!E.remaining(st, p6).some(f => f.id === id));
+});
 console.log(n + " tests passed");

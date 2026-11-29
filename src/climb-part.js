@@ -235,7 +235,7 @@ const ClimbEngine = (() => {
         else if (rex.state === "hurt") { s = SPR.jump; ry = rex.baseY + rex.hop - 16; }
         else if (rex.anim && ((rex.anim >> 3) & 1)) s = SPR.walk;
         if (S.mode === "win") { s = SPR.jump; ry -= Math.abs(Math.sin(S.t / 9)) * 6; flip = false; }
-        spr(b, s, rex.x - 5, ry, flip);
+        ArcadeKit.paintRex(b, s, rex.x - 5, ry, flip);
         if (rex.state === "hurt") for (let i = 0; i < 3; i++) { const a = S.t / 8 + i * 2.1; spr(b, SPR.star, rex.x - 2 + Math.cos(a) * 7, ry - 6 + Math.sin(a) * 2, false); }
       }
       S.fx.forEach(f => {
@@ -248,7 +248,7 @@ const ClimbEngine = (() => {
       spr(b, SPR.coin, 52, 3, false); b.fillText(S.coins + "/" + S.coinList.length, 62, 10);
       const sc = String(S.score).padStart(6, "0"); b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
       if (S.mode === "ready") { centerText(layout.title.toUpperCase(), 120, "#ffd23f"); centerText("READY!", 134, "#fff"); }
-      if (S.mode === "over") centerText("OUT OF LIVES", 128, "#ff6b5a");
+      if (S.mode === "over") centerText("PETE GOT AWAY!", 128, "#ffd23f");
       if (S.mode === "win" && S.t > 160) { centerText("STAGE CLEAR!", 128, "#ffd23f"); centerText(layout.winLine || "AFTER HIM, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); centerText("PAUSED", 128, "#fff"); }
       ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(buf, 0, 0, canvas.width, canvas.height);

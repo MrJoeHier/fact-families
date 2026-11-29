@@ -6,7 +6,7 @@ const lget = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSO
 const lset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const LK = { guest: "ff.guest.v2", settings: "ff.settings.v1", intro: "ff.intro.v1" };
 const settings = Object.assign({ sound: true, haptics: true }, lget(LK.settings, {}));
-const ASSETS = { rex: "assets/rex-young-avatar.jpg", title: "assets/title-young-rex.jpg", lose: "assets/lose-rex.jpg" }; // single place so the one-file build inlines each image once
+const ASSETS = { rex: "assets/rex-young-avatar.jpg", title: "assets/title-young-rex.jpg", lose: "assets/lose-math.jpg", loseArcade: "assets/lose-arcade.jpg" }; // single place so the one-file build inlines each image once
 document.documentElement.style.setProperty("--rex", 'url("' + ASSETS.rex + '")');
 const DEBUG = /[?&]debug=1/.test(location.search);
 let ANIM = 1; // 0 in tests to skip animations
@@ -101,7 +101,14 @@ const Progress = {
     return st;
   },
   stopStats(op, stop) { const k = op + "-" + stop; return this.cur.stats[k] || (this.cur.stats[k] = { rounds: 0, wins: 0, losses: 0, arcadeWins: 0 }); },
-  save() { if (!this.cur) return; this.cur.ts = Date.now(); this.db.save(this.cur); },
+  save() {
+    if (!this.cur) return; this.cur.ts = Date.now();
+    // mixed.m/w/done are live Proxies: persist empty objects there so JSON.stringify never trips, real mastery lives in add/sub/mul/div
+    const mx = this.cur.pools && this.cur.pools.mixed, view = mx && mx.__view, hold = view ? { m: mx.m, w: mx.w, done: mx.done } : null;
+    if (hold) { mx.m = {}; mx.w = {}; mx.done = {}; }
+    this.db.save(this.cur);
+    if (hold) { mx.m = hold.m; mx.w = hold.w; mx.done = hold.done; }
+  },
   addTreasure(n) { this.cur.treasure = (this.cur.treasure || 0) + n; this.save(); },
   resetAll() { this.cur = null; try { localStorage.removeItem(LK.guest); } catch (e) {} return this.loginGuest(); }
 };
@@ -181,10 +188,10 @@ function renderEq() {
   const c = G.cur, eq = $("#eq");
   if (!c) { eq.innerHTML = ""; return; }
   const f = c.f, nums = [f.x, f.y, f.z];
-  const part = i => i === c.pos ? '<span class="blank' + (c.entry === "" ? " empty" : "") + (c.fixed ? " fixed" : "") + '" data-pos="' + i + '">' + esc(c.fixed ? c.fixed : c.entry) + "</span>" : '<span class="n">' + nums[i] + "</span>";
+  const part = i => i === c.pos ? '<span class="blank' + (c.entry === "" && !c.fixed ? " empty" : "") + (c.fixed ? " fixed" : "") + '" data-pos="' + i + '">' + esc(c.fixed ? c.fixed : c.entry) + "</span>" : '<span class="n">' + nums[i] + "</span>";
   eq.className = "m" + c.step;
   eq.innerHTML = part(0) + '<span class="op">' + E.OPS[f.op] + "</span>" + part(1) + '<span class="op">=</span>' + part(2);
-  $("#tag").innerHTML = c.step === 1 ? "<b>●</b> 1 of 3" : c.step === 2 ? "<b style='color:var(--f2)'>●●</b> 2 of 3" : "";
+  $("#tag").innerHTML = c.step === 1 ? "<b>●</b> yellow-orange · 1 of 3" : c.step === 2 ? "<b class='t2'>●●</b> red-orange · 2 of 3" : "";
   fitEq();
 }
 function fitEq() {
@@ -195,7 +202,7 @@ function fitEq() {
   eq.style.fontSize = Math.max(18, Math.min(h, 100 * w / sw)) + "px";
 }
 function setMsg(t, cls) { const m = $("#msg"); m.textContent = t || ""; m.className = cls || ""; }
-function flashPlaque(cls) { const p = $("#plaque"); p.classList.remove("ok", "no"); void p.offsetWidth; p.classList.add(cls); clearTimeout(flashPlaque.t); flashPlaque.t = setTimeout(() => p.classList.remove(cls), 450); }
+function flashPlaque(cls) { const p = $("#plaque"); p.classList.remove("ok", "no", "up1", "up2"); void p.offsetWidth; p.classList.add(cls); clearTimeout(flashPlaque.t); flashPlaque.t = setTimeout(() => p.classList.remove("ok", "no", "up1", "up2"), (cls === "up1" || cls === "up2") ? 700 : 450); }
 function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800); }
 
 /* ================= overlays + full screens ================= */
@@ -616,7 +623,7 @@ function submit() {
   if (!ok) {
     // wrong: costs strength, counts as a miss for mastery (once per appearance), same problem stays up
     R.mistakes++; R.strength = Math.max(0, R.strength - E.STRENGTH_PER_MISTAKE); R.streak = 0; c.wrongs++;
-    if (!c.graded) { c.graded = true; c.result = E.grade(G.st, c.f.id, false, secs, G.rng); Progress.save(); }
+    if (!c.graded) { c.graded = true; c.result = E.grade(G.st, c.f.id, false, secs, G.rng); Progress.save(); c.step = c.result.step; }
     c.entry = ""; SFX.buzz(); haptic([30, 40, 30]); flashPlaque("no"); setMsg(c.wrongs > 1 ? "Not yet — keep trying!" : "Not quite — try again!", "bad");
     renderEq(); renderHeader(true);
     if (R.strength <= E.STRENGTH_LOSE_AT) endRound(false, "strength");
@@ -626,20 +633,26 @@ function submit() {
   let g = c.graded ? { kind: "retry" } : E.grade(G.st, c.f.id, true, secs, G.rng);
   c.graded = true; c.result = g; Progress.save();
   if (g.kind === "quick") R.quick++;
+  // show the new mastery color on THIS problem so the kid sees it level up (white → yellow-orange → red-orange)
+  if (!g.review && (g.kind === "quick" || g.kind === "slow")) c.step = Math.min(2, g.step);
   c.fixed = c.entry; c.entry = ""; renderEq(); renderPips();
+  if (g.kind === "quick" && !g.review) { $("#eq").classList.add("levelup"); flashPlaque(g.exploded || g.step >= 2 ? "up2" : "up1"); }
   if (g.exploded) {
     R.conquered++; SFX.boom(); haptic([20, 30, 60]); setMsg("💥 Conquered!", "quick"); renderConq();
     G.busy = true; hold("fx", true);
-    explode(() => { G.busy = false; hold("fx", false); nextProblem(); });
+    const go = () => explode(() => { G.busy = false; hold("fx", false); nextProblem(); });
+    if (ANIM) setTimeout(go, 280); else go();   // a beat of red-orange, then the burst
     return;
   }
-  const msgs = { quick: g.review ? "⚡ Still got it!" : g.step === 1 ? "⚡ Quick! It'll come back yellow-orange." : "⚡⚡ Quick! One more and it explodes!", ok: g.review ? "✓ Still got it" : "✓ Correct",
+  const msgs = { quick: g.review ? "⚡ Still got it!" : g.step === 1 ? "⚡ Quick! It's yellow-orange now." : "⚡⚡ Quick! It's red-orange. One more and it explodes!", ok: g.review ? "✓ Still got it" : "✓ Correct",
     slow: g.back ? "✓ Correct — but slow, so it's back in the mix" : "✓ Correct — but over 5 s, it'll come back more", retry: "✓ Got it! This one will come back." };
   setMsg(msgs[g.kind], g.kind === "quick" ? "quick" : "good"); renderConq();
   if (g.kind === "quick") SFX.quick(R.streak); else SFX.tick(R.streak);
-  flashPlaque("ok"); haptic(12);
+  if (!(g.kind === "quick" && !g.review)) flashPlaque("ok");
+  haptic(12);
   G.busy = true; hold("fx", true);
-  setTimeout(() => { G.busy = false; hold("fx", false); nextProblem(); }, 90 * ANIM);
+  const holdMs = ANIM ? (g.kind === "quick" && !g.review ? 750 : 400) : 0;
+  setTimeout(() => { G.busy = false; hold("fx", false); nextProblem(); }, holdMs);
 }
 function endRound(win, reason) {
   const R = G.R; if (!R || R.over) return;
@@ -682,16 +695,18 @@ function arcadeScreen() {
 }
 function arcadeLost() {
   hold("menu", true); SFX.lose();
-  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.lose + ')"></div><img class="cv" src="' + ASSETS.lose + '" alt="">' +
-    '<div class="ylose long">OUT OF LIVES</div><div class="lreason">Back to the math at Stop ' + Progress.J.stop + "!<br>Pass a round to try the arcade again.</div>" +
+  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.loseArcade + ')"></div><img class="cv" src="' + ASSETS.loseArcade + '" alt="Pirate Pete sails away with the map; young Rex is dripping wet on the shore">' +
+    '<div class="ylose long">PETE GOT AWAY!</div><div class="lreason">Pete got away this time! Back to your math at Stop ' + Progress.J.stop + " to earn more lives.</div>" +
     '<button class="again primary" data-act="stop">Math round ▶</button><button class="lquit" data-act="map">Map</button></div>', "lose");
   clearTimeout(loseScreen.t);
   loseScreen.t = setTimeout(() => { $$("#cine .again, #cine .lquit").forEach(b => b.classList.add("show")); }, 2000 * ANIM);
 }
 function loseScreen(reason) {
   hold("menu", true); G.cur = null; SFX.lose(); haptic([60, 40, 60]);
-  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.lose + ')"></div><img class="cv" src="' + ASSETS.lose + '" alt="">' +
-    '<div class="ylose">YOU LOSE</div><div class="lreason">' + (reason === "time" ? "Time ran out!" : "Out of strength!") + "<br>Facts solved: " + G.R.solved + "/" + E.PROBLEMS_PER_ROUND + "</div>" +
+  const title = reason === "time" ? "TIME RAN OUT!" : "OUT OF STRENGTH!";
+  const why = reason === "time" ? "The minute is up." : "Too many misses.";
+  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.lose + ')"></div><img class="cv" src="' + ASSETS.lose + '" alt="Young Rex Ranger at the kitchen table, ready to try his math facts again">' +
+    '<div class="ylose long">' + title + '</div><div class="lreason">' + why + " Facts solved: " + G.R.solved + "/" + E.PROBLEMS_PER_ROUND + ".<br>Try another math round!</div>" +
     '<button class="again primary" data-act="again">Try again ▶</button><button class="lquit" data-act="map">Map</button></div>', "lose");
   clearTimeout(loseScreen.t);
   loseScreen.t = setTimeout(() => { $$("#cine .again, #cine .lquit").forEach(b => b.classList.add("show")); }, 2000 * ANIM);
@@ -966,7 +981,7 @@ function explode(done) {
   const fs = parseFloat(eq.style.fontSize) || 60, color = getComputedStyle(eq).color;
   Array.from(eq.children).forEach(el => {
     const b = el.getBoundingClientRect(), d = document.createElement("div"); d.className = "flyd"; d.textContent = el.textContent;
-    d.style.left = b.left + "px"; d.style.top = b.top + "px"; d.style.fontSize = fs + "px"; d.style.color = el.classList.contains("blank") ? "#7ee081" : color;
+    d.style.left = b.left + "px"; d.style.top = b.top + "px"; d.style.fontSize = fs + "px"; d.style.color = color;
     document.body.appendChild(d); el.classList.add("gone");
     const dx = (b.left + b.width / 2 - cx) * 2.2 + (Math.random() * 120 - 60), dy = -120 - Math.random() * 180;
     d.animate([{ transform: "translate(0,0) rotate(0) scale(1)", opacity: 1 }, { transform: "translate(" + dx + "px," + dy + "px) rotate(" + (Math.random() * 720 - 360) + "deg) scale(.3)", opacity: 0 }],
@@ -981,7 +996,7 @@ function explode(done) {
     s.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: "translate(" + Math.cos(a) * sp + "px," + Math.sin(a) * sp + "px) scale(.2)", opacity: 0 }],
       { duration: 550 + Math.random() * 450, easing: "cubic-bezier(.1,.8,.3,1)" }).onfinish = () => s.remove();
   }
-  const bm = document.createElement("div"); bm.className = "boom"; bm.textContent = "BOOM!"; bm.style.fontSize = Math.max(22, Math.min(fs * 0.7, 64)) + "px";
+  const bm = document.createElement("div"); bm.className = "boom"; bm.textContent = "BOOM!"; bm.style.fontSize = Math.max(36, Math.min(fs * 0.9, 88)) + "px";
   bm.style.left = cx + "px"; bm.style.top = cy + "px"; document.body.appendChild(bm);
   bm.animate([{ transform: "translate(-50%,-50%) scale(.2) rotate(-12deg)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1.15) rotate(4deg)", opacity: 1, offset: .35 }, { transform: "translate(-50%,-50%) scale(1) rotate(0)", opacity: 0 }],
     { duration: 820, easing: "ease-out" }).onfinish = () => bm.remove();
@@ -1084,7 +1099,7 @@ window.__FF = {
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,
-  mapScreen, goStop, startRound, arcadeScreen, titleScreen, teacherPanel, guest() { Progress.loginGuest(); },
+  mapScreen, goStop, startRound, endRound, arcadeLost, arcadeScreen, titleScreen, teacherPanel, guest() { Progress.loginGuest(); },
   reset() { Progress.resetAll(); }
 };
 titleScreen();

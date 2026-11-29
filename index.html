@@ -78,17 +78,21 @@ header { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 
   box-shadow:inset 0 0 40px rgba(0,0,0,.55), 0 0 0 4px #1f140b, 0 0 0 9px #8a5d32, 0 0 0 11px #1f140b, 0 10px 24px rgba(0,0,0,.45); }
 #plaque.ok { box-shadow:inset 0 0 40px rgba(0,0,0,.55), 0 0 0 4px #1f140b, 0 0 0 9px #4caf50, 0 0 0 11px #1f140b, 0 0 30px rgba(76,175,80,.6); }
 #plaque.no { animation:shake .38s ease; box-shadow:inset 0 0 40px rgba(0,0,0,.55), 0 0 0 4px #1f140b, 0 0 0 9px #d24848, 0 0 0 11px #1f140b, 0 0 30px rgba(210,72,72,.55); }
+#plaque.up1 { box-shadow:inset 0 0 48px rgba(255,182,39,.28), 0 0 0 4px #1f140b, 0 0 0 9px #ffb627, 0 0 0 11px #1f140b, 0 0 36px rgba(255,182,39,.75); }
+#plaque.up2 { box-shadow:inset 0 0 48px rgba(255,90,31,.28), 0 0 0 4px #1f140b, 0 0 0 9px #ff5a1f, 0 0 0 11px #1f140b, 0 0 36px rgba(255,90,31,.75); }
 #eq { display:flex; align-items:center; gap:.28em; font-weight:900; font-size:100px; line-height:1; white-space:nowrap; font-variant-numeric:tabular-nums;
-  font-family:"Avenir Next", "Segoe UI", system-ui, sans-serif; letter-spacing:.01em; text-shadow:0 3px 0 rgba(0,0,0,.45); }
+  font-family:"Avenir Next", "Segoe UI", system-ui, sans-serif; letter-spacing:.01em; text-shadow:0 3px 0 rgba(0,0,0,.45); transform-origin:center center; }
 #eq.m0 { color:var(--f0); } #eq.m1 { color:var(--f1); } #eq.m2 { color:var(--f2); }
+#eq.levelup { animation:levelup .6s ease; }
+@keyframes levelup { 0% { transform:scale(1); filter:brightness(1); } 30% { transform:scale(1.14); filter:brightness(1.45); } 100% { transform:scale(1); filter:brightness(1); } }
 #eq .op { opacity:.92; }
 #eq .blank { min-width:1.6em; padding:0 .12em; text-align:center; color:var(--entry); border-bottom:.09em solid currentColor; border-radius:2px; position:relative; }
 #eq .blank.empty::after { content:''; position:absolute; left:50%; bottom:.12em; width:.06em; height:.7em; translate:-50% 0; background:var(--entry); animation:blink 1s steps(2) infinite; }
-#eq .blank.fixed { color:#7ee081; }
+#eq .blank.fixed { color:inherit; } /* answered blank uses the fact's mastery color, not a leftover green */
 @keyframes blink { 50% { opacity:0; } }
 #eq .n.gone, #eq .op.gone, #eq .blank.gone { visibility:hidden; }
-#tag { position:absolute; top:10px; left:14px; font-weight:800; font-size:clamp(.72rem, 1.6vh, .95rem); color:#cfe3c9; opacity:.75; letter-spacing:.04em; }
-#tag b { color:var(--f1); }
+#tag { position:absolute; top:10px; left:14px; font-weight:800; font-size:clamp(.8rem, 1.8vh, 1.05rem); color:#cfe3c9; letter-spacing:.04em; }
+#tag b { color:var(--f1); } #tag .t2 { color:var(--f2); }
 #msg { min-height:1.5em; font-family:Georgia, "Times New Roman", serif; font-weight:700; font-size:clamp(1rem, 2.4vh, 1.4rem); color:#3b2a1a; text-align:center; }
 #msg.good { color:#2f6b2a; } #msg.bad { color:var(--bad); } #msg.quick { color:#b4541f; }
 .conq { font-weight:800; color:#3b2a1a; font-size:clamp(.9rem, 2vh, 1.15rem); }
@@ -272,7 +276,7 @@ header { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 
 @keyframes yloseIn { from { opacity:0; transform:scale(3) rotate(-8deg); } to { opacity:1; transform:none; } }
 @keyframes yloseWob { 0%,100% { transform:rotate(-2deg) scale(1); } 50% { transform:rotate(2deg) scale(1.04); } }
 .lreason { position:absolute; z-index:2; bottom:calc(5vh + 96px + env(safe-area-inset-bottom)); left:50%; translate:-50% 0; width:max-content; max-width:92vw; text-align:center; font-family:"Arcade MVM", "Courier New", monospace;
-  font-size:clamp(.8rem, 1.9vw, 1.2rem); color:#fff; text-shadow:3px 3px 0 #000; animation:fadeUp .5s .8s both; padding:10px 16px; line-height:1.6; background:rgba(0,0,0,.55); border-radius:12px; }
+  font-size:clamp(.8rem, 1.9vw, 1.2rem); color:#fff; text-shadow:3px 3px 0 #000; animation:fadeUp .4s .15s both; padding:10px 16px; line-height:1.6; background:rgba(0,0,0,.55); border-radius:12px; }
 .again { position:absolute; z-index:2; bottom:calc(5vh + env(safe-area-inset-bottom)); left:50%; min-height:78px; padding:0 40px; border-radius:20px; border:3px solid #ffd43b; background:linear-gradient(#e0342a, #9b1410); color:#fff;
   font-family:"Arcade MVM", "Courier New", monospace; font-size:clamp(.95rem, 2.3vw, 1.4rem); box-shadow:0 6px 0 #4a0a06, 0 14px 30px rgba(0,0,0,.6); white-space:nowrap;
   transform:translateX(-50%) scale(.5); opacity:0; pointer-events:none; transition:transform .4s cubic-bezier(.2,1.7,.4,1), opacity .3s; }
@@ -590,6 +594,8 @@ const ArcadeKit = (() => {
   const PAL = { H: "#6b3e1f", S: "#f1c27d", B: "#3b2412", E: "#1a1a1a", K: "#c8b273", k: "#9c8a52", G: "#5d7a3a", P: "#6b5232", O: "#3a2a1a",
     T: "#1d1d24", W: "#f2f2f2", R: "#c0392b", Y: "#f3c65a", N: "#2c3e6b", L: "#151519", l: "#8a8fa0", g: "#3fae49", y: "#ffd23f", e: "#e74c3c",
     o: "#c98a12", h: "#ff4d6d", b: "#2f6fb0", w: "#9fd3ff", r: "#8a1f14", u: "#3b5ea8", d: "#7a4a22", D: "#4a2a10", c: "#d9a066", s: "#5b5b66" };
+  // in-game Rex is 10 years old: beard pixels (B) become skin, plus the oversized explorer hat
+  const REX_PAL = Object.assign({}, PAL, { B: "#f1c27d" });
   const TOP = ["...HHHH...", "..HHHHHHH.", "..HHSSSSH.", "..HSSSESS.", "..HSSSSSS.", "..HBSSSSB.", "...BBBBB..", "...GGGGG..",
     "..KKKKKKK.", ".KKKkKKKKS", ".SKKkKKKK.", "..KKkKKK.."];
   const SPR = {
@@ -606,6 +612,7 @@ const ArcadeKit = (() => {
     capRun: ["....TTTTTT....", "..TTTTTTTTTT..", "TTTTTTWWTTTTTT", "....SSSSSS....", "....SESSES....", "....SSSSSS....", "...BBBBBBBB...",
       "....BBBBBB....", "..RRRRRRRRRR..", ".RRRYRRRRYRRR.", "SRRRRRRRRRRRR.", ".RRRRRRRRRRRRS", ".RRRRYRRYRRRR.", "..RRRRRRRRRR..",
       "..LLLLYYLLLL..", "..NNN....NNN..", ".NNN......NNN.", "NNN........NN.", "OOO........OOO"],
+    hat: ["....cccccc....", "...cccccccc...", "...DDDDDDDD...", "cccccccccccccc", ".cc........cc."],
     parrot: [".ee...", "eeey..", ".ggg..", ".gggg.", "..g.g."], parrot2: [".ee...", "eeey..", "gggggg", ".ggg..", "..g.g."],
     coin: [".yyyyy.", "yyYyyyy", "yYyyyyy", "yYyyyyy", "yyyyyyy", "yyyyyoy", ".yyyyy."], coinThin: ["..yyy..", "..yYy..", "..yYy..", "..yYy..", "..yyy..", "..yoy..", "..yyy.."],
     heart: [".hh.hh.", "hhhhhhh", "hhhhhhh", ".hhhhh.", "..hhh..", "...h..."],
@@ -620,6 +627,7 @@ const ArcadeKit = (() => {
       c.fillStyle = P[ch] || PAL[ch] || ch; c.fillRect(Math.round(x) + i, Math.round(y) + r, 1, 1);
     }
   }
+  function paintRex(c, s, x, y, flip) { spr(c, s, x, y, flip, REX_PAL); spr(c, SPR.hat, x - 2, y - 2, flip); }
   function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
   const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
   const font = '8px "Arcade MVM", monospace', fontS = '6px "Arcade MVM", monospace';
@@ -658,30 +666,32 @@ const ArcadeKit = (() => {
     };
     G.drawCoin = (x, y) => spr(b, (S.frame >> 4) % 4 === 3 ? SPR.coinThin : SPR.coin, x - 3, y - 3 + (((S.frame >> 4) & 1) ? 0 : -1), false);
     G.drawCaptain = (x, y, pose, flip) => { spr(b, pose === "run" ? SPR.capRun : SPR.cap, x - 7, y - 19, flip); spr(b, (S.frame >> 3) & 1 ? SPR.parrot : SPR.parrot2, flip ? x - 11 : x + 4, y - 15, flip); };
-    // Rex sprite for a state: stand, walk, jump, climb, hang
+    // paint a Rex body sprite with kid palette + oversized hat. (x, y) is the top-left of the 10px-wide body.
+    G.paintRex = paintRex;
+    // Rex sprite for a state: stand, walk, jump, climb, hang. (x, y) is feet-center, matching the old 16px-tall body.
     G.drawRex = (state, x, y, flip, anim) => {
       let s = SPR.stand;
       if (state === "climb") { s = SPR.climb; flip = ((anim >> 3) & 1) === 1; }
       else if (state === "hang") { s = SPR.hang; flip = ((anim >> 3) & 1) === 1; }
       else if (state === "jump") s = SPR.jump;
       else if (state === "walk" && ((anim >> 3) & 1)) s = SPR.walk;
-      spr(b, s, x - 5, y - 16, flip);
+      G.paintRex(b, s, x - 5, y - 16, flip);
     };
     function drawDying() {
       const t = S.t, k = S.dieKind;
       if (k === "splash") {
         const sink = Math.min(16, t / 2);
-        if (t < 34) { b.save(); b.beginPath(); b.rect(0, 0, W, rex.dy0 - 2); b.clip(); spr(b, SPR.jump, rex.dx0 - 5, rex.dy0 - 16 + sink, false); b.restore(); }
+        if (t < 34) { b.save(); b.beginPath(); b.rect(0, 0, W, rex.dy0 - 2); b.clip(); G.paintRex(b, SPR.jump, rex.dx0 - 5, rex.dy0 - 16 + sink, false); b.restore(); }
         b.fillStyle = "#e8f6ff"; for (let i = 0; i < 2; i++) { const r = (t * 0.5 + i * 6) % 18; b.fillRect(rex.dx0 - r, rex.dy0 - 1, 1, 1); b.fillRect(rex.dx0 + r, rex.dy0 - 1, 1, 1); b.fillRect(rex.dx0 - r * .7, rex.dy0 - 3, 2, 1); b.fillRect(rex.dx0 + r * .7, rex.dy0 - 3, 2, 1); }
         if (t < 40) for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i - 2.5) * 0.45, d = t * 0.9; spr(b, SPR.drop, rex.dx0 - 1 + Math.cos(a) * d, rex.dy0 - 6 + Math.sin(a) * d + t * t * 0.02, false); }
-        if (t > 50 && t < 100) { spr(b, SPR.stand.slice(0, 7), rex.dx0 - 5, rex.dy0 - 7, false); for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 7, rex.dy0 - 13 + Math.sin(a) * 2, false); } }
+        if (t > 50 && t < 100) { G.paintRex(b, SPR.stand.slice(0, 7), rex.dx0 - 5, rex.dy0 - 7, false); for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 7, rex.dy0 - 13 + Math.sin(a) * 2, false); } }
       } else if (k === "fall") {
         const y = rex.dy0 + Math.min(70, t * t * 0.06);
-        if (t < 45) spr(b, SPR.jump, rex.dx0 - 5, y - 16, (t >> 3) & 1);
+        if (t < 45) G.paintRex(b, SPR.jump, rex.dx0 - 5, y - 16, (t >> 3) & 1);
         else for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 9, Math.min(H - 12, rex.dy0 + 40) + Math.sin(a) * 2, false); }
       } else {
         if (t < 40) { rex.hvy += 0.15; rex.hop = Math.min(0, rex.hop + rex.hvy); rex.dx0 = clamp(rex.dx0 + rex.hvx, 4, W - 4); }
-        const ry = rex.dy0 + rex.hop - 16; spr(b, SPR.jump, rex.dx0 - 5, ry, false);
+        const ry = rex.dy0 + rex.hop - 16; G.paintRex(b, SPR.jump, rex.dx0 - 5, ry, false);
         for (let i = 0; i < 3; i++) { const a = t / 8 + i * 2.1; spr(b, SPR.star, rex.dx0 - 2 + Math.cos(a) * 7, ry - 6 + Math.sin(a) * 2, false); }
       }
       if (t > 6 && t < 70) G.centerText(S.dieText, 112, k === "splash" ? "#9fd3ff" : "#ffd23f");
@@ -721,7 +731,7 @@ const ArcadeKit = (() => {
       if (hooks.hud) hooks.hud(b);
       const sc = String(S.score).padStart(6, "0"); b.font = font; b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
       if (S.mode === "ready") { G.centerText(layout.title.toUpperCase(), 120, "#ffd23f"); G.centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) G.centerText(layout.hint, 148, "#9fd3ff", "s"); }
-      if (S.mode === "over") G.centerText("OUT OF LIVES", 128, "#ff6b5a");
+      if (S.mode === "over") G.centerText("PETE GOT AWAY!", 128, "#ffd23f");
       if (S.mode === "win" && S.t > K.winFrames - 110) { G.centerText("STAGE CLEAR!", 128, "#ffd23f"); G.centerText(layout.winLine || "WELL DONE, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); G.centerText("PAUSED", 128, "#fff"); }
       ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(buf, 0, 0, canvas.width, canvas.height);
@@ -745,7 +755,7 @@ const ArcadeKit = (() => {
     }, hooks.api ? hooks.api(G) : {});
     return G;
   }
-  return { W, H, PAL, SPR, spr, seeded, clamp, makeGame, font, fontS };
+  return { W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS };
 })();
 /*KIT-END*/
 /*CLIMB-START*/
@@ -985,7 +995,7 @@ const ClimbEngine = (() => {
         else if (rex.state === "hurt") { s = SPR.jump; ry = rex.baseY + rex.hop - 16; }
         else if (rex.anim && ((rex.anim >> 3) & 1)) s = SPR.walk;
         if (S.mode === "win") { s = SPR.jump; ry -= Math.abs(Math.sin(S.t / 9)) * 6; flip = false; }
-        spr(b, s, rex.x - 5, ry, flip);
+        ArcadeKit.paintRex(b, s, rex.x - 5, ry, flip);
         if (rex.state === "hurt") for (let i = 0; i < 3; i++) { const a = S.t / 8 + i * 2.1; spr(b, SPR.star, rex.x - 2 + Math.cos(a) * 7, ry - 6 + Math.sin(a) * 2, false); }
       }
       S.fx.forEach(f => {
@@ -998,7 +1008,7 @@ const ClimbEngine = (() => {
       spr(b, SPR.coin, 52, 3, false); b.fillText(S.coins + "/" + S.coinList.length, 62, 10);
       const sc = String(S.score).padStart(6, "0"); b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
       if (S.mode === "ready") { centerText(layout.title.toUpperCase(), 120, "#ffd23f"); centerText("READY!", 134, "#fff"); }
-      if (S.mode === "over") centerText("OUT OF LIVES", 128, "#ff6b5a");
+      if (S.mode === "over") centerText("PETE GOT AWAY!", 128, "#ffd23f");
       if (S.mode === "win" && S.t > 160) { centerText("STAGE CLEAR!", 128, "#ffd23f"); centerText(layout.winLine || "AFTER HIM, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); centerText("PAUSED", 128, "#fff"); }
       ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(buf, 0, 0, canvas.width, canvas.height);
@@ -1652,7 +1662,7 @@ const lget = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSO
 const lset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const LK = { guest: "ff.guest.v2", settings: "ff.settings.v1", intro: "ff.intro.v1" };
 const settings = Object.assign({ sound: true, haptics: true }, lget(LK.settings, {}));
-const ASSETS = { rex: "assets/rex-young-avatar.jpg", title: "assets/title-young-rex.jpg", lose: "assets/lose-rex.jpg" }; // single place so the one-file build inlines each image once
+const ASSETS = { rex: "assets/rex-young-avatar.jpg", title: "assets/title-young-rex.jpg", lose: "assets/lose-math.jpg", loseArcade: "assets/lose-arcade.jpg" }; // single place so the one-file build inlines each image once
 document.documentElement.style.setProperty("--rex", 'url("' + ASSETS.rex + '")');
 const DEBUG = /[?&]debug=1/.test(location.search);
 let ANIM = 1; // 0 in tests to skip animations
@@ -1747,7 +1757,14 @@ const Progress = {
     return st;
   },
   stopStats(op, stop) { const k = op + "-" + stop; return this.cur.stats[k] || (this.cur.stats[k] = { rounds: 0, wins: 0, losses: 0, arcadeWins: 0 }); },
-  save() { if (!this.cur) return; this.cur.ts = Date.now(); this.db.save(this.cur); },
+  save() {
+    if (!this.cur) return; this.cur.ts = Date.now();
+    // mixed.m/w/done are live Proxies: persist empty objects there so JSON.stringify never trips, real mastery lives in add/sub/mul/div
+    const mx = this.cur.pools && this.cur.pools.mixed, view = mx && mx.__view, hold = view ? { m: mx.m, w: mx.w, done: mx.done } : null;
+    if (hold) { mx.m = {}; mx.w = {}; mx.done = {}; }
+    this.db.save(this.cur);
+    if (hold) { mx.m = hold.m; mx.w = hold.w; mx.done = hold.done; }
+  },
   addTreasure(n) { this.cur.treasure = (this.cur.treasure || 0) + n; this.save(); },
   resetAll() { this.cur = null; try { localStorage.removeItem(LK.guest); } catch (e) {} return this.loginGuest(); }
 };
@@ -1827,10 +1844,10 @@ function renderEq() {
   const c = G.cur, eq = $("#eq");
   if (!c) { eq.innerHTML = ""; return; }
   const f = c.f, nums = [f.x, f.y, f.z];
-  const part = i => i === c.pos ? '<span class="blank' + (c.entry === "" ? " empty" : "") + (c.fixed ? " fixed" : "") + '" data-pos="' + i + '">' + esc(c.fixed ? c.fixed : c.entry) + "</span>" : '<span class="n">' + nums[i] + "</span>";
+  const part = i => i === c.pos ? '<span class="blank' + (c.entry === "" && !c.fixed ? " empty" : "") + (c.fixed ? " fixed" : "") + '" data-pos="' + i + '">' + esc(c.fixed ? c.fixed : c.entry) + "</span>" : '<span class="n">' + nums[i] + "</span>";
   eq.className = "m" + c.step;
   eq.innerHTML = part(0) + '<span class="op">' + E.OPS[f.op] + "</span>" + part(1) + '<span class="op">=</span>' + part(2);
-  $("#tag").innerHTML = c.step === 1 ? "<b>●</b> 1 of 3" : c.step === 2 ? "<b style='color:var(--f2)'>●●</b> 2 of 3" : "";
+  $("#tag").innerHTML = c.step === 1 ? "<b>●</b> yellow-orange · 1 of 3" : c.step === 2 ? "<b class='t2'>●●</b> red-orange · 2 of 3" : "";
   fitEq();
 }
 function fitEq() {
@@ -1841,7 +1858,7 @@ function fitEq() {
   eq.style.fontSize = Math.max(18, Math.min(h, 100 * w / sw)) + "px";
 }
 function setMsg(t, cls) { const m = $("#msg"); m.textContent = t || ""; m.className = cls || ""; }
-function flashPlaque(cls) { const p = $("#plaque"); p.classList.remove("ok", "no"); void p.offsetWidth; p.classList.add(cls); clearTimeout(flashPlaque.t); flashPlaque.t = setTimeout(() => p.classList.remove(cls), 450); }
+function flashPlaque(cls) { const p = $("#plaque"); p.classList.remove("ok", "no", "up1", "up2"); void p.offsetWidth; p.classList.add(cls); clearTimeout(flashPlaque.t); flashPlaque.t = setTimeout(() => p.classList.remove("ok", "no", "up1", "up2"), (cls === "up1" || cls === "up2") ? 700 : 450); }
 function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800); }
 
 /* ================= overlays + full screens ================= */
@@ -2262,7 +2279,7 @@ function submit() {
   if (!ok) {
     // wrong: costs strength, counts as a miss for mastery (once per appearance), same problem stays up
     R.mistakes++; R.strength = Math.max(0, R.strength - E.STRENGTH_PER_MISTAKE); R.streak = 0; c.wrongs++;
-    if (!c.graded) { c.graded = true; c.result = E.grade(G.st, c.f.id, false, secs, G.rng); Progress.save(); }
+    if (!c.graded) { c.graded = true; c.result = E.grade(G.st, c.f.id, false, secs, G.rng); Progress.save(); c.step = c.result.step; }
     c.entry = ""; SFX.buzz(); haptic([30, 40, 30]); flashPlaque("no"); setMsg(c.wrongs > 1 ? "Not yet — keep trying!" : "Not quite — try again!", "bad");
     renderEq(); renderHeader(true);
     if (R.strength <= E.STRENGTH_LOSE_AT) endRound(false, "strength");
@@ -2272,20 +2289,26 @@ function submit() {
   let g = c.graded ? { kind: "retry" } : E.grade(G.st, c.f.id, true, secs, G.rng);
   c.graded = true; c.result = g; Progress.save();
   if (g.kind === "quick") R.quick++;
+  // show the new mastery color on THIS problem so the kid sees it level up (white → yellow-orange → red-orange)
+  if (!g.review && (g.kind === "quick" || g.kind === "slow")) c.step = Math.min(2, g.step);
   c.fixed = c.entry; c.entry = ""; renderEq(); renderPips();
+  if (g.kind === "quick" && !g.review) { $("#eq").classList.add("levelup"); flashPlaque(g.exploded || g.step >= 2 ? "up2" : "up1"); }
   if (g.exploded) {
     R.conquered++; SFX.boom(); haptic([20, 30, 60]); setMsg("💥 Conquered!", "quick"); renderConq();
     G.busy = true; hold("fx", true);
-    explode(() => { G.busy = false; hold("fx", false); nextProblem(); });
+    const go = () => explode(() => { G.busy = false; hold("fx", false); nextProblem(); });
+    if (ANIM) setTimeout(go, 280); else go();   // a beat of red-orange, then the burst
     return;
   }
-  const msgs = { quick: g.review ? "⚡ Still got it!" : g.step === 1 ? "⚡ Quick! It'll come back yellow-orange." : "⚡⚡ Quick! One more and it explodes!", ok: g.review ? "✓ Still got it" : "✓ Correct",
+  const msgs = { quick: g.review ? "⚡ Still got it!" : g.step === 1 ? "⚡ Quick! It's yellow-orange now." : "⚡⚡ Quick! It's red-orange. One more and it explodes!", ok: g.review ? "✓ Still got it" : "✓ Correct",
     slow: g.back ? "✓ Correct — but slow, so it's back in the mix" : "✓ Correct — but over 5 s, it'll come back more", retry: "✓ Got it! This one will come back." };
   setMsg(msgs[g.kind], g.kind === "quick" ? "quick" : "good"); renderConq();
   if (g.kind === "quick") SFX.quick(R.streak); else SFX.tick(R.streak);
-  flashPlaque("ok"); haptic(12);
+  if (!(g.kind === "quick" && !g.review)) flashPlaque("ok");
+  haptic(12);
   G.busy = true; hold("fx", true);
-  setTimeout(() => { G.busy = false; hold("fx", false); nextProblem(); }, 90 * ANIM);
+  const holdMs = ANIM ? (g.kind === "quick" && !g.review ? 750 : 400) : 0;
+  setTimeout(() => { G.busy = false; hold("fx", false); nextProblem(); }, holdMs);
 }
 function endRound(win, reason) {
   const R = G.R; if (!R || R.over) return;
@@ -2328,16 +2351,18 @@ function arcadeScreen() {
 }
 function arcadeLost() {
   hold("menu", true); SFX.lose();
-  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.lose + ')"></div><img class="cv" src="' + ASSETS.lose + '" alt="">' +
-    '<div class="ylose long">OUT OF LIVES</div><div class="lreason">Back to the math at Stop ' + Progress.J.stop + "!<br>Pass a round to try the arcade again.</div>" +
+  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.loseArcade + ')"></div><img class="cv" src="' + ASSETS.loseArcade + '" alt="Pirate Pete sails away with the map; young Rex is dripping wet on the shore">' +
+    '<div class="ylose long">PETE GOT AWAY!</div><div class="lreason">Pete got away this time! Back to your math at Stop ' + Progress.J.stop + " to earn more lives.</div>" +
     '<button class="again primary" data-act="stop">Math round ▶</button><button class="lquit" data-act="map">Map</button></div>', "lose");
   clearTimeout(loseScreen.t);
   loseScreen.t = setTimeout(() => { $$("#cine .again, #cine .lquit").forEach(b => b.classList.add("show")); }, 2000 * ANIM);
 }
 function loseScreen(reason) {
   hold("menu", true); G.cur = null; SFX.lose(); haptic([60, 40, 60]);
-  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.lose + ')"></div><img class="cv" src="' + ASSETS.lose + '" alt="">' +
-    '<div class="ylose">YOU LOSE</div><div class="lreason">' + (reason === "time" ? "Time ran out!" : "Out of strength!") + "<br>Facts solved: " + G.R.solved + "/" + E.PROBLEMS_PER_ROUND + "</div>" +
+  const title = reason === "time" ? "TIME RAN OUT!" : "OUT OF STRENGTH!";
+  const why = reason === "time" ? "The minute is up." : "Too many misses.";
+  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.lose + ')"></div><img class="cv" src="' + ASSETS.lose + '" alt="Young Rex Ranger at the kitchen table, ready to try his math facts again">' +
+    '<div class="ylose long">' + title + '</div><div class="lreason">' + why + " Facts solved: " + G.R.solved + "/" + E.PROBLEMS_PER_ROUND + ".<br>Try another math round!</div>" +
     '<button class="again primary" data-act="again">Try again ▶</button><button class="lquit" data-act="map">Map</button></div>', "lose");
   clearTimeout(loseScreen.t);
   loseScreen.t = setTimeout(() => { $$("#cine .again, #cine .lquit").forEach(b => b.classList.add("show")); }, 2000 * ANIM);
@@ -2612,7 +2637,7 @@ function explode(done) {
   const fs = parseFloat(eq.style.fontSize) || 60, color = getComputedStyle(eq).color;
   Array.from(eq.children).forEach(el => {
     const b = el.getBoundingClientRect(), d = document.createElement("div"); d.className = "flyd"; d.textContent = el.textContent;
-    d.style.left = b.left + "px"; d.style.top = b.top + "px"; d.style.fontSize = fs + "px"; d.style.color = el.classList.contains("blank") ? "#7ee081" : color;
+    d.style.left = b.left + "px"; d.style.top = b.top + "px"; d.style.fontSize = fs + "px"; d.style.color = color;
     document.body.appendChild(d); el.classList.add("gone");
     const dx = (b.left + b.width / 2 - cx) * 2.2 + (Math.random() * 120 - 60), dy = -120 - Math.random() * 180;
     d.animate([{ transform: "translate(0,0) rotate(0) scale(1)", opacity: 1 }, { transform: "translate(" + dx + "px," + dy + "px) rotate(" + (Math.random() * 720 - 360) + "deg) scale(.3)", opacity: 0 }],
@@ -2627,7 +2652,7 @@ function explode(done) {
     s.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: "translate(" + Math.cos(a) * sp + "px," + Math.sin(a) * sp + "px) scale(.2)", opacity: 0 }],
       { duration: 550 + Math.random() * 450, easing: "cubic-bezier(.1,.8,.3,1)" }).onfinish = () => s.remove();
   }
-  const bm = document.createElement("div"); bm.className = "boom"; bm.textContent = "BOOM!"; bm.style.fontSize = Math.max(22, Math.min(fs * 0.7, 64)) + "px";
+  const bm = document.createElement("div"); bm.className = "boom"; bm.textContent = "BOOM!"; bm.style.fontSize = Math.max(36, Math.min(fs * 0.9, 88)) + "px";
   bm.style.left = cx + "px"; bm.style.top = cy + "px"; document.body.appendChild(bm);
   bm.animate([{ transform: "translate(-50%,-50%) scale(.2) rotate(-12deg)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1.15) rotate(4deg)", opacity: 1, offset: .35 }, { transform: "translate(-50%,-50%) scale(1) rotate(0)", opacity: 0 }],
     { duration: 820, easing: "ease-out" }).onfinish = () => bm.remove();
@@ -2730,7 +2755,7 @@ window.__FF = {
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,
-  mapScreen, goStop, startRound, arcadeScreen, titleScreen, teacherPanel, guest() { Progress.loginGuest(); },
+  mapScreen, goStop, startRound, endRound, arcadeLost, arcadeScreen, titleScreen, teacherPanel, guest() { Progress.loginGuest(); },
   reset() { Progress.resetAll(); }
 };
 titleScreen();

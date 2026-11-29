@@ -19,11 +19,18 @@ def skip_story(page):
         if page.evaluate("__FF.G.screen") == "story": break
         page.wait_for_timeout(100)
     page.wait_for_timeout(1150); page.keyboard.press("Space"); page.wait_for_timeout(400)
+def wait_ready(page, ms=2500):
+    for i in range(max(1, ms // 50)):
+        if page.evaluate("!__FF.G || !__FF.G.busy"): return True
+        page.wait_for_timeout(50)
+    return False
 def finish_round(page, ms=2500):
     for i in range(40):
         if page.evaluate("!__FF.G.R || __FF.G.R.over"): break
-        page.evaluate("__FF.solve(%d)" % ms); page.wait_for_timeout(330)
-    page.wait_for_timeout(500)
+        wait_ready(page)
+        page.evaluate("__FF.solve(%d)" % ms)
+        wait_ready(page)
+    page.wait_for_timeout(400)
 
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome", args=["--no-sandbox"])
@@ -34,7 +41,7 @@ with sync_playwright() as p:
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.goto(BASE); page.wait_for_timeout(2200)
         page.screenshot(path=OUT + name + "-1-title.png")
-        page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.click("text=Play as Guest", force=True); page.wait_for_timeout(700)
+        page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.click("text=Play as Guest", force=True); page.wait_for_timeout(700); page.evaluate("__FF.setAnim(0)")
         check(page.evaluate("__FF.G.screen") == "map" and "Pirate Island" in page.inner_text("#cine") and "Harbor Heist" in page.inner_text("#cine"), "start -> map, Pirate Island (Addition) with stop names")
         page.wait_for_timeout(3600)
         check("climbed the harbor crane" in page.inner_text("#mstext") and fits(page, ".mstory") and fits(page, ".mbar .big"), "stop 1 story banner typed on the map, banner + button on screen")
@@ -96,24 +103,35 @@ with sync_playwright() as p:
             page.click("text=Go to Stop 1"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
             c = page.evaluate("__FF.cur()"); page.keyboard.type(str(c["answer"])); page.wait_for_timeout(450)
             check(page.evaluate("__FF.G.R.solved") == 1, "physical keyboard answer")
-            # --- mastery colors on one item ---
+            # --- mastery colors: the CURRENT problem changes color on a quick answer, then comes back in that color ---
+            page.evaluate("__FF.setAnim(1)")
             fid = page.evaluate("__FF.cur().id")
-            r = page.evaluate("__FF.answer(__FF.cur().answer, 1200)"); page.wait_for_timeout(400)
-            check(r["kind"] == "quick" and page.evaluate("__FF.G.st.m['%s']" % fid) == 1, "quick-correct #1 -> step 1")
-            page.evaluate("__FF.solve(3000)"); page.wait_for_timeout(400)
-            page.evaluate("__FF.G.st.bag.push('%s')" % fid); page.evaluate("__FF.solve(3000)"); page.wait_for_timeout(400)
-            check(page.evaluate("__FF.cur().id") == fid and page.get_attribute("#eq", "class") == "m1", "item returns yellow-orange")
-            check(page.evaluate("getComputedStyle(document.querySelector('#eq')).color") == "rgb(255, 182, 39)", "yellow-orange color")
+            r = page.evaluate("__FF.answer(__FF.cur().answer, 1200)")
+            check(r and r["kind"] == "quick" and page.evaluate("__FF.G.st.m['%s']" % fid) == 1, "quick-correct #1 -> step 1")
+            check("m1" in (page.get_attribute("#eq", "class") or "") and page.evaluate("__FF.cur().id") == fid, "the same problem turns yellow-orange right away")
+            check(page.evaluate("getComputedStyle(document.querySelector('#eq')).color") == "rgb(255, 182, 39)", "yellow-orange color on the card")
+            check(page.evaluate("document.getElementById('plaque').classList.contains('up1')"), "plaque flashes yellow-orange")
             page.screenshot(path=OUT + "desktop-5-yellow-orange.png")
-            page.evaluate("__FF.answer(__FF.cur().answer, 1800)"); page.wait_for_timeout(400)
-            page.evaluate("__FF.solve(2500)"); page.wait_for_timeout(400)
-            page.evaluate("__FF.G.st.bag.push('%s')" % fid); page.evaluate("__FF.solve(2500)"); page.wait_for_timeout(400)
-            check(page.evaluate("__FF.cur().id") == fid and page.evaluate("getComputedStyle(document.querySelector('#eq')).color") == "rgb(255, 90, 31)", "item returns red-orange")
+            wait_ready(page, 2000)
+            page.evaluate("__FF.G.st.bag.push('%s')" % fid); page.evaluate("__FF.solve(3000)"); wait_ready(page)
+            check(page.evaluate("__FF.cur().id") == fid and "m1" in (page.get_attribute("#eq", "class") or ""), "item returns yellow-orange")
+            r = page.evaluate("__FF.answer(__FF.cur().answer, 1800)")
+            check(r and r["kind"] == "quick" and "m2" in (page.get_attribute("#eq", "class") or ""), "second quick turns the same problem red-orange")
+            check(page.evaluate("getComputedStyle(document.querySelector('#eq')).color") == "rgb(255, 90, 31)", "red-orange color on the card")
             page.screenshot(path=OUT + "desktop-6-red-orange.png")
-            r = page.evaluate("__FF.answer(__FF.cur().answer, 900)"); page.wait_for_timeout(180)
+            wait_ready(page, 2000)
+            page.evaluate("__FF.G.st.bag.push('%s')" % fid); page.evaluate("__FF.solve(2500)"); wait_ready(page)
+            check(page.evaluate("__FF.cur().id") == fid and page.evaluate("getComputedStyle(document.querySelector('#eq')).color") == "rgb(255, 90, 31)", "item returns red-orange")
+            r = page.evaluate("__FF.answer(__FF.cur().answer, 900)")
+            check(r and r["exploded"] and page.evaluate("!!__FF.G.st.done['%s']" % fid), "third quick-correct explodes")
+            for i in range(30):
+                if page.locator(".boom, .spark, .flyd").count(): break
+                page.wait_for_timeout(40)
             page.screenshot(path=OUT + "desktop-7-explode.png")
-            check(r["exploded"] and page.evaluate("!!__FF.G.st.done['%s']" % fid), "third quick-correct explodes")
-            page.wait_for_timeout(900)
+            check(page.locator(".boom, .spark, .flyd").count() > 0, "kid-safe burst (BOOM / sparks) is on screen")
+            check(page.evaluate("JSON.parse(localStorage.getItem('ff.guest.v2')).pools.add.done['%s']" % fid) == 1, "exploded fact is saved on this device")
+            wait_ready(page, 2500)
+            page.evaluate("__FF.setAnim(0)")
             base = fid.split(":")[2]
             check(page.evaluate("!__FF.G.st.done['add:B0:%s'] && !__FF.G.st.done['add:B1:%s']" % (base, base)), "missing-number forms of that fact still need their own 3 quick answers")
             # wrong: -10%, same problem stays, weight 2
@@ -182,12 +200,12 @@ with sync_playwright() as p:
             page.evaluate("__FF.advance(30000)"); page.wait_for_timeout(300)
             check(page.inner_text("#h-time .tv") == "30", "pie timer at 30 s")
             page.evaluate("__FF.advance(31000)"); page.wait_for_timeout(500)
-            check(page.evaluate("__FF.G.screen") == "lose" and "Time ran out" in page.inner_text("#cine"), "time out -> lose")
+            check(page.evaluate("__FF.G.screen") == "lose" and "TIME RAN OUT" in page.inner_text("#cine"), "time out -> lose")
             page.wait_for_timeout(2100); page.screenshot(path=OUT + "desktop-13-lose.png"); page.click("#cine .again"); page.wait_for_timeout(300)
             check(page.evaluate("__FF.timeLeft() > 59"), "try again = fresh minute")
             for i in range(9): page.evaluate("__FF.wrong(500)"); page.wait_for_timeout(60)
             page.wait_for_timeout(300)
-            check("Out of strength" in page.inner_text("#cine"), "9 mistakes -> lose")
+            check("OUT OF STRENGTH" in page.inner_text("#cine"), "9 mistakes -> lose")
             # teacher tools by long-press
             page.wait_for_timeout(2100); page.click("#cine .lquit"); page.wait_for_timeout(500)
             box = page.locator("#mtitle").bounding_box(); page.mouse.move(box["x"] + 20, box["y"] + 10); page.mouse.down(); page.wait_for_timeout(1200); page.mouse.up(); page.wait_for_timeout(200)
