@@ -37,25 +37,17 @@ function noise(t0, dur, g, freq) {
   src.buffer = buf; bp.type = "bandpass"; bp.frequency.value = freq || 2500; bp.Q.value = 0.8; gn.gain.value = g || 0.1;
   src.connect(bp); bp.connect(gn); gn.connect(master); src.start(ac.currentTime + t0);
 }
-// C major pentatonic starting at C5. Climbs forever with the streak; high notes get softer (sine, less sparkle) so they stay sweet on iPad, not shrill.
-const PENTA = [0, 2, 4, 7, 9];
+// C major scale starting at C4. One triangle tone at a steady gain — no sine switch, octave sparkle, or sub-octave body, which used to sound like the climb dropped and started over.
+const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 function streakFreq(n) {
-  const i = Math.max(0, (n | 0) - 1);                          // first correct (streak 1) = the starting note
-  return 440 * Math.pow(2, (72 + PENTA[i % 5] + 12 * Math.floor(i / 5) - 69) / 12);
-}
-function streakGain(f, g0) {
-  if (f <= 1046) return g0;                                    // full voice through C6
-  return Math.max(0.045, g0 * Math.pow(0.62, Math.log2(f / 1046)));
+  const i = Math.max(0, (n | 0) - 1);                          // first correct (streak 1) = C4
+  const midi = 60 + MAJOR[i % 7] + 12 * Math.floor(i / 7);
+  return 440 * Math.pow(2, (midi - 69) / 12);
 }
 const SFX = {
   key() { tone(700, 0, 0.05, "triangle", 0.08); },
-  tick(n) {
-    const f = streakFreq(n), type = f > 1318 ? "sine" : "triangle", g = streakGain(f, 0.17);
-    tone(f, 0, 0.13, type, g);
-    if (f < 1200) tone(f * 2, 0, 0.07, "sine", 0.04);         // octave sparkle only while it's still sweet
-    else if (f > 1568) tone(f / 2, 0, 0.14, "sine", Math.min(0.08, g * 0.7)); // body under a very high lead, climb itself never stops
-  },
-  quick(n) { SFX.tick(n); const f = streakFreq(n); if (f < 1400) tone(f * 1.5, 0.06, 0.12, "sine", 0.05); },
+  tick(n) { tone(streakFreq(n), 0, 0.13, "triangle", 0.16); },
+  quick(n) { SFX.tick(n); },
   buzz() { tone(150, 0, 0.3, "sawtooth", 0.16, 85); tone(156, 0, 0.3, "square", 0.07, 90); },
   boom() { noise(0, 0.5, 0.35, 500); noise(0, 0.25, 0.2, 2400); tone(220, 0, 0.45, "sine", 0.25, 50); [1047, 1319, 1568].forEach((f, i) => tone(f, 0.12 + i * 0.06, 0.2, "triangle", 0.09)); },
   win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.32, "triangle", 0.17)); tone(1568, 0.38, 0.45, "sine", 0.07); },
