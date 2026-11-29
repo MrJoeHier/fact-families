@@ -1,6 +1,9 @@
 /*RUNNER-START*/
 /* Runner arcade engine (Pitfall style). A short run across several screens: jump rolling barrels (they hop crates and holes),
    jump small holes, swing on ropes over big gaps (Rex grabs the rope by jumping into it; JUMP lets go), beat the timer.
+   Trapdoor hatches (holes with trap: { period, open, phase }) shut and open on a timer; they rattle before they drop open.
+   Rope rules: a JUMP press counts for 8 frames only (a press right as Rex grabs still lets go, an old one can't linger);
+   after letting go Rex can't re-grab that same rope until he lands, so a rope swinging back can never catch him again.
    Falling through a hole = "OOPS!" and a life. Screens, coins, skin and knobs are data (RUNNER_LAYOUTS). */
 const RunnerEngine = (() => {
   const { W, H, spr, seeded, clamp, makeGame } = ArcadeKit;
@@ -33,6 +36,7 @@ const RunnerEngine = (() => {
     for (let x = 18; x < W; x += 46) { c.fillStyle = sk.port; c.beginPath(); c.arc(x, DECK + 32, 4, 0, 7); c.fill(); c.fillStyle = sk.portRim; c.fillRect(x - 4, DECK + 32, 8, 1); }
     // holes down into the hold
     (scr.holes || []).forEach(h => {
+      if (h.trap) return;   // trapdoors are drawn every frame
       c.fillStyle = sk.hold; c.fillRect(h.x1, DECK, h.x2 - h.x1, H - DECK);
       c.fillStyle = sk.holdCrate; c.fillRect(h.x1 + 3, H - 14, 10, 10); c.fillStyle = sk.plankDark; c.fillRect(h.x1, DECK, 1, H - DECK); c.fillRect(h.x2 - 1, DECK, 1, H - DECK);
     });
@@ -44,12 +48,15 @@ const RunnerEngine = (() => {
     return cv;
   }
   function create(canvas, layout, opts) {
-    const rex = { x: 16, y: DECK, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, rope: null, regrab: 0, over: [], landedT: 0 };
+    const rex = { x: 16, y: DECK, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, rope: null, noGrab: null, needJumpUp: false, regrab: 0, over: [], landedT: 0 };
     let G, scrI = 0, barrels = [], hazards = true, time = 0, bgs = [];
     const scrs = layout.screens, last = scrs.length - 1;
     const coins = []; scrs.forEach((s, i) => (s.coins || []).forEach(c => coins.push(Object.assign({ scr: i, got: false }, c))));
     const scr = () => scrs[scrI];
-    const inHole = x => (scr().holes || []).some(h => x > h.x1 + 2 && x < h.x2 - 2);
+    // trapdoor timing: "shut" | "warn" (rattling, about to drop) | "open"
+    function trapState(h, f) { if (!h.trap) return "open"; if (!hazards) return "shut"; const t = h.trap, p = (((f == null ? G.S.frame : f) + (t.phase || 0)) % t.period + t.period) % t.period;
+      return p >= t.period - t.open ? "open" : p >= t.period - t.open - (t.warn || 40) ? "warn" : "shut"; }
+    const inHole = x => (scr().holes || []).some(h => x > h.x1 + 2 && x < h.x2 - 2 && trapState(h) === "open");
     const crateAt = x => (scr().crates || []).find(k => x > k.x - 3 && x < k.x + k.w + 3);
     function supportY(x) { const k = crateAt(x); if (k) return DECK - k.h; return inHole(x) ? null : DECK; }
     function ropeEnd(rp, f) { const a = rp.amp * Math.sin((f + (rp.phase || 0)) * 2 * Math.PI / rp.period); return { x: rp.px + rp.len * Math.sin(a), y: rp.py + rp.len * Math.cos(a), a }; }
@@ -57,15 +64,15 @@ const RunnerEngine = (() => {
       barrels = []; const bs = scr().barrels; if (!bs || !bs.count) return;
       for (let i = 0; i < bs.count; i++) barrels.push({ x: W + 10, y: DECK - BR, vy: 0, rot: 0, delay: 60 + i * G.K.barrelGap, live: false, id: Math.random() });
     }
-    function respawn() { rex.x = 16; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.over = []; rex.face = 1; rex.needJumpUp = false; time = G.K.timeLimit * 60; resetBarrels(); }
+    function respawn() { rex.x = 16; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.noGrab = null; rex.over = []; rex.face = 1; rex.needJumpUp = false; time = G.K.timeLimit * 60; resetBarrels(); }
     function takeJump() { const i = G.input; if (!(i.jumpTap || i.jumpQ > 0)) return false; i.jumpTap = false; i.jumpQ = 0; return true; }
     function letGo() {
       const K = G.K, i = G.input, e = ropeEnd(rex.rope, G.S.frame), nxt = ropeEnd(rex.rope, G.S.frame + 1);
       const dx = (i.right ? 1 : 0) - (i.left ? 1 : 0), dir = dx || Math.sign(nxt.x - e.x) || rex.face;
       rex.state = "air"; rex.vx = dir * K.releaseVX; rex.vy = K.releaseVY; rex.face = dir;
-      rex.rope = null; rex.regrab = K.regrabFrames; rex.needJumpUp = !!i.jump; i.jumpTap = false; i.jumpQ = 0; G.sfx("jump");
+      rex.noGrab = rex.rope; rex.rope = null; rex.regrab = K.regrabFrames; rex.needJumpUp = !!i.jump; i.jumpTap = false; i.jumpQ = 0; G.sfx("jump");
     }
-    function goScreen(i, x) { scrI = i; rex.x = x; resetBarrels(); G.sfx("step"); }
+    function goScreen(i, x) { scrI = i; rex.x = x; rex.noGrab = null; resetBarrels(); G.sfx("step"); }
     function blockCrates(nx) {
       // crates are solid from the side unless Rex is above them
       for (const k of scr().crates || []) { const top = DECK - k.h;
@@ -92,6 +99,7 @@ const RunnerEngine = (() => {
     }
     function update() {
       const K = G.K, inp = G.input, dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+      if (!(inp.jumpQ > 0)) inp.jumpTap = false;   // a press only counts for 8 frames (pressJump sets jumpQ = 8)
       if (hazards && --time <= 0) return G.die("time", null);
       updateBarrels();
       if (rex.regrab > 0) rex.regrab--;
@@ -99,6 +107,7 @@ const RunnerEngine = (() => {
         const e = ropeEnd(rex.rope, G.S.frame); rex.x = e.x; rex.y = e.y + 15; rex.anim++;
         if (takeJump()) letGo();
       } else if (rex.state === "ground") {
+        rex.noGrab = null;
         if (takeJump()) { rex.state = "air"; rex.vy = K.jumpV; rex.vx = dx * K.runSpeed; rex.over = []; if (dx) rex.face = dx; G.sfx("jump"); }
         else {
           if (dx) { rex.face = dx; rex.x = blockCrates(rex.x + dx * K.runSpeed); rex.anim++; } else rex.anim = 0;
@@ -106,9 +115,9 @@ const RunnerEngine = (() => {
         }
       } else {
         const py = rex.y; rex.vy = Math.min(rex.vy + K.gravity, 4); rex.y += rex.vy; rex.x = blockCrates(rex.x + rex.vx);
-        if (rex.vy > 0) { const sy = supportY(rex.x); if (sy != null && py <= sy + 0.01 && rex.y >= sy) { rex.y = sy; rex.state = "ground"; rex.vx = 0; rex.landedT = 6; } }
+        if (rex.vy > 0) { const sy = supportY(rex.x); if (sy != null && py <= sy + 0.01 && rex.y >= sy) { rex.y = sy; rex.state = "ground"; rex.vx = 0; rex.landedT = 6; rex.noGrab = null; } }
         if (rex.needJumpUp && !inp.jump) rex.needJumpUp = false;   // after a release, don't grab again until JUMP is let up (avoids getting stuck with the key still held)
-        if (rex.regrab <= 0 && !rex.needJumpUp) for (const rp of scr().ropes || []) { const e = ropeEnd(rp, G.S.frame); if (Math.hypot(e.x - rex.x, e.y - (rex.y - 14)) < K.grabR) { rex.state = "hang"; rex.rope = rp; rex.vx = 0; rex.vy = 0; G.sfx("grab"); if (takeJump()) letGo(); break; } }
+        if (rex.regrab <= 0 && !rex.needJumpUp) for (const rp of scr().ropes || []) { if (rp === rex.noGrab) continue; const e = ropeEnd(rp, G.S.frame); if (Math.hypot(e.x - rex.x, e.y - (rex.y - 14)) < K.grabR) { rex.state = "hang"; rex.rope = rp; rex.vx = 0; rex.vy = 0; G.sfx("grab"); if (takeJump()) letGo(); break; } }
         barrels.forEach(bl => { if (bl.live && !rex.over.includes(bl.id) && Math.abs(bl.x - rex.x) < 6 && bl.y > rex.y) rex.over.push(bl.id); });
         if (rex.y > DECK + 8) return G.die("fall", null);
       }
@@ -127,7 +136,18 @@ const RunnerEngine = (() => {
       update,
       drawWorld(b) {
         if (!bgs[scrI]) bgs[scrI] = prerender(layout, scr(), scrI);
-        b.drawImage(bgs[scrI], 0, 0); const f = G.S.frame;
+        b.drawImage(bgs[scrI], 0, 0); const f = G.S.frame, sk = layout.skin;
+        (scr().holes || []).forEach(h => { if (!h.trap) return; const st = trapState(h), w = h.x2 - h.x1, half = Math.floor(w / 2);
+          if (st === "open") {   // dark drop into the hold, doors hanging down at the sides
+            b.fillStyle = sk.hold; b.fillRect(h.x1, DECK, w, H - DECK); b.fillStyle = sk.plank; b.fillRect(h.x1, DECK, 3, 14); b.fillRect(h.x2 - 3, DECK, 3, 14);
+            b.fillStyle = sk.plankDark; b.fillRect(h.x1 + 2, DECK, 1, 14); b.fillRect(h.x2 - 3, DECK, 1, 14);
+          } else {               // two shut hatch doors with iron rings; they rattle before opening
+            const j = st === "warn" ? ((f >> 2) & 1) : 0;
+            b.fillStyle = sk.hatch || "#7a4a22"; b.fillRect(h.x1, DECK + j, half - 1, 6); b.fillRect(h.x1 + half + 1, DECK + 1 - j, w - half - 1, 6);
+            b.fillStyle = sk.plankDark; b.fillRect(h.x1, DECK + j, half - 1, 1); b.fillRect(h.x1 + half + 1, DECK + 1 - j, w - half - 1, 1); b.fillRect(h.x1 + half - 1, DECK, 2, 7);
+            b.fillStyle = "#c8b273"; b.fillRect(h.x1 + half - 4, DECK + 2 + j, 2, 2); b.fillRect(h.x1 + half + 3, DECK + 3 - j, 2, 2);
+            if (st === "warn" && (f >> 3) & 1) { b.fillStyle = "#ffd23f"; b.fillRect(h.x1 + half - 1, DECK - 12, 2, 6); b.fillRect(h.x1 + half - 1, DECK - 4, 2, 2); }
+          } });
         (scr().ropes || []).forEach(rp => { const e = rex.state === "hang" && rex.rope === rp ? ropeEnd(rp, f) : ropeEnd(rp, f);
           b.fillStyle = layout.skin.ropeLine; const n = 40; for (let i = 0; i <= n; i++) b.fillRect(Math.round(rp.px + (e.x - rp.px) * i / n), Math.round(rp.py + (e.y - rp.py) * i / n), 1, 2);
           b.fillStyle = layout.skin.mast; b.fillRect(rp.px - 6, rp.py - 3, 12, 3); b.fillStyle = layout.skin.ropeKnot; b.fillRect(Math.round(e.x) - 1, Math.round(e.y), 3, 3); });
@@ -154,13 +174,20 @@ const RunnerEngine = (() => {
       },
       api: g => ({
         applyCollected(idxs) { (idxs || []).forEach(i => { if (coins[i] && !coins[i].got) { coins[i].got = true; g.S.coins++; } }); },
-        teleport(i, x) { scrI = i; rex.x = x; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.needJumpUp = false; resetBarrels(); },
-        hangOn(i) { const rp = (scr().ropes || [])[i || 0]; if (!rp) return false; rex.state = "hang"; rex.rope = rp; rex.vx = 0; rex.vy = 0; rex.regrab = 0; rex.needJumpUp = false; const e = ropeEnd(rp, G.S.frame); rex.x = e.x; rex.y = e.y + 15; return true; },
+        teleport(i, x) { scrI = i; rex.x = x; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.noGrab = null; rex.needJumpUp = false; resetBarrels(); },
+        hangOn(i) { const rp = (scr().ropes || [])[i || 0]; if (!rp) return false; rex.state = "hang"; rex.rope = rp; rex.noGrab = null; rex.vx = 0; rex.vy = 0; rex.regrab = 0; rex.needJumpUp = false; const e = ropeEnd(rp, G.S.frame); rex.x = e.x; rex.y = e.y + 15; return true; },
         goScreen, ropeCount: () => (scr().ropes || []).length,
         holdHazards(v) { hazards = !v; if (v) barrels.forEach(bl => { bl.live = false; bl.delay = 1e9; }); },
         spawnBarrelAt(x) { barrels.push({ x, y: DECK - BR, vy: 0, rot: 0, delay: 0, live: true, id: Math.random() }); },
         clearBarrels() { barrels = []; },
-        ropeEnd: (i) => ropeEnd(scr().ropes[i], G.S.frame), screen: () => scrI, coinList: coins, setTime(s) { time = s * 60; }, timeLeft: () => time / 60, DECK
+        ropeEnd: (i) => ropeEnd(scr().ropes[i], G.S.frame), screen: () => scrI, trapState: (i, f) => trapState(scr().holes[i], f),
+        // test helpers for a search bot: rewindable snapshots of the whole game state
+        tick(n) { for (let i = 0; i < n; i++) g.stepOnly(); },
+        snapshot() {
+          return JSON.parse(JSON.stringify({ rex: Object.assign({}, rex, { rope: null, noGrab: null }), rope: rex.rope, noGrab: rex.noGrab, barrels, scrI, time, hazards,
+            S: Object.assign({}, g.S, { fx: [] }), coins: coins.map(c => c.got), input: g.input }, (k, v) => (k === "rope" || k === "noGrab") && v && typeof v === "object" ? scrs.flatMap(s2 => s2.ropes || []).indexOf(v) : v)); },
+        restore(sn) { const all = scrs.flatMap(s2 => s2.ropes || []); Object.assign(rex, sn.rex, { rope: sn.rope == null || sn.rope < 0 ? null : all[sn.rope], noGrab: sn.noGrab == null || sn.noGrab < 0 ? null : all[sn.noGrab] });
+          barrels = sn.barrels.map(x => Object.assign({}, x)); scrI = sn.scrI; time = sn.time; hazards = sn.hazards; Object.assign(g.S, sn.S, { fx: [] }); sn.coins.forEach((v, i) => { coins[i].got = v; }); Object.assign(g.input, sn.input); }, coinList: coins, setTime(s) { time = s * 60; }, timeLeft: () => time / 60, DECK
       })
     };
     G = makeGame(canvas, layout, opts, hooks);
@@ -174,16 +201,55 @@ const RUNNER_SKIN_SHIP = { sky: ["#3a2f6b", "#5a3f7a", "#8a4f78", "#c26a6a", "#e
   sailShade: "#cfc2a4", rope: "#d8b27a", ropeLine: "#d8b27a", ropeKnot: "#8a5a2b", rail: "#8a5a2b", railDark: "#4a2a10", plank: "#a8703a", plankTop: "#d29a5a",
   plankDark: "#6b3e1f", hull: "#5a3216", hullDark: "#43240f", port: "#20140a", portRim: "#c8904f", hold: "#120a04", holdCrate: "#3a2410", crate: "#b07a3c", crateDark: "#6b4220" };
 const RUNNER_LAYOUTS = {
-  deckChase: {
-    title: "Deck Chase", hint: "JUMP BARRELS! SWING ON THE ROPE", winLine: "DOWN TO THE HOLD!", capLine: "YE'LL NEVER FIND ME GOLD!",
+  // L1 Main Deck (gentle): 3 screens, one slow barrel at a time, a low crate and one small hole. No ropes yet.
+  mainDeck: {
+    title: "Main Deck", hint: "RUN RIGHT! JUMP THE BARRELS", winLine: "ON TO THE RIGGING!", capLine: "TOO SLOW, LAD!",
     skin: RUNNER_SKIN_SHIP,
     screens: [
-      { crates: [{ x: 120, w: 16, h: 14 }], barrels: { count: 1, speed: 0.9 }, coins: [{ x: 48, y: 164 }, { x: 196, y: 164 }] },
-      { crates: [{ x: 64, w: 16, h: 12 }], holes: [{ x1: 140, x2: 164 }], barrels: { count: 1, speed: 1.0 }, coins: [{ x: 28, y: 164 }, { x: 152, y: 164 }] },
-      { holes: [{ x1: 64, x2: 168 }], ropes: [{ px: 116, py: 46, len: 128, amp: 0.62, period: 170 }], coins: [{ x: 70, y: 164 }, { x: 196, y: 164 }] },
-      { holes: [{ x1: 50, x2: 72 }], crates: [{ x: 120, w: 16, h: 14 }], barrels: { count: 2, speed: 0.95 }, coins: [{ x: 61, y: 164 }, { x: 168, y: 164 }], captain: { x: 206 } }
+      { crates: [{ x: 120, w: 16, h: 10 }], coins: [{ x: 60, y: 164 }, { x: 150, y: 164 }] },
+      { holes: [{ x1: 112, x2: 130 }], barrels: { count: 1, speed: 0.65 }, coins: [{ x: 121, y: 164 }, { x: 196, y: 164 }] },
+      { crates: [{ x: 80, w: 16, h: 12 }], barrels: { count: 1, speed: 0.7 }, coins: [{ x: 40, y: 164 }, { x: 150, y: 164 }], captain: { x: 206 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 120 }
+    knobs: { speedMul: 1, timeLimit: 120, barrelGap: 190, barrelJitter: 50 }
+  },
+  // L2 The Rigging: ropes. One rope over the open hold, then TWO ropes in a row (let go of one, catch the next).
+  rigging: {
+    title: "The Rigging", hint: "JUMP INTO THE ROPE, SPACE LETS GO", winLine: "ACROSS THE RIGGING!", capLine: "SWING ALL YE LIKE!",
+    skin: RUNNER_SKIN_SHIP,
+    screens: [
+      { crates: [{ x: 96, w: 16, h: 12 }], barrels: { count: 1, speed: 0.8 }, coins: [{ x: 80, y: 164 }, { x: 180, y: 164 }] },
+      { holes: [{ x1: 64, x2: 168 }], ropes: [{ px: 116, py: 46, len: 128, amp: 0.62, period: 170 }], coins: [{ x: 40, y: 164 }, { x: 196, y: 164 }] },
+      { holes: [{ x1: 40, x2: 190 }], ropes: [{ px: 78, py: 40, len: 128, amp: 0.5, period: 150 }, { px: 154, py: 40, len: 128, amp: 0.5, period: 150, phase: 75 }], coins: [{ x: 18, y: 164 }, { x: 206, y: 164 }] },
+      { crates: [{ x: 120, w: 16, h: 12 }], barrels: { count: 2, speed: 0.85 }, coins: [{ x: 60, y: 164 }, { x: 160, y: 164 }], captain: { x: 206 } }
+    ],
+    knobs: { speedMul: 1, timeLimit: 110, barrelGap: 170 }
+  },
+  // L3 Cargo Deck: crate stairs to jump up and over, holes between the crates, two faster barrels hopping the cargo.
+  cargoDeck: {
+    title: "Cargo Deck", hint: "HOP UP THE CRATES!", winLine: "OVER THE CARGO!", capLine: "MIND ME CARGO!",
+    skin: RUNNER_SKIN_SHIP,
+    screens: [
+      { crates: [{ x: 70, w: 16, h: 9 }, { x: 93, w: 16, h: 17 }, { x: 116, w: 16, h: 9 }], barrels: { count: 1, speed: 0.95 }, coins: [{ x: 146, y: 164 }, { x: 190, y: 164 }] },
+      { crates: [{ x: 30, w: 16, h: 12 }], holes: [{ x1: 54, x2: 76 }, { x1: 132, x2: 154 }], barrels: { count: 2, speed: 0.95 }, coins: [{ x: 65, y: 164 }, { x: 143, y: 164 }] },
+      { crates: [{ x: 26, w: 16, h: 14 }], holes: [{ x1: 60, x2: 168 }], ropes: [{ px: 114, py: 46, len: 128, amp: 0.6, period: 160 }], coins: [{ x: 50, y: 164 }, { x: 200, y: 164 }] },
+      { crates: [{ x: 60, w: 16, h: 10 }, { x: 84, w: 16, h: 18 }, { x: 150, w: 16, h: 12 }], barrels: { count: 2, speed: 1.0 }, coins: [{ x: 190, y: 164 }, { x: 120, y: 164 }], captain: { x: 206 } }
+    ],
+    knobs: { speedMul: 1, timeLimit: 100, barrelGap: 140 }
+  },
+  // L4 Trapdoor Deck: hatches that rattle, then drop open on a timer; plus a rope, three barrels and a tighter clock.
+  trapDeck: {
+    title: "Trapdoor Deck", hint: "RATTLING HATCHES DROP OPEN!", winLine: "DOWN TO THE HOLD!", capLine: "YE'LL NEVER FIND ME GOLD!",
+    skin: RUNNER_SKIN_SHIP,
+    screens: [
+      { holes: [{ x1: 70, x2: 98, trap: { period: 150, open: 55 } }, { x1: 140, x2: 168, trap: { period: 150, open: 55, phase: 75 } }], barrels: { count: 1, speed: 1.0 }, coins: [{ x: 84, y: 164 }, { x: 154, y: 164 }] },
+      { holes: [{ x1: 56, x2: 160 }, { x1: 180, x2: 204, trap: { period: 140, open: 50, phase: 30 } }], ropes: [{ px: 108, py: 46, len: 128, amp: 0.62, period: 165 }], coins: [{ x: 30, y: 164 }, { x: 170, y: 164 }] },
+      { holes: [{ x1: 40, x2: 64, trap: { period: 120, open: 45 } }, { x1: 96, x2: 120, trap: { period: 120, open: 45, phase: 40 } }, { x1: 152, x2: 176, trap: { period: 120, open: 45, phase: 80 } }], barrels: { count: 1, speed: 1.05 }, coins: [{ x: 108, y: 164 }, { x: 200, y: 164 }] },
+      { crates: [{ x: 50, w: 16, h: 12 }], holes: [{ x1: 120, x2: 146, trap: { period: 130, open: 50, phase: 20 } }], barrels: { count: 3, speed: 1.05 }, coins: [{ x: 92, y: 164 }, { x: 133, y: 164 }], captain: { x: 206 } }
+    ],
+    knobs: { speedMul: 1, timeLimit: 90, barrelGap: 120 }
   }
 };
+// the four Deck Chase levels in order; deckChase stays as an alias (Arcade Test card, older tests)
+const RUNNER_BY_LEVEL = ["mainDeck", "rigging", "cargoDeck", "trapDeck"];
+RUNNER_LAYOUTS.deckChase = Object.assign({}, RUNNER_LAYOUTS.rigging, { title: "Deck Chase" });
 /*RUNNER-END*/

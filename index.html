@@ -671,6 +671,7 @@ const ArcadeKit = (() => {
       G.setMode("dying"); opts.onLifeLost && opts.onLifeLost(S.lives, G.stats());
     };
     G.win = () => { if (S.mode === "play") G.setMode("win"); };
+    G.stepOnly = () => step();   // one fixed-timestep update without drawing (test bots)
     G.centerText = (text, y, color, size) => {
       b.font = size === "s" ? fontS : font; const w = b.measureText(text).width, x = Math.round((W - w) / 2);
       b.fillStyle = "#000"; b.fillText(text, x + 1, y + 1); b.fillStyle = color; b.fillText(text, x, y);
@@ -776,7 +777,10 @@ const ArcadeKit = (() => {
 /*KIT-END*/
 /*CLIMB-START*/
 /* Climb arcade engine (Donkey Kong style). Engine + data: a layout object holds floors, ladders, coins, skin and
-   difficulty knobs, so later Climb stops (5, 10, other episodes) are new data only. Draws pixel art into a 224x256 buffer. */
+   difficulty knobs, so later Climb stops (5, 10, other episodes) are new data only. Draws pixel art into a 224x256 buffer.
+   Floors can be split into segments with gaps to jump (cannonballs drop through the gaps). A ladder with broken: true is
+   missing its middle rungs: Rex can't climb it, but cannonballs still roll down it. knobs.bounceEvery = n makes every n-th
+   cannonball a red bouncer that hops as it rolls (run under it when it's high, or jump it when it's low). */
 const ClimbEngine = (() => {
   const W = 224, H = 256, BR = 4.5; // field size, cannonball radius
   const DEFAULT_KNOBS = {
@@ -784,10 +788,10 @@ const ClimbEngine = (() => {
     ballSpeed: 0.8, ballFallVX: 0.5, ballLadderSpeed: 1.0, ladderChance: 0.25, maxBalls: 5,
     throwEvery: 165, throwJitter: 45, firstThrow: 100, windup: 24,
     readyFrames: 75, dieFrames: 110, invulnFrames: 60, winFrames: 270, overFrames: 100,
-    jumpPoints: 100, coinPoints: 500
+    jumpPoints: 100, coinPoints: 500, bounceEvery: 0, bounceH: 20, bouncePeriod: 46
   };
   const PAL = { H: "#6b3e1f", S: "#f1c27d", B: "#3b2412", E: "#1a1a1a", K: "#c8b273", k: "#9c8a52", G: "#5d7a3a", P: "#6b5232", O: "#3a2a1a",
-    T: "#1d1d24", W: "#f2f2f2", R: "#c0392b", Y: "#f3c65a", N: "#2c3e6b", L: "#151519", l: "#8a8fa0", g: "#3fae49", y: "#ffd23f", e: "#e74c3c", o: "#c98a12", h: "#ff4d6d" };
+    T: "#1d1d24", W: "#f2f2f2", R: "#c0392b", r: "#a8321f", Y: "#f3c65a", N: "#2c3e6b", L: "#151519", l: "#8a8fa0", g: "#3fae49", y: "#ffd23f", e: "#e74c3c", o: "#c98a12", h: "#ff4d6d" };
   const TOP = ["...HHHH...", "..HHHHHHH.", "..HHSSSSH.", "..HSSSESS.", "..HSSSSSS.", "..HBSSSSB.", "...BBBBB..", "...GGGGG..",
     "..KKKKKKK.", ".KKKkKKKKS", ".SKKkKKKK.", "..KKkKKK.."];
   const SPR = {
@@ -803,6 +807,7 @@ const ClimbEngine = (() => {
       "..RRBBBBBBRR..", "..RRRRRRRRRR..", "..RRYRRRRYRR..", "..RRRRRRRRRR..", "..RRRRRRRRRR..", "..RRRYRRYRRR..", "..RRRRRRRRRR..",
       "..LLLLYYLLLL..", "...NNN..NNN...", "...NNN..NNN...", "...NNN..NNN...", "..OOOO..OOOO.."],
     parrot: [".ee...", "eeey..", ".ggg..", ".gggg.", "..g.g."], parrot2: [".ee...", "eeey..", "gggggg", ".ggg..", "..g.g."],
+    bball: ["..rrrrr..", ".rrrrrrr.", "rrRRrrrrr", "rrRrrrrrr", "rrrrrrrrr", "rrrrrrrrr", "rrrrrrrrr", ".rrrrrrr.", "..rrrrr.."],
     ball: ["..LLLLL..", ".LLLLLLL.", "LLllLLLLL", "LLlLLLLLL", "LLLLLLLLL", "LLLLLLLLL", "LLLLLLLLL", ".LLLLLLL.", "..LLLLL.."],
     coin: [".yyyyy.", "yyYyyyy", "yYyyyyy", "yYyyyyy", "yyyyyyy", "yyyyyoy", ".yyyyy."], coinThin: ["..yyy..", "..yYy..", "..yYy..", "..yYy..", "..yyy..", "..yoy..", "..yyy.."],
     heart: [".hh.hh.", "hhhhhhh", "hhhhhhh", ".hhhhh.", "..hhh..", "...h..."],
@@ -841,6 +846,13 @@ const ClimbEngine = (() => {
     });
     layout.ladders.forEach(L => {
       const top = Math.round(floors[L.b].y(L.x)), bot = Math.round(floors[L.a].y(L.x));
+      if (L.broken) {   // missing middle: two stubs with snapped rails and a dangling rung
+        const g1 = top + Math.round((bot - top) * 0.3), g2 = top + Math.round((bot - top) * 0.7);
+        c.fillStyle = sk.ladder; c.fillRect(L.x - 4, top, 1, g1 - top); c.fillRect(L.x + 3, top, 1, g1 - top - 3); c.fillRect(L.x - 4, g2 + 3, 1, bot - g2 - 3); c.fillRect(L.x + 3, g2, 1, bot - g2);
+        c.fillStyle = sk.rung; for (let y = top + 3; y < g1 - 2; y += 4) c.fillRect(L.x - 3, y, 6, 1); for (let y = g2 + 4; y < bot; y += 4) c.fillRect(L.x - 3, y, 6, 1);
+        c.fillRect(L.x - 3, g1 + 2, 1, 4); c.fillRect(L.x + 2, g2 - 3, 1, 3);
+        return;
+      }
       c.fillStyle = sk.ladder; c.fillRect(L.x - 4, top, 1, bot - top); c.fillRect(L.x + 3, top, 1, bot - top);
       c.fillStyle = sk.rung; for (let y = top + 3; y < bot; y += 4) c.fillRect(L.x - 3, y, 6, 1);
     });
@@ -854,13 +866,13 @@ const ClimbEngine = (() => {
     const font = '8px "Arcade MVM", monospace', fontS = '6px "Arcade MVM", monospace';
     const capFloor = floors[layout.captain.floor], capY = () => capFloor.y(layout.captain.x);
     const S = { mode: "ready", t: 0, frame: 0, lives: opts.lives, coins: 0, score: 0, jumps: 0, deaths: 0, balls: [], fx: [], paused: false,
-      throwT: K.firstThrow, capHold: false, nextId: 1, coinList: layout.coins.map(c => ({ floor: c.floor, x: c.x, h: c.h || 7, got: false })), ended: false };
+      throwT: K.firstThrow, capHold: false, nextId: 1, thrown: 0, coinList: layout.coins.map(c => ({ floor: c.floor, x: c.x, h: c.h || 7, got: false })), ended: false };
     const rex = {}, input = { left: false, right: false, up: false, down: false, jumpQ: 0 };
     function resetRex() { Object.assign(rex, { x: layout.start.x, y: floors[layout.start.floor].y(layout.start.x), floor: layout.start.floor, state: "ground", vx: 0, vy: 0, face: 1, anim: 0, ladder: null, inv: K.invulnFrames, jumped: null, cleared: [], landedT: 0 }); }
     resetRex();
     function setMode(m) { S.mode = m; S.t = 0; }
     const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
-    function ladderAt(x, floor, end) { return layout.ladders.find(L => (end === "bottom" ? L.a === floor : L.b === floor) && Math.abs(L.x - x) <= K.ladderGrab); }
+    function ladderAt(x, floor, end) { return layout.ladders.find(L => !L.broken && (end === "bottom" ? L.a === floor : L.b === floor) && Math.abs(L.x - x) <= K.ladderGrab); }
     function fx(type, x, y, text) { S.fx.push({ type, x, y, text, t: 0 }); }
     function stats() { return { lives: S.lives, coins: S.coins, coinsTotal: S.coinList.length, score: S.score, jumps: S.jumps, deaths: S.deaths }; }
 
@@ -895,8 +907,8 @@ const ClimbEngine = (() => {
       }
     }
     function spawnBall() {
-      const x = layout.captain.x + 12;
-      S.balls.push({ id: S.nextId++, x, y: capY() - BR, floor: layout.captain.floor, state: "roll", dir: layout.captain.dir || 1, vy: 0, rot: 0, seen: new Set() });
+      const dir = layout.captain.dir || 1, x = layout.captain.x + 12 * dir; S.thrown++;
+      S.balls.push({ id: S.nextId++, x, y: capY() - BR, floor: layout.captain.floor, state: "roll", dir, vy: 0, rot: 0, seen: new Set(), bounce: !!(K.bounceEvery && S.thrown % K.bounceEvery === 0), bt: 0 });
       sfx("throw");
     }
     function updateCaptain() {
@@ -913,7 +925,7 @@ const ClimbEngine = (() => {
             if (L.b !== bl.floor || bl.seen.has(L)) continue;
             if ((px - L.x) * (bl.x - L.x) <= 0) { bl.seen.add(L); if (rng() < K.ladderChance) { bl.state = "ladder"; bl.x = L.x; bl.ladder = L; break; } }
           }
-          if (bl.state === "roll") { if (bl.x < f.x1 || bl.x > f.x2) { bl.state = "fall"; bl.vy = 0.3; } else bl.y = f.y(bl.x) - BR; }
+          if (bl.state === "roll") { if (bl.x < f.x1 || bl.x > f.x2) { bl.state = "fall"; bl.vy = 0.3; } else { bl.y = f.y(bl.x) - BR; if (bl.bounce) { bl.bt++; bl.y -= Math.abs(Math.sin(bl.bt * Math.PI / K.bouncePeriod)) * K.bounceH; } } }
         } else if (bl.state === "fall") {
           const py = bl.y; bl.vy += 0.15; bl.y += bl.vy; bl.x += bl.dir * K.ballFallVX;
           let best = -1, by = 1e9;
@@ -1001,7 +1013,7 @@ const ClimbEngine = (() => {
       const m = layout.mapItem; if (!(S.mode === "win" && S.t > 13)) { b.fillStyle = "#d8b27a"; b.fillRect(m.x + 4, 23, 1, m.y - 23); spr(b, SPR.map, m.x, m.y, false); }
       S.coinList.forEach(c => { if (c.got) return; const cy = floors[c.floor].y(c.x) - c.h; spr(b, (S.frame >> 4) % 4 === 3 ? SPR.coinThin : SPR.coin, c.x - 3, cy - 3 + (((S.frame >> 4) & 1) ? 0 : -1), false); });
       drawCaptain(S.t);
-      S.balls.forEach(bl => { spr(b, SPR.ball, bl.x - 4, bl.y - 4, ((bl.rot >> 3) & 1) === 1); });
+      S.balls.forEach(bl => { spr(b, bl.bounce ? SPR.bball : SPR.ball, bl.x - 4, bl.y - 4, ((bl.rot >> 3) & 1) === 1); if (bl.bounce && bl.state === "roll") { b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(Math.round(bl.x) - 3, Math.round(floors[bl.floor].y(clamp(bl.x, floors[bl.floor].x1, floors[bl.floor].x2))) - 1, 6, 1); } });
       // Rex
       const blink = rex.inv > 0 && S.mode === "play" && (S.frame >> 2) & 1;
       if (!blink) {
@@ -1023,7 +1035,7 @@ const ClimbEngine = (() => {
       spr(b, SPR.heart, 3, 3, false); b.fillStyle = "#fff"; b.fillText("x" + S.lives, 12, 10);
       spr(b, SPR.coin, 52, 3, false); b.fillText(S.coins + "/" + S.coinList.length, 62, 10);
       const sc = String(S.score).padStart(6, "0"); b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
-      if (S.mode === "ready") { centerText(layout.title.toUpperCase(), 120, "#ffd23f"); centerText("READY!", 134, "#fff"); }
+      if (S.mode === "ready") { centerText(layout.title.toUpperCase(), 120, "#ffd23f"); centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) centerText(layout.hint, 148, "#9fd3ff", "s"); }
       if (S.mode === "over") centerText("PETE GOT AWAY!", 128, "#ffd23f");
       if (S.mode === "win" && S.t > 160) { centerText("STAGE CLEAR!", 128, "#ffd23f"); centerText(layout.winLine || "AFTER HIM, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); centerText("PAUSED", 128, "#fff"); }
@@ -1049,18 +1061,29 @@ const ClimbEngine = (() => {
       // test helpers
       teleport(x, floor) { rex.x = x; rex.floor = floor; rex.y = floors[floor].y(x); rex.state = "ground"; rex.ladder = null; rex.cleared = []; rex.landedT = 0; },
       spawnBallAt(x, floor, dir) { const f = floors[floor]; S.balls.push({ id: S.nextId++, x, y: f.y(x) - BR, floor, state: "roll", dir, vy: 0, rot: 0, seen: new Set() }); },
-      clearBalls() { S.balls = []; }, holdThrows(v) { S.throwT = v ? 1e9 : K.firstThrow; }
+      clearBalls() { S.balls = []; }, holdThrows(v) { S.throwT = v ? 1e9 : K.firstThrow; },
+      // search-bot helpers: step without drawing, and rewindable snapshots
+      tick(n) { for (let i = 0; i < n; i++) step(); },
+      snapshot() { return { S: Object.assign({}, S, { fx: [], balls: S.balls.map(bl => Object.assign({}, bl, { seen: new Set(bl.seen) })), coinList: S.coinList.map(c => Object.assign({}, c)) }),
+        rex: Object.assign({}, rex, { jumped: rex.jumped ? new Set(rex.jumped) : rex.jumped, cleared: (rex.cleared || []).slice() }), input: Object.assign({}, input) }; },
+      restore(sn) { Object.assign(S, sn.S, { fx: [], balls: sn.S.balls.map(bl => Object.assign({}, bl, { seen: new Set(bl.seen) })), coinList: sn.S.coinList.map(c => Object.assign({}, c)) });
+        Object.assign(rex, sn.rex, { jumped: sn.rex.jumped ? new Set(sn.rex.jumped) : sn.rex.jumped, cleared: (sn.rex.cleared || []).slice() }); Object.assign(input, sn.input); }
     };
   }
   return { W, H, DEFAULT_KNOBS, create, mkFloors };
 })();
 
-/* ---- Climb layouts (data). Floor = sloped beam from (x1,yl) to (x2,yr); y grows downward; feet stand on y. ---- */
+/* ---- Climb layouts (data). Floor = sloped beam from (x1,yl) to (x2,yr); y grows downward; feet stand on y.
+   Four levels, each its own layout and challenge (CLIMB_BY_LEVEL): L1 gentle, L2 broken ladders, L3 gaps to jump, L4 bouncing cannonballs. ---- */
+const CLIMB_SKIN_HARBOR = { sky: ["#07112a", "#0b1a3a", "#10244c", "#17305e", "#1f3d6e"], moon: "#fff3c4", silhouette: "#0a1426", sea: "#1d4f7a", foam: "#8fd0f0",
+  plank: "#8a5a2b", plankTop: "#c8904f", plankDark: "#4a2e14", nail: "#e0c080", ladder: "#d8b27a", rung: "#e9cc94" };
+// sloped level helper: a beam from (x1, y at x1) to (x2, y at x2), optionally split into segments with gaps
+const climbBeam = (x1, x2, yl, yr, segs, extra) => (segs || [[x1, x2]]).map(([a, b]) => Object.assign({ x1: a, x2: b, yl: yl + (yr - yl) * (a - x1) / (x2 - x1), yr: yl + (yr - yl) * (b - x1) / (x2 - x1) }, extra || {}));
 const CLIMB_LAYOUTS = {
+  // L1 Harbor Heist (gentle): many ladders, slow cannonballs, few at a time
   harborHeist: {
-    title: "Harbor Heist", episode: "Pirate Island",
-    skin: { sky: ["#07112a", "#0b1a3a", "#10244c", "#17305e", "#1f3d6e"], moon: "#fff3c4", silhouette: "#0a1426", sea: "#1d4f7a", foam: "#8fd0f0",
-      plank: "#8a5a2b", plankTop: "#c8904f", plankDark: "#4a2e14", nail: "#e0c080", ladder: "#d8b27a", rung: "#e9cc94" },
+    title: "Harbor Heist", episode: "Pirate Island", hint: "CLIMB! JUMP THE CANNONBALLS",
+    skin: CLIMB_SKIN_HARBOR,
     floors: [
       { x1: 0, x2: 224, yl: 244, yr: 244, flow: -1 },   // 0 dock
       { x1: 16, x2: 224, yl: 214, yr: 206 },            // 1 rolls left
@@ -1073,10 +1096,59 @@ const CLIMB_LAYOUTS = {
       { x: 36, a: 3, b: 4 }, { x: 150, a: 3, b: 4 }, { x: 132, a: 4, b: 5 }],
     coins: [{ floor: 1, x: 216 }, { floor: 2, x: 8 }, { floor: 3, x: 214 }, { floor: 4, x: 190, h: 17 }],
     start: { x: 14, floor: 0 }, captain: { x: 18, floor: 5, dir: 1 }, goalFloor: 5, mapItem: { x: 96, y: 50 },
-    // difficulty knobs for stop 1 (see ClimbEngine.DEFAULT_KNOBS for the full list)
-    knobs: { ballSpeed: 0.8, throwEvery: 165, throwJitter: 45, ladderChance: 0.25, maxBalls: 5, firstThrow: 100 }
+    knobs: { ballSpeed: 0.62, throwEvery: 215, throwJitter: 40, ladderChance: 0.12, maxBalls: 3, firstThrow: 150 }
+  },
+  // L2 Broken Ladders: Pete on the right; two ladders look climbable but are snapped in the middle (cannonballs still use them)
+  brokenLadders: {
+    title: "Broken Ladders", hint: "BROKEN LADDERS CAN'T BE CLIMBED!",
+    skin: CLIMB_SKIN_HARBOR,
+    floors: [
+      { x1: 0, x2: 224, yl: 244, yr: 244, flow: 1 },    // 0 dock
+      { x1: 0, x2: 208, yl: 206, yr: 214 },             // 1 rolls right
+      { x1: 16, x2: 224, yl: 182, yr: 174 },            // 2 rolls left
+      { x1: 0, x2: 208, yl: 142, yr: 150 },             // 3 rolls right
+      { x1: 16, x2: 224, yl: 118, yr: 110 },            // 4 rolls left
+      { x1: 72, x2: 224, yl: 78, yr: 78, flow: -1 }     // 5 Pete (goal)
+    ],
+    ladders: [{ x: 24, a: 0, b: 1 }, { x: 100, a: 1, b: 2 }, { x: 190, a: 1, b: 2, broken: true }, { x: 150, a: 2, b: 3 }, { x: 40, a: 2, b: 3, broken: true },
+      { x: 180, a: 3, b: 4 }, { x: 60, a: 3, b: 4 }, { x: 96, a: 4, b: 5 }],
+    coins: [{ floor: 1, x: 200 }, { floor: 2, x: 24 }, { floor: 3, x: 200 }, { floor: 4, x: 212 }],
+    start: { x: 10, floor: 0 }, captain: { x: 206, floor: 5, dir: -1 }, goalFloor: 5, mapItem: { x: 150, y: 50 },
+    knobs: { ballSpeed: 0.82, throwEvery: 165, throwJitter: 40, ladderChance: 0.26, maxBalls: 4, firstThrow: 110 }
+  },
+  // L3 Gap Beams: every level has a gap to jump, only one way up each level, cannonballs drop through the gaps
+  gapBeams: {
+    title: "Gap Beams", hint: "JUMP THE GAPS IN THE BEAMS!",
+    skin: CLIMB_SKIN_HARBOR,
+    floors: [{ x1: 0, x2: 224, yl: 244, yr: 244, flow: -1 }]                 // 0 dock
+      .concat(climbBeam(16, 224, 214, 206, [[16, 104], [122, 224]]))          // 1, 2 rolls left
+      .concat(climbBeam(0, 208, 174, 182, [[0, 84], [102, 208]]))             // 3, 4 rolls right
+      .concat(climbBeam(16, 224, 150, 142, [[16, 130], [148, 224]]))          // 5, 6 rolls left
+      .concat(climbBeam(0, 208, 110, 118, [[0, 60], [78, 208]]))              // 7, 8 rolls right
+      .concat([{ x1: 0, x2: 152, yl: 78, yr: 78, flow: 1 }]),                 // 9 Pete (goal)
+    ladders: [{ x: 200, a: 0, b: 2 }, { x: 40, a: 1, b: 3 }, { x: 150, a: 2, b: 4, broken: true }, { x: 180, a: 4, b: 6 }, { x: 40, a: 5, b: 7 }, { x: 120, a: 8, b: 9 }],
+    coins: [{ floor: 1, x: 24 }, { floor: 4, x: 200 }, { floor: 5, x: 24 }, { floor: 8, x: 196, h: 17 }],
+    start: { x: 14, floor: 0 }, captain: { x: 18, floor: 9, dir: 1 }, goalFloor: 9, mapItem: { x: 96, y: 50 },
+    knobs: { ballSpeed: 0.95, throwEvery: 140, throwJitter: 35, ladderChance: 0.32, maxBalls: 5, firstThrow: 95 }
+  },
+  // L4 Bouncing Cannonballs: every 2nd cannonball is a red bouncer, plus gaps and broken ladders, and Pete throws fast
+  bounceDeck: {
+    title: "Bouncing Cannonballs", hint: "RED CANNONBALLS BOUNCE!",
+    skin: CLIMB_SKIN_HARBOR,
+    floors: [{ x1: 0, x2: 224, yl: 244, yr: 244, flow: 1 }]                  // 0 dock
+      .concat(climbBeam(0, 208, 206, 214, [[0, 120], [138, 208]]))            // 1, 2 rolls right
+      .concat(climbBeam(16, 224, 182, 174))                                   // 3 rolls left
+      .concat(climbBeam(0, 208, 142, 150, [[0, 70], [88, 208]]))              // 4, 5 rolls right
+      .concat(climbBeam(16, 224, 118, 110))                                   // 6 rolls left
+      .concat([{ x1: 72, x2: 224, yl: 78, yr: 78, flow: -1 }]),               // 7 Pete (goal)
+    ladders: [{ x: 20, a: 0, b: 1 }, { x: 60, a: 1, b: 3, broken: true }, { x: 190, a: 2, b: 3 }, { x: 40, a: 3, b: 4 }, { x: 150, a: 3, b: 5, broken: true },
+      { x: 180, a: 5, b: 6 }, { x: 100, a: 6, b: 7 }, { x: 200, a: 6, b: 7, broken: true }],
+    coins: [{ floor: 1, x: 100 }, { floor: 3, x: 212 }, { floor: 4, x: 10 }, { floor: 6, x: 30 }],
+    start: { x: 10, floor: 0 }, captain: { x: 206, floor: 7, dir: -1 }, goalFloor: 7, mapItem: { x: 150, y: 50 },
+    knobs: { ballSpeed: 1.08, throwEvery: 118, throwJitter: 30, ladderChance: 0.38, maxBalls: 6, firstThrow: 80, bounceEvery: 2 }
   }
 };
+const CLIMB_BY_LEVEL = ["harborHeist", "brokenLadders", "gapBeams", "bounceDeck"];
 /*CLIMB-END*/
 /*CROSSING-START*/
 /* Crossing arcade engine (Frogger style). Rex hops one tile per press from the bottom row to the goal row at the top.
@@ -1438,27 +1510,27 @@ const CROSSING_LAYOUTS = {
       { row: 11, type: "dock", kind: "wagon", dir: -1, speed: 0.42, len: 36, count: 2, spacing: 150, offset: 60 }
     ],
     coins: [{ row: 8, x: 40 }, { row: 8, x: 184 }, { row: 5, lane: true, item: 1 }, { row: 4, x: 120 }],
-    knobs: { speedMul: 1 }
+    knobs: { speedMul: 1.15 }
   },
   // L3: the fish wharf. Broken piers (only the planks hold you) between waterways, and NEW: turtles that bob, then dive.
   fishWharf: {
     title: "Fish Wharf", hint: "TURTLES BOB, THEN DIVE!", winLine: "ACROSS THE WHARF!", capLine: "ME SHIP BE WAITIN'!",
     skin: CROSSING_SKIN_WHARF, goal: { type: "dock" }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 186, dy: 12 }, seed: 23,
     lanes: [
-      { row: 1, type: "water", kind: "turtles", dir: -1, speed: 0.36, len: 46, count: 3, spacing: 112, offset: 20, dive: { items: [1], period: 330, warn: 70, under: 80, phase: [0] } },
+      { row: 1, type: "water", kind: "turtles", dir: -1, speed: 0.36, len: 46, count: 3, spacing: 112, offset: 20, dive: { items: [0, 2], period: 330, warn: 60, under: 90, phase: [0, 165] } },
       { row: 2, type: "water", kind: "log", dir: 1, speed: 0.32, len: 64, count: 3, spacing: 112, offset: 60 },
       { row: 3, type: "pier", spans: [[0, 88], [128, 224]] },
       { row: 4, type: "water", kind: "turtles", dir: 1, speed: 0.34, len: 46, count: 3, spacing: 112, dive: { items: [0, 2], period: 360, warn: 70, under: 80, phase: [0, 180] } },
       { row: 5, type: "water", kind: "boat", dir: -1, speed: 0.42, len: 44, count: 3, spacing: 96, offset: 40 },
       { row: 6, type: "water", kind: "log", dir: 1, speed: 0.3, len: 72, count: 3, spacing: 120, offset: 30 },
       { row: 7, type: "pier", spans: [[24, 120], [160, 216]] },
-      { row: 8, type: "water", kind: "turtles", dir: -1, speed: 0.34, len: 46, count: 3, spacing: 112, offset: 50, dive: { items: [1], period: 300, warn: 70, under: 70, phase: [100] } },
+      { row: 8, type: "water", kind: "turtles", dir: -1, speed: 0.34, len: 46, count: 3, spacing: 112, offset: 50, dive: { items: [0, 2], period: 300, warn: 60, under: 80, phase: [100, 250] } },
       { row: 9, type: "water", kind: "barrels", dir: 1, speed: 0.44, len: 32, count: 4, spacing: 72, offset: 10 },
-      { row: 10, type: "dock", ground: "plank", kind: "handcart", dir: -1, speed: 0.45, len: 18, count: 3, spacing: 96, offset: 40 },
+      { row: 10, type: "dock", ground: "plank", kind: "handcart", dir: -1, speed: 0.55, len: 18, count: 3, spacing: 96, offset: 40 },
       { row: 11, type: "pier" }
     ],
     coins: [{ row: 11, x: 40 }, { row: 7, x: 184 }, { row: 3, x: 40 }, { row: 6, lane: true, item: 0 }],
-    knobs: { speedMul: 1 }
+    knobs: { speedMul: 1.3 }
   },
   // L4: out to Pete's ship. NEW: gators that look like logs (ride the back, the head end bites) and shark fins.
   // The goal is a curved ship: land on the flat deck; the curved bow and stern ends are too steep and Rex slips into the water.
@@ -1466,20 +1538,20 @@ const CROSSING_LAYOUTS = {
     title: "Pete's Ship", hint: "GATOR HEADS BITE! AIM MID-SHIP", winLine: "ABOARD THE SHIP!", capLine: "BLAST! A STOWAWAY!",
     skin: CROSSING_SKIN_SHIP, goal: { type: "ship", ship: { x0: 20, x1: 196, lip: 30, mast1: 78, mast2: 142 } }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 156, dy: 12 }, seed: 31,
     lanes: [
-      { row: 1, type: "water", kind: "log", dir: -1, speed: 0.36, len: 64, count: 3, spacing: 112, offset: 10, gators: [1] },
+      { row: 1, type: "water", kind: "log", dir: -1, speed: 0.36, len: 64, count: 3, spacing: 112, offset: 10, gators: [0, 1] },
       { row: 2, type: "water", kind: "boat", dir: 1, speed: 0.4, len: 44, count: 3, spacing: 96, offset: 30, fins: { dir: -1, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 150 } },
       { row: 3, type: "water", kind: "turtles", dir: -1, speed: 0.36, len: 46, count: 3, spacing: 112, offset: 60, dive: { items: [0, 2], period: 340, warn: 70, under: 80, phase: [0, 170] } },
       { row: 4, type: "pier", spans: [[8, 96], [136, 216]] },
       { row: 5, type: "water", kind: "log", dir: 1, speed: 0.32, len: 64, count: 3, spacing: 112, offset: 20, gators: [0, 2] },
-      { row: 6, type: "water", kind: "barrels", dir: -1, speed: 0.46, len: 32, count: 4, spacing: 72, offset: 40 },
+      { row: 6, type: "water", kind: "barrels", dir: -1, speed: 0.46, len: 32, count: 4, spacing: 72, offset: 40, fins: { dir: 1, speed: 0.55, len: 10, count: 1, spacing: 300, offset: 40 } },
       { row: 7, type: "water", kind: "turtles", dir: 1, speed: 0.34, len: 46, count: 3, spacing: 112, offset: 0, dive: { items: [1], period: 320, warn: 70, under: 70, phase: [60] } },
-      { row: 8, type: "pier" },
-      { row: 9, type: "water", kind: "log", dir: -1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 50, gators: [2] },
+      { row: 8, type: "pier", spans: [[0, 80], [120, 188]] },
+      { row: 9, type: "water", kind: "log", dir: -1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 50, gators: [0, 2] },
       { row: 10, type: "water", kind: "boat", dir: 1, speed: 0.38, len: 44, count: 3, spacing: 96, offset: 0 },
       { row: 11, type: "water", kind: "barrels", dir: -1, speed: 0.42, len: 32, count: 4, spacing: 72, offset: 30 }
     ],
-    coins: [{ row: 8, x: 40 }, { row: 8, x: 184 }, { row: 4, x: 168 }, { row: 10, lane: true, item: 1 }],
-    knobs: { speedMul: 1 }
+    coins: [{ row: 8, x: 40 }, { row: 8, x: 168 }, { row: 4, x: 168 }, { row: 10, lane: true, item: 1 }],
+    knobs: { speedMul: 1.45 }
   }
 };
 // the four Crossing levels in order (level 1..4 of every Crossing landmark); older keys kept as aliases
@@ -1489,6 +1561,9 @@ CROSSING_LAYOUTS.harborCrossing = Object.assign({}, CROSSING_LAYOUTS.harborDocks
 /*RUNNER-START*/
 /* Runner arcade engine (Pitfall style). A short run across several screens: jump rolling barrels (they hop crates and holes),
    jump small holes, swing on ropes over big gaps (Rex grabs the rope by jumping into it; JUMP lets go), beat the timer.
+   Trapdoor hatches (holes with trap: { period, open, phase }) shut and open on a timer; they rattle before they drop open.
+   Rope rules: a JUMP press counts for 8 frames only (a press right as Rex grabs still lets go, an old one can't linger);
+   after letting go Rex can't re-grab that same rope until he lands, so a rope swinging back can never catch him again.
    Falling through a hole = "OOPS!" and a life. Screens, coins, skin and knobs are data (RUNNER_LAYOUTS). */
 const RunnerEngine = (() => {
   const { W, H, spr, seeded, clamp, makeGame } = ArcadeKit;
@@ -1521,6 +1596,7 @@ const RunnerEngine = (() => {
     for (let x = 18; x < W; x += 46) { c.fillStyle = sk.port; c.beginPath(); c.arc(x, DECK + 32, 4, 0, 7); c.fill(); c.fillStyle = sk.portRim; c.fillRect(x - 4, DECK + 32, 8, 1); }
     // holes down into the hold
     (scr.holes || []).forEach(h => {
+      if (h.trap) return;   // trapdoors are drawn every frame
       c.fillStyle = sk.hold; c.fillRect(h.x1, DECK, h.x2 - h.x1, H - DECK);
       c.fillStyle = sk.holdCrate; c.fillRect(h.x1 + 3, H - 14, 10, 10); c.fillStyle = sk.plankDark; c.fillRect(h.x1, DECK, 1, H - DECK); c.fillRect(h.x2 - 1, DECK, 1, H - DECK);
     });
@@ -1532,12 +1608,15 @@ const RunnerEngine = (() => {
     return cv;
   }
   function create(canvas, layout, opts) {
-    const rex = { x: 16, y: DECK, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, rope: null, regrab: 0, over: [], landedT: 0 };
+    const rex = { x: 16, y: DECK, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, rope: null, noGrab: null, needJumpUp: false, regrab: 0, over: [], landedT: 0 };
     let G, scrI = 0, barrels = [], hazards = true, time = 0, bgs = [];
     const scrs = layout.screens, last = scrs.length - 1;
     const coins = []; scrs.forEach((s, i) => (s.coins || []).forEach(c => coins.push(Object.assign({ scr: i, got: false }, c))));
     const scr = () => scrs[scrI];
-    const inHole = x => (scr().holes || []).some(h => x > h.x1 + 2 && x < h.x2 - 2);
+    // trapdoor timing: "shut" | "warn" (rattling, about to drop) | "open"
+    function trapState(h, f) { if (!h.trap) return "open"; if (!hazards) return "shut"; const t = h.trap, p = (((f == null ? G.S.frame : f) + (t.phase || 0)) % t.period + t.period) % t.period;
+      return p >= t.period - t.open ? "open" : p >= t.period - t.open - (t.warn || 40) ? "warn" : "shut"; }
+    const inHole = x => (scr().holes || []).some(h => x > h.x1 + 2 && x < h.x2 - 2 && trapState(h) === "open");
     const crateAt = x => (scr().crates || []).find(k => x > k.x - 3 && x < k.x + k.w + 3);
     function supportY(x) { const k = crateAt(x); if (k) return DECK - k.h; return inHole(x) ? null : DECK; }
     function ropeEnd(rp, f) { const a = rp.amp * Math.sin((f + (rp.phase || 0)) * 2 * Math.PI / rp.period); return { x: rp.px + rp.len * Math.sin(a), y: rp.py + rp.len * Math.cos(a), a }; }
@@ -1545,15 +1624,15 @@ const RunnerEngine = (() => {
       barrels = []; const bs = scr().barrels; if (!bs || !bs.count) return;
       for (let i = 0; i < bs.count; i++) barrels.push({ x: W + 10, y: DECK - BR, vy: 0, rot: 0, delay: 60 + i * G.K.barrelGap, live: false, id: Math.random() });
     }
-    function respawn() { rex.x = 16; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.over = []; rex.face = 1; rex.needJumpUp = false; time = G.K.timeLimit * 60; resetBarrels(); }
+    function respawn() { rex.x = 16; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.noGrab = null; rex.over = []; rex.face = 1; rex.needJumpUp = false; time = G.K.timeLimit * 60; resetBarrels(); }
     function takeJump() { const i = G.input; if (!(i.jumpTap || i.jumpQ > 0)) return false; i.jumpTap = false; i.jumpQ = 0; return true; }
     function letGo() {
       const K = G.K, i = G.input, e = ropeEnd(rex.rope, G.S.frame), nxt = ropeEnd(rex.rope, G.S.frame + 1);
       const dx = (i.right ? 1 : 0) - (i.left ? 1 : 0), dir = dx || Math.sign(nxt.x - e.x) || rex.face;
       rex.state = "air"; rex.vx = dir * K.releaseVX; rex.vy = K.releaseVY; rex.face = dir;
-      rex.rope = null; rex.regrab = K.regrabFrames; rex.needJumpUp = !!i.jump; i.jumpTap = false; i.jumpQ = 0; G.sfx("jump");
+      rex.noGrab = rex.rope; rex.rope = null; rex.regrab = K.regrabFrames; rex.needJumpUp = !!i.jump; i.jumpTap = false; i.jumpQ = 0; G.sfx("jump");
     }
-    function goScreen(i, x) { scrI = i; rex.x = x; resetBarrels(); G.sfx("step"); }
+    function goScreen(i, x) { scrI = i; rex.x = x; rex.noGrab = null; resetBarrels(); G.sfx("step"); }
     function blockCrates(nx) {
       // crates are solid from the side unless Rex is above them
       for (const k of scr().crates || []) { const top = DECK - k.h;
@@ -1580,6 +1659,7 @@ const RunnerEngine = (() => {
     }
     function update() {
       const K = G.K, inp = G.input, dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+      if (!(inp.jumpQ > 0)) inp.jumpTap = false;   // a press only counts for 8 frames (pressJump sets jumpQ = 8)
       if (hazards && --time <= 0) return G.die("time", null);
       updateBarrels();
       if (rex.regrab > 0) rex.regrab--;
@@ -1587,6 +1667,7 @@ const RunnerEngine = (() => {
         const e = ropeEnd(rex.rope, G.S.frame); rex.x = e.x; rex.y = e.y + 15; rex.anim++;
         if (takeJump()) letGo();
       } else if (rex.state === "ground") {
+        rex.noGrab = null;
         if (takeJump()) { rex.state = "air"; rex.vy = K.jumpV; rex.vx = dx * K.runSpeed; rex.over = []; if (dx) rex.face = dx; G.sfx("jump"); }
         else {
           if (dx) { rex.face = dx; rex.x = blockCrates(rex.x + dx * K.runSpeed); rex.anim++; } else rex.anim = 0;
@@ -1594,9 +1675,9 @@ const RunnerEngine = (() => {
         }
       } else {
         const py = rex.y; rex.vy = Math.min(rex.vy + K.gravity, 4); rex.y += rex.vy; rex.x = blockCrates(rex.x + rex.vx);
-        if (rex.vy > 0) { const sy = supportY(rex.x); if (sy != null && py <= sy + 0.01 && rex.y >= sy) { rex.y = sy; rex.state = "ground"; rex.vx = 0; rex.landedT = 6; } }
+        if (rex.vy > 0) { const sy = supportY(rex.x); if (sy != null && py <= sy + 0.01 && rex.y >= sy) { rex.y = sy; rex.state = "ground"; rex.vx = 0; rex.landedT = 6; rex.noGrab = null; } }
         if (rex.needJumpUp && !inp.jump) rex.needJumpUp = false;   // after a release, don't grab again until JUMP is let up (avoids getting stuck with the key still held)
-        if (rex.regrab <= 0 && !rex.needJumpUp) for (const rp of scr().ropes || []) { const e = ropeEnd(rp, G.S.frame); if (Math.hypot(e.x - rex.x, e.y - (rex.y - 14)) < K.grabR) { rex.state = "hang"; rex.rope = rp; rex.vx = 0; rex.vy = 0; G.sfx("grab"); if (takeJump()) letGo(); break; } }
+        if (rex.regrab <= 0 && !rex.needJumpUp) for (const rp of scr().ropes || []) { if (rp === rex.noGrab) continue; const e = ropeEnd(rp, G.S.frame); if (Math.hypot(e.x - rex.x, e.y - (rex.y - 14)) < K.grabR) { rex.state = "hang"; rex.rope = rp; rex.vx = 0; rex.vy = 0; G.sfx("grab"); if (takeJump()) letGo(); break; } }
         barrels.forEach(bl => { if (bl.live && !rex.over.includes(bl.id) && Math.abs(bl.x - rex.x) < 6 && bl.y > rex.y) rex.over.push(bl.id); });
         if (rex.y > DECK + 8) return G.die("fall", null);
       }
@@ -1615,7 +1696,18 @@ const RunnerEngine = (() => {
       update,
       drawWorld(b) {
         if (!bgs[scrI]) bgs[scrI] = prerender(layout, scr(), scrI);
-        b.drawImage(bgs[scrI], 0, 0); const f = G.S.frame;
+        b.drawImage(bgs[scrI], 0, 0); const f = G.S.frame, sk = layout.skin;
+        (scr().holes || []).forEach(h => { if (!h.trap) return; const st = trapState(h), w = h.x2 - h.x1, half = Math.floor(w / 2);
+          if (st === "open") {   // dark drop into the hold, doors hanging down at the sides
+            b.fillStyle = sk.hold; b.fillRect(h.x1, DECK, w, H - DECK); b.fillStyle = sk.plank; b.fillRect(h.x1, DECK, 3, 14); b.fillRect(h.x2 - 3, DECK, 3, 14);
+            b.fillStyle = sk.plankDark; b.fillRect(h.x1 + 2, DECK, 1, 14); b.fillRect(h.x2 - 3, DECK, 1, 14);
+          } else {               // two shut hatch doors with iron rings; they rattle before opening
+            const j = st === "warn" ? ((f >> 2) & 1) : 0;
+            b.fillStyle = sk.hatch || "#7a4a22"; b.fillRect(h.x1, DECK + j, half - 1, 6); b.fillRect(h.x1 + half + 1, DECK + 1 - j, w - half - 1, 6);
+            b.fillStyle = sk.plankDark; b.fillRect(h.x1, DECK + j, half - 1, 1); b.fillRect(h.x1 + half + 1, DECK + 1 - j, w - half - 1, 1); b.fillRect(h.x1 + half - 1, DECK, 2, 7);
+            b.fillStyle = "#c8b273"; b.fillRect(h.x1 + half - 4, DECK + 2 + j, 2, 2); b.fillRect(h.x1 + half + 3, DECK + 3 - j, 2, 2);
+            if (st === "warn" && (f >> 3) & 1) { b.fillStyle = "#ffd23f"; b.fillRect(h.x1 + half - 1, DECK - 12, 2, 6); b.fillRect(h.x1 + half - 1, DECK - 4, 2, 2); }
+          } });
         (scr().ropes || []).forEach(rp => { const e = rex.state === "hang" && rex.rope === rp ? ropeEnd(rp, f) : ropeEnd(rp, f);
           b.fillStyle = layout.skin.ropeLine; const n = 40; for (let i = 0; i <= n; i++) b.fillRect(Math.round(rp.px + (e.x - rp.px) * i / n), Math.round(rp.py + (e.y - rp.py) * i / n), 1, 2);
           b.fillStyle = layout.skin.mast; b.fillRect(rp.px - 6, rp.py - 3, 12, 3); b.fillStyle = layout.skin.ropeKnot; b.fillRect(Math.round(e.x) - 1, Math.round(e.y), 3, 3); });
@@ -1642,13 +1734,20 @@ const RunnerEngine = (() => {
       },
       api: g => ({
         applyCollected(idxs) { (idxs || []).forEach(i => { if (coins[i] && !coins[i].got) { coins[i].got = true; g.S.coins++; } }); },
-        teleport(i, x) { scrI = i; rex.x = x; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.needJumpUp = false; resetBarrels(); },
-        hangOn(i) { const rp = (scr().ropes || [])[i || 0]; if (!rp) return false; rex.state = "hang"; rex.rope = rp; rex.vx = 0; rex.vy = 0; rex.regrab = 0; rex.needJumpUp = false; const e = ropeEnd(rp, G.S.frame); rex.x = e.x; rex.y = e.y + 15; return true; },
+        teleport(i, x) { scrI = i; rex.x = x; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.noGrab = null; rex.needJumpUp = false; resetBarrels(); },
+        hangOn(i) { const rp = (scr().ropes || [])[i || 0]; if (!rp) return false; rex.state = "hang"; rex.rope = rp; rex.noGrab = null; rex.vx = 0; rex.vy = 0; rex.regrab = 0; rex.needJumpUp = false; const e = ropeEnd(rp, G.S.frame); rex.x = e.x; rex.y = e.y + 15; return true; },
         goScreen, ropeCount: () => (scr().ropes || []).length,
         holdHazards(v) { hazards = !v; if (v) barrels.forEach(bl => { bl.live = false; bl.delay = 1e9; }); },
         spawnBarrelAt(x) { barrels.push({ x, y: DECK - BR, vy: 0, rot: 0, delay: 0, live: true, id: Math.random() }); },
         clearBarrels() { barrels = []; },
-        ropeEnd: (i) => ropeEnd(scr().ropes[i], G.S.frame), screen: () => scrI, coinList: coins, setTime(s) { time = s * 60; }, timeLeft: () => time / 60, DECK
+        ropeEnd: (i) => ropeEnd(scr().ropes[i], G.S.frame), screen: () => scrI, trapState: (i, f) => trapState(scr().holes[i], f),
+        // test helpers for a search bot: rewindable snapshots of the whole game state
+        tick(n) { for (let i = 0; i < n; i++) g.stepOnly(); },
+        snapshot() {
+          return JSON.parse(JSON.stringify({ rex: Object.assign({}, rex, { rope: null, noGrab: null }), rope: rex.rope, noGrab: rex.noGrab, barrels, scrI, time, hazards,
+            S: Object.assign({}, g.S, { fx: [] }), coins: coins.map(c => c.got), input: g.input }, (k, v) => (k === "rope" || k === "noGrab") && v && typeof v === "object" ? scrs.flatMap(s2 => s2.ropes || []).indexOf(v) : v)); },
+        restore(sn) { const all = scrs.flatMap(s2 => s2.ropes || []); Object.assign(rex, sn.rex, { rope: sn.rope == null || sn.rope < 0 ? null : all[sn.rope], noGrab: sn.noGrab == null || sn.noGrab < 0 ? null : all[sn.noGrab] });
+          barrels = sn.barrels.map(x => Object.assign({}, x)); scrI = sn.scrI; time = sn.time; hazards = sn.hazards; Object.assign(g.S, sn.S, { fx: [] }); sn.coins.forEach((v, i) => { coins[i].got = v; }); Object.assign(g.input, sn.input); }, coinList: coins, setTime(s) { time = s * 60; }, timeLeft: () => time / 60, DECK
       })
     };
     G = makeGame(canvas, layout, opts, hooks);
@@ -1662,18 +1761,57 @@ const RUNNER_SKIN_SHIP = { sky: ["#3a2f6b", "#5a3f7a", "#8a4f78", "#c26a6a", "#e
   sailShade: "#cfc2a4", rope: "#d8b27a", ropeLine: "#d8b27a", ropeKnot: "#8a5a2b", rail: "#8a5a2b", railDark: "#4a2a10", plank: "#a8703a", plankTop: "#d29a5a",
   plankDark: "#6b3e1f", hull: "#5a3216", hullDark: "#43240f", port: "#20140a", portRim: "#c8904f", hold: "#120a04", holdCrate: "#3a2410", crate: "#b07a3c", crateDark: "#6b4220" };
 const RUNNER_LAYOUTS = {
-  deckChase: {
-    title: "Deck Chase", hint: "JUMP BARRELS! SWING ON THE ROPE", winLine: "DOWN TO THE HOLD!", capLine: "YE'LL NEVER FIND ME GOLD!",
+  // L1 Main Deck (gentle): 3 screens, one slow barrel at a time, a low crate and one small hole. No ropes yet.
+  mainDeck: {
+    title: "Main Deck", hint: "RUN RIGHT! JUMP THE BARRELS", winLine: "ON TO THE RIGGING!", capLine: "TOO SLOW, LAD!",
     skin: RUNNER_SKIN_SHIP,
     screens: [
-      { crates: [{ x: 120, w: 16, h: 14 }], barrels: { count: 1, speed: 0.9 }, coins: [{ x: 48, y: 164 }, { x: 196, y: 164 }] },
-      { crates: [{ x: 64, w: 16, h: 12 }], holes: [{ x1: 140, x2: 164 }], barrels: { count: 1, speed: 1.0 }, coins: [{ x: 28, y: 164 }, { x: 152, y: 164 }] },
-      { holes: [{ x1: 64, x2: 168 }], ropes: [{ px: 116, py: 46, len: 128, amp: 0.62, period: 170 }], coins: [{ x: 70, y: 164 }, { x: 196, y: 164 }] },
-      { holes: [{ x1: 50, x2: 72 }], crates: [{ x: 120, w: 16, h: 14 }], barrels: { count: 2, speed: 0.95 }, coins: [{ x: 61, y: 164 }, { x: 168, y: 164 }], captain: { x: 206 } }
+      { crates: [{ x: 120, w: 16, h: 10 }], coins: [{ x: 60, y: 164 }, { x: 150, y: 164 }] },
+      { holes: [{ x1: 112, x2: 130 }], barrels: { count: 1, speed: 0.65 }, coins: [{ x: 121, y: 164 }, { x: 196, y: 164 }] },
+      { crates: [{ x: 80, w: 16, h: 12 }], barrels: { count: 1, speed: 0.7 }, coins: [{ x: 40, y: 164 }, { x: 150, y: 164 }], captain: { x: 206 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 120 }
+    knobs: { speedMul: 1, timeLimit: 120, barrelGap: 190, barrelJitter: 50 }
+  },
+  // L2 The Rigging: ropes. One rope over the open hold, then TWO ropes in a row (let go of one, catch the next).
+  rigging: {
+    title: "The Rigging", hint: "JUMP INTO THE ROPE, SPACE LETS GO", winLine: "ACROSS THE RIGGING!", capLine: "SWING ALL YE LIKE!",
+    skin: RUNNER_SKIN_SHIP,
+    screens: [
+      { crates: [{ x: 96, w: 16, h: 12 }], barrels: { count: 1, speed: 0.8 }, coins: [{ x: 80, y: 164 }, { x: 180, y: 164 }] },
+      { holes: [{ x1: 64, x2: 168 }], ropes: [{ px: 116, py: 46, len: 128, amp: 0.62, period: 170 }], coins: [{ x: 40, y: 164 }, { x: 196, y: 164 }] },
+      { holes: [{ x1: 40, x2: 190 }], ropes: [{ px: 78, py: 40, len: 128, amp: 0.5, period: 150 }, { px: 154, py: 40, len: 128, amp: 0.5, period: 150, phase: 75 }], coins: [{ x: 18, y: 164 }, { x: 206, y: 164 }] },
+      { crates: [{ x: 120, w: 16, h: 12 }], barrels: { count: 2, speed: 0.85 }, coins: [{ x: 60, y: 164 }, { x: 160, y: 164 }], captain: { x: 206 } }
+    ],
+    knobs: { speedMul: 1, timeLimit: 110, barrelGap: 170 }
+  },
+  // L3 Cargo Deck: crate stairs to jump up and over, holes between the crates, two faster barrels hopping the cargo.
+  cargoDeck: {
+    title: "Cargo Deck", hint: "HOP UP THE CRATES!", winLine: "OVER THE CARGO!", capLine: "MIND ME CARGO!",
+    skin: RUNNER_SKIN_SHIP,
+    screens: [
+      { crates: [{ x: 70, w: 16, h: 9 }, { x: 93, w: 16, h: 17 }, { x: 116, w: 16, h: 9 }], barrels: { count: 1, speed: 0.95 }, coins: [{ x: 146, y: 164 }, { x: 190, y: 164 }] },
+      { crates: [{ x: 30, w: 16, h: 12 }], holes: [{ x1: 54, x2: 76 }, { x1: 132, x2: 154 }], barrels: { count: 2, speed: 0.95 }, coins: [{ x: 65, y: 164 }, { x: 143, y: 164 }] },
+      { crates: [{ x: 26, w: 16, h: 14 }], holes: [{ x1: 60, x2: 168 }], ropes: [{ px: 114, py: 46, len: 128, amp: 0.6, period: 160 }], coins: [{ x: 50, y: 164 }, { x: 200, y: 164 }] },
+      { crates: [{ x: 60, w: 16, h: 10 }, { x: 84, w: 16, h: 18 }, { x: 150, w: 16, h: 12 }], barrels: { count: 2, speed: 1.0 }, coins: [{ x: 190, y: 164 }, { x: 120, y: 164 }], captain: { x: 206 } }
+    ],
+    knobs: { speedMul: 1, timeLimit: 100, barrelGap: 140 }
+  },
+  // L4 Trapdoor Deck: hatches that rattle, then drop open on a timer; plus a rope, three barrels and a tighter clock.
+  trapDeck: {
+    title: "Trapdoor Deck", hint: "RATTLING HATCHES DROP OPEN!", winLine: "DOWN TO THE HOLD!", capLine: "YE'LL NEVER FIND ME GOLD!",
+    skin: RUNNER_SKIN_SHIP,
+    screens: [
+      { holes: [{ x1: 70, x2: 98, trap: { period: 150, open: 55 } }, { x1: 140, x2: 168, trap: { period: 150, open: 55, phase: 75 } }], barrels: { count: 1, speed: 1.0 }, coins: [{ x: 84, y: 164 }, { x: 154, y: 164 }] },
+      { holes: [{ x1: 56, x2: 160 }, { x1: 180, x2: 204, trap: { period: 140, open: 50, phase: 30 } }], ropes: [{ px: 108, py: 46, len: 128, amp: 0.62, period: 165 }], coins: [{ x: 30, y: 164 }, { x: 170, y: 164 }] },
+      { holes: [{ x1: 40, x2: 64, trap: { period: 120, open: 45 } }, { x1: 96, x2: 120, trap: { period: 120, open: 45, phase: 40 } }, { x1: 152, x2: 176, trap: { period: 120, open: 45, phase: 80 } }], barrels: { count: 1, speed: 1.05 }, coins: [{ x: 108, y: 164 }, { x: 200, y: 164 }] },
+      { crates: [{ x: 50, w: 16, h: 12 }], holes: [{ x1: 120, x2: 146, trap: { period: 130, open: 50, phase: 20 } }], barrels: { count: 3, speed: 1.05 }, coins: [{ x: 92, y: 164 }, { x: 133, y: 164 }], captain: { x: 206 } }
+    ],
+    knobs: { speedMul: 1, timeLimit: 90, barrelGap: 120 }
   }
 };
+// the four Deck Chase levels in order; deckChase stays as an alias (Arcade Test card, older tests)
+const RUNNER_BY_LEVEL = ["mainDeck", "rigging", "cargoDeck", "trapDeck"];
+RUNNER_LAYOUTS.deckChase = Object.assign({}, RUNNER_LAYOUTS.rigging, { title: "Deck Chase" });
 /*RUNNER-END*/
 /*CAVE-START*/
 /* Treasure Cave arcade engine (Lode Runner style). A 14x15 tile grid of planks (#, diggable), beams (=), ladders (H) and
@@ -2898,34 +3036,33 @@ function arcWinCard(eng, layout, st, from) {
 function arcLevel(stop, level) {
   const engine = ENGINE_AT_STOP[stop - 1], key = "s" + stop + "l" + level, L = ARCADE_LAYOUTS[engine];
   if (L[key]) return { engine, layout: key };
-  const B = L[engine === "crossing" ? CROSSING_BY_LEVEL[level - 1] : ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
+  const BY_LEVEL = { crossing: CROSSING_BY_LEVEL, climb: CLIMB_BY_LEVEL, runner: RUNNER_BY_LEVEL }[engine];
+  const B = L[BY_LEVEL ? BY_LEVEL[level - 1] : ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
   const lay = JSON.parse(JSON.stringify(B)); lay.skin = B.skin;   // skins can hold canvases/functions: keep the same object
   lay.knobs = Object.assign({}, B.knobs);
   lay.title = name + " " + level + "/" + E.LEVELS; lay.level = level; lay.stop = stop;
   lay.winLine = last ? (B.winLine || "STAGE CLEAR!") : "ON TO LEVEL " + (level + 1) + "!";
   lay.cardText = ARC_STOP_CARD[stop - 1];
   const K = lay.knobs, flip = level % 2 === 0;
+  // later landmarks of the same game (stops 5-10) run a bit hotter on top of the per-level ramp built into each layout
+  const later = stop >= 9 ? 2 : stop >= 5 ? 1 : 0;
   if (engine === "climb") {
+    // each level is its own layout (gentle, broken ladders, gap beams, bouncing cannonballs) with its own knobs
     const D = ClimbEngine.DEFAULT_KNOBS, g = k => K[k] != null ? K[k] : D[k];
-    Object.assign(K, { ballSpeed: +(g("ballSpeed") * (1 + 0.07 * t)).toFixed(3), throwEvery: Math.round(g("throwEvery") * (1 - 0.055 * t)), ladderChance: Math.min(0.5, g("ladderChance") + 0.03 * t), maxBalls: g("maxBalls") + Math.floor(t / 2) });
+    if (later) Object.assign(K, { ballSpeed: +(g("ballSpeed") * (1 + 0.08 * later)).toFixed(3), throwEvery: Math.round(g("throwEvery") * (1 - 0.07 * later)), ladderChance: Math.min(0.5, g("ladderChance") + 0.03 * later), maxBalls: g("maxBalls") + later });
     lay.skin = Object.assign({}, B.skin, { sky: CLIMB_SKIES[(stop + level) % CLIMB_SKIES.length] });
-    if (lay.coins && level > 1) lay.coins.forEach((c, i) => { c.x = Math.max(24, Math.min(200, c.x + ((level + i) % 3 - 1) * 24)); });
   } else if (engine === "crossing") {
-    // each level is its own hand-made layout (street, docks, wharf, ship); later landmarks run faster.
-    // Stop 6 mirrors the lanes left/right, and from stop 6 the wharf's rowboat lane gets a shark fin too.
-    K.speedMul = +(1 + 0.05 * t).toFixed(2);
+    // each level is its own hand-made layout (street, docks, wharf, ship) and its own speed: a steep ramp from L1 to L4.
+    // Later landmarks run a little faster again. Stop 6 mirrors the lanes left/right, and from stop 6 the wharf's rowboat lane gets a shark fin too.
+    K.speedMul = +((B.knobs.speedMul || 1) + (stop >= 6 ? 0.1 : 0) + (stop >= 10 ? 0.05 : 0)).toFixed(2);
     if (stop === 6) {
       lay.lanes.forEach(l => { if (l.dir) l.dir = -l.dir; if (l.fins) l.fins.dir = -l.fins.dir; if (l.spans) l.spans = l.spans.map(s => [W_ARC - s[1], W_ARC - s[0]]).reverse(); });
       lay.coins = lay.coins.map(c => c.lane ? c : Object.assign({}, c, { x: W_ARC - c.x }));
     }
     if (stop >= 6 && level === 3) { const l5 = lay.lanes.find(l => l.row === 5); if (l5 && !l5.fins) l5.fins = { dir: -l5.dir, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 120 }; }
   } else if (engine === "runner") {
-    Object.assign(K, { speedMul: +(1 + 0.05 * t).toFixed(2), timeLimit: 120 - 5 * t, barrelGap: Math.max(96, 150 - 9 * t) });
-    lay.screens.forEach((sc, i) => {
-      if (sc.barrels && level >= 3) sc.barrels.count += 1;
-      if (sc.crates) sc.crates.forEach(c => { if (!(sc.holes || []).length) c.x = Math.max(40, Math.min(180, c.x + (flip ? -24 : 0) + (level >= 3 ? 16 : 0))); });
-      if (!sc.barrels && i === 0 && level >= 2) sc.barrels = { count: 1, speed: 0.9 };
-    });
+    // each level is its own layout (main deck, rigging ropes, cargo crates, trapdoors); later landmarks are a bit quicker
+    if (later) Object.assign(K, { speedMul: +(1 + 0.08 * later).toFixed(2), timeLimit: (K.timeLimit || 120) - 8 * later, barrelGap: Math.max(96, (K.barrelGap || 150) - 12 * later) });
   } else if (engine === "cave") {
     Object.assign(K, { guardFrames: Math.max(9, Math.round(14 - 0.7 * t)), wakeFrames: Math.max(40, 100 - 8 * t), holeFrames: Math.max(240, 330 - 12 * t) });
     if (flip) lay.map = lay.map.map(r => r.split("").reverse().join(""));   // mirrored hold (still solvable: mirror image)

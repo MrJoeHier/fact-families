@@ -69,6 +69,7 @@ const ArcadeKit = (() => {
       G.setMode("dying"); opts.onLifeLost && opts.onLifeLost(S.lives, G.stats());
     };
     G.win = () => { if (S.mode === "play") G.setMode("win"); };
+    G.stepOnly = () => step();   // one fixed-timestep update without drawing (test bots)
     G.centerText = (text, y, color, size) => {
       b.font = size === "s" ? fontS : font; const w = b.measureText(text).width, x = Math.round((W - w) / 2);
       b.fillStyle = "#000"; b.fillText(text, x + 1, y + 1); b.fillStyle = color; b.fillText(text, x, y);

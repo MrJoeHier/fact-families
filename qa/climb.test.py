@@ -99,7 +99,7 @@ with sync_playwright() as p:
         # --- jump over a cannonball for bonus points (stepped frame by frame, deterministic)
         ev(page, "__FF.arc.pause(); __FF.arc.teleport(60, 0); __FF.arc.rex.inv = 0; __FF.arc.spawnBallAt(130, 0, -1)")
         res = ev(page, """(() => { const a = __FF.arc, s0 = a.S.score, l0 = a.S.lives; let jumped = false;
-            for (let i = 0; i < 240; i++) { const b = a.S.balls[0]; if (!jumped && b && b.x - a.rex.x < 15) { a.pressJump(); jumped = true; } a.steps(1); }
+            for (let i = 0; i < 240; i++) { const b = a.S.balls[0]; if (!jumped && b && b.x - a.rex.x < 10) { a.pressJump(); jumped = true; } a.steps(1); }
             return { bonus: a.S.score - s0, lives: a.S.lives - l0, jumps: a.S.jumps }; })()""")
         check(res["bonus"] >= 100 and res["lives"] == 0, "jump over a cannonball: +%d points, no life lost" % res["bonus"])
         ev(page, "__FF.arc.clearBalls(); __FF.arc.resume()")

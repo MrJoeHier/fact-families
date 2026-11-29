@@ -25,7 +25,7 @@ def start_runner(page):
         else:
             ev(page, "__FF.arcTestMenu && __FF.arcTestMenu()")
             page.wait_for_timeout(300)
-    page.locator('.arclev[data-eng="runner"]').first.click(force=True)
+    page.locator('.arclev[data-eng="runner"][data-stop="3"][data-level="2"]').first.click(force=True)   # level 2 = The Rigging (ropes)
     page.wait_for_timeout(400)
     for _ in range(40):
         if ev(page, "__FF.arc && __FF.arc.engine === 'runner' && __FF.arc.S.mode === 'play'"):
@@ -131,7 +131,7 @@ with sync_playwright() as p:
           a.teleport(2, 40);
           a.hangOn(0);
           // drop to air just below the rope, then press and step so grab + press happen together
-          a.rex.state = "air"; a.rex.rope = null; a.rex.regrab = 0; a.rex.needJumpUp = false;
+          a.rex.state = "air"; a.rex.rope = null; a.rex.noGrab = null; a.rex.regrab = 0; a.rex.needJumpUp = false;
           a.rex.vx = 0; a.rex.vy = 0.4;
         })()""")
         ev(page, "__FF.arc.pressJump()")
@@ -160,7 +160,7 @@ with sync_playwright() as p:
           const a = __FF.arc;
           a.teleport(2, 116);
           const e = a.ropeEnd(0);
-          a.rex.state = "air"; a.rex.rope = null; a.rex.regrab = 0; a.rex.needJumpUp = false;
+          a.rex.state = "air"; a.rex.rope = null; a.rex.noGrab = null; a.rex.regrab = 0; a.rex.needJumpUp = false;
           a.rex.x = e.x; a.rex.y = e.y + 10; a.rex.vx = 0; a.rex.vy = 0.25;
           for (let i = 0; i < 20; i++) { a.steps(1); if (a.rex.state === "hang") return true; }
           return a.rex.state === "hang";

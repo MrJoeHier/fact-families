@@ -358,27 +358,27 @@ const CROSSING_LAYOUTS = {
       { row: 11, type: "dock", kind: "wagon", dir: -1, speed: 0.42, len: 36, count: 2, spacing: 150, offset: 60 }
     ],
     coins: [{ row: 8, x: 40 }, { row: 8, x: 184 }, { row: 5, lane: true, item: 1 }, { row: 4, x: 120 }],
-    knobs: { speedMul: 1 }
+    knobs: { speedMul: 1.15 }
   },
   // L3: the fish wharf. Broken piers (only the planks hold you) between waterways, and NEW: turtles that bob, then dive.
   fishWharf: {
     title: "Fish Wharf", hint: "TURTLES BOB, THEN DIVE!", winLine: "ACROSS THE WHARF!", capLine: "ME SHIP BE WAITIN'!",
     skin: CROSSING_SKIN_WHARF, goal: { type: "dock" }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 186, dy: 12 }, seed: 23,
     lanes: [
-      { row: 1, type: "water", kind: "turtles", dir: -1, speed: 0.36, len: 46, count: 3, spacing: 112, offset: 20, dive: { items: [1], period: 330, warn: 70, under: 80, phase: [0] } },
+      { row: 1, type: "water", kind: "turtles", dir: -1, speed: 0.36, len: 46, count: 3, spacing: 112, offset: 20, dive: { items: [0, 2], period: 330, warn: 60, under: 90, phase: [0, 165] } },
       { row: 2, type: "water", kind: "log", dir: 1, speed: 0.32, len: 64, count: 3, spacing: 112, offset: 60 },
       { row: 3, type: "pier", spans: [[0, 88], [128, 224]] },
       { row: 4, type: "water", kind: "turtles", dir: 1, speed: 0.34, len: 46, count: 3, spacing: 112, dive: { items: [0, 2], period: 360, warn: 70, under: 80, phase: [0, 180] } },
       { row: 5, type: "water", kind: "boat", dir: -1, speed: 0.42, len: 44, count: 3, spacing: 96, offset: 40 },
       { row: 6, type: "water", kind: "log", dir: 1, speed: 0.3, len: 72, count: 3, spacing: 120, offset: 30 },
       { row: 7, type: "pier", spans: [[24, 120], [160, 216]] },
-      { row: 8, type: "water", kind: "turtles", dir: -1, speed: 0.34, len: 46, count: 3, spacing: 112, offset: 50, dive: { items: [1], period: 300, warn: 70, under: 70, phase: [100] } },
+      { row: 8, type: "water", kind: "turtles", dir: -1, speed: 0.34, len: 46, count: 3, spacing: 112, offset: 50, dive: { items: [0, 2], period: 300, warn: 60, under: 80, phase: [100, 250] } },
       { row: 9, type: "water", kind: "barrels", dir: 1, speed: 0.44, len: 32, count: 4, spacing: 72, offset: 10 },
-      { row: 10, type: "dock", ground: "plank", kind: "handcart", dir: -1, speed: 0.45, len: 18, count: 3, spacing: 96, offset: 40 },
+      { row: 10, type: "dock", ground: "plank", kind: "handcart", dir: -1, speed: 0.55, len: 18, count: 3, spacing: 96, offset: 40 },
       { row: 11, type: "pier" }
     ],
     coins: [{ row: 11, x: 40 }, { row: 7, x: 184 }, { row: 3, x: 40 }, { row: 6, lane: true, item: 0 }],
-    knobs: { speedMul: 1 }
+    knobs: { speedMul: 1.3 }
   },
   // L4: out to Pete's ship. NEW: gators that look like logs (ride the back, the head end bites) and shark fins.
   // The goal is a curved ship: land on the flat deck; the curved bow and stern ends are too steep and Rex slips into the water.
@@ -386,20 +386,20 @@ const CROSSING_LAYOUTS = {
     title: "Pete's Ship", hint: "GATOR HEADS BITE! AIM MID-SHIP", winLine: "ABOARD THE SHIP!", capLine: "BLAST! A STOWAWAY!",
     skin: CROSSING_SKIN_SHIP, goal: { type: "ship", ship: { x0: 20, x1: 196, lip: 30, mast1: 78, mast2: 142 } }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 156, dy: 12 }, seed: 31,
     lanes: [
-      { row: 1, type: "water", kind: "log", dir: -1, speed: 0.36, len: 64, count: 3, spacing: 112, offset: 10, gators: [1] },
+      { row: 1, type: "water", kind: "log", dir: -1, speed: 0.36, len: 64, count: 3, spacing: 112, offset: 10, gators: [0, 1] },
       { row: 2, type: "water", kind: "boat", dir: 1, speed: 0.4, len: 44, count: 3, spacing: 96, offset: 30, fins: { dir: -1, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 150 } },
       { row: 3, type: "water", kind: "turtles", dir: -1, speed: 0.36, len: 46, count: 3, spacing: 112, offset: 60, dive: { items: [0, 2], period: 340, warn: 70, under: 80, phase: [0, 170] } },
       { row: 4, type: "pier", spans: [[8, 96], [136, 216]] },
       { row: 5, type: "water", kind: "log", dir: 1, speed: 0.32, len: 64, count: 3, spacing: 112, offset: 20, gators: [0, 2] },
-      { row: 6, type: "water", kind: "barrels", dir: -1, speed: 0.46, len: 32, count: 4, spacing: 72, offset: 40 },
+      { row: 6, type: "water", kind: "barrels", dir: -1, speed: 0.46, len: 32, count: 4, spacing: 72, offset: 40, fins: { dir: 1, speed: 0.55, len: 10, count: 1, spacing: 300, offset: 40 } },
       { row: 7, type: "water", kind: "turtles", dir: 1, speed: 0.34, len: 46, count: 3, spacing: 112, offset: 0, dive: { items: [1], period: 320, warn: 70, under: 70, phase: [60] } },
-      { row: 8, type: "pier" },
-      { row: 9, type: "water", kind: "log", dir: -1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 50, gators: [2] },
+      { row: 8, type: "pier", spans: [[0, 80], [120, 188]] },
+      { row: 9, type: "water", kind: "log", dir: -1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 50, gators: [0, 2] },
       { row: 10, type: "water", kind: "boat", dir: 1, speed: 0.38, len: 44, count: 3, spacing: 96, offset: 0 },
       { row: 11, type: "water", kind: "barrels", dir: -1, speed: 0.42, len: 32, count: 4, spacing: 72, offset: 30 }
     ],
-    coins: [{ row: 8, x: 40 }, { row: 8, x: 184 }, { row: 4, x: 168 }, { row: 10, lane: true, item: 1 }],
-    knobs: { speedMul: 1 }
+    coins: [{ row: 8, x: 40 }, { row: 8, x: 168 }, { row: 4, x: 168 }, { row: 10, lane: true, item: 1 }],
+    knobs: { speedMul: 1.45 }
   }
 };
 // the four Crossing levels in order (level 1..4 of every Crossing landmark); older keys kept as aliases

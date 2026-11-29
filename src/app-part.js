@@ -994,34 +994,33 @@ function arcWinCard(eng, layout, st, from) {
 function arcLevel(stop, level) {
   const engine = ENGINE_AT_STOP[stop - 1], key = "s" + stop + "l" + level, L = ARCADE_LAYOUTS[engine];
   if (L[key]) return { engine, layout: key };
-  const B = L[engine === "crossing" ? CROSSING_BY_LEVEL[level - 1] : ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
+  const BY_LEVEL = { crossing: CROSSING_BY_LEVEL, climb: CLIMB_BY_LEVEL, runner: RUNNER_BY_LEVEL }[engine];
+  const B = L[BY_LEVEL ? BY_LEVEL[level - 1] : ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
   const lay = JSON.parse(JSON.stringify(B)); lay.skin = B.skin;   // skins can hold canvases/functions: keep the same object
   lay.knobs = Object.assign({}, B.knobs);
   lay.title = name + " " + level + "/" + E.LEVELS; lay.level = level; lay.stop = stop;
   lay.winLine = last ? (B.winLine || "STAGE CLEAR!") : "ON TO LEVEL " + (level + 1) + "!";
   lay.cardText = ARC_STOP_CARD[stop - 1];
   const K = lay.knobs, flip = level % 2 === 0;
+  // later landmarks of the same game (stops 5-10) run a bit hotter on top of the per-level ramp built into each layout
+  const later = stop >= 9 ? 2 : stop >= 5 ? 1 : 0;
   if (engine === "climb") {
+    // each level is its own layout (gentle, broken ladders, gap beams, bouncing cannonballs) with its own knobs
     const D = ClimbEngine.DEFAULT_KNOBS, g = k => K[k] != null ? K[k] : D[k];
-    Object.assign(K, { ballSpeed: +(g("ballSpeed") * (1 + 0.07 * t)).toFixed(3), throwEvery: Math.round(g("throwEvery") * (1 - 0.055 * t)), ladderChance: Math.min(0.5, g("ladderChance") + 0.03 * t), maxBalls: g("maxBalls") + Math.floor(t / 2) });
+    if (later) Object.assign(K, { ballSpeed: +(g("ballSpeed") * (1 + 0.08 * later)).toFixed(3), throwEvery: Math.round(g("throwEvery") * (1 - 0.07 * later)), ladderChance: Math.min(0.5, g("ladderChance") + 0.03 * later), maxBalls: g("maxBalls") + later });
     lay.skin = Object.assign({}, B.skin, { sky: CLIMB_SKIES[(stop + level) % CLIMB_SKIES.length] });
-    if (lay.coins && level > 1) lay.coins.forEach((c, i) => { c.x = Math.max(24, Math.min(200, c.x + ((level + i) % 3 - 1) * 24)); });
   } else if (engine === "crossing") {
-    // each level is its own hand-made layout (street, docks, wharf, ship); later landmarks run faster.
-    // Stop 6 mirrors the lanes left/right, and from stop 6 the wharf's rowboat lane gets a shark fin too.
-    K.speedMul = +(1 + 0.05 * t).toFixed(2);
+    // each level is its own hand-made layout (street, docks, wharf, ship) and its own speed: a steep ramp from L1 to L4.
+    // Later landmarks run a little faster again. Stop 6 mirrors the lanes left/right, and from stop 6 the wharf's rowboat lane gets a shark fin too.
+    K.speedMul = +((B.knobs.speedMul || 1) + (stop >= 6 ? 0.1 : 0) + (stop >= 10 ? 0.05 : 0)).toFixed(2);
     if (stop === 6) {
       lay.lanes.forEach(l => { if (l.dir) l.dir = -l.dir; if (l.fins) l.fins.dir = -l.fins.dir; if (l.spans) l.spans = l.spans.map(s => [W_ARC - s[1], W_ARC - s[0]]).reverse(); });
       lay.coins = lay.coins.map(c => c.lane ? c : Object.assign({}, c, { x: W_ARC - c.x }));
     }
     if (stop >= 6 && level === 3) { const l5 = lay.lanes.find(l => l.row === 5); if (l5 && !l5.fins) l5.fins = { dir: -l5.dir, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 120 }; }
   } else if (engine === "runner") {
-    Object.assign(K, { speedMul: +(1 + 0.05 * t).toFixed(2), timeLimit: 120 - 5 * t, barrelGap: Math.max(96, 150 - 9 * t) });
-    lay.screens.forEach((sc, i) => {
-      if (sc.barrels && level >= 3) sc.barrels.count += 1;
-      if (sc.crates) sc.crates.forEach(c => { if (!(sc.holes || []).length) c.x = Math.max(40, Math.min(180, c.x + (flip ? -24 : 0) + (level >= 3 ? 16 : 0))); });
-      if (!sc.barrels && i === 0 && level >= 2) sc.barrels = { count: 1, speed: 0.9 };
-    });
+    // each level is its own layout (main deck, rigging ropes, cargo crates, trapdoors); later landmarks are a bit quicker
+    if (later) Object.assign(K, { speedMul: +(1 + 0.08 * later).toFixed(2), timeLimit: (K.timeLimit || 120) - 8 * later, barrelGap: Math.max(96, (K.barrelGap || 150) - 12 * later) });
   } else if (engine === "cave") {
     Object.assign(K, { guardFrames: Math.max(9, Math.round(14 - 0.7 * t)), wakeFrames: Math.max(40, 100 - 8 * t), holeFrames: Math.max(240, 330 - 12 * t) });
     if (flip) lay.map = lay.map.map(r => r.split("").reverse().join(""));   // mirrored hold (still solvable: mirror image)

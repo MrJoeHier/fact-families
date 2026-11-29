@@ -1,6 +1,9 @@
 /*CLIMB-START*/
 /* Climb arcade engine (Donkey Kong style). Engine + data: a layout object holds floors, ladders, coins, skin and
-   difficulty knobs, so later Climb stops (5, 10, other episodes) are new data only. Draws pixel art into a 224x256 buffer. */
+   difficulty knobs, so later Climb stops (5, 10, other episodes) are new data only. Draws pixel art into a 224x256 buffer.
+   Floors can be split into segments with gaps to jump (cannonballs drop through the gaps). A ladder with broken: true is
+   missing its middle rungs: Rex can't climb it, but cannonballs still roll down it. knobs.bounceEvery = n makes every n-th
+   cannonball a red bouncer that hops as it rolls (run under it when it's high, or jump it when it's low). */
 const ClimbEngine = (() => {
   const W = 224, H = 256, BR = 4.5; // field size, cannonball radius
   const DEFAULT_KNOBS = {
@@ -8,10 +11,10 @@ const ClimbEngine = (() => {
     ballSpeed: 0.8, ballFallVX: 0.5, ballLadderSpeed: 1.0, ladderChance: 0.25, maxBalls: 5,
     throwEvery: 165, throwJitter: 45, firstThrow: 100, windup: 24,
     readyFrames: 75, dieFrames: 110, invulnFrames: 60, winFrames: 270, overFrames: 100,
-    jumpPoints: 100, coinPoints: 500
+    jumpPoints: 100, coinPoints: 500, bounceEvery: 0, bounceH: 20, bouncePeriod: 46
   };
   const PAL = { H: "#6b3e1f", S: "#f1c27d", B: "#3b2412", E: "#1a1a1a", K: "#c8b273", k: "#9c8a52", G: "#5d7a3a", P: "#6b5232", O: "#3a2a1a",
-    T: "#1d1d24", W: "#f2f2f2", R: "#c0392b", Y: "#f3c65a", N: "#2c3e6b", L: "#151519", l: "#8a8fa0", g: "#3fae49", y: "#ffd23f", e: "#e74c3c", o: "#c98a12", h: "#ff4d6d" };
+    T: "#1d1d24", W: "#f2f2f2", R: "#c0392b", r: "#a8321f", Y: "#f3c65a", N: "#2c3e6b", L: "#151519", l: "#8a8fa0", g: "#3fae49", y: "#ffd23f", e: "#e74c3c", o: "#c98a12", h: "#ff4d6d" };
   const TOP = ["...HHHH...", "..HHHHHHH.", "..HHSSSSH.", "..HSSSESS.", "..HSSSSSS.", "..HBSSSSB.", "...BBBBB..", "...GGGGG..",
     "..KKKKKKK.", ".KKKkKKKKS", ".SKKkKKKK.", "..KKkKKK.."];
   const SPR = {
@@ -27,6 +30,7 @@ const ClimbEngine = (() => {
       "..RRBBBBBBRR..", "..RRRRRRRRRR..", "..RRYRRRRYRR..", "..RRRRRRRRRR..", "..RRRRRRRRRR..", "..RRRYRRYRRR..", "..RRRRRRRRRR..",
       "..LLLLYYLLLL..", "...NNN..NNN...", "...NNN..NNN...", "...NNN..NNN...", "..OOOO..OOOO.."],
     parrot: [".ee...", "eeey..", ".ggg..", ".gggg.", "..g.g."], parrot2: [".ee...", "eeey..", "gggggg", ".ggg..", "..g.g."],
+    bball: ["..rrrrr..", ".rrrrrrr.", "rrRRrrrrr", "rrRrrrrrr", "rrrrrrrrr", "rrrrrrrrr", "rrrrrrrrr", ".rrrrrrr.", "..rrrrr.."],
     ball: ["..LLLLL..", ".LLLLLLL.", "LLllLLLLL", "LLlLLLLLL", "LLLLLLLLL", "LLLLLLLLL", "LLLLLLLLL", ".LLLLLLL.", "..LLLLL.."],
     coin: [".yyyyy.", "yyYyyyy", "yYyyyyy", "yYyyyyy", "yyyyyyy", "yyyyyoy", ".yyyyy."], coinThin: ["..yyy..", "..yYy..", "..yYy..", "..yYy..", "..yyy..", "..yoy..", "..yyy.."],
     heart: [".hh.hh.", "hhhhhhh", "hhhhhhh", ".hhhhh.", "..hhh..", "...h..."],
@@ -65,6 +69,13 @@ const ClimbEngine = (() => {
     });
     layout.ladders.forEach(L => {
       const top = Math.round(floors[L.b].y(L.x)), bot = Math.round(floors[L.a].y(L.x));
+      if (L.broken) {   // missing middle: two stubs with snapped rails and a dangling rung
+        const g1 = top + Math.round((bot - top) * 0.3), g2 = top + Math.round((bot - top) * 0.7);
+        c.fillStyle = sk.ladder; c.fillRect(L.x - 4, top, 1, g1 - top); c.fillRect(L.x + 3, top, 1, g1 - top - 3); c.fillRect(L.x - 4, g2 + 3, 1, bot - g2 - 3); c.fillRect(L.x + 3, g2, 1, bot - g2);
+        c.fillStyle = sk.rung; for (let y = top + 3; y < g1 - 2; y += 4) c.fillRect(L.x - 3, y, 6, 1); for (let y = g2 + 4; y < bot; y += 4) c.fillRect(L.x - 3, y, 6, 1);
+        c.fillRect(L.x - 3, g1 + 2, 1, 4); c.fillRect(L.x + 2, g2 - 3, 1, 3);
+        return;
+      }
       c.fillStyle = sk.ladder; c.fillRect(L.x - 4, top, 1, bot - top); c.fillRect(L.x + 3, top, 1, bot - top);
       c.fillStyle = sk.rung; for (let y = top + 3; y < bot; y += 4) c.fillRect(L.x - 3, y, 6, 1);
     });
@@ -78,13 +89,13 @@ const ClimbEngine = (() => {
     const font = '8px "Arcade MVM", monospace', fontS = '6px "Arcade MVM", monospace';
     const capFloor = floors[layout.captain.floor], capY = () => capFloor.y(layout.captain.x);
     const S = { mode: "ready", t: 0, frame: 0, lives: opts.lives, coins: 0, score: 0, jumps: 0, deaths: 0, balls: [], fx: [], paused: false,
-      throwT: K.firstThrow, capHold: false, nextId: 1, coinList: layout.coins.map(c => ({ floor: c.floor, x: c.x, h: c.h || 7, got: false })), ended: false };
+      throwT: K.firstThrow, capHold: false, nextId: 1, thrown: 0, coinList: layout.coins.map(c => ({ floor: c.floor, x: c.x, h: c.h || 7, got: false })), ended: false };
     const rex = {}, input = { left: false, right: false, up: false, down: false, jumpQ: 0 };
     function resetRex() { Object.assign(rex, { x: layout.start.x, y: floors[layout.start.floor].y(layout.start.x), floor: layout.start.floor, state: "ground", vx: 0, vy: 0, face: 1, anim: 0, ladder: null, inv: K.invulnFrames, jumped: null, cleared: [], landedT: 0 }); }
     resetRex();
     function setMode(m) { S.mode = m; S.t = 0; }
     const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
-    function ladderAt(x, floor, end) { return layout.ladders.find(L => (end === "bottom" ? L.a === floor : L.b === floor) && Math.abs(L.x - x) <= K.ladderGrab); }
+    function ladderAt(x, floor, end) { return layout.ladders.find(L => !L.broken && (end === "bottom" ? L.a === floor : L.b === floor) && Math.abs(L.x - x) <= K.ladderGrab); }
     function fx(type, x, y, text) { S.fx.push({ type, x, y, text, t: 0 }); }
     function stats() { return { lives: S.lives, coins: S.coins, coinsTotal: S.coinList.length, score: S.score, jumps: S.jumps, deaths: S.deaths }; }
 
@@ -119,8 +130,8 @@ const ClimbEngine = (() => {
       }
     }
     function spawnBall() {
-      const x = layout.captain.x + 12;
-      S.balls.push({ id: S.nextId++, x, y: capY() - BR, floor: layout.captain.floor, state: "roll", dir: layout.captain.dir || 1, vy: 0, rot: 0, seen: new Set() });
+      const dir = layout.captain.dir || 1, x = layout.captain.x + 12 * dir; S.thrown++;
+      S.balls.push({ id: S.nextId++, x, y: capY() - BR, floor: layout.captain.floor, state: "roll", dir, vy: 0, rot: 0, seen: new Set(), bounce: !!(K.bounceEvery && S.thrown % K.bounceEvery === 0), bt: 0 });
       sfx("throw");
     }
     function updateCaptain() {
@@ -137,7 +148,7 @@ const ClimbEngine = (() => {
             if (L.b !== bl.floor || bl.seen.has(L)) continue;
             if ((px - L.x) * (bl.x - L.x) <= 0) { bl.seen.add(L); if (rng() < K.ladderChance) { bl.state = "ladder"; bl.x = L.x; bl.ladder = L; break; } }
           }
-          if (bl.state === "roll") { if (bl.x < f.x1 || bl.x > f.x2) { bl.state = "fall"; bl.vy = 0.3; } else bl.y = f.y(bl.x) - BR; }
+          if (bl.state === "roll") { if (bl.x < f.x1 || bl.x > f.x2) { bl.state = "fall"; bl.vy = 0.3; } else { bl.y = f.y(bl.x) - BR; if (bl.bounce) { bl.bt++; bl.y -= Math.abs(Math.sin(bl.bt * Math.PI / K.bouncePeriod)) * K.bounceH; } } }
         } else if (bl.state === "fall") {
           const py = bl.y; bl.vy += 0.15; bl.y += bl.vy; bl.x += bl.dir * K.ballFallVX;
           let best = -1, by = 1e9;
@@ -225,7 +236,7 @@ const ClimbEngine = (() => {
       const m = layout.mapItem; if (!(S.mode === "win" && S.t > 13)) { b.fillStyle = "#d8b27a"; b.fillRect(m.x + 4, 23, 1, m.y - 23); spr(b, SPR.map, m.x, m.y, false); }
       S.coinList.forEach(c => { if (c.got) return; const cy = floors[c.floor].y(c.x) - c.h; spr(b, (S.frame >> 4) % 4 === 3 ? SPR.coinThin : SPR.coin, c.x - 3, cy - 3 + (((S.frame >> 4) & 1) ? 0 : -1), false); });
       drawCaptain(S.t);
-      S.balls.forEach(bl => { spr(b, SPR.ball, bl.x - 4, bl.y - 4, ((bl.rot >> 3) & 1) === 1); });
+      S.balls.forEach(bl => { spr(b, bl.bounce ? SPR.bball : SPR.ball, bl.x - 4, bl.y - 4, ((bl.rot >> 3) & 1) === 1); if (bl.bounce && bl.state === "roll") { b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(Math.round(bl.x) - 3, Math.round(floors[bl.floor].y(clamp(bl.x, floors[bl.floor].x1, floors[bl.floor].x2))) - 1, 6, 1); } });
       // Rex
       const blink = rex.inv > 0 && S.mode === "play" && (S.frame >> 2) & 1;
       if (!blink) {
@@ -247,7 +258,7 @@ const ClimbEngine = (() => {
       spr(b, SPR.heart, 3, 3, false); b.fillStyle = "#fff"; b.fillText("x" + S.lives, 12, 10);
       spr(b, SPR.coin, 52, 3, false); b.fillText(S.coins + "/" + S.coinList.length, 62, 10);
       const sc = String(S.score).padStart(6, "0"); b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
-      if (S.mode === "ready") { centerText(layout.title.toUpperCase(), 120, "#ffd23f"); centerText("READY!", 134, "#fff"); }
+      if (S.mode === "ready") { centerText(layout.title.toUpperCase(), 120, "#ffd23f"); centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) centerText(layout.hint, 148, "#9fd3ff", "s"); }
       if (S.mode === "over") centerText("PETE GOT AWAY!", 128, "#ffd23f");
       if (S.mode === "win" && S.t > 160) { centerText("STAGE CLEAR!", 128, "#ffd23f"); centerText(layout.winLine || "AFTER HIM, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); centerText("PAUSED", 128, "#fff"); }
@@ -273,18 +284,29 @@ const ClimbEngine = (() => {
       // test helpers
       teleport(x, floor) { rex.x = x; rex.floor = floor; rex.y = floors[floor].y(x); rex.state = "ground"; rex.ladder = null; rex.cleared = []; rex.landedT = 0; },
       spawnBallAt(x, floor, dir) { const f = floors[floor]; S.balls.push({ id: S.nextId++, x, y: f.y(x) - BR, floor, state: "roll", dir, vy: 0, rot: 0, seen: new Set() }); },
-      clearBalls() { S.balls = []; }, holdThrows(v) { S.throwT = v ? 1e9 : K.firstThrow; }
+      clearBalls() { S.balls = []; }, holdThrows(v) { S.throwT = v ? 1e9 : K.firstThrow; },
+      // search-bot helpers: step without drawing, and rewindable snapshots
+      tick(n) { for (let i = 0; i < n; i++) step(); },
+      snapshot() { return { S: Object.assign({}, S, { fx: [], balls: S.balls.map(bl => Object.assign({}, bl, { seen: new Set(bl.seen) })), coinList: S.coinList.map(c => Object.assign({}, c)) }),
+        rex: Object.assign({}, rex, { jumped: rex.jumped ? new Set(rex.jumped) : rex.jumped, cleared: (rex.cleared || []).slice() }), input: Object.assign({}, input) }; },
+      restore(sn) { Object.assign(S, sn.S, { fx: [], balls: sn.S.balls.map(bl => Object.assign({}, bl, { seen: new Set(bl.seen) })), coinList: sn.S.coinList.map(c => Object.assign({}, c)) });
+        Object.assign(rex, sn.rex, { jumped: sn.rex.jumped ? new Set(sn.rex.jumped) : sn.rex.jumped, cleared: (sn.rex.cleared || []).slice() }); Object.assign(input, sn.input); }
     };
   }
   return { W, H, DEFAULT_KNOBS, create, mkFloors };
 })();
 
-/* ---- Climb layouts (data). Floor = sloped beam from (x1,yl) to (x2,yr); y grows downward; feet stand on y. ---- */
+/* ---- Climb layouts (data). Floor = sloped beam from (x1,yl) to (x2,yr); y grows downward; feet stand on y.
+   Four levels, each its own layout and challenge (CLIMB_BY_LEVEL): L1 gentle, L2 broken ladders, L3 gaps to jump, L4 bouncing cannonballs. ---- */
+const CLIMB_SKIN_HARBOR = { sky: ["#07112a", "#0b1a3a", "#10244c", "#17305e", "#1f3d6e"], moon: "#fff3c4", silhouette: "#0a1426", sea: "#1d4f7a", foam: "#8fd0f0",
+  plank: "#8a5a2b", plankTop: "#c8904f", plankDark: "#4a2e14", nail: "#e0c080", ladder: "#d8b27a", rung: "#e9cc94" };
+// sloped level helper: a beam from (x1, y at x1) to (x2, y at x2), optionally split into segments with gaps
+const climbBeam = (x1, x2, yl, yr, segs, extra) => (segs || [[x1, x2]]).map(([a, b]) => Object.assign({ x1: a, x2: b, yl: yl + (yr - yl) * (a - x1) / (x2 - x1), yr: yl + (yr - yl) * (b - x1) / (x2 - x1) }, extra || {}));
 const CLIMB_LAYOUTS = {
+  // L1 Harbor Heist (gentle): many ladders, slow cannonballs, few at a time
   harborHeist: {
-    title: "Harbor Heist", episode: "Pirate Island",
-    skin: { sky: ["#07112a", "#0b1a3a", "#10244c", "#17305e", "#1f3d6e"], moon: "#fff3c4", silhouette: "#0a1426", sea: "#1d4f7a", foam: "#8fd0f0",
-      plank: "#8a5a2b", plankTop: "#c8904f", plankDark: "#4a2e14", nail: "#e0c080", ladder: "#d8b27a", rung: "#e9cc94" },
+    title: "Harbor Heist", episode: "Pirate Island", hint: "CLIMB! JUMP THE CANNONBALLS",
+    skin: CLIMB_SKIN_HARBOR,
     floors: [
       { x1: 0, x2: 224, yl: 244, yr: 244, flow: -1 },   // 0 dock
       { x1: 16, x2: 224, yl: 214, yr: 206 },            // 1 rolls left
@@ -297,8 +319,57 @@ const CLIMB_LAYOUTS = {
       { x: 36, a: 3, b: 4 }, { x: 150, a: 3, b: 4 }, { x: 132, a: 4, b: 5 }],
     coins: [{ floor: 1, x: 216 }, { floor: 2, x: 8 }, { floor: 3, x: 214 }, { floor: 4, x: 190, h: 17 }],
     start: { x: 14, floor: 0 }, captain: { x: 18, floor: 5, dir: 1 }, goalFloor: 5, mapItem: { x: 96, y: 50 },
-    // difficulty knobs for stop 1 (see ClimbEngine.DEFAULT_KNOBS for the full list)
-    knobs: { ballSpeed: 0.8, throwEvery: 165, throwJitter: 45, ladderChance: 0.25, maxBalls: 5, firstThrow: 100 }
+    knobs: { ballSpeed: 0.62, throwEvery: 215, throwJitter: 40, ladderChance: 0.12, maxBalls: 3, firstThrow: 150 }
+  },
+  // L2 Broken Ladders: Pete on the right; two ladders look climbable but are snapped in the middle (cannonballs still use them)
+  brokenLadders: {
+    title: "Broken Ladders", hint: "BROKEN LADDERS CAN'T BE CLIMBED!",
+    skin: CLIMB_SKIN_HARBOR,
+    floors: [
+      { x1: 0, x2: 224, yl: 244, yr: 244, flow: 1 },    // 0 dock
+      { x1: 0, x2: 208, yl: 206, yr: 214 },             // 1 rolls right
+      { x1: 16, x2: 224, yl: 182, yr: 174 },            // 2 rolls left
+      { x1: 0, x2: 208, yl: 142, yr: 150 },             // 3 rolls right
+      { x1: 16, x2: 224, yl: 118, yr: 110 },            // 4 rolls left
+      { x1: 72, x2: 224, yl: 78, yr: 78, flow: -1 }     // 5 Pete (goal)
+    ],
+    ladders: [{ x: 24, a: 0, b: 1 }, { x: 100, a: 1, b: 2 }, { x: 190, a: 1, b: 2, broken: true }, { x: 150, a: 2, b: 3 }, { x: 40, a: 2, b: 3, broken: true },
+      { x: 180, a: 3, b: 4 }, { x: 60, a: 3, b: 4 }, { x: 96, a: 4, b: 5 }],
+    coins: [{ floor: 1, x: 200 }, { floor: 2, x: 24 }, { floor: 3, x: 200 }, { floor: 4, x: 212 }],
+    start: { x: 10, floor: 0 }, captain: { x: 206, floor: 5, dir: -1 }, goalFloor: 5, mapItem: { x: 150, y: 50 },
+    knobs: { ballSpeed: 0.82, throwEvery: 165, throwJitter: 40, ladderChance: 0.26, maxBalls: 4, firstThrow: 110 }
+  },
+  // L3 Gap Beams: every level has a gap to jump, only one way up each level, cannonballs drop through the gaps
+  gapBeams: {
+    title: "Gap Beams", hint: "JUMP THE GAPS IN THE BEAMS!",
+    skin: CLIMB_SKIN_HARBOR,
+    floors: [{ x1: 0, x2: 224, yl: 244, yr: 244, flow: -1 }]                 // 0 dock
+      .concat(climbBeam(16, 224, 214, 206, [[16, 104], [122, 224]]))          // 1, 2 rolls left
+      .concat(climbBeam(0, 208, 174, 182, [[0, 84], [102, 208]]))             // 3, 4 rolls right
+      .concat(climbBeam(16, 224, 150, 142, [[16, 130], [148, 224]]))          // 5, 6 rolls left
+      .concat(climbBeam(0, 208, 110, 118, [[0, 60], [78, 208]]))              // 7, 8 rolls right
+      .concat([{ x1: 0, x2: 152, yl: 78, yr: 78, flow: 1 }]),                 // 9 Pete (goal)
+    ladders: [{ x: 200, a: 0, b: 2 }, { x: 40, a: 1, b: 3 }, { x: 150, a: 2, b: 4, broken: true }, { x: 180, a: 4, b: 6 }, { x: 40, a: 5, b: 7 }, { x: 120, a: 8, b: 9 }],
+    coins: [{ floor: 1, x: 24 }, { floor: 4, x: 200 }, { floor: 5, x: 24 }, { floor: 8, x: 196, h: 17 }],
+    start: { x: 14, floor: 0 }, captain: { x: 18, floor: 9, dir: 1 }, goalFloor: 9, mapItem: { x: 96, y: 50 },
+    knobs: { ballSpeed: 0.95, throwEvery: 140, throwJitter: 35, ladderChance: 0.32, maxBalls: 5, firstThrow: 95 }
+  },
+  // L4 Bouncing Cannonballs: every 2nd cannonball is a red bouncer, plus gaps and broken ladders, and Pete throws fast
+  bounceDeck: {
+    title: "Bouncing Cannonballs", hint: "RED CANNONBALLS BOUNCE!",
+    skin: CLIMB_SKIN_HARBOR,
+    floors: [{ x1: 0, x2: 224, yl: 244, yr: 244, flow: 1 }]                  // 0 dock
+      .concat(climbBeam(0, 208, 206, 214, [[0, 120], [138, 208]]))            // 1, 2 rolls right
+      .concat(climbBeam(16, 224, 182, 174))                                   // 3 rolls left
+      .concat(climbBeam(0, 208, 142, 150, [[0, 70], [88, 208]]))              // 4, 5 rolls right
+      .concat(climbBeam(16, 224, 118, 110))                                   // 6 rolls left
+      .concat([{ x1: 72, x2: 224, yl: 78, yr: 78, flow: -1 }]),               // 7 Pete (goal)
+    ladders: [{ x: 20, a: 0, b: 1 }, { x: 60, a: 1, b: 3, broken: true }, { x: 190, a: 2, b: 3 }, { x: 40, a: 3, b: 4 }, { x: 150, a: 3, b: 5, broken: true },
+      { x: 180, a: 5, b: 6 }, { x: 100, a: 6, b: 7 }, { x: 200, a: 6, b: 7, broken: true }],
+    coins: [{ floor: 1, x: 100 }, { floor: 3, x: 212 }, { floor: 4, x: 10 }, { floor: 6, x: 30 }],
+    start: { x: 10, floor: 0 }, captain: { x: 206, floor: 7, dir: -1 }, goalFloor: 7, mapItem: { x: 150, y: 50 },
+    knobs: { ballSpeed: 1.08, throwEvery: 118, throwJitter: 30, ladderChance: 0.38, maxBalls: 6, firstThrow: 80, bounceEvery: 2 }
   }
 };
+const CLIMB_BY_LEVEL = ["harborHeist", "brokenLadders", "gapBeams", "bounceDeck"];
 /*CLIMB-END*/
