@@ -256,6 +256,7 @@ const EPISODES = [
     endStory: "With a splash, Pete tumbles into the lagoon, and his parrot drops the ruby chest. Rex has the map and the Ruby Treasure back! Time to go home for dinner." }
 ];
 // arcade for (stop, level): built from the four hand-made levels with knobs + layout changes (see arcLevel below)
+const W_ARC = 224;   // arcade buffer width (ArcadeKit.W)
 const ARC_BASE = { climb: "harborHeist", crossing: "harborCrossing", runner: "deckChase", cave: "shipsHold" };
 const stopName = (ep, stop) => (EPISODES[0].stops[stop - 1]) || (ENGINE_INFO[ENGINE_AT_STOP[stop - 1]].name + " " + stop);
 const endName = ep => EPISODES[ep].end || "Treasure";
@@ -913,7 +914,7 @@ arcVariant("cave", "shipsHold", "skullVault", { title: "Skull Rock Vault", capLi
 arcVariant("climb", "harborHeist", "skullSummit", { title: "Skull Rock Summit", capLine: "NOOOO! ME RUBIES!", winLine: "THE TREASURE IS YOURS!", cardText: "Rex made the last climb to the top of Skull Rock!", knobs: { ballSpeed: 1.0, throwEvery: 130, ladderChance: 0.35, maxBalls: 6 } });
 const ARC_TEST_LIST = [
   ["climb", "harborHeist", "Harbor Heist", "Climb · like Donkey Kong", "Climb ladders, jump the cannonballs, catch Pirate Pete at the top."],
-  ["crossing", "harborCrossing", "Harbor Crossing", "Crossing · like Frogger", "Hop across the dock and ride boats and barrels to the ship."],
+  ["crossing", "harborCrossing", "Harbor Crossing", "Crossing · like Frogger", "Hop across the street, ride boats, logs and turtles, and land on the ship."],
   ["runner", "deckChase", "Deck Chase", "Runner · like Pitfall", "Run the deck, jump barrels and holes, swing on the rope."],
   ["cave", "shipsHold", "The Ship's Hold", "Treasure Cave · like Lode Runner", "Grab all the gold, dig holes to trap the deckhands, take the exit ladder."]
 ];
@@ -971,7 +972,7 @@ function arcWinCard(eng, layout, st, from) {
 function arcLevel(stop, level) {
   const engine = ENGINE_AT_STOP[stop - 1], key = "s" + stop + "l" + level, L = ARCADE_LAYOUTS[engine];
   if (L[key]) return { engine, layout: key };
-  const B = L[ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
+  const B = L[engine === "crossing" ? CROSSING_BY_LEVEL[level - 1] : ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
   const lay = JSON.parse(JSON.stringify(B)); lay.skin = B.skin;   // skins can hold canvases/functions: keep the same object
   lay.knobs = Object.assign({}, B.knobs);
   lay.title = name + " " + level + "/" + E.LEVELS; lay.level = level; lay.stop = stop;
@@ -984,12 +985,14 @@ function arcLevel(stop, level) {
     lay.skin = Object.assign({}, B.skin, { sky: CLIMB_SKIES[(stop + level) % CLIMB_SKIES.length] });
     if (lay.coins && level > 1) lay.coins.forEach((c, i) => { c.x = Math.max(24, Math.min(200, c.x + ((level + i) % 3 - 1) * 24)); });
   } else if (engine === "crossing") {
-    K.speedMul = +(1 + 0.08 * t).toFixed(2);
-    lay.lanes.forEach(l => { if (flip && l.dir) l.dir = -l.dir; if (flip && l.fins) l.fins.dir = -l.fins.dir; });
-    if (level >= 3) { const l2 = lay.lanes.find(l => l.row === 2); if (l2 && !l2.fins) l2.fins = { dir: -l2.dir, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 60 }; }
-    if (stop >= 6) { const l5 = lay.lanes.find(l => l.row === 5); if (l5 && !l5.fins) l5.fins = { dir: -l5.dir, speed: 0.6, len: 10, count: 1, spacing: 280, offset: 200 }; }
-    if (level >= 3) { const dock = lay.lanes.filter(l => l.type === "dock"), rows = dock.map(l => l.row).reverse(); dock.forEach((l, i) => { l.row = rows[i]; }); }
-    if (level > 1) lay.coins = lay.coins.map((c, i) => c.lane ? c : Object.assign({}, c, { x: Math.max(24, Math.min(200, c.x + ((level + i) % 3 - 1) * 32)) }));
+    // each level is its own hand-made layout (street, docks, wharf, ship); later landmarks run faster.
+    // Stop 6 mirrors the lanes left/right, and from stop 6 the wharf's rowboat lane gets a shark fin too.
+    K.speedMul = +(1 + 0.05 * t).toFixed(2);
+    if (stop === 6) {
+      lay.lanes.forEach(l => { if (l.dir) l.dir = -l.dir; if (l.fins) l.fins.dir = -l.fins.dir; if (l.spans) l.spans = l.spans.map(s => [W_ARC - s[1], W_ARC - s[0]]).reverse(); });
+      lay.coins = lay.coins.map(c => c.lane ? c : Object.assign({}, c, { x: W_ARC - c.x }));
+    }
+    if (stop >= 6 && level === 3) { const l5 = lay.lanes.find(l => l.row === 5); if (l5 && !l5.fins) l5.fins = { dir: -l5.dir, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 120 }; }
   } else if (engine === "runner") {
     Object.assign(K, { speedMul: +(1 + 0.05 * t).toFixed(2), timeLimit: 120 - 5 * t, barrelGap: Math.max(96, 150 - 9 * t) });
     lay.screens.forEach((sc, i) => {

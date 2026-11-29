@@ -29,9 +29,10 @@ GAMES = {
     win="__FF.arc.teleport(132, 4); __FF.arc.input.up = true"),
  "crossing": dict(name="Harbor Crossing", calm="__FF.arc.holdTraffic(true)", pos="-__FF.arc.rex.row", dir="up", key="ArrowUp",
     act="#jumpb", actok="__FF.arc.rex.hop != null || __FF.arc.rex.row <= 11",
-    coin="__FF.arc.teleport(2, 6)", coinend="",
-    death="(() => { const a = __FF.arc; a.rex.inv = 0; for (let c = 1; c < 13; c++) if (!a.platformAt(3, c * 16 + 8)) { a.teleport(c, 4); a.holdTraffic(true); a.input.up = true; return c; } })()",
-    win="(() => { const a = __FF.arc; for (let c = 1; c < 13; c++) if (a.platformAt(1, c * 16 + 8)) { a.teleport(c, 1); a.input.up = true; return c; } })()"),
+    # works on every Crossing level (street, docks, wharf, ship): uses the level's own coins, hazards and goal
+    coin="(() => { const a = __FF.arc, c = a.coinList.find(q => q.lane == null && !q.got); a.teleportX(c.x, c.row); })()", coinend="",
+    death="(() => { const a = __FF.arc; a.rex.inv = 0; a.holdTraffic(true); const l = a.layout.lanes.find(q => q.type === 'road' || q.type === 'dock'); if (l) { const v = a.items(l.row).find(x => x + l.len / 2 > 12 && x + l.len / 2 < 212); a.teleportX(v + l.len / 2, l.row); return l.row; } const w = a.layout.lanes.find(q => q.type === 'water'); for (let c = 1; c < 13; c++) if (!a.platformAt(w.row, c * 16 + 8) && a.groundOk(w.row + 1, c * 16 + 8) === 'ok' && !a.laneAt(w.row + 1)) { a.teleport(c, w.row + 1); a.input.up = true; return c; } a.teleportX(1, w.row); return -1; })()",
+    win="(() => { const a = __FF.arc, l = a.laneAt(1); for (let c = 1; c < 13; c++) { const x = c * 16 + 8; if (a.groundOk(0, x) !== 'ok') continue; if (l.type === 'water' ? (a.platformAt(1, x) && !a.platformAt(1, x).head) : (a.hazardAt(1, x) == null)) { a.teleport(c, 1); a.input.up = true; return c; } } })()"),
  "runner": dict(name="Deck Chase", calm="__FF.arc.holdHazards(true); __FF.arc.clearBarrels()", pos="__FF.arc.rex.x", dir="right", key="ArrowRight",
     act="#jumpb", actok="__FF.arc.rex.state === 'air'",
     coin="(() => { const a = __FF.arc, c = a.coinList.find(q => !q.got) || a.coinList[0]; a.teleport(c.scr, c.x); a.rex.y = c.y + 8; a.rex.state = 'air'; a.rex.vy = 0; a.steps(2); })()", coinend="",
@@ -146,7 +147,7 @@ with sync_playwright() as p:
             page.click("text=Resume"); page.wait_for_timeout(150)
             # --- death
             wait_for(page, "__FF.arc.rex.inv <= 0", 2000); l0 = ev(page, "__FF.arc.S.lives"); ev(page, g["calm"]); ev(page, g["death"])
-            check(wait_for(page, "__FF.arc.S.mode === 'dying'", 3000), "death: %s" % ev(page, "__FF.arc.S.dieKind"))
+            check(wait_for(page, "__FF.arc.S.mode === 'dying'", 3000), "death: %s" % ev(page, "[__FF.arc.S.dieKind, __FF.arc.S.dieText, __FF.arc.rex.row, __FF.arc.rex.x]"))
             ev(page, "__FF.arc.input.up = false; __FF.arc.input.right = false")
             page.wait_for_timeout(450); page.screenshot(path=OUT + "%s-%s-3-death.png" % (size, eng))
             check(ev(page, "__FF.arc.S.lives") == l0 - 1, "one life lost (%d -> %d)" % (l0, l0 - 1))
@@ -158,7 +159,7 @@ with sync_playwright() as p:
                 check(wait_for(page, "__FF.arc.exitOpen()", 2000), "all gold -> EXIT OPEN")
                 page.wait_for_timeout(300); page.screenshot(path=OUT + "%s-cave-4-exit.png" % size)
                 ev(page, "(() => { const m = __FF.arc.layout.map; let c = 6; for (const row of m) { const i = row.indexOf('S'); if (i >= 0) { c = i; break; } } __FF.arc.teleport(c, 2); __FF.arc.input.up = true; })()")
-            check(wait_for(page, "__FF.arc.S.mode === 'win'", 4000), "reaching the goal wins")
+            check(wait_for(page, "__FF.arc.S.mode === 'win'", 4000), "reaching the goal wins %s" % ev(page, "[__FF.arc.S.mode, __FF.arc.S.dieText, __FF.arc.rex.row, __FF.arc.rex.x, __FF.arc.S.lives]"))
             ev(page, "__FF.arc.input.up = false; __FF.arc.input.right = false")
             page.wait_for_timeout(2000); page.screenshot(path=OUT + "%s-%s-4-win.png" % (size, eng))
             check(wait_for(page, "__FF.G.overlay === 'arctestend'", 8000) and "cleared" in page.inner_text("#overlay-root"), "win scene -> '%s cleared!' card" % g["name"])
