@@ -208,7 +208,7 @@ with sync_playwright() as p:
         wait_for(page, "document.querySelector('.ylose')", 2000)
     check("TIME RAN OUT" in (page.locator(".ylose").inner_text() if page.locator(".ylose").count() else ""), "TIME RAN OUT screen")
     src = ev(page, "document.querySelector('.cscreen.lose img.cv') && document.querySelector('.cscreen.lose img.cv').getAttribute('src')")
-    check(src and "lose-math-v2" in src, "lose art is lose-math-v2.jpg (%s)" % src)
+    check(src and "lose-math-v3" in src, "lose art is lose-math-v3.jpg (%s)" % src)
     page.screenshot(path=OUT + "lose-math-time.png")
     print("  shot qa/lose-math-time.png")
 

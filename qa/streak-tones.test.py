@@ -1,4 +1,4 @@
-# Playwright: correct-answer tones strictly rise for a long streak (C major from C4).
+# Playwright: correct-answer tones — C major C4–C5 (notes 1–8), then chromatic to C6 at note 20; hold C6 after that.
 # python3 qa/streak-tones.test.py [base_url]
 import sys, functools
 print = functools.partial(print, flush=True)
@@ -19,18 +19,22 @@ with sync_playwright() as p:
     page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())")
     page.evaluate("__FF.setAnim(0); if (!__FF.Progress.cur) __FF.guest();")
 
+    NAMES = ["C4","D4","E4","F4","G4","A4","B4","C5","C#5","D5","D#5","E5","F5","F#5","G5","G#5","A5","A#5","B5","C6"]
+    MIDIS = [60,62,64,65,67,69,71,72,73,74,75,76,77,78,79,80,81,82,83,84]
+    def hz(m): return 440 * (2 ** ((m - 69) / 12.0))
+    expected = [hz(m) for m in MIDIS]
     freqs = page.evaluate("[...Array(25)].map((_, i) => __FF.streakFreq(i + 1))")
-    print("frequencies for 25 straight correct answers:")
-    names = []
+    print("frequencies for 25 streak tones (21–25 should hold at C6):")
     for i, f in enumerate(freqs, 1):
-        print("  %2d  %8.2f Hz" % (i, f))
+        name = NAMES[i-1] if i <= 20 else "C6 (hold)"
+        print("  %2d  %-10s %8.2f Hz" % (i, name, f))
     check(len(freqs) == 25, "logged 25 frequencies")
-    check(abs(freqs[0] - 261.6256) < 0.5, "note 1 is C4 (261.63 Hz), got %.2f" % freqs[0])
-    check(abs(freqs[19] - 1760.0) < 0.5, "note 20 is A6 (1760 Hz), got %.2f" % freqs[19])
-    check(all(freqs[i] > freqs[i - 1] for i in range(1, 25)),
-          "each of the 25 frequencies is strictly higher than the one before")
-    drops = [i + 1 for i in range(1, 25) if freqs[i] <= freqs[i - 1]]
-    check(drops == [], "no wrap or drop at notes %s" % drops)
+    for i in range(20):
+        check(abs(freqs[i] - expected[i]) < 0.4, "note %d is %s (%.2f Hz), got %.2f" % (i+1, NAMES[i], expected[i], freqs[i]))
+    check(abs(freqs[7] - hz(72)) < 0.4, "note 8 is C5 (523.25 Hz)")
+    check(abs(freqs[19] - hz(84)) < 0.4, "note 20 is C6 (1046.50 Hz)")
+    check(all(freqs[i] > freqs[i-1] for i in range(1, 20)), "notes 1–20 strictly ascend")
+    check(all(abs(freqs[i] - hz(84)) < 0.4 for i in range(20, 25)), "notes 21–25 hold at C6")
 
     # a miss (or a new round) returns to the starting note
     page.evaluate("__FF.reset(); __FF.guest(); __FF.setAnim(0); __FF.jump(0, 1)")

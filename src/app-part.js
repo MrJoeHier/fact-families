@@ -6,7 +6,7 @@ const lget = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSO
 const lset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const LK = { guest: "ff.guest.v2", settings: "ff.settings.v1", intro: "ff.intro.v1" };
 const settings = Object.assign({ sound: true, haptics: true }, lget(LK.settings, {}));
-const ASSETS = { rex: "assets/rex-young-avatar.jpg", title: "assets/title-young-rex.jpg", lose: "assets/lose-math-v2.jpg", loseArcade: "assets/lose-arcade.jpg" }; // single place so the one-file build inlines each image once
+const ASSETS = { rex: "assets/rex-young-avatar.jpg", title: "assets/title-young-rex.jpg", lose: "assets/lose-math-v3.jpg", loseArcade: "assets/lose-arcade.jpg" }; // single place so the one-file build inlines each image once
 document.documentElement.style.setProperty("--rex", 'url("' + ASSETS.rex + '")');
 const DEBUG = /[?&]debug=1/.test(location.search);
 let ANIM = 1; // 0 in tests to skip animations
@@ -37,11 +37,14 @@ function noise(t0, dur, g, freq) {
   src.buffer = buf; bp.type = "bandpass"; bp.frequency.value = freq || 2500; bp.Q.value = 0.8; gn.gain.value = g || 0.1;
   src.connect(bp); bp.connect(gn); gn.connect(master); src.start(ac.currentTime + t0);
 }
-// C major scale starting at C4. One triangle tone at a steady gain — no sine switch, octave sparkle, or sub-octave body, which used to sound like the climb dropped and started over.
-const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+// Streak tones: C major from middle C4 up to C5 (notes 1–8), then chromatic half-steps from C5 to C6 (notes 8–20). Note 20 is C6. Past 20 the tone holds on C6, the resolving note — it does not wrap or drop. Same triangle timbre and gain throughout.
+const MAJOR8 = [0, 2, 4, 5, 7, 9, 11, 12];   // C D E F G A B C
 function streakFreq(n) {
-  const i = Math.max(0, (n | 0) - 1);                          // first correct (streak 1) = C4
-  const midi = 60 + MAJOR[i % 7] + 12 * Math.floor(i / 7);
+  const k = Math.max(1, n | 0);
+  let midi;
+  if (k <= 8) midi = 60 + MAJOR8[k - 1];           // C4 … C5
+  else if (k >= 20) midi = 84;                     // C6 and hold
+  else midi = 72 + (k - 8);                        // C#5 … B5 (notes 9–19)
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 const SFX = {
