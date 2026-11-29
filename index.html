@@ -2338,12 +2338,13 @@ const INTRO_SPR = {
   chest: ["..eehee...", ".DeeheeeD.", "DDDDYYDDDD", "DddddYdddD", "DddddddddD", "DDDDDDDDDD"],
   dinner: ["..WWWWWW..", ".WggccggW.", "WWWWWWWWWW"],
   hat: ["....cccccc....", "...cccccccc...", "...DDDDDDDD...", "cccccccccccccc", ".cc........cc."],
+  // 25px tall (head 9, dress 10, legs 6) ≈ 1.4× Rex's 18px; longer torso and legs, same-size head
   mom: ["...MMMMM....", "..MMMMMMM...", ".MMMMMMMMM..", ".MMSSSSSMM..", ".MSSSSESSM..", ".MSSSSSSSM..", ".MMSSSmSSM..", "..MSSSSSM...", "....SSS.....",
-    "..QQQQQQQ...", ".QQQWWWQQQ..", "SQQWWWWWQQS.", "SQQWWWWWQQS.", ".QQWWWWWQQ..", ".QQWWWWWQQ..", "QQQQWWWQQQQ.", "QQQQQQQQQQQ.", "QQQQQQQQQQQ.",
-    "...SS..SS...", "...SS..SS...", "..OOO..OOO.."],
+    "..QQQQQQQ...", ".QQQWWWQQQ..", "SQQWWWWWQQS.", "SQQWWWWWQQS.", ".QQWWWWWQQ..", ".QQWWWWWQQ..", ".QQWWWWWQQ..", "QQQQWWWQQQQ.", "QQQQQQQQQQQ.", "QQQQQQQQQQQ.",
+    "...SS..SS...", "...SS..SS...", "...SS..SS...", "...SS..SS...", "...SS..SS...", "..OOO..OOO.."],
   momTalk: ["...MMMMM....", "..MMMMMMM...", ".MMMMMMMMM..", ".MMSSSSSMM..", ".MSSSSESSM..", ".MSSSSSSSM..", ".MMSSSmmSM..", "..MSSSSSM...", "....SSS.....",
-    "..QQQQQQQ...", ".QQQWWWQQQ..", "SQQWWWWWQQS.", "SQQWWWWWQQS.", ".QQWWWWWQQ..", ".QQWWWWWQQ..", "QQQQWWWQQQQ.", "QQQQQQQQQQQ.", "QQQQQQQQQQQ.",
-    "...SS..SS...", "...SS..SS...", "..OOO..OOO.."],
+    "..QQQQQQQ...", ".QQQWWWQQQ..", "SQQWWWWWQQS.", "SQQWWWWWQQS.", ".QQWWWWWQQ..", ".QQWWWWWQQ..", ".QQWWWWWQQ..", "QQQQWWWQQQQ.", "QQQQQQQQQQQ.", "QQQQQQQQQQQ.",
+    "...SS..SS...", "...SS..SS...", "...SS..SS...", "...SS..SS...", "...SS..SS...", "..OOO..OOO.."],
   cookie: [".cccc.", "cDcccc", "ccccDc", "cDcccc", ".cccc."], book: ["bbbbbbbb", "bWWWWWWb", "bWbbbbWb", "bWWWWWWb", "bbbbbbbb"]
 };
 const INTRO_PAL = { M: "#7a3b1e", m: "#c0392b", Q: "#d9577a", W: "#fbf6ea" };
@@ -2381,36 +2382,48 @@ function introScreen(kind) {
     // Rex's house
     b.fillStyle = "#b8432f"; for (let i = 0; i < 22; i++) b.fillRect(150 - i * 0 + i * 2, 50 - i, 100 - i * 4, 1);       // roof
     b.fillStyle = "#e9d8b0"; b.fillRect(154, 50, 92, 54); b.fillStyle = "#d4bf90"; for (let y = 54; y < 104; y += 6) b.fillRect(154, y, 92, 1);
-    b.fillStyle = "#6b4a2a"; b.fillRect(214, 76, 20, 14); b.fillStyle = "#ffe08a"; b.fillRect(216, 78, 7, 5); b.fillRect(225, 78, 7, 5); b.fillRect(216, 84, 7, 4); b.fillRect(225, 84, 7, 4);
-    b.fillStyle = "#5a3418"; b.fillRect(170, 76, 16, 28);                                                                  // door ~1.3× an adult
-    if (I.door > 0) { b.fillStyle = "#2a1a0e"; b.fillRect(172, 77, 12, 27); b.fillStyle = "#ffcf7a"; b.fillRect(172, 77, 12, 2); b.fillStyle = "#8a5a2b"; b.fillRect(172, 77, 4, 27); }
-    else { b.fillStyle = "#8a5a2b"; b.fillRect(172, 77, 12, 27); b.fillStyle = "#f3c65a"; b.fillRect(181, 90, 2, 2); }
+    b.fillStyle = "#6b4a2a"; b.fillRect(214, 71, 22, 20); b.fillStyle = "#ffe08a"; b.fillRect(216, 73, 8, 7); b.fillRect(226, 73, 8, 7); b.fillRect(216, 82, 8, 7); b.fillRect(226, 82, 8, 7);
+    b.fillStyle = "#5a3418"; b.fillRect(169, 70, 18, 34);                                                                  // door ~1.3× Mom (25px)
+    if (I.door > 0) { b.fillStyle = "#2a1a0e"; b.fillRect(171, 71, 14, 33); b.fillStyle = "#ffcf7a"; b.fillRect(171, 71, 14, 2); b.fillStyle = "#8a5a2b"; b.fillRect(171, 71, 4, 33); }
+    else { b.fillStyle = "#8a5a2b"; b.fillRect(171, 71, 14, 33); b.fillStyle = "#f3c65a"; b.fillRect(181, 88, 2, 2); }
     b.fillStyle = "#c9b48a"; b.fillRect(166, 104, 26, 2);                                                                  // step
     b.fillStyle = "#3a3a46"; b.fillRect(140, 82, 2, 22); b.fillStyle = "#2f6fb0"; b.fillRect(136, 78, 10, 6);           // mailbox
     b.fillStyle = "#b9b4a8"; b.fillRect(0, 104, W, 10); b.fillStyle = "#9d988c"; for (let x = 0; x < W; x += 16) b.fillRect(x, 104, 1, 10);   // sidewalk
     b.fillStyle = "#44464f"; b.fillRect(0, 114, W, 30); b.fillStyle = "#f3d35a"; for (let x = 6; x < W; x += 28) b.fillRect(x, 128, 14, 2); // road
   }
   function room() {
-    // Floor at y=104. Mom is 21px tall, Rex ~18px. Door ≈ 1.3× Mom, window sill at her mid-torso, table at Rex's waist.
-    const fl = 104;
-    b.fillStyle = "#f4e3c3"; b.fillRect(0, 0, W, fl); b.fillStyle = "#ecd3a8"; for (let x = 0; x < W; x += 12) b.fillRect(x, 0, 5, fl);
+    // Floor at y=104. Mom is 25px (≈1.4× Rex's 18px). Door ≈ 1.3× Mom, window sill at her mid-torso, table at Rex's waist.
+    const fl = 104, momH = INTRO_SPR.mom.length, ceil = 56;
+    b.fillStyle = "#fbf6ea"; b.fillRect(0, 0, W, ceil);
+    b.fillStyle = "#e8d9bc"; b.fillRect(0, ceil - 3, W, 2);
+    b.fillStyle = "#c4a070"; b.fillRect(0, ceil - 1, W, 1);
+    b.fillStyle = "#f4e3c3"; b.fillRect(0, ceil, W, fl - ceil); b.fillStyle = "#ecd3a8"; for (let x = 0; x < W; x += 12) b.fillRect(x, ceil, 5, fl - ceil);
     b.fillStyle = "#b07a46"; b.fillRect(0, fl - 4, W, 4);
+    // hanging lamp, visible in the talk close-up
+    b.fillStyle = "#c4a070"; b.fillRect(216, ceil, 2, 6); b.fillStyle = "#f3c65a"; b.fillRect(213, ceil + 5, 8, 5); b.fillStyle = "#ffe9a0"; b.fillRect(215, ceil + 6, 4, 3);
     b.fillStyle = "#8a5a2b"; b.fillRect(0, fl, W, 40); b.fillStyle = "#74481f"; for (let y = 110; y < H; y += 8) b.fillRect(0, y, W, 1);
-    const dH = 27, dW = 13, dX = 10, dY = fl - dH;
+    // rug so the floor isn't a bare plank
+    b.fillStyle = "#a44a3a"; b.fillRect(48, fl - 2, 150, 3); b.fillStyle = "#8a3a2e"; b.fillRect(50, fl - 3, 146, 1);
+    const dH = Math.round(momH * 1.3), dW = 15, dX = 10, dY = fl - dH;
     b.fillStyle = "#5a3418"; b.fillRect(dX - 2, dY - 1, dW + 4, dH + 1);
     b.fillStyle = I.door > 0 ? "#ffd98a" : "#8a5a2b"; b.fillRect(dX, dY, dW, dH);
-    if (I.door <= 0) { b.fillStyle = "#f3c65a"; b.fillRect(dX + dW - 3, dY + 14, 2, 2); }
-    const wW = 28, wH = 16, wX = 72, sill = fl - 14, wY = sill - wH;
+    if (I.door <= 0) { b.fillStyle = "#f3c65a"; b.fillRect(dX + dW - 3, dY + 16, 2, 2); }
+    // sill at mid-torso (dress midpoint ≈ 13–14px up); window top lines up with the door
+    const wW = 32, sill = fl - 13, wY = dY, wH = sill - wY, wX = 70;
     b.fillStyle = "#6b4a2a"; b.fillRect(wX, wY, wW, wH);
     b.fillStyle = END ? "#2b2d6b" : "#9fd8ff"; b.fillRect(wX + 2, wY + 2, wW - 4, wH - 4);
-    b.fillStyle = "#5a3418"; b.fillRect(wX + 13, wY, 2, wH);
-    b.fillStyle = END ? "#fff6c8" : "#ffffff"; if (END) b.fillRect(wX + 17, wY + 3, 4, 4); else b.fillRect(wX + 5, wY + 4, 7, 2);
-    b.fillStyle = "#c0392b"; b.fillRect(wX - 4, wY - 2, 5, wH + 6); b.fillRect(wX + wW - 1, wY - 2, 5, wH + 6);
-    b.fillStyle = "#6b4a2a"; b.fillRect(128, 72, 12, 10); b.fillStyle = "#3f7f37"; b.fillRect(130, 73, 8, 7); b.fillStyle = "#f3c65a"; b.fillRect(132, 75, 4, 3);
-    const tX = 202, tW = 40, tY = fl - 8;
+    b.fillStyle = "#5a3418"; b.fillRect(wX + 15, wY, 2, wH);
+    b.fillStyle = END ? "#fff6c8" : "#ffffff"; if (END) b.fillRect(wX + 20, wY + 4, 5, 5); else b.fillRect(wX + 5, wY + 5, 8, 3);
+    b.fillStyle = "#c0392b"; b.fillRect(wX - 5, wY - 2, 6, wH + 6); b.fillRect(wX + wW - 1, wY - 2, 6, wH + 6);
+    // sideboard + pictures + plant, so the wall between the window and the table isn't empty
+    b.fillStyle = "#8a5a2b"; b.fillRect(116, 88, 52, 16); b.fillStyle = "#6b4a2a"; b.fillRect(116, 88, 52, 3); b.fillStyle = "#f3c65a"; b.fillRect(120, 94, 8, 6); b.fillRect(132, 94, 8, 6);
+    b.fillStyle = "#6b4a2a"; b.fillRect(120, 61, 22, 18); b.fillStyle = "#3f7f37"; b.fillRect(122, 63, 18, 14); b.fillStyle = "#f3c65a"; b.fillRect(128, 67, 7, 6);
+    b.fillStyle = "#5a3418"; b.fillRect(156, 63, 16, 14); b.fillStyle = "#7aa7d4"; b.fillRect(158, 65, 12, 10);
+    b.fillStyle = "#3f7f37"; b.fillRect(108, 92, 3, 12); b.fillRect(106, 90, 7, 5); b.fillRect(107, 87, 5, 4); b.fillStyle = "#9c6a3a"; b.fillRect(107, 102, 5, 2);
+    const tX = 200, tW = 44, tY = fl - 8;
     b.fillStyle = "#9c6a3a"; b.fillRect(tX, tY, tW, 3); b.fillRect(tX + 4, tY + 3, 3, fl - (tY + 3)); b.fillRect(tX + tW - 7, tY + 3, 3, fl - (tY + 3));
-    if (END) { sp(INTRO_SPR.dinner, tX + 3, tY - 3, false, K.PAL); sp(INTRO_SPR.dinner, tX + 22, tY - 3, false, K.PAL); b.fillStyle = "#f3c65a"; b.fillRect(tX + 18, tY - 8, 2, 8); b.fillStyle = "#ffcc55"; b.fillRect(tX + 18, tY - 11, 2, 3); }
-    else { sp(INTRO_SPR.book, tX + 4, tY - 5, false, K.PAL); b.fillStyle = "#fff"; b.fillRect(tX + 16, tY - 3, 12, 3); sp(INTRO_SPR.cookie, tX + 20, tY - 5, false, K.PAL); }
+    if (END) { sp(INTRO_SPR.dinner, tX + 4, tY - 3, false, K.PAL); sp(INTRO_SPR.dinner, tX + 24, tY - 3, false, K.PAL); b.fillStyle = "#f3c65a"; b.fillRect(tX + 20, tY - 8, 2, 8); b.fillStyle = "#ffcc55"; b.fillRect(tX + 20, tY - 11, 2, 3); }
+    else { sp(INTRO_SPR.book, tX + 5, tY - 5, false, K.PAL); b.fillStyle = "#fff"; b.fillRect(tX + 18, tY - 3, 12, 3); sp(INTRO_SPR.cookie, tX + 22, tY - 5, false, K.PAL); }
   }
   function lagoon() {
     ["#f6b25a", "#f8c36e", "#fad48a", "#fbe0a6", "#fde9c0"].forEach((c, i) => { b.fillStyle = c; b.fillRect(0, i * 16, W, 16); });
@@ -2446,7 +2459,7 @@ function introScreen(kind) {
       const close = I.phase === "talk" || I.phase === "cheer";   // camera cuts to a 2x close-up for the talking
       if (close) b.setTransform(2, 0, 0, 2, -200, -84);
       room(); const talkM = speakerBob("mom");
-      sp(talkM ? INTRO_SPR.momTalk : INTRO_SPR.mom, 176, 104 - 21 - talkM, true);
+      sp(talkM ? INTRO_SPR.momTalk : INTRO_SPR.mom, 176, 104 - INTRO_SPR.mom.length - talkM, true);
       const carry = END && (I.phase === "fadein" || I.phase === "walkin");
       if (END && !carry) sp(INTRO_SPR.chest, 122, 98, false, K.PAL);   // the ruby chest, set down on the floor
       if (I.phase !== "fadein" || I.t > 10) drawRex(I.x, 104, I.phase === "walkin", I.face < 0, I.phase === "cheer" ? Math.max(0, 6 - Math.abs((I.t % 24) - 12)) : speakerBob("rex"), carry);
