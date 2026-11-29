@@ -58,7 +58,7 @@ const ArcadeKit = (() => {
     G.setMode = m => { S.mode = m; S.t = 0; };
     G.fx = (type, x, y, text) => S.fx.push({ type, x, y, text, t: 0 });
     G.stats = () => ({ lives: S.lives, coins: S.coins, coinsTotal: hooks.coinTotal(), score: S.score, jumps: S.jumps, deaths: S.deaths });
-    G.coin = (x, y) => { S.coins++; S.score += K.coinPoints; G.fx("text", x, y - 6, "+" + K.coinPoints); G.fx("spark", x, y); sfx("coin"); opts.onCoin && opts.onCoin(G.stats()); };
+    G.coin = (x, y, i) => { S.coins++; S.score += K.coinPoints; G.fx("text", x, y - 6, "+" + K.coinPoints); G.fx("spark", x, y); sfx("coin"); opts.onCoin && opts.onCoin(G.stats(), i); };
     G.bonus = (pts, x, y) => { S.score += pts; G.fx("text", x, y, "+" + pts); sfx("bonus"); };
     // kind: "hit" (knock-back with stars), "splash" (fell in the water), "fall" (dropped through a hole), "time"
     G.die = (kind, fromX, text) => {

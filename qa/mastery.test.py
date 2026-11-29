@@ -29,8 +29,8 @@ def start_round(page):
     if ev(page, "__FF.G.screen") != "play":
         ev(page, "__FF.jump(0, 1)")
         page.wait_for_timeout(200)
-        if page.locator("text=Go to Stop 1").count():
-            page.click("text=Go to Stop 1"); page.wait_for_timeout(250)
+        if page.locator("text=Go to Landmark 1").count():
+            page.click("text=Go to Landmark 1"); page.wait_for_timeout(250)
         if page.locator("text=Go!").count():
             page.click("text=Go!"); page.wait_for_timeout(300)
         if ev(page, "__FF.G.screen") != "play":
@@ -91,8 +91,8 @@ with sync_playwright() as p:
         page.click(".tstart", force=True); page.wait_for_timeout(500)
         ev(page, "__FF.setAnim(0); __FF.jump(0, 1)")
         page.wait_for_timeout(200)
-        if page.locator("text=Go to Stop 1").count():
-            page.click("text=Go to Stop 1"); page.wait_for_timeout(200); page.click("text=Go!"); page.wait_for_timeout(200)
+        if page.locator("text=Go to Landmark 1").count():
+            page.click("text=Go to Landmark 1"); page.wait_for_timeout(200); page.click("text=Go!"); page.wait_for_timeout(200)
         check(ev(page, "!!(JSON.parse(localStorage.getItem('ff.guest.v2')).pools.add.done || {})['%s']" % fid), "exploded fact still saved after reload")
         check(ev(page, "!!__FF.G.st.done['%s']" % fid), "in-memory mastery restored after reload")
         check(ev(page, "!__FF.E.remaining(__FF.G.st, __FF.G.pool).some(f => f.id === '%s')" % fid), "still out of the rotation after reload")

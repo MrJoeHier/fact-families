@@ -53,7 +53,7 @@ with sync_playwright() as p:
         check(page.locator(".mapsvg .stop").count() == 11, "map has 10 stops + end point")
         check(fits(page, ".mbar .big"), "map Go button on screen")
         page.screenshot(path=OUT + name + "-2-map.png")
-        page.click("text=Go to Stop 1"); page.wait_for_timeout(400)
+        page.click("text=Go to Landmark 1"); page.wait_for_timeout(400)
         page.click("text=Go!"); page.wait_for_timeout(300)
         c = page.evaluate("__FF.cur()")
         check(c and c["pos"] == 2 and c["id"].startswith("add:A:"), "stop 1: answer after = (%s)" % (c and c["id"]))
@@ -81,7 +81,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(400)
         # stop 6: the mix (form A + missing first/second)
         page.evaluate("__FF.jump(0, 6)"); page.wait_for_timeout(500)
-        page.click("text=Go to Stop 6"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
+        page.click("text=Go to Landmark 6"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
         seen = set()
         for i in range(25):
             c = page.evaluate("__FF.cur()"); seen.add(c["pos"])
@@ -100,7 +100,7 @@ with sync_playwright() as p:
             check(seen >= {0, 1, 2}, "stop 6 mixes answer-after-= and missing first/second: %s" % sorted(seen))
             page.keyboard.press("Escape"); page.wait_for_timeout(200); page.click("text=Quit round"); page.wait_for_timeout(300)
             page.evaluate("__FF.reset(); __FF.jump(0, 1)"); page.wait_for_timeout(400)
-            page.click("text=Go to Stop 1"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
+            page.click("text=Go to Landmark 1"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
             c = page.evaluate("__FF.cur()"); page.keyboard.type(str(c["answer"])); page.wait_for_timeout(450)
             check(page.evaluate("__FF.G.R.solved") == 1, "physical keyboard answer")
             # --- mastery colors: the CURRENT problem changes color on a quick answer, then comes back in that color ---
@@ -170,7 +170,7 @@ with sync_playwright() as p:
             check("Carried over: %d" % (L1 - 1) in page.inner_text("#cine"), "map shows Carried over")
             page.wait_for_timeout(2500); check("rowing out to his ship" in page.inner_text("#mstext"), "stop 2 story banner after the climb")
             page.screenshot(path=OUT + "desktop-10-map-stop2.png")
-            page.click("text=Go to Stop 2"); page.wait_for_timeout(400)
+            page.click("text=Go to Landmark 2"); page.wait_for_timeout(400)
             check("Carried over: %d" % (L1 - 1) in page.inner_text("#overlay-root"), "round card shows carry")
             page.click("text=Go!"); page.wait_for_timeout(300)
             check(page.evaluate("__FF.cur().id").startswith("sub:"), "stop 2 math is subtraction (%s)" % page.evaluate("__FF.cur().id"))
@@ -190,11 +190,11 @@ with sync_playwright() as p:
             page.wait_for_timeout(400)
             check(page.evaluate("__FF.G.screen") == "lose" and page.evaluate("[__FF.J.phase, __FF.J.stop, __FF.J.level, __FF.J.carry]") == ["math", 2, 3, 0], "out of lives on level 3 -> math at stop 2, level 3 waits, nothing carried")
             page.wait_for_timeout(2100); page.click("#cine .again"); page.wait_for_timeout(300)
-            check(page.evaluate("__FF.G.overlay") == "start" and "stop 2" in page.inner_text("#overlay-root").lower(), "one tap back to a stop-2 math round")
+            check(page.evaluate("__FF.G.overlay") == "start" and "landmark 2" in page.inner_text("#overlay-root").lower(), "one tap back to a landmark-2 math round")
             page.click("text=Go!"); page.wait_for_timeout(300); finish_round(page, 1000)
             page.click("text=To Harbor Crossing"); page.wait_for_timeout(400)
             check(page.evaluate("__FF.arc.engine") == "crossing" and "3/4" in page.evaluate("__FF.arc.layout.title"), "math win -> resumes Harbor Crossing at level 3 (%s)" % page.evaluate("__FF.arc.layout.title"))
-            page.evaluate("__FF.jump(0, 2)"); page.wait_for_timeout(300); page.click("text=Go to Stop 2"); page.wait_for_timeout(300)
+            page.evaluate("__FF.jump(0, 2)"); page.wait_for_timeout(300); page.click("text=Go to Landmark 2"); page.wait_for_timeout(300)
             # timer and strength losses
             page.click("text=Go!"); page.wait_for_timeout(300)
             page.evaluate("__FF.advance(30000)"); page.wait_for_timeout(300)
@@ -215,11 +215,11 @@ with sync_playwright() as p:
             check("shipwreck reef" in page.inner_text("#cine").lower() and page.evaluate("__FF.J.stop") == 6, "teacher jump to stop 6 (Shipwreck Reef)")
             # review mode
             page.evaluate("__FF.teacherPanel()"); page.wait_for_timeout(200); page.click("text=Explode all facts"); page.click("text=Close"); page.wait_for_timeout(200)
-            page.click("text=Go to Stop 6"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
+            page.click("text=Go to Landmark 6"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
             check(page.evaluate("__FF.cur().review") is True, "all exploded -> light review")
             page.keyboard.press("Escape"); page.click("text=Quit round"); page.wait_for_timeout(300)
             # stop 5: mixed = all four operations
-            page.evaluate("__FF.reset(); __FF.jump(0, 5)"); page.wait_for_timeout(400); page.click("text=Go to Stop 5"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
+            page.evaluate("__FF.reset(); __FF.jump(0, 5)"); page.wait_for_timeout(400); page.click("text=Go to Landmark 5"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
             ops = set()
             for i in range(30):
                 ops.add(page.evaluate("__FF.cur().id").split(":")[0])
@@ -228,7 +228,7 @@ with sync_playwright() as p:
             check(len(ops) >= 3, "stop 5 mixes the operations: %s" % sorted(ops))
             page.keyboard.press("Escape"); page.click("text=Quit round"); page.wait_for_timeout(300)
             # stop 10 level 4 -> showdown -> dinner ending -> quest complete
-            page.evaluate("__FF.jump(0, 10); __FF.J.level = 4"); page.wait_for_timeout(300); page.click("text=Go to Stop 10"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
+            page.evaluate("__FF.jump(0, 10); __FF.J.level = 4"); page.wait_for_timeout(300); page.click("text=Go to Landmark 10"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
             finish_round(page, 1000); page.click("text=To Shark Lagoon"); page.wait_for_timeout(400)
             check(page.evaluate("__FF.arc.engine") == "crossing" and "4/4" in page.evaluate("__FF.arc.layout.title"), "stop 10 = Shark Lagoon (Crossing) level 4")
             for i in range(60):

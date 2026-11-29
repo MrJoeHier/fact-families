@@ -35,7 +35,7 @@ with sync_playwright() as p:
             cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i, "radiusX": 8, "radiusY": 8} for (i, x, y) in pts]})
         # --- real flow: pass the stop 1 math round -> Climb with the earned lives
         ev(page, "__FF.setAnim(0)")
-        page.click("text=Go to Stop 1"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
+        page.click("text=Go to Landmark 1"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
         for i in range(40):
             if ev(page, "!__FF.G.R || __FF.G.R.over"): break
             ev(page, "__FF.solve(1000)"); page.wait_for_timeout(250)
@@ -145,11 +145,11 @@ with sync_playwright() as p:
         check(ev(page, "[__FF.J.stop, __FF.J.phase]") == [1, "math"] and ev(page, "__FF.arc") is None, "back to math at stop 1, game cleaned up")
         page.wait_for_timeout(2200); page.click("#cine .again"); page.wait_for_timeout(300)
         check(ev(page, "__FF.G.overlay") == "start", "one tap back to the stop 1 math round")
-        # --- teacher menu: Play arcade for this stop
+        # --- teacher menu: Play arcade for this landmark
         page.keyboard.press("Escape") if False else None
         ev(page, "__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(300)
         page.click('[data-tpstop="1"]'); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(400)
-        check(ev(page, "__FF.G.screen") == "climb", "teacher 'Play arcade for this stop' opens the Climb")
+        check(ev(page, "__FF.G.screen") == "climb", "teacher 'Play arcade for this landmark' opens the Climb")
         ev(page, "__FF.mapScreen()"); page.wait_for_timeout(200)
         check(ev(page, "__FF.arc") is None and ev(page, "__FF.G.screen") == "map", "leaving the arcade cleans it up")
         check(not errs, "no page errors " + ("; ".join(errs)[:200] if errs else ""))

@@ -117,7 +117,7 @@ const RunnerEngine = (() => {
       if (rex.x < 3) { if (scrI > 0) goScreen(scrI - 1, W - 6); else rex.x = 3; }
       const hb = hitBarrel(); if (hb) { rex.over = []; return G.die("hit", hb.x); }
       if (rex.landedT > 0 && --rex.landedT === 0 && rex.over.length) { const n = rex.over.length; rex.over = []; G.S.jumps += n; G.bonus(K.jumpPoints * n, rex.x, rex.y - 18); }
-      coins.forEach(c => { if (!c.got && c.scr === scrI && Math.abs(c.x - rex.x) < 8 && Math.abs(c.y - (rex.y - 8)) < 11) { c.got = true; G.coin(c.x, c.y); } });
+      coins.forEach((c, i) => { if (!c.got && c.scr === scrI && Math.abs(c.x - rex.x) < 8 && Math.abs(c.y - (rex.y - 8)) < 11) { c.got = true; G.coin(c.x, c.y, i); } });
       const cap = scr().captain; if (cap && rex.state === "ground" && rex.x >= cap.x - 16) { barrels = []; G.win(); }
     }
     const hooks = {
@@ -153,6 +153,7 @@ const RunnerEngine = (() => {
         for (let i = 0; i <= last; i++) { b.fillStyle = i === scrI ? "#ffd23f" : i < scrI ? "#7ee081" : "#555"; b.fillRect(140 + i * 6, 5, 4, 4); }
       },
       api: g => ({
+        applyCollected(idxs) { (idxs || []).forEach(i => { if (coins[i] && !coins[i].got) { coins[i].got = true; g.S.coins++; } }); },
         teleport(i, x) { scrI = i; rex.x = x; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.needJumpUp = false; resetBarrels(); },
         hangOn(i) { const rp = (scr().ropes || [])[i || 0]; if (!rp) return false; rex.state = "hang"; rex.rope = rp; rex.vx = 0; rex.vy = 0; rex.regrab = 0; rex.needJumpUp = false; const e = ropeEnd(rp, G.S.frame); rex.x = e.x; rex.y = e.y + 15; return true; },
         goScreen, ropeCount: () => (scr().ropes || []).length,
@@ -177,10 +178,10 @@ const RUNNER_LAYOUTS = {
     title: "Deck Chase", hint: "JUMP BARRELS! SWING ON THE ROPE", winLine: "DOWN TO THE HOLD!", capLine: "YE'LL NEVER FIND ME GOLD!",
     skin: RUNNER_SKIN_SHIP,
     screens: [
-      { crates: [{ x: 120, w: 16, h: 14 }], barrels: { count: 1, speed: 0.9 }, coins: [{ x: 128, y: 176 }, { x: 186, y: 168 }] },
-      { crates: [{ x: 64, w: 16, h: 12 }], holes: [{ x1: 140, x2: 164 }], barrels: { count: 1, speed: 1.0 }, coins: [{ x: 72, y: 178 }, { x: 152, y: 168 }] },
-      { holes: [{ x1: 64, x2: 168 }], ropes: [{ px: 116, py: 46, len: 128, amp: 0.62, period: 170 }], coins: [{ x: 116, y: 180 }, { x: 196, y: 186 }] },
-      { holes: [{ x1: 50, x2: 72 }], crates: [{ x: 120, w: 16, h: 14 }], barrels: { count: 2, speed: 0.95 }, coins: [{ x: 61, y: 168 }, { x: 128, y: 176 }], captain: { x: 206 } }
+      { crates: [{ x: 120, w: 16, h: 14 }], barrels: { count: 1, speed: 0.9 }, coins: [{ x: 48, y: 164 }, { x: 196, y: 164 }] },
+      { crates: [{ x: 64, w: 16, h: 12 }], holes: [{ x1: 140, x2: 164 }], barrels: { count: 1, speed: 1.0 }, coins: [{ x: 28, y: 164 }, { x: 152, y: 164 }] },
+      { holes: [{ x1: 64, x2: 168 }], ropes: [{ px: 116, py: 46, len: 128, amp: 0.62, period: 170 }], coins: [{ x: 70, y: 164 }, { x: 196, y: 164 }] },
+      { holes: [{ x1: 50, x2: 72 }], crates: [{ x: 120, w: 16, h: 14 }], barrels: { count: 2, speed: 0.95 }, coins: [{ x: 61, y: 164 }, { x: 168, y: 164 }], captain: { x: 206 } }
     ],
     knobs: { speedMul: 1, timeLimit: 120 }
   }

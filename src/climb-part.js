@@ -156,10 +156,10 @@ const ClimbEngine = (() => {
       return S.balls.find(bl => { const nx = clamp(bl.x, x1, x2), ny = clamp(bl.y, y1, y2), dx = bl.x - nx, dy = bl.y - ny; return dx * dx + dy * dy < K.hitR * K.hitR; });
     }
     function coins() {
-      S.coinList.forEach(c => {
+      S.coinList.forEach((c, i) => {
         if (c.got) return; const cy = floors[c.floor].y(c.x) - c.h;
         if (Math.abs(c.x - rex.x) < 6 && cy > rex.y - 18 && cy < rex.y + 3) {
-          c.got = true; S.coins++; S.score += K.coinPoints; fx("text", c.x, cy - 8, "+" + K.coinPoints); fx("spark", c.x, cy); sfx("coin"); opts.onCoin && opts.onCoin(stats());
+          c.got = true; S.coins++; S.score += K.coinPoints; fx("text", c.x, cy - 8, "+" + K.coinPoints); fx("spark", c.x, cy); sfx("coin"); opts.onCoin && opts.onCoin(stats(), i);
         }
       });
     }
@@ -269,6 +269,7 @@ const ClimbEngine = (() => {
       pressJump() { input.jumpQ = 8; },              // buffered for 8 frames
       steps(n) { for (let i = 0; i < n; i++) step(); draw(); },
       draw, stats,
+      applyCollected(idxs) { (idxs || []).forEach(i => { const c = S.coinList[i]; if (c && !c.got) { c.got = true; S.coins++; } }); },
       // test helpers
       teleport(x, floor) { rex.x = x; rex.floor = floor; rex.y = floors[floor].y(x); rex.state = "ground"; rex.ladder = null; rex.cleared = []; rex.landedT = 0; },
       spawnBallAt(x, floor, dir) { const f = floors[floor]; S.balls.push({ id: S.nextId++, x, y: f.y(x) - BR, floor, state: "roll", dir, vy: 0, rot: 0, seen: new Set() }); },

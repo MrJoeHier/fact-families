@@ -87,12 +87,17 @@ with sync_playwright() as p:
         adv(); adv()
         check(wait_for(page, "__FF.G.screen === 'map'", 5000), "last line -> the game begins on the map")
         check(ev(page, "__FF.introSeen()") is True and "Pirate Island" in page.inner_text("#cine"), "intro remembered on this device; Pirate Island map")
-        # replay from title + Skip
-        ev(page, "__FF.titleScreen()"); page.wait_for_timeout(300)
-        tap(page, touch, ".tintro"); page.wait_for_timeout(600)
-        check(ev(page, "__FF.G.screen") == "intro", "title 'Intro' button replays it")
+        # replay from title: narration first, then the Mom scene; Skip
+        ev(page, "__FF.setAnim(0); __FF.titleScreen()"); page.wait_for_timeout(300)
+        tap(page, touch, ".tintro")
+        check(wait_for(page, "__FF.voice.playing === 'title'", 5000), "Replay Intro plays the title narration first")
+        check(ev(page, "__FF.G.screen") == "title", "stays on the title while Rex introduces himself")
+        ev(page, "__FF.voice.endNow()")
+        check(wait_for(page, "__FF.G.screen === 'intro' && __FF.intro && __FF.intro.kind === 'intro'", 3000), "then the Mom scene starts")
+        check(wait_for(page, "__FF.bgm.playing && __FF.bgm.name === 'intro'", 2000), "bright intro music plays under the cutscene")
         tap(page, touch, ".iskip"); page.wait_for_timeout(300)
         check(ev(page, "__FF.G.screen") == "map" and ev(page, "__FF.voice.playing") is None, "Skip -> map, audio stopped")
+        check(ev(page, "!__FF.bgm.playing"), "intro music stops when the cutscene ends")
         ev(page, "__FF.titleScreen()"); page.wait_for_timeout(200); tap(page, touch, ".tstart"); page.wait_for_timeout(300)
         check(ev(page, "__FF.G.screen") == "map", "Play as Guest after the intro was seen -> straight to the map")
         # --- final ending from the teacher menu

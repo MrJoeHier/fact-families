@@ -76,7 +76,7 @@ const CaveEngine = (() => {
       holes.set(key(c, r), { c, r, t: 0 }); rex.digT = G.K.digFrames; G.sfx("dig"); return true;
     }
     function collect() {
-      gold.forEach(g => { if (!g.got && g.c === rex.c && g.r === rex.r) { g.got = true; px(rex); G.coin(rex.x, rex.y - 12);
+      gold.forEach((g, i) => { if (!g.got && g.c === rex.c && g.r === rex.r) { g.got = true; px(rex); G.coin(rex.x, rex.y - 12, i);
         if (gold.every(q => q.got) && !exitOpen) { exitOpen = true; G.fx("text", 112 - 20, 30, "EXIT OPEN!"); G.sfx("exit"); } } });
     }
     function bfsStep(g) {
@@ -182,6 +182,7 @@ const CaveEngine = (() => {
         if (t > 10 && t < 100) G.bubble(150, 46, layout.capLine || "HEY! THAT BE ME GOLD!");
       },
       api: g2 => ({
+        applyCollected(idxs) { (idxs || []).forEach(i => { if (gold[i] && !gold[i].got) { gold[i].got = true; g2.S.coins++; } }); if (gold.length && gold.every(q => q.got)) exitOpen = true; },
         teleport(c, r) { Object.assign(rex, { c, r, tc: c, tr: r, p: 1, mv: null, digT: 0 }); px(rex); collect(); },
         holdGuards(v) { guardsOn = !v; },
         guards: () => guards, holes: () => [...holes.values()], gold, exitOpen: () => exitOpen, grid,

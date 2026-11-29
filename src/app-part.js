@@ -72,9 +72,9 @@ const SFX = {
   splash() { noise(0, 0.35, 0.12, 900); tone(300, 0, 0.25, "sine", 0.08, 90); },
   squawk() { tone(880, 0, 0.07, "square", 0.07, 1320); tone(1568, 0.08, 0.06, "square", 0.06, 980); tone(1174, 0.14, 0.1, "square", 0.05, 700); },  // Pete's parrot, playful
   tock() { tone(880, 0, 0.04, "square", 0.05); tone(1320, 0.03, 0.05, "sine", 0.04); },  // last-seconds clock tick (Crossing)
-  clockTick(urgent) { // math-round countdown: short, crisp, quieter than answer tones; a bit higher/louder in the last 5 s
-    if (urgent) tone(1480, 0, 0.032, "square", 0.06);
-    else tone(1180, 0, 0.028, "square", 0.045);
+  clockTick(urgent) { // last-10s math countdown: punchy click (~2.2x the old gain; last 5s a bit louder) that cuts through answer tones on iPad without going harsh
+    if (urgent) { noise(0, 0.016, 0.16, 2800); tone(1320, 0, 0.03, "square", 0.15); }
+    else { noise(0, 0.014, 0.12, 2400); tone(1100, 0, 0.026, "square", 0.10); }
   },
 
   grab() { tone(392, 0, 0.06, "triangle", 0.1); tone(523, 0.05, 0.08, "triangle", 0.1); },
@@ -86,7 +86,7 @@ const SFX = {
 /* Looping 8-bit arcade music: one pirate-flavored chiptune per game, quieter than the sound effects.
    Starts after a tap (the AudioContext is already unlocked). Fades on pause, win and lose. Mute uses the existing sound toggle. */
 const BGM = (() => {
-  let gain = null, timer = 0, name = null, rate = 1, step = 0, origin = 0, paused = false, playing = false;
+  let gain = null, timer = 0, name = null, rate = 1, step = 0, origin = 0, paused = false, playing = false, vol = 0.28;
   const midi = n => 440 * Math.pow(2, (n - 69) / 12);
   // 32 sixteenths (2 bars). 0 = rest. Mixolydian / major so it stays bright, not scary.
   const TUNES = {
@@ -101,7 +101,11 @@ const BGM = (() => {
       hat:  [1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,1] },
     cave: { bpm: 112, melody: [69,0,0,73,76,0,81,0,80,0,76,0,73,76,69,0,69,0,73,0,76,81,76,0,73,0,69,0,64,69,73,0],
       bass: [45,0,0,0,45,0,52,0,45,0,0,0,40,0,45,0,45,0,0,0,45,0,52,0,38,0,40,0,45,0,45,0],
-      hat:  [1,0,0,1,1,0,1,0,1,0,0,1,1,0,1,0,1,0,0,1,1,0,1,0,1,0,1,0,1,0,1,1] }
+      hat:  [1,0,0,1,1,0,1,0,1,0,0,1,1,0,1,0,1,0,0,1,1,0,1,0,1,0,1,0,1,0,1,1] },
+    // warm, bright walk-home tune under the intro (quieter so voices stay clear)
+    intro: { bpm: 104, vol: 0.14, melody: [72,0,76,0,79,76,79,0,81,0,79,0,76,74,72,0,74,0,76,0,79,76,72,0,67,69,71,72,74,76,79,0],
+      bass: [48,0,0,0,48,0,52,0,45,0,0,0,45,0,47,0,48,0,0,0,48,0,52,0,43,0,45,0,48,0,48,0],
+      hat:  [1,0,0,1,1,0,1,0,1,0,0,1,1,0,1,0,1,0,0,1,1,0,1,0,1,0,1,0,1,0,0,1] }
   };
   function bus() {
     const ac = audio(); if (!ac) return null;
@@ -139,7 +143,8 @@ const BGM = (() => {
     if (!settings.sound) return;
     const ac = bus(); if (!ac) return;
     name = n; rate = Math.max(0.85, Math.min(1.4, spd || 1)); step = 0; origin = ac.currentTime + 0.06; paused = false; playing = true;
-    gain.gain.cancelScheduledValues(ac.currentTime); gain.gain.setValueAtTime(0.0001, ac.currentTime); gain.gain.linearRampToValueAtTime(0.28, ac.currentTime + 0.25);
+    vol = (TUNES[n] && TUNES[n].vol) || 0.28;
+    gain.gain.cancelScheduledValues(ac.currentTime); gain.gain.setValueAtTime(0.0001, ac.currentTime); gain.gain.linearRampToValueAtTime(vol, ac.currentTime + 0.25);
     schedule();
   }
   function stop(fade) {
@@ -150,11 +155,11 @@ const BGM = (() => {
   function pause() { if (!playing || paused) return; paused = true; clearTimeout(timer); timer = 0; if (gain) { const ac = gain.context, t = ac.currentTime; gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0.0001, t + 0.12); } }
   function resume() {
     if (!settings.sound) return;
-    if (!playing) { if (name && ARC && !ARC.S.ended) start(name, rate); return; }
+    if (!playing) { if (name && ((ARC && !ARC.S.ended) || (typeof G !== "undefined" && G.screen === "intro" && INTRO && !INTRO.done))) start(name, rate); return; }
     if (!paused) return;
     const ac = bus(); if (!ac) return;
     paused = false; origin = ac.currentTime + 0.05 - step * ((60 / ((TUNES[name] || TUNES.climb).bpm * rate)) / 4);
-    gain.gain.cancelScheduledValues(ac.currentTime); gain.gain.setValueAtTime(0.0001, ac.currentTime); gain.gain.linearRampToValueAtTime(0.28, ac.currentTime + 0.15);
+    gain.gain.cancelScheduledValues(ac.currentTime); gain.gain.setValueAtTime(0.0001, ac.currentTime); gain.gain.linearRampToValueAtTime(vol, ac.currentTime + 0.15);
     schedule();
   }
   return { start, stop, pause, resume, get name() { return name; }, get playing() { return playing && !paused; }, get rate() { return rate; } };
@@ -180,7 +185,7 @@ function hold(r, on) {
    reads/writes users/{uid}.facts (or a namespaced facts_users/{uid}) and a public facts_leaderboard/{uid} row, then
    set Progress.mode = "cloud" after sign-in and merge guest progress like mergeRecs() does in game 1.
    Record v2: { id, name, pools: { add|sub|mul|div: <engine item state, shared by all stops> },
-                journey: { v: 3, op: 0, stop, level (1-4), phase, lives, carry, done }, treasure, stats: { "add-3": {rounds, wins, losses} }, ts } */
+                journey: { v: 3, op: 0, stop, level (1-4), phase, lives, carry, done }, treasure, coins: { "stop-level": [indices] }, stats: { "add-3": {rounds, wins, losses} }, ts } */
 const LocalDB = {
   kind: "local",
   load() { return lget(LK.guest, null); },
@@ -190,7 +195,7 @@ const Progress = {
   cur: null, mode: "guest", db: LocalDB,
   loginGuest() {
     const r = this.db.load() || { id: "guest", name: "Guest", v: 2, pools: {}, journey: E.newJourney(), stats: {}, ts: 0 };
-    r.pools = r.pools || {}; r.stats = r.stats || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3; this.cur = r; this.mode = "guest"; return r;
+    r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3; this.cur = r; this.mode = "guest"; return r;
   },
   get J() { return this.cur.journey; },
   opState(op) {
@@ -209,6 +214,15 @@ const Progress = {
     if (hold) { mx.m = hold.m; mx.w = hold.w; mx.done = hold.done; }
   },
   addTreasure(n) { this.cur.treasure = (this.cur.treasure || 0) + n; this.save(); },
+  coinKey(stop, level) { return (stop || 0) + "-" + (level || 1); },
+  coinsTaken(stop, level) { const bag = (this.cur && this.cur.coins) || {}, a = bag[this.coinKey(stop, level)]; return Array.isArray(a) ? a.slice() : []; },
+  markCoin(stop, level, i) {
+    if (!this.cur || i == null || i < 0) return false;
+    if (!this.cur.coins) this.cur.coins = {};
+    const k = this.coinKey(stop, level), arr = this.cur.coins[k] || (this.cur.coins[k] = []);
+    if (arr.indexOf(i) >= 0) return false;
+    arr.push(i); arr.sort((a, b) => a - b); this.save(); return true;
+  },
   resetAll() { this.cur = null; try { localStorage.removeItem(LK.guest); } catch (e) {} return this.loginGuest(); }
 };
 
@@ -278,8 +292,8 @@ function renderTimer() {
 }
 function renderHeader(drain) {
   const R = G.R;
-  $("#h-lvname").textContent = G.st ? "Pirate Island · Stop " + G.stop + " · " + stopName(0, G.stop) : "Fact Families";
-  $("#h-level").textContent = G.st ? ({ add: "Add", sub: "Sub", mul: "Mult", div: "Div", mixed: "Mixed" })[G.op] + " · Stop " + G.stop : "";
+  $("#h-lvname").textContent = G.st ? "Pirate Island · Landmark " + G.stop + " · " + stopName(0, G.stop) : "Fact Families";
+  $("#h-level").textContent = G.st ? ({ add: "Add", sub: "Sub", mul: "Mult", div: "Div", mixed: "Mixed" })[G.op] + " · Landmark " + G.stop : "";
   $("#h-prob").textContent = R ? Math.min(R.solved + 1, E.PROBLEMS_PER_ROUND) + "/" + E.PROBLEMS_PER_ROUND : "";
   const s = R ? R.strength : 100, m = $("#h-meter");
   m.querySelector(".fillbar").style.width = s + "%"; m.querySelector(".fillbar").style.background = meterColor(s);
@@ -331,9 +345,11 @@ function cine(html, type) {
   if (typeof BGM !== "undefined") BGM.stop(0);
 }
 /* ================= voices (Rex narration + intro dialogue): mp3s decoded once, played through WebAudio after the first tap ================= */
-const VOICE_SRC = { title: "assets/audio/narration-title.mp3", mom1: "assets/audio/intro-mom1.mp3", rex1: "assets/audio/intro-rex1.mp3", mom2: "assets/audio/intro-mom2.mp3", rex2: "assets/audio/intro-rex2.mp3",
-  spete1: "assets/audio/showdown-pete1.mp3", srex1: "assets/audio/showdown-rex1.mp3", spete2: "assets/audio/showdown-pete2.mp3",
-  emom1: "assets/audio/ending-mom1.mp3", erex1: "assets/audio/ending-rex1.mp3", emom2: "assets/audio/ending-mom2.mp3", erex2: "assets/audio/ending-rex2.mp3" };
+const AUDIO_VER = "20261129";   // cache-bust so iPad/Safari pick up new clips; Rex files themselves stay as they are
+const vsrc = p => p + "?v=" + AUDIO_VER;
+const VOICE_SRC = { title: vsrc("assets/audio/narration-title.mp3"), mom1: vsrc("assets/audio/intro-mom1.mp3"), rex1: vsrc("assets/audio/intro-rex1.mp3"), mom2: vsrc("assets/audio/intro-mom2.mp3"), rex2: vsrc("assets/audio/intro-rex2.mp3"),
+  spete1: vsrc("assets/audio/showdown-pete1.mp3"), srex1: vsrc("assets/audio/showdown-rex1.mp3"), spete2: vsrc("assets/audio/showdown-pete2.mp3"),
+  emom1: vsrc("assets/audio/ending-mom1.mp3"), erex1: vsrc("assets/audio/ending-rex1.mp3"), emom2: vsrc("assets/audio/ending-mom2.mp3"), erex2: vsrc("assets/audio/ending-rex2.mp3") };
 const Voice = (() => {
   const bufs = {}, loading = {}, log = []; let cur = null, gain = null, tok = 0;
   function load(k) {
@@ -350,20 +366,26 @@ const Voice = (() => {
     return load(k).then(bf => {
       const ac = audio(); if (!bf || !ac || my !== tok || !settings.sound) return 0;
       if (!gain) { gain = ac.createGain(); gain.gain.value = 0.95; gain.connect(ac.destination); }
-      const src = ac.createBufferSource(), me = { src, k, dur: bf.duration }; src.buffer = bf; src.connect(gain); cur = me;
-      src.onended = () => { if (cur === me) { cur = null; log.push("end " + k); if (onend) onend(); } };
+      const src = ac.createBufferSource(), me = { src, k, dur: bf.duration, onend }; src.buffer = bf; src.connect(gain); cur = me;
+      src.onended = () => { if (cur === me) { cur = null; log.push("end " + k); if (me.onend) me.onend(); } };
       src.start(); log.push("play " + k); return bf.duration;
     });
   }
-  return { load, play, stop, log, get playing() { return cur ? cur.k : null; }, preload() { Object.keys(VOICE_SRC).forEach(load); } };
+  function endNow() {   // tests: finish the current clip and run its onend (title → intro, etc.)
+    if (!cur) return false;
+    const me = cur; cur = null;
+    try { me.src.onended = null; me.src.stop(); } catch (e) {}
+    log.push("end " + me.k); if (me.onend) me.onend(); return true;
+  }
+  return { load, play, stop, endNow, log, get playing() { return cur ? cur.k : null; }, preload() { Object.keys(VOICE_SRC).forEach(load); } };
 })();
 const introSeen = () => !!lget(LK.intro, 0);
 let titleStarted = false;
-function titlePlayLabel() {   // saved progress on this device -> "Continue · Stop 4, level 2"
+function titlePlayLabel() {   // saved progress on this device -> "Continue · Landmark 4, level 2"
   const r = lget(LK.guest, null), j = r && r.journey && r.journey.v === 3 ? r.journey : null;
   if (!j || (j.stop === 1 && (j.level || 1) === 1 && j.phase === "math" && !r.treasure)) return "Play as Guest";
   if (j.done || j.stop > E.STOPS) return "Continue · quest complete";
-  return "Continue · Stop " + j.stop + ", level " + (j.level || 1);
+  return "Continue · Landmark " + j.stop + ", level " + (j.level || 1);
 }
 function titleScreen() {
   arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
@@ -380,6 +402,11 @@ function titleStart() {   // first tap: unlock audio, Rex tells the start of the
   Voice.play("title", () => { setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); }, 900); });
 }
 function startGame() { Progress.loginGuest(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
+function replayIntro() {   // title narration, then the Mom scene — even if the intro was already seen
+  titleStarted = true; overlay(null); G.tp = null; titleScreen();
+  audio(); Voice.preload();
+  Voice.play("title", () => { setTimeout(() => { if (G.screen === "title" && !G.overlay) introScreen(); }, ANIM ? 600 : 0); });
+}
 
 /* ================= arcade intro: little Rex walks home, Mom asks about school (typed text + voices) ================= */
 const INTRO_LINES = [
@@ -426,6 +453,7 @@ function introScreen(kind) {
     '<button class="iskip" data-act="intro-skip">Skip ▶▶</button><button class="tmute imute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="ihint">Tap or press Space to go on</div></div>', "intro");
   audio(); Voice.preload();
+  if (!END && !SHOW) BGM.start("intro", 1);
   const cv = document.getElementById("introcv"), b = cv.getContext("2d"), K = ArcadeKit, W = 256, H = 144;
   const I = INTRO = { kind, phase: SHOW ? "lagoon" : "street", t: 0, x: -14, face: 1, inside: false, line: -1, shown: 0, cps: 0.55, dur: 0, voiceDone: true, wait: 0, done: false, raf: 0, L: [], acc: 0, last: performance.now(), door: 0, fade: 0, steps: 0 };
   const on = (t, ev, fn) => { t.addEventListener(ev, fn); I.L.push([t, ev, fn]); };
@@ -539,7 +567,7 @@ function introScreen(kind) {
     nextLine();
   }
   function finish() {
-    if (I.done) return; I.done = true; if (kind === "intro") lset(LK.intro, 1); Voice.stop(); introStop();
+    if (I.done) return; I.done = true; if (kind === "intro") lset(LK.intro, 1); Voice.stop(); BGM.stop(180); introStop();
     if (!Progress.cur) Progress.loginGuest();
     if (SHOW) return introScreen("ending");   // the showdown leads straight into the dinner ending
     if (END) { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) { E.nextJourney(J); Progress.save(); } }
@@ -660,13 +688,13 @@ function mapScreen(rexFrom) {
   let info, btn;
   if (J.done) { info = "<b>Quest complete!</b> Rex brought the map and the Ruby Treasure home."; btn = '<button class="big primary" data-act="ending-replay">Watch the ending ▶</button>'; }
   else if (J.stop === E.END_STOP) { info = "<b>" + esc(EPISODES[J.op].name) + " complete!</b> " + esc(EPISODES[J.op].endLine || "Rex found the " + endName(J.op) + "!"); btn = '<button class="big primary" data-act="next-journey">The final showdown ▶</button>'; }
-  else if (J.phase === "arcade") { info = "<b>Stop " + J.stop + " · " + esc(stopName(J.op, J.stop)) + "</b> arcade level " + (J.level || 1) + " of " + E.LEVELS + " · " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " waiting"; btn = '<button class="big primary" data-act="arcade">Continue to the arcade ▶</button>'; }
-  else { info = "<b>Stop " + J.stop + " · " + esc(stopName(J.op, J.stop)) + "</b> · " + opName(G.op) + ((J.level || 1) > 1 ? " · arcade level " + J.level + " waiting" : "") + " · " + formText(J.stop) + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""); btn = '<button class="big primary" data-act="stop">Go to Stop ' + J.stop + " ▶</button>"; }
+  else if (J.phase === "arcade") { info = "<b>Landmark " + J.stop + " · " + esc(stopName(J.op, J.stop)) + "</b> arcade level " + (J.level || 1) + " of " + E.LEVELS + " · " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " waiting"; btn = '<button class="big primary" data-act="arcade">Continue to the arcade ▶</button>'; }
+  else { info = "<b>Landmark " + J.stop + " · " + esc(stopName(J.op, J.stop)) + "</b> · " + opName(G.op) + ((J.level || 1) > 1 ? " · arcade level " + J.level + " waiting" : "") + " · " + formText(J.stop) + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""); btn = '<button class="big primary" data-act="stop">Go to Landmark ' + J.stop + " ▶</button>"; }
   const conq = J.done ? "" : '<span class="mconq">Facts conquered ' + E.conquered(G.st, G.pool) + "/" + G.pool.length + "</span>";
   G.mapWide = innerWidth >= innerHeight;
   const story = storyFor(J);
-  if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start stop ' + J.stop + '"') + '><div class="msk">' + esc(story.head) + (J.carry && J.stop !== E.END_STOP ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
-  cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Stop ' + Math.min(J.stop, 10) + " · " + (J.stop > 10 ? "the end" : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
+  if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk">' + esc(story.head) + (J.carry && J.stop !== E.END_STOP ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
+  cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, 10) + " · " + (J.stop > 10 ? "the end" : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
     (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="icon-btn mhome" data-act="title" aria-label="Title">⌂</button></div>' +
     '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div><div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
@@ -687,10 +715,10 @@ function teacherPanel() {
   overlay('<div class="kick">Teacher / test tools</div><h2>Jump to a stop</h2>' +
     '<div class="seg">' + Array.from({ length: 10 }, (_, i) => '<button data-tpstop="' + (i + 1) + '" class="' + (G.tp.stop === i + 1 ? "sel" : "") + '">' + (i + 1) + "<small> " + ({ add: "+", sub: "−", mul: "×", div: "÷", mixed: "mix" })[E.opAtStop(i + 1)] + "</small></button>").join("") + "</div>" +
     '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-tplevel="' + l + '" class="' + (G.tp.level === l ? "sel" : "") + '">Level ' + l + "</button>").join("") + "</div>" +
-    '<p style="font-size:.85rem;margin:6px 0 0">Stop ' + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level + "</p>" +
-    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this stop</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🏆 Play ending</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
+    '<p style="font-size:.85rem;margin:6px 0 0">Landmark ' + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level + "</p>" +
+    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🏆 Play ending</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives and carry-over start at 0.</p>' +
-    '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this stop (test review)</button></div>' +
+    '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
 }
 
@@ -703,7 +731,7 @@ function goStop() {
 function roundStartCard() {
   hold("menu", true); cine(null); G.R = null; G.cur = null; renderEq(); renderPips(); renderConq(); renderHeader(); setMsg("");
   const J = Progress.J, h = OP_HINT[G.op];
-  overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Stop " + G.stop + "</div><h1>" + (G.stop >= E.FORM_B_FROM ? "Missing Numbers" : "Fact Run") + "</h1>" +
+  overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + G.stop + "</div><h1>" + (G.stop >= E.FORM_B_FROM ? "Missing Numbers" : "Fact Run") + "</h1>" +
     "<p>" + E.PROBLEMS_PER_ROUND + " facts in 1 minute. Get all 20 to reach the <b>" + esc(stopName(Progress.J.op, G.stop)) + "</b> arcade.</p>" +
     "<p style='font-size:.9rem'>" + formText(G.stop) + " · e.g. <b>" + esc(G.stop >= E.FORM_B_FROM ? h[0] + "  ·  " + h[1] : h[0]) + "</b><br>Fast answers light up: white → <b style='color:#d98a00'>yellow-orange</b> → <b style='color:#e04a12'>red-orange</b> → 💥. Wrong answers cost 10% strength.</p>" +
     (J.carry ? '<div class="carry big-carry">Carried over: ' + J.carry + " " + (J.carry === 1 ? "life" : "lives") + "</div>" : "") +
@@ -792,7 +820,7 @@ function livesHtml(l, carry) {
 function winCard(l) {
   hold("menu", true); SFX.win(); confetti(innerWidth / 2, innerHeight / 3, 60);
   const R = G.R;
-  overlay('<div class="rexav"></div><div class="kick">' + opName(G.op) + " · Stop " + G.stop + "</div><h1>Round passed!</h1>" +
+  overlay('<div class="rexav"></div><div class="kick">' + opName(G.op) + " · Landmark " + G.stop + "</div><h1>Round passed!</h1>" +
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
     livesHtml(l, R.carry) + '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
     '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(stopName(Progress.J.op, G.stop)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>' +
@@ -803,7 +831,7 @@ function arcadeScreen() {
   const J = Progress.J, n = J.lives, built = J.stop <= E.STOPS ? arcLevel(J.stop, J.level || 1) : null;
   if (built) return arcScreen(built.engine, built.layout, false);
   const A = ENGINE_INFO[ENGINE_AT_STOP[J.stop - 1]];
-  cine('<div class="cscreen arcade" style="--a1:' + A.c1 + ";--a2:" + A.c2 + '"><div class="as small">' + esc(EPISODES[J.op].name) + " · Stop " + J.stop + '</div><div class="ax">' + esc(stopName(J.op, J.stop).toUpperCase()) + "</div>" +
+  cine('<div class="cscreen arcade" style="--a1:' + A.c1 + ";--a2:" + A.c2 + '"><div class="as small">' + esc(EPISODES[J.op].name) + " · Landmark " + J.stop + '</div><div class="ax">' + esc(stopName(J.op, J.stop).toUpperCase()) + "</div>" +
     '<div class="as">' + A.name + " game (" + A.like + ')<br>coming soon!</div><div class="hearts" aria-label="' + n + ' lives">' + "♥".repeat(Math.min(n, 15)) + (n > 15 ? "+" : "") + "</div>" +
     '<div class="as">' + n + " " + (n === 1 ? "life" : "lives") + (J.lastCarry ? '<br><span class="carry">Carried over: ' + J.lastCarry + "</span>" : "") + "</div>" +
     '<div class="abtns"><button class="big primary" data-act="beat">Beat it (test)</button><button class="big danger" data-act="lose-life">Lose a life (test)</button></div>' +
@@ -812,7 +840,7 @@ function arcadeScreen() {
 function arcadeLost() {
   hold("menu", true); SFX.lose();
   cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.loseArcade + ')"></div><img class="cv" src="' + ASSETS.loseArcade + '" alt="Pirate Pete sails away with the map; young Rex is dripping wet on the shore">' +
-    '<div class="ylose long">PETE GOT AWAY!</div><div class="lreason">Pete got away this time! Back to your math at Stop ' + Progress.J.stop + " to earn more lives.</div>" +
+    '<div class="ylose long">PETE GOT AWAY!</div><div class="lreason">Pete got away this time! Back to your math at Landmark ' + Progress.J.stop + " to earn more lives.</div>" +
     '<button class="again primary" data-act="stop">Math round ▶</button><button class="lquit" data-act="map">Map</button></div>', "lose");
   clearTimeout(loseScreen.t);
   loseScreen.t = setTimeout(() => { $$("#cine .again, #cine .lquit").forEach(b => b.classList.add("show")); }, 2000 * ANIM);
@@ -835,14 +863,14 @@ function pauseMenu() {
     '<div class="btnrow"><button class="big primary" data-act="resume">Resume</button><button class="big secondary" data-act="quit">Quit round</button></div>', "pause");
 }
 function resume() { overlay(null); hold("pause", false); renderTimer(); }
-// after an arcade is beaten: back to the map (Rex walks on; the next stop's story banner shows there)
+// after an arcade is beaten: back to the map (Rex walks on; the next landmark's story banner shows there)
 function afterBeat(from) { mapScreen(from); }
 // story banner on the journey map: parchment strip at the bottom, text typed letter by letter
 function storyFor(J) {
   const ep = EPISODES[J.op]; if (J.done) return null;
   if (J.stop === E.END_STOP) return ep.endStory ? { head: ep.name + " complete! · " + endName(J.op), text: ep.endStory } : null;
   if (J.phase !== "math" || !ep.story || !ep.story[J.stop - 1]) return null;
-  return { head: "Stop " + J.stop + " · " + stopName(J.op, J.stop) + " · " + opName(E.opAtStop(J.stop)) + ((J.level || 1) > 1 ? " · level " + J.level : ""), text: ep.story[J.stop - 1] };
+  return { head: "Landmark " + J.stop + " · " + stopName(J.op, J.stop) + " · " + opName(E.opAtStop(J.stop)) + ((J.level || 1) > 1 ? " · level " + J.level : ""), text: ep.story[J.stop - 1] };
 }
 function typeStory(el, text, delay) {
   let i = 0; clearInterval(typeStory.t); el.textContent = "";
@@ -910,7 +938,7 @@ function arcScreen(eng, key, test) {
   const cv = document.getElementById("arcv");
   ARC = ARCADE_ENGINES[eng]().create(cv, layout, {
     lives, rng: G.rng, sfx: arcSfx,
-    onCoin: () => { if (!test) Progress.addTreasure(1); },
+    onCoin: (st, i) => { if (!test && Progress.markCoin(J.stop, J.level || 1, i)) Progress.addTreasure(1); },
     onLifeLost: () => { if (!test) { E.arcadeLoseLife(J); Progress.save(); } },
     onOutOfLives: st => { arcCleanup(); if (test) return arcTestEnd(false, st); arcadeLost(); },
     onWin: st => {
@@ -919,6 +947,7 @@ function arcScreen(eng, key, test) {
     }
   });
   ARC.engine = eng; ARC.layoutKey = key;
+  if (!test && ARC.applyCollected) ARC.applyCollected(Progress.coinsTaken(J.stop, J.level || 1));
   arcBindControls(C); arcFit(); ARC.start();
   const tier = test ? 0 : ((J.stop >= 6 ? 3 : 0) + ((J.level || 1) - 1));
   BGM.start(eng, 1 + 0.05 * tier);
@@ -928,10 +957,10 @@ function arcWinCard(eng, layout, st, from) {
   hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 70);
   const J = Progress.J, sameStop = J.stop === from, last = J.stop === E.END_STOP;
   const lvl = sameStop ? J.level - 1 : E.LEVELS;
-  overlay('<div class="rexav"></div><div class="kick">Pirate Island · Stop ' + from + " · Level " + lvl + " of " + E.LEVELS + "</div><h1>" + (sameStop ? "Level " + lvl + " cleared!" : esc(stopName(0, from)) + " cleared!") + "</h1>" +
+  overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + from + " · Level " + lvl + " of " + E.LEVELS + "</div><h1>" + (sameStop ? "Level " + lvl + " cleared!" : esc(stopName(0, from)) + " cleared!") + "</h1>" +
     "<p>" + (sameStop ? "Pete is still ahead! On to level " + J.level + " of " + esc(stopName(0, from)) + "." : esc(layout.cardText || ARC_CARD[eng])) + "</p>" +
     '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span><span><b>" + st.score + "</b>score</span><span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
-    '<div class="lives"><div class="carry"><span>Lives left<small>' + (sameStop ? "you keep them for the next level" : "they carry over to the next stop") + "</small></span><span>" + st.lives + "</span></div></div>" +
+    '<div class="lives"><div class="carry"><span>Lives left<small>' + (sameStop ? "you keep them for the next level" : "they carry over to the next landmark") + "</small></span><span>" + st.lives + "</span></div></div>" +
     '<div class="btnrow">' + (sameStop ? '<button class="big primary" data-act="arc-nextlevel">Level ' + J.level + " ▶</button>" + '<button class="big secondary" data-act="map">Map</button>'
       : '<button class="big primary" data-act="arc-next" data-from="' + from + '">' + (last ? "The final showdown ▶" : "Follow the map ▶") + "</button>") + "</div>", "arcwin");
 }
@@ -993,7 +1022,7 @@ function arcTestEnd(won, st) {
   const t = ARCT || { eng: "climb", key: "harborHeist" }, layout = ARCADE_LAYOUTS[t.eng][t.key];
   hold("menu", true); if (won) confetti(innerWidth / 2, innerHeight / 3, 60); else SFX.lose();
   overlay('<div class="rexav"></div><div class="kick">Arcade Test · ' + esc(layout.title) + "</div><h1>" + (won ? esc(layout.title) + " cleared!" : "Out of lives") + "</h1>" +
-    "<p>" + (won ? esc(layout.cardText || ARC_CARD[t.eng]) : "In the real game this sends Rex back to the math round for this stop.") + "</p>" +
+    "<p>" + (won ? esc(layout.cardText || ARC_CARD[t.eng]) : "In the real game this sends Rex back to the math round for this landmark.") + "</p>" +
     '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (t.eng === "cave" ? "gold" : "coins") + "</span><span><b>" + st.score + "</b>score</span><span><b>" + st.lives + "</b>lives left</span></div>" +
     '<div class="btnrow"><button class="big primary" data-act="arctest-play" data-eng="' + t.eng + '" data-key="' + t.key + '">Play again</button><button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button></div>', "arctestend");
 }
@@ -1167,7 +1196,7 @@ document.addEventListener("click", e => {
   if (a === "guest") { titleStarted = true; return startGame(); }
   if (a === "tveil") return titleStart();
   if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) { Voice.stop(); BGM.stop(150); } else audio(); $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); if (settings.sound && ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); return; }
-  if (a === "intro-replay") { titleStarted = true; overlay(null); G.tp = null; return introScreen(); }
+  if (a === "intro-replay") return replayIntro();
   if (a === "intro-skip") { if (INTRO) INTRO.finish(); return; }
   if (a === "ending-replay") { titleStarted = true; overlay(null); G.tp = null; if (!Progress.cur) Progress.loginGuest(); return introScreen("ending"); }
   if (a === "title") { arcCleanup(); return titleScreen(); }
@@ -1230,7 +1259,7 @@ window.__FF = {
   get arc() { return ARC; },
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); const it = ARC_TEST_LIST.find(x => x[0] === eng) || ARC_TEST_LIST[0]; return arcScreen(it[0], key || it[1], true); },
   arcTestMenu, ARCADE_LAYOUTS,
-  voice: Voice, bgm: BGM, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, introScreen, introSeen, titleStart, INTRO_LINES, ENDING_LINES, SHOWDOWN_LINES, EPISODES, arcLevel,
+  voice: Voice, bgm: BGM, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, SHOWDOWN_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,

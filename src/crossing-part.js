@@ -108,7 +108,7 @@ const CrossingEngine = (() => {
       }
       const hz = hazardAt(rex.hop ? Math.round(rex.hop.fr + (rex.hop.tr - rex.hop.fr) * rex.hop.t / K.hopFrames) : rex.row, rex.x);
       if (hz != null && rex.inv <= 0) return G.die("hit", hz, laneAt(rex.row) && laneAt(rex.row).fins ? "BUMP!" : "BONK!");
-      if (!rex.hop) coins.forEach(c => { if (!c.got && c.row === rex.row && Math.abs(coinPos(c) - rex.x) < 9) { c.got = true; G.coin(rex.x, rex.y - 12); } });
+      if (!rex.hop) coins.forEach((c, i) => { if (!c.got && c.row === rex.row && Math.abs(coinPos(c) - rex.x) < 9) { c.got = true; G.coin(rex.x, rex.y - 12, i); } });
     }
     function drawItem(b, l, kind, x, y, len) {
       const f = G.S.frame;
@@ -163,6 +163,7 @@ const CrossingEngine = (() => {
         if (t > 10 && t < 110) G.bubble(Math.min(170, cx), rowTop(0) - 26, layout.capLine || "BLAST! A STOWAWAY!");
       },
       api: g => ({
+        applyCollected(idxs) { (idxs || []).forEach(i => { if (coins[i] && !coins[i].got) { coins[i].got = true; g.S.coins++; } }); },
         // test helpers
         teleport(col, row) { rex.hop = null; rex.row = row; rex.x = col * T + 8; rex.y = feet(row); },
         holdTraffic(v) { traffic = !v; },

@@ -34,7 +34,7 @@ GAMES = {
     win="(() => { const a = __FF.arc; for (let c = 1; c < 13; c++) if (a.platformAt(1, c * 16 + 8)) { a.teleport(c, 1); a.input.up = true; return c; } })()"),
  "runner": dict(name="Deck Chase", calm="__FF.arc.holdHazards(true); __FF.arc.clearBarrels()", pos="__FF.arc.rex.x", dir="right", key="ArrowRight",
     act="#jumpb", actok="__FF.arc.rex.state === 'air'",
-    coin="__FF.arc.teleport(2, 182); __FF.arc.input.right = true", coinend="__FF.arc.input.right = false",
+    coin="(() => { const a = __FF.arc, c = a.coinList.find(q => !q.got) || a.coinList[0]; a.teleport(c.scr, c.x); a.rex.y = c.y + 8; a.rex.state = 'air'; a.rex.vy = 0; a.steps(2); })()", coinend="",
     death="__FF.arc.rex.inv = 0; __FF.arc.teleport(1, 152)",
     win="__FF.arc.teleport(3, 178); __FF.arc.input.right = true"),
  "cave": dict(name="The Ship's Hold", calm="__FF.arc.holdGuards(true)", pos="__FF.arc.rex.c", dir="right", key="ArrowRight",

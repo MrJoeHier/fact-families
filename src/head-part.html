@@ -206,7 +206,7 @@ header { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 
 .tlogo .tl1 > span { font-size:.48em; vertical-align:.35em; }
 @keyframes logoIn { from { opacity:0; transform:scale(.6) translateY(-20px); letter-spacing:.4em; } to { opacity:1; transform:none; } }
 .tsub { font-family:"Cinzel MVM", Georgia, serif; font-weight:900; font-size:clamp(1.05rem, 2.9vw, 2.1rem); letter-spacing:.2em; text-transform:uppercase; color:#fbeccb; text-shadow:0 2px 8px #000; margin-top:12px; max-width:min(92vw, 12.5em); line-height:1.2; animation:fadeUp .9s .6s both; }
-.tbtns { margin-top:auto; display:flex; flex-direction:column; gap:12px; align-self:flex-start; margin-left:clamp(6px, 2.4vw, 36px); width:min(460px, 40vw); animation:fadeUp .9s 1s both; }
+.tbtns { position:relative; z-index:6; margin-top:auto; display:flex; flex-direction:column; gap:12px; align-self:flex-start; margin-left:clamp(6px, 2.4vw, 36px); width:min(460px, 40vw); animation:fadeUp .9s 1s both; }
 .tnote { align-self:flex-start; margin-left:clamp(6px, 2.4vw, 36px); width:min(460px, 40vw); text-align:left; margin-top:12px; font-size:.9rem; color:#e3cfa3; opacity:.85; animation:fadeUp .9s 1.2s both; }
 .tstart, .tep { min-height:76px; border-radius:18px; border:2px solid #f3c65a; background:linear-gradient(#70482a, #3e2612); color:#fff3d0; font-family:"Cinzel MVM", Georgia, serif; font-weight:900;
   font-size:1.55rem; letter-spacing:.06em; box-shadow:0 6px 0 #1f1208, 0 14px 32px rgba(0,0,0,.6); }
