@@ -20,8 +20,8 @@ Rex Ranger, age 10, gets home from school and tells Mom that a dirty rascal name
 |---|---|---|---|---|
 | 1 | Port Town Chase | Addition | Crossing | rebuilt: Pete snatches the map; level 4 has swinging cargo nets up to the Black Factor |
 | 2 | Aboard the Black Factor | Subtraction | Runner | rebuilt: stern, main mast, cargo deck, bow; Pete slides down a rope below |
-| 3 | The Treasure Hold | Multiplication | Cave | stand-in levels |
-| 4 | Crow's Nest Climb | Division | Climb | stand-in levels |
+| 3 | The Treasure Hold | Multiplication | Cave | rebuilt: Lower Hold, Crate Stacks, Hammock Ropes, Cargo Maze; sleepy deckhands, rats, crates, a trapdoor; Pete's footsteps at the end |
+| 4 | Crow's Nest Climb | Division | Climb | rebuilt: the main mast in a storm; Lower Rigging, Broken Ratlines, Yardarm Gaps, The Crow's Nest; barrels, a mop power-up, seagulls, loose sails, a swaying mast; ends with the crash on the reef |
 | 5 | Shipwreck Reef | Mixed | Crossing | stand-in levels |
 | 6 | Skull Island | Addition | Runner | stand-in levels |
 | 7 | Cliffs of Insanity | Subtraction | Climb | stand-in levels |
@@ -40,7 +40,7 @@ Older saves move to the new map at Aboard the Black Factor (landmark 2), keeping
 
 **Arcade Test:** the 🕹️ Arcade Test button (title screen, map, or teacher tools) opens a grid of every landmark and every level (40 in all). Each button plays that exact journey level, with 3 lives and no math. Test runs don't change the journey or the treasure total. Each arcade game has its own 16-bar chiptune (Climb a 6/8 sea shanty, Crossing a hopping tune, Runner a driving adventure theme, Cave a tiptoe treasure-hunt), quieter than the sound effects and a bit faster on harder levels.
 
-Controls: arrow keys or WASD, Space to jump or hop, P to pause. In the cave levels, Z/Q digs left and X/E digs right. On iPads, big touch buttons sit beside the game.
+Controls: arrow keys or WASD, Space to jump or hop, P to pause. In the cave levels, Z/Q digs left and X/E digs right. In the Crow's Nest Climb, walk into the mop to grab it: for a few seconds it swishes away barrels, cannonballs and seagulls. On iPads, big touch buttons sit beside the game.
 
 Teacher tools: long-press the map title for one second, or open the site with `?debug=1`. You can jump to any landmark (1–11) and level, play the intro or ending, explode all facts, or reset.
 
@@ -71,4 +71,5 @@ Then visit `http://127.0.0.1:8000/`.
 - `python3 qa/mastery.test.py http://127.0.0.1:PORT/`
 - `python3 qa/crossing-levels.test.py http://127.0.0.1:PORT/`
 - `python3 qa/levels-ramp.test.py http://127.0.0.1:PORT/`
+- `python3 qa/cave-levels.test.py http://127.0.0.1:PORT/`
 - `python3 qa/landmarks.test.py http://127.0.0.1:PORT/` (screenshots go to `$OUT`, default `/tmp/ffqa/`)

@@ -40,9 +40,11 @@ GAMES = {
     death="(() => { const a = __FF.arc; a.rex.inv = 0; const sc = a.layout.screens; for (let i = 0; i < sc.length; i++) { const h = (sc[i].holes || []).find(q => !q.trap); if (h) { a.teleport(i, (h.x1 + h.x2) / 2); return i; } } })()",
     win="__FF.arc.teleport(__FF.arc.layout.screens.length - 1, 178); __FF.arc.input.right = true"),
  "cave": dict(name="The Treasure Hold", calm="__FF.arc.holdGuards(true)", pos="__FF.arc.rex.c", dir="right", key="ArrowRight",
-    act="#digl", actok="__FF.arc.holes().length > 0", actsetup="__FF.arc.teleport(7, 10)",
-    coin="__FF.arc.teleport(9, 14); __FF.arc.input.left = true", coinend="__FF.arc.input.left = false",
-    death="__FF.arc.rex.inv = 0; __FF.arc.teleport(3, 14); __FF.arc.placeGuard(0, 3, 14)",
+    # works on every hold layout: finds a spot where digging left is allowed, the nearest gold, and wakes a deckhand for the bump
+    act="#digl", actok="__FF.arc.holes().length > 0",
+    actsetup="(() => { const a = __FF.arc, R = a.rules; for (let r = 1; r < R.ROWS - 1; r++) for (let c = 1; c < R.COLS; c++) if (R.supported(c, r) && !R.isSolid(c, r) && !R.isLadder(c, r) && !R.isRope(c, r) && R.diggable(c - 1, r + 1) && !R.isSolid(c - 1, r) && !R.isLadder(c - 1, r) && !R.isRope(c - 1, r) && !a.gold.some(g => !g.got && g.c === c - 1 && g.r === r) && !a.guards().some(g => Math.abs(g.c - c) < 2 && g.r === r)) { a.teleport(c, r); a.rex.face = -1; return [c, r]; } })()",
+    coin="(() => { const a = __FF.arc, g = a.gold.find(q => !q.got); a.teleport(g.c, g.r); })()", coinend="",
+    death="(() => { const a = __FF.arc; a.K.wakeFrames = 0; a.holdGuards(false); a.rex.inv = 0; const g = a.guards().find(q => q.kind !== 'rat') || a.guards()[0]; g.nap = 0; a.placeGuard(a.guards().indexOf(g), a.rex.c, a.rex.r); })()",
     win="(() => { const a = __FF.arc; a.collectAllBut(1); const g = a.gold.find(q => !q.got); a.teleport(g.c, g.r); return [g.c, g.r]; })()"),
 }
 DPAD = {"right": (0.88, 0.5), "up": (0.5, 0.1), "left": (0.12, 0.5)}

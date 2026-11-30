@@ -1,4 +1,4 @@
-# Landmarks 1-2 of the final story plan (Port Town Chase, Aboard the Black Factor) + the new campaign order.
+# Landmarks 1-4 of the final story plan (Port Town Chase, Aboard the Black Factor, The Treasure Hold, Crow's Nest Climb) + the campaign order.
 # python3 qa/landmarks.test.py [base_url]     env OUT=dir for screenshots (default /tmp/ffqa/)
 import sys, os, io, base64, json, functools
 print = functools.partial(print, flush=True)
@@ -127,6 +127,74 @@ with sync_playwright() as p:
     for t, nm in ((40, "1-blast-hoist-the-sails"), (240, "2-aboard-the-black-factor")):
         ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L1-end-%s.png" % nm)
 
+    # ---- 4b. landmarks 3 + 4: level shots and story beats ----
+    print("== The Treasure Hold + Crow's Nest Climb")
+    LV3 = ["1-lower-hold", "2-crate-stacks", "3-hammock-ropes", "4-cargo-maze"]; LV4 = ["1-lower-rigging", "2-broken-ratlines", "3-yardarm-gaps", "4-crows-nest"]
+    for lv in (1, 2, 3, 4):
+        open_level(3, lv); ev("() => { const a = __FF.arc; a.steps(200); }")
+        canvas("L3-treasure-hold-%s.png" % LV3[lv - 1])
+        info = ev("[__FF.arc.layout.title, __FF.arc.guards().filter(g => g.kind !== 'rat').length, __FF.arc.guards().filter(g => g.kind === 'rat').length, __FF.arc.layout.skin.scene]")
+        check(info[0] == ["The Lower Hold", "Crate Stacks", "Hammock Ropes", "Cargo Maze"][lv - 1] + " %d/4" % lv and info[1] == [1, 1, 2, 3][lv - 1] and info[2] == [1, 1, 0, 0][lv - 1] and info[3] == "hold",
+              "Treasure Hold level %d: %s (deckhands, rats)" % (lv, info))
+    for lv in (1, 2, 3, 4):
+        open_level(4, lv); ev("() => { const a = __FF.arc; a.steps(330); }")
+        canvas("L4-crows-nest-%s.png" % LV4[lv - 1])
+        info = ev("[__FF.arc.layout.title, __FF.arc.layout.skin.scene, __FF.arc.K.barrelEvery, !!__FF.arc.layout.mop, __FF.arc.K.gullEvery > 0, (__FF.arc.layout.sails || []).length, __FF.arc.K.sway]")
+        check(info[0] == ["Lower Rigging", "Broken Ratlines", "Yardarm Gaps", "The Crow's Nest"][lv - 1] + " %d/4" % lv and info[1] == "mast" and info[2] == 2 and info[3]
+              and info[4] == (lv >= 3) and (info[5] > 0) == (lv == 3) and (info[6] > 0) == (lv == 4), "Crow's Nest level %d: %s (barrels, mop, gulls, sails, sway)" % (lv, info))
+    open_level(7, 1); check(ev("__FF.arc.layout.skin.scene") != "mast" and ev("__FF.arc.layout.capExit") is None, "Cliffs of Insanity (stand-in) keeps the old climb levels")
+    open_level(8, 1); check(ev("__FF.arc.layout.skin.scene") != "hold", "Crystal Caves (stand-in) keeps the old hold level")
+    # power-up, gulls, sails, sway
+    open_level(4, 1)
+    r = ev("""() => { const a = __FF.arc, m = a.layout.mop; a.teleport(m.x - 12, m.floor); a.input.right = true; a.steps(14); a.input.right = false; const got = a.S.mopT > 0;
+      a.spawnBallAt(a.rex.x + 16, m.floor, -1); a.S.balls[a.S.balls.length - 1].barrel = true; const d0 = a.S.deaths, s0 = a.S.score; a.steps(24); return { got, died: a.S.deaths > d0, score: a.S.score - s0, balls: a.S.balls.length }; }""")
+    canvas("L4-crows-nest-mop-power-up.png")
+    check(r["got"] and not r["died"] and r["score"] >= 300, "the mop power-up swishes a barrel away (no bonk, +300) (%s)" % r)
+    open_level(4, 3)
+    r = ev("""() => { const a = __FF.arc; let n = 0; while (!a.S.gulls.length && n++ < 2000) { a.rex.inv = 99; a.tick(1); } a.steps(70); return { gulls: a.S.gulls.length, n }; }""")
+    canvas("L4-crows-nest-seagull.png")
+    check(r["gulls"] > 0, "Yardarm Gaps: a seagull swoops along Rex's yardarm (%s)" % r)
+    r = ev("""() => { const a = __FF.arc, sl = a.layout.sails[0]; a.teleport((sl.x1 + sl.x2) / 2 - 10, sl.floor); let k = 0; while (k++ < 400) { const on = Math.sin(2 * Math.PI * (a.S.frame + (sl.phase || 0)) / sl.period) > 0.3; if (on) break; a.tick(1); a.rex.inv = 99; }
+      a.teleport((sl.x1 + sl.x2) / 2 - 10, sl.floor); const x0 = a.rex.x; a.clearBalls(); a.tick(20); return { pushed: a.rex.x - x0, dir: sl.dir }; }""")
+    canvas("L4-crows-nest-loose-sail.png")
+    check(r["pushed"] * r["dir"] > 4, "Yardarm Gaps: a gust from the loose sail pushes Rex sideways (%s)" % r)
+    open_level(4, 4)
+    r = ev("""() => { const a = __FF.arc, f = a.floors[6], y = []; for (let k = 0; k < 4; k++) { y.push(+(f.y(f.x2) - f.y(f.x1)).toFixed(1)); a.holdThrows(true); a.rex.inv = 99; a.steps(70); } return y; }""")
+    check(max(r) - min(r) > 6, "The Crow's Nest: the mast sways, so the yardarm's tilt changes (%s)" % r)
+    # landmark 3 intro + footsteps ending in the real journey
+    open_level(3, 1, False); ev("() => { const a = __FF.arc; while (a.S.t < 60) a.steps(1); }"); canvas("beat-L3-intro-grab-the-gold.png")
+    check(ev("__FF.arc.S.mode") == "ready" and "FIND PIRATE PETE" in ev("__FF.arc.layout.intro"), "Treasure Hold level 1 intro: 'Grab the gold, then find Pirate Pete!'")
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 3, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(300); ev("__FF.arc.pause()")
+    ev("""() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); a.holdGuards(true); a.collectAllBut(0); a.applyCollected([]); const g = a.gold.find(q => !q.got); a.teleport(12, 3); a.input.up = true; let k = 0; while (a.S.mode === 'play' && k++ < 400) a.steps(1); a.input.up = false; }""")
+    check(ev("__FF.arc.S.mode") == "win", "all the gold + the exit ladder wins the Cargo Maze")
+    for t, nm in ((60, "1-clomp"), (140, "2-clomp-clomp"), (260, "3-pete-is-climbing-the-mast"), (380, "4-stage-clear")):
+        ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L3-end-%s.png" % nm)
+    ev("() => __FF.arc.resume()"); page.wait_for_timeout(1800)
+    t = page.inner_text("#overlay-root")
+    check(ev("__FF.G.overlay") == "arcwin" and "The Treasure Hold cleared" in t and "Footsteps" in t, "stage-clear card: footsteps on the ladder, Pete is heading up the mast")
+    page.screenshot(path=OUT + "beat-L3-end-5-card.png")
+    page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [4, 1, "math"], "-> map at landmark 4, Crow's Nest Climb")
+    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-4.png")
+    check("storm" in page.inner_text("#mstext"), "landmark 4 banner: Pete in the crow's nest, a storm is coming")
+    # landmark 4 ending: Pete swings away, who's steering, the mast sways, CRASH, we've hit a reef
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 4, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(300); ev("__FF.arc.pause()")
+    ev("""() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); a.holdThrows(true); a.clearBalls(); a.teleport(66, 6); a.rex.inv = 999; a.input.up = true; let k = 0; while (a.S.mode === 'play' && k++ < 400) a.steps(1); a.input.up = false; }""")
+    check(ev("__FF.arc.S.mode") == "win" and ev("__FF.arc.K.winFrames") == 600, "reaching the crow's nest wins level 4 (long story ending)")
+    beats = [(20, "1-ye-ll-never-catch-me"), (90, "2-pete-swings-away"), (200, "3-whos-steering-the-ship"), (260, "4-the-mast-sways"), (303, "5-crash"), (380, "6-weve-hit-a-reef"), (520, "7-stage-clear")]
+    for t, nm in beats:
+        ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L4-end-%s.png" % nm)
+    ev("() => __FF.arc.resume()"); page.wait_for_timeout(2200)
+    t = page.inner_text("#overlay-root")
+    check(ev("__FF.G.overlay") == "arcwin" and "Crow's Nest Climb cleared" in t and "reef" in t, "stage-clear card: Pete swung away, CRASH, the Black Factor hit a reef")
+    page.screenshot(path=OUT + "beat-L4-end-8-card.png")
+    page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [5, 1, "math"], "-> map at landmark 5, Shipwreck Reef")
+    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-5.png")
+    check("reef" in page.inner_text("#mstext"), "landmark 5 banner picks up the crash")
+
     # ---- 5. iPad touch controls (real touch events on the on-screen buttons) ----
     print("== iPad touch")
     cdp = ctx.new_cdp_session(page)
@@ -157,6 +225,27 @@ with sync_playwright() as p:
     tap("#jumpb"); page.wait_for_timeout(300)
     check(ev("__FF.arc.rex.row") == r0 - 1, "iPad: HOP hops Rex forward one row")
     page.screenshot(path=OUT + "ipad-port-town-touch.png")
+    # The Treasure Hold: the dig buttons skip the intro line, then dig
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 3, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(700)
+    check(page.locator("#digl").count() == 1 and page.locator("#digr").count() == 1, "iPad: the Treasure Hold shows the two DIG buttons")
+    tap("#digr"); page.wait_for_timeout(200)
+    check(wait_play(), "iPad: tapping DIG during the intro line skips to play")
+    ev("__FF.arc.holdGuards(true)"); page.wait_for_timeout(300)
+    tap("#digr"); page.wait_for_timeout(400)
+    check(len(ev("__FF.arc.holes()")) == 1, "iPad: DIG ▶ digs a hole")
+    page.screenshot(path=OUT + "ipad-treasure-hold-touch.png")
+    # Crow's Nest Climb: JUMP and the d-pad up a rope ladder
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 4, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    wait_play(); ev("__FF.arc.holdThrows(true); __FF.arc.clearBalls()")
+    tap("#jumpb", 60); page.wait_for_timeout(80)
+    check(ev("__FF.arc.rex.state") == "air", "iPad: Crow's Nest JUMP button jumps")
+    page.wait_for_timeout(900); ev("() => { const a = __FF.arc, L = a.layout.ladders.find(q => q.a === 0); a.teleport(L.x, 0); }")
+    b = page.locator("#dpad").bounding_box(); x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] * 0.12
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 3}]}); page.wait_for_timeout(500)
+    st = ev("__FF.arc.rex.state"); page.screenshot(path=OUT + "ipad-crows-nest-touch.png")
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); page.wait_for_timeout(100)
+    check(st == "climb", "iPad: holding the d-pad up climbs the rope ladder (%s)" % st)
     check(not errs, "no page/console errors (%s)" % errs[:3])
     br.close()
 print("\nFAILED: %d" % len(fails) if fails else "\nALL OK")

@@ -1,4 +1,4 @@
-# Climb + Deck Chase: every level of every landmark is beaten by a search bot (rewindable snapshots, seeded rng),
+# Climb (Crow's Nest Climb + Cliffs stand-in) + Runner: every level of every landmark is beaten by a search bot (rewindable snapshots, seeded rng),
 # then the found inputs are replayed on a fresh copy of the level from its start (must win with no lives lost).
 # Also checks the rope fix (no re-grab of the rope you just let go) and saves one small canvas shot per level.
 # python3 qa/levels-ramp.test.py [base_url]     env OUT=dir for shots (default /workspace/fact-families/qa/), ONLY=climb|runner
@@ -69,7 +69,7 @@ REPLAY_JS = r"""
   return [a.S.mode, a.S.deaths, a.S.coins];
 }
 """
-NAMES = {"climb": ["harbor-heist", "broken-ladders", "gap-beams", "bounce-deck"], "runner": ["stern", "main-mast", "cargo-deck", "bow"]}
+NAMES = {"climb": ["lower-rigging", "broken-ratlines", "yardarm-gaps", "crows-nest"], "runner": ["stern", "main-mast", "cargo-deck", "bow"]}
 with sync_playwright() as p:
     br = p.chromium.launch(channel="chrome", args=["--no-sandbox"])
     page = br.new_page(viewport={"width": 1180, "height": 820}); errs = []

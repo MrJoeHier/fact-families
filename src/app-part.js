@@ -76,7 +76,10 @@ const SFX = {
   dig() { noise(0, 0.1, 0.07, 2200); noise(0.1, 0.1, 0.06, 1800); },
   trap() { tone(660, 0, 0.08, "square", 0.05); tone(440, 0.08, 0.12, "square", 0.05); },
   exit() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.14, "square", 0.05)); },
-  bump() { tone(140, 0, 0.06, "square", 0.05); }
+  bump() { tone(140, 0, 0.06, "square", 0.05); },
+  clomp() { tone(110, 0, 0.09, "triangle", 0.2, 70); noise(0, 0.06, 0.08, 400); },   // Pete's boots on the ladder (heard, not seen)
+  whack() { noise(0, 0.08, 0.09, 3000); tone(700, 0, 0.08, "triangle", 0.07, 1100); },   // the mop swishes a barrel away
+  crash() { noise(0, 0.9, 0.4, 300); noise(0.05, 0.5, 0.25, 1400); tone(90, 0, 0.8, "sine", 0.3, 40); tone(140, 0.1, 0.5, "square", 0.06, 60); }   // the Black Factor hits the reef
 };
 /* Looping 8-bit arcade music: one pirate-flavored chiptune per game, quieter than the sound effects.
    Starts after a tap (the AudioContext is already unlocked). Fades on pause, win and lose. Mute uses the existing sound toggle. */
@@ -239,7 +242,7 @@ const OP_HINT = { add: ["2 + 3 = ?", "? + 5 = 9"], sub: ["9 − 4 = ?", "9 − ?
 // Final story plan (Joe 2026-11-30): 10 landmarks + the Rowboat Duel (stop 11, the end point). Ops still cycle Add, Sub, Mult, Div, Mixed twice (E.STOP_OPS).
 // Landmarks not rebuilt yet reuse today's levels of their game as stand-ins, so the whole quest plays start to finish.
 const ENGINE_AT_STOP = ["crossing", "runner", "cave", "climb", "crossing", "runner", "climb", "cave", "runner", "crossing"];
-const BUILT_STOPS = { 1: true, 2: true };   // landmarks rebuilt for the final plan (their levels use their own level names)
+const BUILT_STOPS = { 1: true, 2: true, 3: true, 4: true };   // landmarks rebuilt for the final plan (their levels use their own level names)
 const ENGINE_INFO = { climb: { name: "Climb", like: "Donkey Kong style", c1: "#2a3f6b", c2: "#070d1c" }, crossing: { name: "Crossing", like: "Frogger style", c1: "#1d6b6b", c2: "#062020" },
   runner: { name: "Runner", like: "Pitfall style", c1: "#5d7a24", c2: "#141c06" }, cave: { name: "Treasure Cave", like: "Lode Runner style", c1: "#7a5a32", c2: "#1c1206" } };
 // ONE quest on ONE map (Joe 2026-11-28): chase Pirate Pete across Pirate Island and get the map and the Ruby Treasure back.
@@ -252,7 +255,7 @@ const EPISODES = [
       "Pirate Pete snatched the treasure map right here in Port Town! Dodge the wagons, cross the docks, and leap aboard his ship, the Black Factor, before it sets sail!",
       "Rex made it aboard the Black Factor! Pete is running from the stern to the bow with the map. Chase him the whole length of the ship!",
       "Below deck, sleepy deckhands guard Pete's gold. Grab the gold, then find Pirate Pete!",
-      "Pete climbed the mast to the crow's nest! Climb the rigging and dodge everything he rolls down at you!",
+      "Pete climbed the mast to the crow's nest, and a storm is coming! Climb the rigging, dodge the barrels he rolls down, and grab a mop to swish them away!",
       "Crash! The Black Factor hit a reef! From the tilted wreck, hop across the floating wreckage and waves to the beach of Skull Island.",
       "Pirate boot prints lead into the jungle... Let's go! Watch out for the wild boar!",
       "The trail ends at giant Skull Rock! Climb the vines and ledges beside the waterfall, and watch out for what Pete rolls down!",
@@ -944,13 +947,13 @@ arcVariant("crossing", "harborCrossing", "sharkLagoon", { title: "Shark Lagoon",
 arcVariant("cave", "shipsHold", "skullVault", { title: "Skull Rock Vault", capLine: "THE RUBIES BE MINE!", winLine: "UP TO THE SUMMIT!", cardText: "Rex grabbed the vault's gold. Pete is climbing to the summit!", knobs: { guardFrames: 12, wakeFrames: 70 } });
 arcVariant("climb", "harborHeist", "skullSummit", { title: "Skull Rock Summit", capLine: "NOOOO! ME RUBIES!", winLine: "THE TREASURE IS YOURS!", cardText: "Rex made the last climb to the top of Skull Rock!", knobs: { ballSpeed: 1.0, throwEvery: 130, ladderChance: 0.35, maxBalls: 6 } });
 const ARC_TEST_LIST = [
-  ["climb", "harborHeist", "Harbor Heist", "Climb · like Donkey Kong", "Climb ladders, jump the cannonballs, catch Pirate Pete at the top."],
+  ["climb", "harborHeist", "Crow's Nest Climb", "Climb · like Donkey Kong", "Climb the rope ladders, jump the barrels and cannonballs, catch Pirate Pete at the top."],
   ["crossing", "harborCrossing", "Port Town Chase", "Crossing · like Frogger", "Hop across the street, ride boats, logs and turtles, and land on the Black Factor."],
   ["runner", "deckChase", "Aboard the Black Factor", "Runner · like Pitfall", "Run the deck, jump barrels and holes, swing on the rope."],
-  ["cave", "shipsHold", "The Ship's Hold", "Treasure Cave · like Lode Runner", "Grab all the gold, dig holes to trap the deckhands, take the exit ladder."]
+  ["cave", "shipsHold", "The Treasure Hold", "Treasure Cave · like Lode Runner", "Grab all the gold, dig holes to trap the deckhands and rats, take the exit ladder."]
 ];
 function arcSfx(n) {
-  const f = { jump: SFX.jump, bonus: SFX.bonus, coin: SFX.coin, hit: SFX.hit, throw: SFX.throw, win: SFX.level, hop: SFX.hop, splash: SFX.splash, squawk: SFX.squawk, tock: SFX.tock, grab: SFX.grab, dig: SFX.dig, trap: SFX.trap, exit: SFX.exit, bump: SFX.bump, step: SFX.step }[n];
+  const f = { jump: SFX.jump, bonus: SFX.bonus, coin: SFX.coin, hit: SFX.hit, throw: SFX.throw, win: SFX.level, hop: SFX.hop, splash: SFX.splash, squawk: SFX.squawk, tock: SFX.tock, grab: SFX.grab, dig: SFX.dig, trap: SFX.trap, exit: SFX.exit, bump: SFX.bump, step: SFX.step, clomp: SFX.clomp, whack: SFX.whack, crash: SFX.crash }[n];
   if (f) f(); if (n === "hit" || n === "splash") haptic([40, 30, 40]);
 }
 function arcScreen(eng, key, test) {
@@ -1003,7 +1006,8 @@ function arcWinCard(eng, layout, st, from) {
 function arcLevel(stop, level) {
   const engine = ENGINE_AT_STOP[stop - 1], key = "s" + stop + "l" + level, L = ARCADE_LAYOUTS[engine];
   if (L[key]) return { engine, layout: key };
-  const BY_LEVEL = { crossing: CROSSING_BY_LEVEL, climb: CLIMB_BY_LEVEL, runner: RUNNER_BY_LEVEL }[engine];
+  // The Treasure Hold (3) and the Crow's Nest Climb (4) have their own 4 levels; Cliffs of Insanity (7) and Crystal Caves (8) use the older climb and hold levels as stand-ins.
+  const BY_LEVEL = { crossing: CROSSING_BY_LEVEL, climb: stop === 4 ? CROWS_BY_LEVEL : CLIMB_BY_LEVEL, runner: RUNNER_BY_LEVEL, cave: stop === 3 ? CAVE_BY_LEVEL : null }[engine];
   const B = L[BY_LEVEL ? BY_LEVEL[level - 1] : ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
   const lay = JSON.parse(JSON.stringify(B)); lay.skin = B.skin;   // skins can hold canvases/functions: keep the same object
   lay.knobs = Object.assign({}, B.knobs);
@@ -1017,7 +1021,7 @@ function arcLevel(stop, level) {
     // each level is its own layout (gentle, broken ladders, gap beams, bouncing cannonballs) with its own knobs
     const D = ClimbEngine.DEFAULT_KNOBS, g = k => K[k] != null ? K[k] : D[k];
     if (later) Object.assign(K, { ballSpeed: +(g("ballSpeed") * (1 + 0.08 * later)).toFixed(3), throwEvery: Math.round(g("throwEvery") * (1 - 0.07 * later)), ladderChance: Math.min(0.5, g("ladderChance") + 0.03 * later), maxBalls: g("maxBalls") + later });
-    lay.skin = Object.assign({}, B.skin, { sky: CLIMB_SKIES[(stop + level) % CLIMB_SKIES.length] });
+    if (B.skin.scene !== "mast") lay.skin = Object.assign({}, B.skin, { sky: CLIMB_SKIES[(stop + level) % CLIMB_SKIES.length] });
   } else if (engine === "crossing") {
     // each level is its own hand-made layout (street, docks, wharf, ship) and its own speed: a steep ramp from L1 to L4.
     // Later landmarks run a little faster again. Stop 6 mirrors the lanes left/right, and from stop 6 the wharf's rowboat lane gets a shark fin too.
@@ -1037,7 +1041,7 @@ function arcLevel(stop, level) {
     // The opening chase beat (Pete runs off with the map) and the rope down into the hold belong to Aboard the Black Factor only.
     if (stop !== 2) { delete lay.intro; delete lay.ropeExit; delete K.introFrames; if (B.ropeExit) { lay.capLine = "YE'LL NEVER FIND ME GOLD!"; K.winFrames = 270; } }
     if (later) Object.assign(K, { speedMul: +(1 + 0.08 * later).toFixed(2), timeLimit: (K.timeLimit || 120) - 8 * later, barrelGap: Math.max(96, (K.barrelGap || 150) - 12 * later) });
-  } else if (engine === "cave") {
+  } else if (engine === "cave" && stop !== 3) {
     Object.assign(K, { guardFrames: Math.max(9, Math.round(14 - 0.7 * t)), wakeFrames: Math.max(40, 100 - 8 * t), holeFrames: Math.max(240, 330 - 12 * t) });
     if (flip) lay.map = lay.map.map(r => r.split("").reverse().join(""));   // mirrored hold (still solvable: mirror image)
     if (t >= 4) { const r = lay.map[6].split(""), c = flip ? 6 : 7; if (r[c] === ".") { r[c] = "G"; lay.map[6] = r.join(""); } }   // a third deckhand

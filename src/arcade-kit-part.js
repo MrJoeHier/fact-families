@@ -74,10 +74,11 @@ const ArcadeKit = (() => {
       b.font = size === "s" ? fontS : font; const w = b.measureText(text).width, x = Math.round((W - w) / 2);
       b.fillStyle = "#000"; b.fillText(text, x + 1, y + 1); b.fillStyle = color; b.fillText(text, x, y);
     };
-    G.bubble = (x, y, text) => {
-      b.font = fontS; const w = Math.ceil(b.measureText(text).width) + 8, bx = clamp(Math.round(x - w / 2), 2, W - w - 2), by = Math.max(16, Math.round(y - 12));
-      b.fillStyle = "#fff"; b.fillRect(bx, by, w, 12); b.fillStyle = "#000"; b.fillRect(bx, by, w, 1); b.fillRect(bx, by + 11, w, 1); b.fillRect(bx, by, 1, 12); b.fillRect(bx + w - 1, by, 1, 12);
-      b.fillText(text, bx + 4, by + 9);
+    G.bubble = (x, y, text) => {   // "\n" in the text makes a two-line bubble (it grows upward)
+      b.font = fontS; const lines = String(text).split("\n"), hh = 4 + 8 * lines.length, w = Math.ceil(Math.max(...lines.map(l => b.measureText(l).width))) + 8;
+      const bx = clamp(Math.round(x - w / 2), 2, W - w - 2), by = Math.max(16, Math.round(y - hh));
+      b.fillStyle = "#fff"; b.fillRect(bx, by, w, hh); b.fillStyle = "#000"; b.fillRect(bx, by, w, 1); b.fillRect(bx, by + hh - 1, w, 1); b.fillRect(bx, by, 1, hh); b.fillRect(bx + w - 1, by, 1, hh);
+      lines.forEach((l, i) => b.fillText(l, bx + 4, by + 9 + 8 * i));
     };
     G.drawCoin = (x, y) => spr(b, (S.frame >> 4) % 4 === 3 ? SPR.coinThin : SPR.coin, x - 3, y - 3 + (((S.frame >> 4) & 1) ? 0 : -1), false);
     G.drawCaptain = (x, y, pose, flip) => { spr(b, pose === "run" ? SPR.capRun : SPR.cap, x - 7, y - 19, flip); spr(b, (S.frame >> 3) & 1 ? SPR.parrot : SPR.parrot2, flip ? x - 11 : x + 4, y - 15, flip); };
