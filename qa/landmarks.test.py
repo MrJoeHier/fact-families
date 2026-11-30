@@ -55,16 +55,11 @@ with sync_playwright() as p:
     page.wait_for_timeout(6500)
     check("Black Factor" in page.inner_text("#mstext") and "Port Town" in page.inner_text("#mstext"), "stop 1 story banner: Pete snatches the map in Port Town, the Black Factor")
     page.screenshot(path=OUT + "map-landmark-1.png")
-    # the duel placeholder (stop 11): banner, then the showdown + ending
+    # the Rowboat Duel (stop 11): banner; jumped there with no lives, so a math minute comes first
     ev("__FF.jump(0, 11)"); page.wait_for_timeout(3500)
     t = page.inner_text("#cine")
-    check("Rowboat Duel" in t and "duel for the ruby treasure" in page.inner_text("#mstext"), "stop 11 banner: Rowboat Duel")
+    check("Rowboat Duel" in t and "duel for the ruby treasure" in page.inner_text("#mstext") and page.locator('[data-act="stop"]').count() == 1, "stop 11 banner: Rowboat Duel (no lives yet -> math round button)")
     page.screenshot(path=OUT + "map-rowboat-duel.png")
-    page.click("text=The Rowboat Duel"); page.wait_for_timeout(500)
-    check(ev("__FF.G.screen") == "intro" and ev("__FF.intro.kind") == "showdown", "Rowboat Duel (placeholder) -> showdown cutscene")
-    page.click(".iskip"); page.wait_for_timeout(400)
-    check(ev("__FF.intro.kind") == "ending", "-> dinner ending")
-    page.click(".iskip"); page.wait_for_timeout(400)
     ev("__FF.reset(); __FF.guest(); __FF.mapScreen()"); page.wait_for_timeout(200)
     # teacher tools: 11 buttons (10 landmarks + duel)
     ev("__FF.teacherPanel()"); page.wait_for_timeout(200)
@@ -567,8 +562,8 @@ with sync_playwright() as p:
     check(ev("__FF.G.overlay") == "arcwin" and "Shark Lagoon cleared" in t and "rowboat" in t and "Rowboat Duel" in t, "stage-clear card: Rex jumped into Pete's rowboat, swords up (%s)" % t[:140].replace("\n", " "))
     page.screenshot(path=OUT + "beat-L10-end-4-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(500)
-    check(ev("__FF.G.screen") == "intro" and ev("__FF.intro.kind") == "showdown", "-> the Rowboat Duel (showdown placeholder until round 11 is built)")
-    page.screenshot(path=OUT + "beat-L10-end-5-to-the-duel.png")
+    check(ev("[__FF.J.stop, __FF.J.phase, __FF.J.lives]") == [11, "arcade", 3] and page.locator('[data-act="duel"]').count() == 1, "-> map at the Rowboat Duel with Shark Lagoon's 3 leftover lives")
+    page.wait_for_timeout(6000); page.screenshot(path=OUT + "beat-L10-end-5-to-the-duel.png")
 
     # ---- 5. iPad touch controls (real touch events on the on-screen buttons) ----
     print("== iPad touch")

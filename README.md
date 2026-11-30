@@ -9,12 +9,12 @@ A classroom game for fact families (addition, subtraction, multiplication, and d
 Rex Ranger, age 10, gets home from school and tells Mom that a dirty rascal named **Pirate Pete** stole the map to the ruby treasure. Mom says he can chase Pete only after his homework, so every math minute is homework. The whole game is one quest across **Pirate Island**. At the end, Pete tumbles into the lagoon, his parrot drops the ruby chest, and Rex brings the rubies home for dinner.
 
 - **Title:** tap anywhere to hear Rex's narration (🔊/🔇 mutes all voices). The first time on a device, the arcade **intro cutscene** (Rex and Mom) plays next. It can be replayed from the title (🎬 Intro) and from teacher tools.
-- **Ending:** after landmark 10 comes the **Rowboat Duel** (final showdown) cutscene, then the **dinner ending**. Teacher tools have "Play ending".
+- **Ending:** after landmark 10 comes the **Rowboat Duel** (a sword fight in Pete's rowboat, answered on the keypad), then the **dinner ending**. Teacher tools have "Play ending".
 - In cutscenes, tap or press Space to go on. **Skip** (or Esc) ends the cutscene.
 
 ## How it works
 
-1. One map with 10 landmarks, then the **Rowboat Duel** (landmark 11) leads to the final showdown and the ending. Each landmark has its own story and its own 4 levels:
+1. One map with 10 landmarks, then the **Rowboat Duel** (landmark 11) and the ending. Each landmark has its own story and its own 4 levels:
 
 | Landmark | Name | Math | Game | Status |
 |---|---|---|---|---|
@@ -28,7 +28,7 @@ Rex Ranger, age 10, gets home from school and tells Mom that a dirty rascal name
 | 8 | Crystal Caves | Multiplication | Cave | rebuilt: glowing crystal caves with Gorilla Guardians, cave bats and hard stone; Glowing Tunnels, Crisscross Tunnels, The Crystal Room, The Ruby Chamber; dig down to the ruby treasure chest and climb the crystal steps out; ends on the mountain top as the parrot takes the rubies to Pete, who laughs and runs off |
 | 9 | Danger Mountain | Division | Runner | rebuilt: racing down the mountain towards Shark Lagoon with coiled vipers (hiss, then a cartoon lunge: "Ouch!"), rolling boulders, falling rocks with a warning shadow, swaying canyon rope bridges and a mud slide you can't stop on; Jungle Trail, Rocky Slope, Canyon Crossing, The Mud Slide; ends on the lagoon shore as Pete rows away with the ruby chest |
 | 10 | Shark Lagoon | Mixed | Crossing | rebuilt: a bright lagoon with mangrove roots, lily pads and Skull Rock behind; shark fins (a splash, never a bite), still rocks, log gators, dolphins that leap in arcs with Rex on board, whirlpools that pull sideways and faster diving turtles; Mangrove Roots, Mangrove Channel, Open Lagoon, Catch Pete; the last lane is Pete's rowboat rocking back and forth, and landing in it starts the Rowboat Duel |
-| 11 | Rowboat Duel | Mixed | showdown | placeholder: plays the final showdown, then the ending |
+| 11 | Rowboat Duel | Mixed | duel | sword fight in Pete's rowboat using facts Rex hasn't mastered (mixed review once all are). Answer under 1 s = spin move, 1–2 s = strike, 2–3 s = swords clash, wrong or 3 s = Pete strikes; 3 right in a row under 5 s = flip. Pete pushed back 5 = he tumbles into the lagoon and Rex rows home with the chest; Rex pushed back 3 = splash, "Ha, ha! Better luck next time!", a life lost and the duel restarts. Lives carry over from Shark Lagoon; out of lives = a math minute. QA: `qa/duel.test.py` |
 
 Older saves move to the new map at Aboard the Black Factor (landmark 2), keeping treasure and mastery.
 
