@@ -25,7 +25,7 @@ Rex Ranger, age 10, gets home from school and tells Mom that a dirty rascal name
 | 5 | Shipwreck Reef | Mixed | Crossing | rebuilt: start on the tilted wreck; Floating Wreckage, Tide Flats, Wreckage Field, The Surf Zone; crabs, tide sandbars, sinking hull pieces, jellyfish, big waves, sea turtles; ends on Skull Island's beach with Pete's boot prints |
 | 6 | Skull Island | Addition | Runner | rebuilt: follow Pete's boot prints through the jungle; Jungle Path, River Crossing, Rope Bridges, Boar Charge; rolling logs, vines, stepping stones, drifting logs, quicksand, swaying rope bridges, coconut-dropping monkeys, a charging wild boar; ends at giant Skull Rock as Pete climbs the cliffs |
 | 7 | Cliffs of Insanity | Subtraction | Climb | rebuilt: up the face of giant Skull Rock beside the waterfall; Mossy Ledges, Broken Cliff Face, Beside the Waterfall, Up to the Skull; vines, boulders, cracked ledges that crumble and grow back, bouncing coconuts, waterfall spray; ends as Pete runs into the cave in the skull's mouth |
-| 8 | Crystal Caves | Multiplication | Cave | stand-in levels |
+| 8 | Crystal Caves | Multiplication | Cave | rebuilt: glowing crystal caves with Gorilla Guardians, cave bats and hard stone; Glowing Tunnels, Crisscross Tunnels, The Crystal Room, The Ruby Chamber; dig down to the ruby treasure chest and climb the crystal steps out; ends on the mountain top as the parrot takes the rubies to Pete, who laughs and runs off |
 | 9 | Danger Mountain | Division | Runner | stand-in levels |
 | 10 | Shark Lagoon | Mixed | Crossing | stand-in levels (gators on level 4) |
 | 11 | Rowboat Duel | Mixed | showdown | placeholder: plays the final showdown, then the ending |

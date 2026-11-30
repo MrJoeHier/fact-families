@@ -1,4 +1,4 @@
-# Treasure Hold (landmark 3) and the Crystal Caves stand-in (landmark 8): every level is beaten by a search bot with the
+# Treasure Hold (landmark 3) and the Crystal Caves (landmark 8): every level is beaten by a search bot with the
 # deckhands and rats awake (rewindable snapshots; the cave game is deterministic), then the found inputs are replayed on a
 # fresh copy of the level from its start (must win with no lives lost). Also checks the new hold rules: crates dig like
 # planks, trapdoors drop you, rats fall into holes, dozing deckhands are harmless, the intro line, and the footsteps ending.

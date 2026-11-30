@@ -1,4 +1,4 @@
-# Landmarks 1-7 of the final story plan (Port Town Chase, Aboard the Black Factor, The Treasure Hold, Crow's Nest Climb, Shipwreck Reef, Skull Island, Cliffs of Insanity) + the campaign order.
+# Landmarks 1-8 of the final story plan (Port Town Chase, Aboard the Black Factor, The Treasure Hold, Crow's Nest Climb, Shipwreck Reef, Skull Island, Cliffs of Insanity, Crystal Caves) + the campaign order.
 # python3 qa/landmarks.test.py [base_url]     env OUT=dir for screenshots (default /tmp/ffqa/)
 import sys, os, io, base64, json, functools
 print = functools.partial(print, flush=True)
@@ -142,7 +142,6 @@ with sync_playwright() as p:
         info = ev("[__FF.arc.layout.title, __FF.arc.layout.skin.scene, __FF.arc.K.barrelEvery, !!__FF.arc.layout.mop, __FF.arc.K.gullEvery > 0, (__FF.arc.layout.sails || []).length, __FF.arc.K.sway]")
         check(info[0] == ["Lower Rigging", "Broken Ratlines", "Yardarm Gaps", "The Crow's Nest"][lv - 1] + " %d/4" % lv and info[1] == "mast" and info[2] == 2 and info[3]
               and info[4] == (lv >= 3) and (info[5] > 0) == (lv == 3) and (info[6] > 0) == (lv == 4), "Crow's Nest level %d: %s (barrels, mop, gulls, sails, sway)" % (lv, info))
-    open_level(8, 1); check(ev("__FF.arc.layout.skin.scene") != "hold", "Crystal Caves (stand-in) keeps the old hold level")
     # power-up, gulls, sails, sway
     open_level(4, 1)
     r = ev("""() => { const a = __FF.arc, m = a.layout.mop; a.teleport(m.x - 12, m.floor); a.input.right = true; a.steps(14); a.input.right = false; const got = a.S.mopT > 0;
@@ -382,6 +381,68 @@ with sync_playwright() as p:
     page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-8.png")
     check("gorilla" in page.inner_text("#mstext").lower(), "landmark 8 banner: watch out for the Gorilla Guardians")
 
+    # ---- Landmark 8: Crystal Caves (cave, multiplication), 4 levels in the glowing caves under Danger Mountain ----
+    print("== landmark 8: Crystal Caves")
+    LV8 = ["1-glowing-tunnels", "2-crisscross-tunnels", "3-the-crystal-room", "4-the-ruby-chamber"]
+    T8 = ["Glowing Tunnels", "Crisscross Tunnels", "The Crystal Room", "The Ruby Chamber"]
+    for lv in (1, 2, 3, 4):
+        open_level(8, lv)
+        info = ev("(() => { const a = __FF.arc, L = a.layout; return { title: L.title, scene: L.skin.scene, gorillas: a.guards().filter(g => g.kind === 'gorilla').length, bats: a.guards().filter(g => g.kind === 'bat').length, ruby: a.gold.filter(g => g.ruby).length}; })()")
+        check(info["title"] == T8[lv - 1] + " %d/4" % lv and info["scene"] == "crystal" and info["gorillas"] == [1, 1, 2, 2][lv - 1] and info["bats"] == [0, 2, 0, 1][lv - 1] and info["ruby"] == (1 if lv == 4 else 0),
+              "level %d is %s in the crystal caves (%s)" % (lv, T8[lv - 1], info))
+        ev("() => { const a = __FF.arc; a.rex.inv = 9999; a.tick(200); }"); canvas("L8-crystal-caves-%s.png" % LV8[lv - 1])
+    # Gorilla Guardians fall into dug holes, grumble and climb back out
+    open_level(8, 1)
+    r = ev("""(() => { const a = __FF.arc, g = a.guards()[0]; a.teleport(5, 5); a.rex.face = -1; a.tick(200); const dug = a.pressDig(-1); a.tick(16); a.placeGuard(0, 4, 5);
+      let trapped = false, out = false, n = 0; a.rex.inv = 9999;
+      while (n++ < 900) { a.tick(1); if (g.trap > 0) trapped = true; if (trapped && g.trap <= 0 && g.r === 5) { out = true; break; } } return { dug, trapped, out, mode: a.S.mode }; })()""")
+    check(r["dug"] and r["trapped"] and r["out"], "Gorilla Guardian drops into a dug hole (GRUMBLE!) and climbs back out (%s)" % r)
+    open_level(8, 1); ev("() => { const a = __FF.arc, g = a.guards()[0]; a.teleport(5, 5); a.rex.face = -1; a.tick(200); a.pressDig(-1); a.tick(16); a.placeGuard(0, 4, 5); a.rex.inv = 9999; let n = 0; while (!(g.trap > 0) && n++ < 400) a.tick(1); a.tick(10); }")
+    canvas("L8-crystal-caves-gorilla-grumble.png")
+    # hard stone can't be dug, dirt can
+    open_level(8, 1)
+    r = ev("(() => { const a = __FF.arc; a.holdGuards(true); a.teleport(9, 8); a.tick(2); const stone = a.pressDig(1); a.teleport(7, 8); a.tick(30); const dirt = a.pressDig(1); return { stone, dirt, tile: [a.rules.tile(10, 9), a.rules.tile(8, 9)] }; })()")
+    check(not r["stone"] and r["dirt"], "hard stone can't be dug, the dirt next to it can (%s)" % r)
+    # bats: a fixed flight path along their row (back and forth), never trapped, touching one = BONK
+    open_level(8, 2)
+    r = ev("""(() => { const a = __FF.arc, bat = a.guards().find(g => g.kind === 'bat'); a.teleport(13, 12); a.rex.inv = 9999; const rows = new Set(), cols = new Set(); let n = 0;
+      while (n++ < 1400) { a.tick(1); rows.add(bat.r); cols.add(bat.c); } return { rows: [...rows], span: Math.max(...cols) - Math.min(...cols), trap: bat.trap }; })()""")
+    check(len(r["rows"]) == 1 and r["span"] >= 8 and not r["trap"], "cave bat flies back and forth along its own row (%s)" % r)
+    open_level(8, 2)
+    r = ev("""(() => { const a = __FF.arc, bat = a.guards().find(g => g.kind === 'bat'); a.guards().forEach(g => { if (g.kind === 'gorilla') g.poof = 1e6; }); a.rex.inv = 0;
+      a.teleport(bat.c + bat.dir * 2, bat.r); let n = 0; while (a.S.mode === 'play' && n++ < 400) a.tick(1); return { mode: a.S.mode, text: a.S.dieText }; })()""")
+    check(r["mode"] == "dying" and r["text"] == "BONK!", "touching a bat = BONK (%s)" % r)
+    open_level(8, 2); ev("() => { const a = __FF.arc; a.rex.inv = 9999; a.tick(260); }"); canvas("L8-crystal-caves-bats.png")
+    # the ruby chest: taking it lights up the crystal steps (solid before, a ladder after)
+    open_level(8, 4)
+    r = ev("""(() => { const a = __FF.arc; a.holdGuards(true); const before = [a.rules.isSolid(9, 10), a.rules.isLadder(9, 10)]; const k = a.gold.find(g => g.ruby);
+      a.teleport(k.c, k.r); a.tick(2); const after = [a.rules.isSolid(9, 10), a.rules.isLadder(9, 10)]; return { before, after, got: k.got, open: a.rubyOpen() }; })()""")
+    check(r["before"] == [True, False] and r["after"] == [False, True] and r["got"] and r["open"], "grabbing the ruby chest turns the crystal stone into crystal steps to climb out (%s)" % r)
+    ev("() => { const a = __FF.arc; a.teleport(8, 13); a.tick(20); }"); canvas("L8-crystal-caves-ruby-chest-crystal-steps.png")
+    # intro: "Watch out for the Gorilla Guardians!"; a tap skips it
+    open_level(8, 1, False); ev("() => { const a = __FF.arc; while (a.S.t < 60) a.steps(1); }"); canvas("beat-L8-intro-watch-out-for-the-gorillas.png")
+    check(ev("__FF.arc.S.mode") == "ready" and "GORILLA GUARDIANS" in ev("__FF.arc.layout.intro"), "Crystal Caves level 1 intro: 'Watch out for the Gorilla Guardians!'")
+    ev("() => { const a = __FF.arc; a.steps(5); a.pressDig(1); a.steps(2); }")
+    check(ev("__FF.arc.S.mode") == "play", "a DIG tap skips the Crystal Caves intro")
+    # level 4 end in the real journey: Rex on top of the mountain with the rubies, the parrot takes them to Pete, Pete laughs and runs off
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 8, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(300); ev("__FF.arc.pause()")
+    ev("() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); a.holdGuards(true); a.gold.forEach(g => g.got = true); a.applyCollected([]); a.teleport(6, 1); a.input.up = true; let k = 0; while (a.S.mode === 'play' && k++ < 200) a.steps(1); a.input.up = false; }")
+    check(ev("__FF.arc.S.mode") == "win", "out the top of the Ruby Chamber with the chest wins")
+    seen = []
+    for t, nm in ((60, "1-hooray-i-got-the-ruby-treasure"), (185, "2-parrot-ill-take-that-squawk"), (240, "3-parrot-flies-to-the-rock"), (320, "4-pete-ha-ha-ha-thanks-for-extracting"), (450, "5-pete-runs-off"), (560, "6-got-to-catch-pirate-pete"), (600, "7-stage-clear")):
+        ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L8-end-%s.png" % nm); seen.append(ev("__FF.arc.peteWin()"))
+    check([q["chest"] for q in seen[:4]] == ["rex", "parrot", "parrot", "pete"] and seen[3]["x"] < 176 and not seen[5]["visible"],
+          "ending: Rex holds the chest, the parrot takes it to Pete, who steps out from behind the rock and runs off (%s)" % [(q["chest"], round(q["x"]), q["visible"]) for q in seen])
+    ev("() => __FF.arc.resume()"); page.wait_for_timeout(2400)
+    t = page.inner_text("#overlay-root")
+    check(ev("__FF.G.overlay") == "arcwin" and "Crystal Caves cleared" in t and "parrot" in t, "stage-clear card: the parrot snatched the rubies and gave them to Pete (%s)" % t[:120].replace("\n", " "))
+    page.screenshot(path=OUT + "beat-L8-end-8-card.png")
+    page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [9, 1, "math"], "-> map at landmark 9, Danger Mountain")
+    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-9.png")
+    check("sneaky parrot" in page.inner_text("#mstext").lower(), "landmark 9 banner: that sneaky parrot gave the rubies to Pete")
+
     # ---- 5. iPad touch controls (real touch events on the on-screen buttons) ----
     print("== iPad touch")
     cdp = ctx.new_cdp_session(page)
@@ -469,6 +530,16 @@ with sync_playwright() as p:
     st = ev("__FF.arc.rex.state"); page.screenshot(path=OUT + "ipad-cliffs-of-insanity-touch.png")
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); page.wait_for_timeout(100)
     check(st == "climb", "iPad: holding the d-pad up climbs the vine (%s)" % st)
+    # Crystal Caves: the DIG buttons skip the intro line, then dig the dirt
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 8, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(900)
+    check(page.locator("#digl").count() == 1 and page.locator("#digr").count() == 1, "iPad: the Crystal Caves show the two DIG buttons")
+    tap("#digr"); page.wait_for_timeout(200)
+    check(wait_play(), "iPad: tapping DIG during the gorilla intro skips to play")
+    ev("__FF.arc.holdGuards(true)"); page.wait_for_timeout(300)
+    tap("#digl"); page.wait_for_timeout(400)
+    page.screenshot(path=OUT + "ipad-crystal-caves-touch.png")
+    check(len(ev("__FF.arc.holes()")) == 1, "iPad: ◀ DIG digs a hole in the cave dirt")
     check(not errs, "no page/console errors (%s)" % errs[:3])
     br.close()
 print("\nFAILED: %d" % len(fails) if fails else "\nALL OK")
