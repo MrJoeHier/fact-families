@@ -1,4 +1,4 @@
-# Landmarks 1-6 of the final story plan (Port Town Chase, Aboard the Black Factor, The Treasure Hold, Crow's Nest Climb, Shipwreck Reef, Skull Island) + the campaign order.
+# Landmarks 1-7 of the final story plan (Port Town Chase, Aboard the Black Factor, The Treasure Hold, Crow's Nest Climb, Shipwreck Reef, Skull Island, Cliffs of Insanity) + the campaign order.
 # python3 qa/landmarks.test.py [base_url]     env OUT=dir for screenshots (default /tmp/ffqa/)
 import sys, os, io, base64, json, functools
 print = functools.partial(print, flush=True)
@@ -142,7 +142,6 @@ with sync_playwright() as p:
         info = ev("[__FF.arc.layout.title, __FF.arc.layout.skin.scene, __FF.arc.K.barrelEvery, !!__FF.arc.layout.mop, __FF.arc.K.gullEvery > 0, (__FF.arc.layout.sails || []).length, __FF.arc.K.sway]")
         check(info[0] == ["Lower Rigging", "Broken Ratlines", "Yardarm Gaps", "The Crow's Nest"][lv - 1] + " %d/4" % lv and info[1] == "mast" and info[2] == 2 and info[3]
               and info[4] == (lv >= 3) and (info[5] > 0) == (lv == 3) and (info[6] > 0) == (lv == 4), "Crow's Nest level %d: %s (barrels, mop, gulls, sails, sway)" % (lv, info))
-    open_level(7, 1); check(ev("__FF.arc.layout.skin.scene") != "mast" and ev("__FF.arc.layout.capExit") is None, "Cliffs of Insanity (stand-in) keeps the old climb levels")
     open_level(8, 1); check(ev("__FF.arc.layout.skin.scene") != "hold", "Crystal Caves (stand-in) keeps the old hold level")
     # power-up, gulls, sails, sway
     open_level(4, 1)
@@ -326,6 +325,63 @@ with sync_playwright() as p:
     page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-7.png")
     check("skull rock" in page.inner_text("#mstext").lower(), "landmark 7 banner: the trail ends at Skull Rock")
 
+    # ---- Landmark 7: Cliffs of Insanity (climb, subtraction), 4 levels up the face of Skull Rock beside the waterfall ----
+    print("== landmark 7: Cliffs of Insanity")
+    LV7 = ["1-mossy-ledges", "2-broken-cliff-face", "3-beside-the-waterfall", "4-up-to-the-skull"]
+    T7 = ["Mossy Ledges", "Broken Cliff Face", "Beside the Waterfall", "Up to the Skull"]
+    for lv in (1, 2, 3, 4):
+        open_level(7, lv)
+        info = ev("(() => { const a = __FF.arc, L = a.layout; return { title: L.title, scene: L.skin.scene, crumble: a.floors.filter(f => f.crumble).length, spray: (L.spray || []).length, coco: a.K.cocoEvery, exit: L.capExit }; })()")
+        check(info["title"] == T7[lv - 1] + " %d/4" % lv and info["scene"] == "cliff", "level %d is %s on the Skull Rock cliff (%s)" % (lv, T7[lv - 1], info))
+        ev("() => { const a = __FF.arc; a.rex.inv = 9999; a.steps(260); }"); canvas("L7-cliffs-%s.png" % LV7[lv - 1])
+    # boulders: Pete rolls rocks (boulder sprite on the cliff), level 1 is slow
+    open_level(7, 1)
+    r = ev("(() => { const a = __FF.arc; a.rex.inv = 9999; let n = 0; while (n++ < 600 && !a.S.balls.length) a.steps(1); return [a.S.balls.length, a.K.ballSpeed, a.layout.skin.boulders]; })()")
+    check(r[0] > 0 and r[1] < 0.7 and r[2], "Mossy Ledges: Pete rolls slow boulders down (%s)" % r)
+    # crumbly ledges: stand still -> shakes, then drops Rex to the ledge below (no life lost), and grows back
+    open_level(7, 2)
+    r = ev("""(() => { const a = __FF.arc; a.holdThrows(true); a.clearBalls(); const i = a.floors.findIndex(f => f.crumble), f = a.floors[i]; a.teleport((f.x1 + f.x2) / 2, i);
+      const lives = a.S.lives; a.steps(70); const shake = a.S.crT[i]; a.steps(60); const gone = a.gone(i); a.steps(60); const fell = a.rex.floor !== i;
+      let n = 0; while (a.gone(i) && n++ < 600) a.steps(1); return { i, shake, gone, fell, back: !a.gone(i), lives: a.S.lives === lives, mode: a.S.mode }; })()""")
+    check(r["gone"] and r["fell"] and r["back"] and r["lives"] and r["mode"] == "play", "cracked ledge crumbles under Rex, he drops a ledge without losing a life, and it grows back (%s)" % r)
+    open_level(7, 2); ev("() => { const a = __FF.arc; a.holdThrows(true); a.clearBalls(); const i = a.floors.findIndex(f => f.crumble), f = a.floors[i]; a.teleport((f.x1 + f.x2) / 2, i); a.steps(100); }")
+    canvas("L7-cliffs-crumbling-ledge.png")
+    r = ev("(() => { const a = __FF.arc; const i = a.floors.findIndex(f => f.crumble); a.steps(40); return a.gone(i); })()"); canvas("L7-cliffs-ledge-crumbled.png")
+    # waterfall spray: warns, then blasts; on a vine in the spray Rex is pushed down and can't climb
+    open_level(7, 3)
+    r = ev("""(() => { const a = __FF.arc; a.holdThrows(true); a.clearBalls(); const sp = a.layout.spray[0], L = a.layout.ladders.find(q => Math.abs(q.x - sp.x) < 6 && !q.broken);
+      const seen = []; let n = 0; while (a.sprayState(0) !== 'off' && n++ < 600) a.steps(1); while (a.sprayState(0) !== 'warn' && n++ < 1200) a.steps(1); seen.push(a.sprayState(0));
+      a.teleport(L.x, L.a); a.input.up = true; a.steps(12); const climbing = a.rex.state; while (a.sprayState(0) !== 'on' && n++ < 1800) { a.steps(1); a.input.up = true; } seen.push(a.sprayState(0));
+      const y0 = a.rex.y; a.steps(20); const y1 = a.rex.y; a.input.up = false;
+      return { seen, climbing, y0, y1, st: a.rex.state }; })()""")
+    check(r["seen"] == ["warn", "on"] and r["climbing"] == "climb" and r["y1"] > r["y0"] + 4, "waterfall spray: drips warn first, then the blast pushes Rex down the vine even holding up (%s)" % r)
+    canvas("L7-cliffs-waterfall-spray.png")
+    # coconuts: bounce at different heights each hop (seeded, so the bot proof is repeatable)
+    open_level(7, 3)
+    r = ev("""(() => { const a = __FF.arc; a.rex.inv = 9999; const hs = new Set(); let n = 0, coco = 0; while (n++ < 1500) { a.steps(1); a.S.balls.forEach(b => { if (b.coco) { coco++; hs.add(Math.round(b.bh)); } }); if (hs.size > 3) break; } return { coco, heights: [...hs] }; })()""")
+    check(r["coco"] > 0 and len(r["heights"]) >= 3, "Beside the Waterfall: coconuts bounce at different heights (%s)" % r["heights"])
+    ev("() => { const a = __FF.arc; let n = 0; while (n++ < 400 && !a.S.balls.some(b => b.coco && b.y > 100)) a.steps(1); }"); canvas("L7-cliffs-bouncing-coconut.png")
+    # intro: "The trail ends at Skull Rock! Up the vines!"; a JUMP tap skips it
+    open_level(7, 1, False); ev("() => { const a = __FF.arc; while (a.S.t < 60) a.steps(1); }"); canvas("beat-L7-intro-trail-ends-at-skull-rock.png")
+    check(ev("__FF.arc.S.mode") == "ready" and "SKULL ROCK" in ev("__FF.arc.layout.intro"), "Cliffs level 1 intro: 'The trail ends at Skull Rock! Up the vines!'")
+    ev("() => { const a = __FF.arc; a.steps(5); a.pressJump(); a.steps(1); }")
+    check(ev("[__FF.arc.S.mode, __FF.arc.rex.state]") == ["play", "ground"], "a JUMP tap skips the Cliffs intro (and doesn't make Rex jump)")
+    # level 4 end in the real journey: Pete runs into the cave in the skull's mouth
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 7, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(300); ev("__FF.arc.pause()")
+    ev("() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); a.holdThrows(true); a.clearBalls(); const L = a.layout.ladders.find(q => q.b === a.layout.goalFloor && !q.broken); a.teleport(L.x, L.a); a.input.up = true; let k = 0; while (a.S.mode === 'play' && k++ < 400) a.steps(1); a.input.up = false; }")
+    check(ev("__FF.arc.S.mode") == "win", "climbing up to the skull's mouth wins Up to the Skull")
+    for t, nm in ((20, "1-never-find-me-in-here"), (60, "2-pete-runs-into-the-skull"), (150, "3-he-ran-into-the-skull"), (290, "4-stage-clear")):
+        ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L7-end-%s.png" % nm)
+    ev("() => __FF.arc.resume()"); page.wait_for_timeout(2400)
+    t = page.inner_text("#overlay-root")
+    check(ev("__FF.G.overlay") == "arcwin" and "Cliffs of Insanity cleared" in t and "Skull Rock" in t, "stage-clear card: Pete ran into the cave in Skull Rock's mouth (%s)" % t[:120].replace("\n", " "))
+    page.screenshot(path=OUT + "beat-L7-end-5-card.png")
+    page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [8, 1, "math"], "-> map at landmark 8, Crystal Caves")
+    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-8.png")
+    check("gorilla" in page.inner_text("#mstext").lower(), "landmark 8 banner: watch out for the Gorilla Guardians")
+
     # ---- 5. iPad touch controls (real touch events on the on-screen buttons) ----
     print("== iPad touch")
     cdp = ctx.new_cdp_session(page)
@@ -400,6 +456,19 @@ with sync_playwright() as p:
     q = ev("[__FF.arc.rex.x, !!__FF.arc.rex.quick]"); page.screenshot(path=OUT + "ipad-skull-island-touch.png")
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); page.wait_for_timeout(100)
     check(q[0] > x0 + 10, "iPad: holding the d-pad right runs Rex into the quicksand (%s -> %s, in quicksand %s)" % (x0, q[0], q[1]))
+    # Cliffs of Insanity: JUMP skips the intro, JUMP jumps, the d-pad climbs a vine
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 7, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(900); tap("#jumpb"); page.wait_for_timeout(200)
+    check(wait_play(), "iPad: tapping JUMP during the cliffs intro skips to play")
+    ev("__FF.arc.holdThrows(true); __FF.arc.clearBalls()"); page.wait_for_timeout(300)
+    tap("#jumpb", 60); page.wait_for_timeout(80)
+    check(ev("__FF.arc.rex.state") == "air", "iPad: Cliffs JUMP button jumps")
+    page.wait_for_timeout(900); ev("() => { const a = __FF.arc, L = a.layout.ladders.find(q => q.a === 0); a.teleport(L.x, 0); }")
+    b = page.locator("#dpad").bounding_box(); x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] * 0.12
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 6}]}); page.wait_for_timeout(500)
+    st = ev("__FF.arc.rex.state"); page.screenshot(path=OUT + "ipad-cliffs-of-insanity-touch.png")
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); page.wait_for_timeout(100)
+    check(st == "climb", "iPad: holding the d-pad up climbs the vine (%s)" % st)
     check(not errs, "no page/console errors (%s)" % errs[:3])
     br.close()
 print("\nFAILED: %d" % len(fails) if fails else "\nALL OK")

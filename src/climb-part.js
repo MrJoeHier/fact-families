@@ -13,7 +13,16 @@
    - layout.sails = [{ floor, x1, x2, dir, period, phase }]: a loose sail flaps and its gusts push Rex sideways.
    - knobs.sway = px: the storm sways the mast, so every yardarm tilts back and forth (period knobs.swayPeriod).
    - layout.capExit: "climb" (Pete climbs a rope out the top) or "crowsNest" (Pete swings away from the crow's nest,
-     then "Who's steering the ship?", the mast sways, and the ship hits a reef). Default: Pete grabs the map and swings off. */
+     then "Who's steering the ship?", the mast sways, and the ship hits a reef). Default: Pete grabs the map and swings off.
+   Cliffs of Insanity extras (Skull Rock, landmark 7):
+   - skin.scene "cliff": sunset, the mossy grey face of Skull Rock, a waterfall (skin.fallX), rocky ledges and vine ladders; skin.boulders draws the
+     rolling balls as boulders. layout.caveMouth = { x }: the skull's mouth on the goal ledge; capExit "cave": Pete runs into it at the end.
+   - floor.crumble: a cracked ledge; standing on it for knobs.crumbleFrames shakes it, then it drops away (Rex and boulders fall to the ledge
+     below) and grows back after knobs.crumbleBack frames. Never a life on its own.
+   - knobs.cocoEvery = n: every n-th throw is a coconut that bounces at random heights and speeds (seeded rng).
+   - layout.spray = [{ x, period, on, phase }]: the waterfall's spray blasts a vine ladder at x every period frames for `on` frames and pushes a
+     climbing Rex back down (drops fly first as the warning).
+   - layout.intro + knobs.introFrames: a story line over Rex on the first READY (a JUMP tap skips it). */
 const ClimbEngine = (() => {
   const W = 224, H = 256, BR = 4.5, CRASH_T = 300; // field size, cannonball radius, Crow's Nest ending: the crash frame (2 s after the mast starts to sway)
   const DEFAULT_KNOBS = {
@@ -22,9 +31,10 @@ const ClimbEngine = (() => {
     throwEvery: 165, throwJitter: 45, firstThrow: 100, windup: 24,
     readyFrames: 75, dieFrames: 110, invulnFrames: 60, winFrames: 270, overFrames: 100,
     jumpPoints: 100, coinPoints: 500, bounceEvery: 0, bounceH: 20, bouncePeriod: 46,
-    barrelEvery: 0, mopFrames: 420, mopReach: 13, mopPoints: 300, gullEvery: 0, gullFirst: 150, gullSpeed: 0.85, sailPush: 0.5, sway: 0, swayPeriod: 300
+    barrelEvery: 0, mopFrames: 420, mopReach: 13, mopPoints: 300, gullEvery: 0, gullFirst: 150, gullSpeed: 0.85, sailPush: 0.5, sway: 0, swayPeriod: 300,
+    crumbleFrames: 120, crumbleBack: 300, cocoEvery: 0, sprayPush: 0.9, sprayWarn: 40, introFrames: 0
   };
-  const PAL = { d: "#7a4a22", D: "#4a2a10", c: "#a8703a", H: "#6b3e1f", S: "#f1c27d", B: "#3b2412", E: "#1a1a1a", K: "#c8b273", k: "#9c8a52", G: "#5d7a3a", P: "#6b5232", O: "#3a2a1a",
+  const PAL = { q: "#9a958a", Q: "#6a655b", u: "#c9c4b6", d: "#7a4a22", D: "#4a2a10", c: "#a8703a", H: "#6b3e1f", S: "#f1c27d", B: "#3b2412", E: "#1a1a1a", K: "#c8b273", k: "#9c8a52", G: "#5d7a3a", P: "#6b5232", O: "#3a2a1a",
     T: "#1d1d24", W: "#f2f2f2", R: "#c0392b", r: "#a8321f", Y: "#f3c65a", N: "#2c3e6b", L: "#151519", l: "#8a8fa0", g: "#3fae49", y: "#ffd23f", e: "#e74c3c", o: "#c98a12", h: "#ff4d6d" };
   const TOP = ["...HHHH...", "..HHHHHHH.", "..HHSSSSH.", "..HSSSESS.", "..HSSSSSS.", "..HBSSSSB.", "...BBBBB..", "...GGGGG..",
     "..KKKKKKK.", ".KKKkKKKKS", ".SKKkKKKK.", "..KKkKKK.."];
@@ -41,6 +51,8 @@ const ClimbEngine = (() => {
       "..RRBBBBBBRR..", "..RRRRRRRRRR..", "..RRYRRRRYRR..", "..RRRRRRRRRR..", "..RRRRRRRRRR..", "..RRRYRRYRRR..", "..RRRRRRRRRR..",
       "..LLLLYYLLLL..", "...NNN..NNN...", "...NNN..NNN...", "...NNN..NNN...", "..OOOO..OOOO.."],
     parrot: [".ee...", "eeey..", ".ggg..", ".gggg.", "..g.g."], parrot2: [".ee...", "eeey..", "gggggg", ".ggg..", "..g.g."],
+    boulder: ["..QQQQQ..", ".QuuqqqQ.", "QuqqqqqqQ", "QuqqQqqqQ", "QqqqqqQqQ", "QqqQqqqqQ", "QqqqqqqqQ", ".QqqqqqQ.", "..QQQQQ.."],
+    coco: ["..DDD..", ".DdddD.", "DdddddD", "DdEdEdD", "DdddddD", ".DdddD.", "..DDD.."],
     bball: ["..rrrrr..", ".rrrrrrr.", "rrRRrrrrr", "rrRrrrrrr", "rrrrrrrrr", "rrrrrrrrr", "rrrrrrrrr", ".rrrrrrr.", "..rrrrr.."],
     ball: ["..LLLLL..", ".LLLLLLL.", "LLllLLLLL", "LLlLLLLLL", "LLLLLLLLL", "LLLLLLLLL", "LLLLLLLLL", ".LLLLLLL.", "..LLLLL.."],
     coin: [".yyyyy.", "yyYyyyy", "yYyyyyy", "yYyyyyy", "yyyyyyy", "yyyyyoy", ".yyyyy."], coinThin: ["..yyy..", "..yYy..", "..yYy..", "..yYy..", "..yyy..", "..yoy..", "..yyy.."],
@@ -67,6 +79,7 @@ const ClimbEngine = (() => {
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d"), sk = layout.skin, r = seeded(7);
     const bands = sk.sky; for (let i = 0; i < bands.length; i++) { c.fillStyle = bands[i]; c.fillRect(0, Math.floor(i * H / bands.length), W, Math.ceil(H / bands.length) + 1); }
     if (sk.scene === "mast") { mastScene(c, layout, floors, r); if (!dynamic) drawRig(c, layout, floors); return cv; }
+    if (sk.scene === "cliff") { cliffScene(c, layout, floors, r); drawRig(c, layout, floors, true); return cv; }
     for (let i = 0; i < 60; i++) { c.fillStyle = r() < .3 ? "#fff6c8" : "#9fb4d8"; c.fillRect(Math.floor(r() * W), 14 + Math.floor(r() * 150), 1, 1); }
     c.fillStyle = sk.moon; c.beginPath(); c.arc(196, 34, 10, 0, 7); c.fill(); c.fillStyle = sk.sky[0]; c.beginPath(); c.arc(192, 31, 9, 0, 7); c.fill();
     c.fillStyle = sk.silhouette; // ship hull + masts (left, far)
@@ -92,10 +105,44 @@ const ClimbEngine = (() => {
     c.fillStyle = sk.mast; c.fillRect(mx - 6, 0, 12, 246); c.fillStyle = sk.mastLight; c.fillRect(mx - 4, 0, 2, 246); c.fillStyle = sk.mastDark; c.fillRect(mx + 4, 0, 2, 246);
     for (let y = 30; y < 240; y += 44) { c.fillStyle = sk.mastDark; c.fillRect(mx - 7, y, 14, 3); c.fillStyle = sk.mastLight; c.fillRect(mx - 7, y, 14, 1); }
   }
+  // Skull Rock at sunset: the mossy grey skull face, a waterfall pouring down one side into a pool, jungle far below
+  function cliffScene(c, layout, floors, r) {
+    const sk = layout.skin, fr = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, fx = sk.fallX == null ? 200 : sk.fallX;
+    c.fillStyle = "#ffe6a8"; c.beginPath(); c.arc(40, 40, 11, 0, 7); c.fill();   // low sun
+    for (let i = 0; i < 8; i++) { const x = Math.floor(r() * W), y = 20 + Math.floor(r() * 40), w = 26 + Math.floor(r() * 30); fr(x - w / 2, y, w, 3, sk.cloud); fr(x - w / 3, y - 2, w * 0.6, 2, sk.cloud); }
+    // the rock: a tall rounded skull, wider at the top, with a jaw at the bottom
+    for (let y = 18; y < 250; y++) { const u = (y - 18) / 232, half = 96 - Math.max(0, (u - 0.62) * 70) + Math.sin(y / 9) * 2 - (u < 0.08 ? (0.08 - u) * 400 : 0), cx = 102;
+      fr(Math.round(cx - half), y, Math.round(half * 2), 1, (y >> 3) & 1 ? sk.rock : sk.rock2); }
+    for (let k = 0; k < 70; k++) { const x = 10 + Math.floor(r() * 184), y = 24 + Math.floor(r() * 220); fr(x, y, 3 + Math.floor(r() * 6), 2, r() < 0.5 ? sk.rockDark : sk.rockLight); }
+    for (let k = 0; k < 22; k++) { const x = 12 + Math.floor(r() * 180), y = 30 + Math.floor(r() * 210); fr(x, y, 6 + Math.floor(r() * 8), 3, sk.moss); fr(x + 2, y + 3, 1, 3 + Math.floor(r() * 6), sk.mossDark); }
+    // eye caves and nose (faint: the ledges are in front of them)
+    [[58, 34], [124, 34]].forEach(([ex, ey]) => { fr(ex, ey, 26, 14, sk.eye); fr(ex + 3, ey - 3, 20, 3, sk.eye); fr(ex + 2, ey + 14, 22, 2, sk.rockDark); });
+    fr(96, 56, 8, 8, sk.eye); fr(98, 64, 4, 2, sk.eye);
+    // hanging vines on the rock face
+    for (let v = 0; v < 7; v++) { const vx = 16 + v * 27 + Math.floor(r() * 8), len = 30 + Math.floor(r() * 50), vy = 20 + Math.floor(r() * 120); for (let y = vy; y < vy + len; y += 2) fr(vx + Math.round(Math.sin(y / 8) * 1.5), y, 1, 2, sk.mossDark); }
+    // the waterfall + mist pool
+    fr(fx, 14, 20, 236, sk.fall); fr(fx + 3, 14, 2, 236, sk.fallHi); fr(fx + 12, 14, 1, 236, sk.fallHi); fr(fx - 4, 14, 4, 236, sk.rockDark); fr(fx + 20, 14, 4, 236, sk.rockDark);
+    fr(0, 238, W, 12, sk.jungle); for (let x = 0; x < W; x += 7) fr(x, 234 + (x % 3), 6, 4, sk.jungle);
+    if (layout.caveMouth) {   // the skull's mouth: a dark cave on the goal ledge, with rocky teeth
+      const g = floors[layout.goalFloor], mx = layout.caveMouth.x, gy = Math.round(g.y(Math.max(g.x1, Math.min(g.x2, mx))));
+      for (let y = gy - 26; y < gy; y++) { const w = Math.round(14 * Math.sqrt(Math.max(0, 1 - ((gy - y) / 26 - 1) ** 2 * 0)) * Math.min(1, (y - gy + 27) / 8)); fr(mx - w, y, w * 2, 1, sk.eye); }
+      for (let k = -12; k <= 9; k += 5) { fr(mx + k, gy - 27, 3, 4, sk.rockLight); fr(mx + k + 1, gy - 23, 1, 2, sk.rockLight); }
+    }
+  }
   // girders (yardarms or harbor beams) and ladders (rope ladders on the mast). Used once for the static background, or every frame when the mast sways.
-  function drawRig(c, layout, floors) {
+  // one rocky ledge of Skull Rock (moss on top, drips under); a crumbly one shows cracks
+  function drawLedge(c, sk, f, idx, dy) {
+    dy = dy || 0;
+    for (let x = f.x1; x < f.x2; x += 4) { const w = Math.min(4, f.x2 - x), y = Math.round(f.y(x + w / 2)) + dy;
+      c.fillStyle = f.crumble ? sk.crack : sk.ledge; c.fillRect(x, y, w, 6); c.fillStyle = sk.ledgeDark; c.fillRect(x, y + 5, w, 1);
+      if (!f.crumble) { c.fillStyle = sk.mossTop; c.fillRect(x, y, w, 1 + ((x >> 2) & 1)); c.fillStyle = sk.ledgeDark; if ((x - f.x1) % 16 === 8) c.fillRect(x + 1, y + 6, 2, 2); }
+      else { c.fillStyle = sk.ledgeDark; const k = ((x - f.x1) >> 2) & 1; c.fillRect(x + 1, y + 1 + k, 1, 2); c.fillRect(x + 2, y + 3 - k, 1, 2); if (((x - f.x1) >> 2) % 3 === 1) c.fillRect(x + 1, y + 6, 2, 1 + k); } }
+    if (idx === 0) { c.fillStyle = sk.ledgeDark; for (let x = 8; x < W; x += 32) c.fillRect(x, Math.round(f.y(x)) + 6, 3, 6); }
+  }
+  function drawRig(c, layout, floors, skipCrumble) {
     const sk = layout.skin;
     floors.forEach((f, idx) => {
+      if (sk.scene === "cliff") { if (!(skipCrumble && f.crumble)) drawLedge(c, sk, f, idx); return; }
       if (sk.scene === "mast" && idx > 0) {   // a round yardarm spar with iron bands
         for (let x = f.x1; x < f.x2; x += 4) { const w = Math.min(4, f.x2 - x), y = Math.round(f.y(x + w / 2));
           c.fillStyle = sk.yard; c.fillRect(x, y, w, 5); c.fillStyle = sk.yardTop; c.fillRect(x, y, w, 1); c.fillStyle = sk.yardDark; c.fillRect(x, y + 4, w, 1);
@@ -144,14 +191,17 @@ const ClimbEngine = (() => {
     const capFloor = floors[layout.captain.floor], capY = () => capFloor.y(layout.captain.x);
     const S = { mode: "ready", t: 0, frame: 0, lives: opts.lives, coins: 0, score: 0, jumps: 0, deaths: 0, balls: [], fx: [], paused: false,
       throwT: K.firstThrow, capHold: false, nextId: 1, thrown: 0, coinList: layout.coins.map(c => ({ floor: c.floor, x: c.x, h: c.h || 7, got: false })), ended: false,
-      mopT: 0, mopGot: false, gulls: [], gullT: K.gullFirst, gullN: 0 };
+      mopT: 0, mopGot: false, gulls: [], gullT: K.gullFirst, gullN: 0, crT: floors.map(() => 0), goneT: floors.map(() => 0) };
+    const gone = i => S.goneT[i] > 0;
+    function sprayState(sp) { const p = ((S.frame + (sp.phase || 0)) % sp.period + sp.period) % sp.period; return p >= sp.period - sp.on ? "on" : p >= sp.period - sp.on - K.sprayWarn ? "warn" : "off"; }
+    const sprayAt = x => (layout.spray || []).find(sp => Math.abs(sp.x - x) < 6);
     const rex = {}, input = { left: false, right: false, up: false, down: false, jumpQ: 0 };
     function sailOn(sl) { return Math.sin(2 * Math.PI * (S.frame + (sl.phase || 0)) / (sl.period || 200)) > 0.25; }
     function resetRex() { S.mopT = 0; S.mopGot = false; S.gulls = []; S.gullT = K.gullFirst; Object.assign(rex, { x: layout.start.x, y: floors[layout.start.floor].y(layout.start.x), floor: layout.start.floor, state: "ground", vx: 0, vy: 0, face: 1, anim: 0, ladder: null, inv: K.invulnFrames, jumped: null, cleared: [], landedT: 0 }); }
     resetRex();
     function setMode(m) { S.mode = m; S.t = 0; }
     const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
-    function ladderAt(x, floor, end) { return layout.ladders.find(L => !L.broken && (end === "bottom" ? L.a === floor : L.b === floor) && Math.abs(L.x - x) <= K.ladderGrab); }
+    function ladderAt(x, floor, end) { return layout.ladders.find(L => !L.broken && !gone(L.a) && !gone(L.b) && (end === "bottom" ? L.a === floor : L.b === floor) && Math.abs(L.x - x) <= K.ladderGrab); }
     function fx(type, x, y, text) { S.fx.push({ type, x, y, text, t: 0 }); }
     function stats() { return { lives: S.lives, coins: S.coins, coinsTotal: S.coinList.length, score: S.score, jumps: S.jumps, deaths: S.deaths }; }
 
@@ -166,13 +216,13 @@ const ClimbEngine = (() => {
         if (dx) { rex.face = dx; rex.x = clamp(rex.x + dx * sp, 4, W - 4); rex.anim++; } else rex.anim = 0;
         (layout.sails || []).forEach(sl => { if (sl.floor === rex.floor && rex.x >= sl.x1 && rex.x <= sl.x2 && sailOn(sl)) rex.x = clamp(rex.x + sl.dir * K.sailPush, 4, W - 4); });   // a gust from the loose sail
         const f = floors[rex.floor];
-        if (rex.x < f.x1 - 1 || rex.x > f.x2 + 1) { rex.state = "air"; rex.vy = 0; rex.vx = dx * sp * 0.6; rex.jumped = new Set(); }
+        if (rex.x < f.x1 - 1 || rex.x > f.x2 + 1 || gone(rex.floor)) { rex.state = "air"; rex.vy = 0; rex.vx = dx * sp * 0.6; rex.jumped = new Set(); }
         else rex.y = f.y(clamp(rex.x, f.x1, f.x2));
       } else if (rex.state === "air") {
         const py = rex.y; rex.vy = Math.min(rex.vy + K.gravity, 4); rex.y += rex.vy; rex.x = clamp(rex.x + rex.vx, 4, W - 4);
         if (rex.vy > 0) {
           let best = -1, by = 1e9;
-          floors.forEach((f, i) => { if (rex.x >= f.x1 - 1 && rex.x <= f.x2 + 1) { const fy = f.y(clamp(rex.x, f.x1, f.x2)); if (py <= fy + 0.01 && rex.y >= fy && fy < by) { by = fy; best = i; } } });
+          floors.forEach((f, i) => { if (rex.x >= f.x1 - 1 && rex.x <= f.x2 + 1 && !gone(i)) { const fy = f.y(clamp(rex.x, f.x1, f.x2)); if (py <= fy + 0.01 && rex.y >= fy && fy < by) { by = fy; best = i; } } });
           if (best >= 0) { rex.y = by; rex.floor = best; rex.state = "ground"; rex.vx = 0; rex.landedT = 6; }
         }
         S.balls.forEach(bl => { // jumped over a cannonball?
@@ -181,15 +231,17 @@ const ClimbEngine = (() => {
           }
         });
       } else if (rex.state === "climb") {
-        const L = rex.ladder, top = floors[L.b].y(L.x), bot = floors[L.a].y(L.x);
-        if (input.up) { rex.y -= K.climbSpeed; rex.anim++; if (rex.y <= top) { rex.y = top; rex.floor = L.b; rex.state = "ground"; rex.ladder = null; } }
+        const L = rex.ladder, top = floors[L.b].y(L.x), bot = floors[L.a].y(L.x), sp = sprayAt(L.x);
+        if (sp && sprayState(sp) === "on") { rex.y += K.sprayPush; rex.anim++; if (rex.y >= bot) { rex.y = bot; rex.floor = L.a; rex.state = "ground"; rex.ladder = null; } }   // the waterfall spray pushes Rex back down the vine
+        else if (input.up) { rex.y -= K.climbSpeed; rex.anim++; if (rex.y <= top) { rex.y = top; rex.floor = L.b; rex.state = "ground"; rex.ladder = null; } }
         else if (input.down) { rex.y += K.climbSpeed; rex.anim++; if (rex.y >= bot) { rex.y = bot; rex.floor = L.a; rex.state = "ground"; rex.ladder = null; } }
       }
     }
     function spawnBall() {
       const dir = layout.captain.dir || 1, x = layout.captain.x + 12 * dir; S.thrown++;
-      const bounce = !!(K.bounceEvery && S.thrown % K.bounceEvery === 0);
-      S.balls.push({ id: S.nextId++, x, y: capY() - BR, floor: layout.captain.floor, state: "roll", dir, vy: 0, rot: 0, seen: new Set(), bounce, bt: 0, barrel: !bounce && !!(K.barrelEvery && S.thrown % K.barrelEvery === 0) });
+      const coco = !!(K.cocoEvery && S.thrown % K.cocoEvery === 0), bounce = coco || !!(K.bounceEvery && S.thrown % K.bounceEvery === 0);
+      S.balls.push({ id: S.nextId++, x, y: capY() - BR, floor: layout.captain.floor, state: "roll", dir, vy: 0, rot: 0, seen: new Set(), bounce, bt: 0, barrel: !bounce && !!(K.barrelEvery && S.thrown % K.barrelEvery === 0),
+        coco, bh: coco ? K.bounceH * (0.45 + 0.9 * rng()) : 0, bp: coco ? Math.round(K.bouncePeriod * (0.7 + 0.6 * rng())) : 0 });
       sfx("throw");
     }
     function updateCaptain() {
@@ -206,11 +258,13 @@ const ClimbEngine = (() => {
             if (L.b !== bl.floor || bl.seen.has(L)) continue;
             if ((px - L.x) * (bl.x - L.x) <= 0) { bl.seen.add(L); if (rng() < K.ladderChance) { bl.state = "ladder"; bl.x = L.x; bl.ladder = L; break; } }
           }
-          if (bl.state === "roll") { if (bl.x < f.x1 || bl.x > f.x2) { bl.state = "fall"; bl.vy = 0.3; } else { bl.y = f.y(bl.x) - BR; if (bl.bounce) { bl.bt++; bl.y -= Math.abs(Math.sin(bl.bt * Math.PI / K.bouncePeriod)) * K.bounceH; } } }
+          if (bl.state === "roll") { if (bl.x < f.x1 || bl.x > f.x2 || gone(bl.floor)) { bl.state = "fall"; bl.vy = 0.3; } else { bl.y = f.y(bl.x) - BR; if (bl.bounce) { bl.bt++;
+            if (bl.coco && bl.bt >= bl.bp) { bl.bt = 0; bl.bh = K.bounceH * (0.45 + 0.9 * rng()); bl.bp = Math.round(K.bouncePeriod * (0.7 + 0.6 * rng())); }   // a coconut: every hop a new height and length
+            bl.y -= Math.abs(Math.sin(bl.bt * Math.PI / (bl.bp || K.bouncePeriod))) * (bl.bh || K.bounceH); } } }
         } else if (bl.state === "fall") {
           const py = bl.y; bl.vy += 0.15; bl.y += bl.vy; bl.x += bl.dir * K.ballFallVX;
           let best = -1, by = 1e9;
-          floors.forEach((f, i) => { if (i !== bl.floor && bl.x >= f.x1 && bl.x <= f.x2) { const fy = f.y(bl.x) - BR; if (py <= fy && bl.y >= fy && fy < by) { by = fy; best = i; } } });
+          floors.forEach((f, i) => { if ((i !== bl.floor || gone(bl.floor)) && !gone(i) && bl.x >= f.x1 && bl.x <= f.x2) { const fy = f.y(bl.x) - BR; if (py <= fy && bl.y >= fy && fy < by) { by = fy; best = i; } } });
           if (best >= 0) landBall(bl, best);
         } else if (bl.state === "ladder") {
           bl.y += K.ballLadderSpeed; const fy = floors[bl.ladder.a].y(bl.ladder.x) - BR;
@@ -236,6 +290,12 @@ const ClimbEngine = (() => {
       S.balls = S.balls.filter(bl => { if (!near(bl.x, bl.y)) return true; S.score += K.mopPoints; fx("text", bl.x, bl.y - 8, "SWISH! +" + K.mopPoints); fx("spark", bl.x, bl.y); sfx("whack"); return false; });
       S.gulls = S.gulls.filter(g => { if (!near(g.x, g.y)) return true; fx("text", g.x, g.y - 8, "SHOO!"); sfx("squawk"); return false; });
     }
+    function updateCrumble() {
+      floors.forEach((f, i) => { if (!f.crumble) return;
+        if (S.goneT[i] > 0) { if (--S.goneT[i] === 0) S.crT[i] = 0; return; }
+        if (rex.state === "ground" && rex.floor === i) S.crT[i]++; else S.crT[i] = Math.max(0, S.crT[i] - 2);
+        if (S.crT[i] >= K.crumbleFrames) { S.crT[i] = 0; S.goneT[i] = K.crumbleBack; fx("text", (f.x1 + f.x2) / 2, f.y((f.x1 + f.x2) / 2) - 6, "CRUMBLE!"); sfx("crash"); } });
+    }
     function hitTest() {
       if (rex.inv > 0 || S.mopT > 0) return null;
       const x1 = rex.x - 3, x2 = rex.x + 3, y1 = rex.y - 13, y2 = rex.y - 1;
@@ -260,18 +320,21 @@ const ClimbEngine = (() => {
       S.frame++; S.t++;
       if (K.sway) swayV = Math.sin(2 * Math.PI * S.frame / K.swayPeriod);
       S.fx.forEach(f => f.t++); S.fx = S.fx.filter(f => f.t < 45);
-      if (S.mode === "ready") { if (S.t >= K.readyFrames) setMode("play"); return; }
+      if (S.mode === "ready") {   // the first READY of a level can run a story line (layout.intro); a JUMP tap skips it
+        const intro = layout.intro && K.introFrames && !S.deaths;
+        if (intro && S.t > 20 && input.jumpQ > 0) { input.jumpQ = 0; setMode("play"); return; }
+        if (S.t >= (intro ? K.introFrames : K.readyFrames)) { input.jumpQ = 0; setMode("play"); } return; }
       if (S.mode === "dying") {
         if (S.t < 40) { rex.hvy += 0.15; rex.hop = Math.min(0, rex.hop + rex.hvy); rex.x = clamp(rex.x + rex.hvx, 4, W - 4); }
         if (S.t >= K.dieFrames) {
-          if (S.lives > 0) { S.balls = []; S.throwT = K.firstThrow; resetRex(); setMode("ready"); }
+          if (S.lives > 0) { S.balls = []; S.throwT = K.firstThrow; S.crT = floors.map(() => 0); S.goneT = floors.map(() => 0); resetRex(); setMode("ready"); }
           else setMode("over");
         }
         return;
       }
       if (S.mode === "over") { if (S.t === K.overFrames) { S.ended = true; opts.onOutOfLives && opts.onOutOfLives(stats()); } return; }
       if (S.mode === "win") { if (S.t === 1) sfx("win"); if (layout.capExit === "crowsNest" && S.t === CRASH_T) sfx("crash"); if (S.t === K.winFrames) { S.ended = true; opts.onWin && opts.onWin(stats()); } return; }
-      updateRex(); updateCaptain(); updateBalls(); updateGulls(); updateMop(); coins();
+      updateRex(); updateCrumble(); updateCaptain(); updateBalls(); updateGulls(); updateMop(); coins();
       const hit = hitTest(); if (hit) { rex.cleared = []; return die(hit); }
       if (rex.landedT > 0 && --rex.landedT === 0 && rex.cleared && rex.cleared.length) {   // landed safely: jump bonus
         const n = rex.cleared.length, pts = K.jumpPoints * n; rex.cleared = [];
@@ -283,6 +346,12 @@ const ClimbEngine = (() => {
     function drawCaptain(t) {
       const c = layout.captain; let x = c.x - 7, y = capY() - 19, up = S.capHold, rope = null, hasMap = !!layout.capHasMap;
       const nest = layout.capExit === "crowsNest";
+      if (S.mode === "win" && layout.capExit === "cave") {   // Pete runs into the cave in the skull's mouth and is gone
+        const mx = layout.caveMouth.x, p = Math.min(1, Math.max(0, (t - 30) / 40)); x = c.x - 7 + (mx - c.x) * p; y = capFloor.y(Math.max(capFloor.x1, Math.min(capFloor.x2, x + 7))) - 19;
+        if (t > 4 && t < 75) bubble(Math.max(40, x + 8), Math.max(36, y - 14), layout.capLine || "YE'LL NEVER FIND ME IN HERE!");
+        if (t >= 72) return { x, y };
+        spr(b, (t >> 3) & 1 && t > 30 ? SPR.capUp : SPR.cap, x, y, mx < c.x); if (layout.capHasMap) spr(b, SPR.map, x + 2, y - 8, false); return { x, y };
+      }
       if (S.mode === "win" && layout.capExit === "climb") {   // Pete scrambles up a rope, higher up the mast
         up = true; if (t > 24) y -= (t - 24) * 0.9; rope = [x + 7, 0, x + 7, y + 1];
       } else if (S.mode === "win" && nest) {   // Pete grabs a rope and swings away off the crow's nest
@@ -295,10 +364,10 @@ const ClimbEngine = (() => {
         else { const p = Math.min(1, (t - 44) / 120); x = m.x - 7 - p * 120; y = y - Math.sin(p * Math.PI * .9) * 26 - p * 30; up = true; hasMap = true; rope = [m.x + 3 - p * 70, 0, x + 10, y + 1]; }
       }
       if (S.mode === "win" && (nest ? t > 4 && t < 70 : layout.capExit === "climb" ? t > 4 && t < 110 : t > 30 && t < 150)) bubble(Math.max(40, x + 8), Math.max(36, y - 14), layout.capLine || "ARRR! THE MAP BE MINE!");
-      if (rope) { b.fillStyle = "#d8b27a"; const n = 24; for (let i = 0; i <= n; i++) b.fillRect(Math.round(rope[0] + (rope[2] - rope[0]) * i / n), Math.round(rope[1] + (rope[3] - rope[1]) * i / n), 1, 2); }
+      if (rope) { b.fillStyle = layout.skin.vineRope || "#d8b27a"; const n = 24; for (let i = 0; i <= n; i++) b.fillRect(Math.round(rope[0] + (rope[2] - rope[0]) * i / n), Math.round(rope[1] + (rope[3] - rope[1]) * i / n), 1, 2); }
       spr(b, up ? SPR.capUp : SPR.cap, x, y, false);
       spr(b, (S.frame >> 3) & 1 ? SPR.parrot : SPR.parrot2, x + 11, y + 4, false);
-      if (S.capHold && S.mode === "play") spr(b, SPR.ball, x + 2, y - 9, false);
+      if (S.capHold && S.mode === "play") spr(b, layout.skin.boulders ? SPR.boulder : SPR.ball, x + 2, y - 9, false);
       if (hasMap) spr(b, SPR.map, x + 2, y - 8, false);
       if (nest) {   // the crow's nest basket, in front of Pete's legs
         const nx = c.x, ny = capY(); b.fillStyle = "#5a3418"; b.fillRect(nx - 15, ny - 9, 30, 10); b.fillStyle = "#8a5a2b"; b.fillRect(nx - 15, ny - 9, 30, 2); b.fillRect(nx - 15, ny - 4, 30, 1);
@@ -307,9 +376,10 @@ const ClimbEngine = (() => {
       return { x, y };
     }
     function bubble(x, y, text) {
-      b.font = fontS; const w = Math.ceil(b.measureText(text).width) + 8, bx = clamp(Math.round(x - w / 2), 2, W - w - 2), by = Math.round(y - 12);
-      b.fillStyle = "#fff"; b.fillRect(bx, by, w, 12); b.fillStyle = "#000"; b.fillRect(bx, by, w, 1); b.fillRect(bx, by + 11, w, 1); b.fillRect(bx, by, 1, 12); b.fillRect(bx + w - 1, by, 1, 12);
-      b.fillText(text, bx + 4, by + 9);
+      b.font = fontS; const lines = String(text).split("\n"), w = Math.ceil(Math.max(...lines.map(l => b.measureText(l).width))) + 8, h = 4 + 8 * lines.length;
+      const bx = clamp(Math.round(x - w / 2), 2, W - w - 2), by = Math.round(y - h);
+      b.fillStyle = "#fff"; b.fillRect(bx, by, w, h); b.fillStyle = "#000"; b.fillRect(bx, by, w, 1); b.fillRect(bx, by + h - 1, w, 1); b.fillRect(bx, by, 1, h); b.fillRect(bx + w - 1, by, 1, h);
+      lines.forEach((l, i) => b.fillText(l, bx + 4, by + 9 + i * 8));
     }
     function centerText(text, y, color, size) {
       b.font = size === "s" ? fontS : font; const w = b.measureText(text).width, x = Math.round((W - w) / 2);
@@ -320,6 +390,18 @@ const ClimbEngine = (() => {
       b.drawImage(bg, 0, 0);
       const sk = layout.skin, f0 = S.frame;
       if (K.sway) drawRig(b, layout, floors);
+      if (sk.scene === "cliff") {
+        const fxx = sk.fallX == null ? 200 : sk.fallX; b.fillStyle = sk.fallHi; for (let k = 0; k < 7; k++) b.fillRect(fxx + 2 + k * 3, 14 + ((f0 * 3 + k * 37) % 230), 1, 9);
+        b.fillStyle = "#fff"; for (let k = 0; k < 6; k++) b.fillRect(fxx - 4 + k * 5, 244 - ((f0 + k * 7) >> 2) % 5, 3, 2);
+        floors.forEach((f, i) => { if (!f.crumble) return;
+          if (gone(i)) { const age = K.crumbleBack - S.goneT[i]; if (age < 40) { b.fillStyle = sk.crack; for (let x = f.x1; x < f.x2; x += 6) b.fillRect(x + (x % 4), Math.round(f.y(x)) + age * 2 + (x % 7), 3, 3); }
+            else { b.fillStyle = "rgba(255,255,255,.18)"; for (let x = f.x1; x < f.x2; x += 6) b.fillRect(x, Math.round(f.y(x)) + 2, 3, 1); } return; }
+          const shaking = S.crT[i] > K.crumbleFrames * 0.45; drawLedge(b, sk, f, i, shaking ? ((f0 >> 1) & 1) : 0);
+          if (shaking) { b.fillStyle = sk.rockLight; for (let k = 0; k < 3; k++) b.fillRect(f.x1 + ((f0 * 5 + k * 17) % Math.max(1, f.x2 - f.x1)), Math.round(f.y(f.x1)) + 7 + ((f0 + k * 3) % 8), 1, 1); } });
+        (layout.spray || []).forEach(sp => { const st = sprayState(sp); if (st === "off") return; const L = layout.ladders.find(q => Math.abs(q.x - sp.x) < 6), top = L ? floors[L.b].y(L.x) : 100, bot = L ? floors[L.a].y(L.x) : 200;
+          if (st === "warn") { b.fillStyle = "#e8f6ff"; for (let k = 0; k < 5; k++) b.fillRect(sp.x + 8 - ((f0 * 2 + k * 11) % 16), top + ((k * 23 + f0) % Math.max(1, bot - top)), 2, 1); }
+          else { b.fillStyle = "rgba(232,246,255,.8)"; for (let y = top; y < bot; y += 3) b.fillRect(sp.x - 6 + ((y + f0) % 3), y, 14 - ((y + f0) % 4), 2); b.fillStyle = "#fff"; for (let k = 0; k < 6; k++) b.fillRect(sp.x - 8 + k * 3, top + ((f0 * 3 + k * 19) % Math.max(1, bot - top)), 2, 2); } });
+      }
       (layout.sails || []).forEach(sl => {   // loose sail: tied to the yardarm above Rex, flaps out in gusts
         const fl = floors[sl.floor], on = sailOn(sl), y0 = Math.round(Math.min(fl.y(sl.x1), fl.y(sl.x2))) - 34, bil = on ? 7 : 2 + Math.sin(f0 / 9);
         for (let x = sl.x1; x <= sl.x2; x++) { const q = (x - sl.x1) / (sl.x2 - sl.x1), h = 12 + Math.sin(q * Math.PI) * 3, dx = sl.dir * bil * q;
@@ -335,7 +417,7 @@ const ClimbEngine = (() => {
       S.coinList.forEach(c => { if (c.got) return; const cy = floors[c.floor].y(c.x) - c.h; spr(b, (S.frame >> 4) % 4 === 3 ? SPR.coinThin : SPR.coin, c.x - 3, cy - 3 + (((S.frame >> 4) & 1) ? 0 : -1), false); });
       drawCaptain(S.t);
       S.gulls.forEach(g => spr(b, (f0 >> 3) & 1 ? SPR.gullUp : SPR.gullDn, g.x - 4, g.y - 2, g.dir < 0));
-      S.balls.forEach(bl => { spr(b, bl.barrel ? SPR.barrel : bl.bounce ? SPR.bball : SPR.ball, bl.x - 4, bl.y - 4, ((bl.rot >> 3) & 1) === 1); if (bl.bounce && bl.state === "roll") { b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(Math.round(bl.x) - 3, Math.round(floors[bl.floor].y(clamp(bl.x, floors[bl.floor].x1, floors[bl.floor].x2))) - 1, 6, 1); } });
+      S.balls.forEach(bl => { spr(b, bl.coco ? SPR.coco : bl.barrel ? SPR.barrel : bl.bounce ? SPR.bball : sk.boulders ? SPR.boulder : SPR.ball, bl.x - (bl.coco ? 3 : 4), bl.y - (bl.coco ? 3 : 4), ((bl.rot >> 3) & 1) === 1); if (bl.bounce && bl.state === "roll") { b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(Math.round(bl.x) - 3, Math.round(floors[bl.floor].y(clamp(bl.x, floors[bl.floor].x1, floors[bl.floor].x2))) - 1, 6, 1); } });
       // Rex
       const blink = rex.inv > 0 && S.mode === "play" && (S.frame >> 2) & 1;
       if (!blink) {
@@ -377,7 +459,10 @@ const ClimbEngine = (() => {
       spr(b, SPR.heart, 3, 3, false); b.fillStyle = "#fff"; b.fillText("x" + S.lives, 12, 10);
       spr(b, SPR.coin, 52, 3, false); b.fillText(S.coins + "/" + S.coinList.length, 62, 10);
       const sc = String(S.score).padStart(6, "0"); b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
-      if (S.mode === "ready") { centerText(layout.title.toUpperCase(), 120, "#ffd23f"); centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) centerText(layout.hint, 148, "#9fd3ff", "s"); }
+      const introOn = S.mode === "ready" && layout.intro && K.introFrames && !S.deaths;
+      if (introOn && S.t > 15) bubbleRex(layout.intro);
+      if (S.mode === "win" && layout.rexLine && layout.capExit !== "crowsNest" && S.t > 100 && S.t < K.winFrames - 112) bubbleRex(layout.rexLine);
+      if (S.mode === "ready" && !(introOn && S.t < K.introFrames - 75)) { centerText(layout.title.toUpperCase(), 120, "#ffd23f"); centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) centerText(layout.hint, 148, "#9fd3ff", "s"); }
       if (S.mode === "over") centerText("PETE GOT AWAY!", 128, "#ffd23f");
       if (S.mode === "win" && S.t > K.winFrames - 110) { centerText("STAGE CLEAR!", 128, "#ffd23f"); centerText(layout.winLine || "AFTER HIM, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); centerText("PAUSED", 128, "#fff"); }
@@ -392,7 +477,7 @@ const ClimbEngine = (() => {
       draw();
     }
     return {
-      W, H, S, rex, input, floors, layout, K, pressDig() {},
+      W, H, S, rex, input, floors, layout, K, pressDig() {}, sprayState: i => sprayState(layout.spray[i]), gone,
       start() { draw(); raf = requestAnimationFrame(loop); },
       destroy() { alive = false; cancelAnimationFrame(raf); },
       pause() { S.paused = true; draw(); }, resume() { S.paused = false; last = 0; acc = 0; },
@@ -406,9 +491,9 @@ const ClimbEngine = (() => {
       clearBalls() { S.balls = []; }, holdThrows(v) { S.throwT = v ? 1e9 : K.firstThrow; },
       // search-bot helpers: step without drawing, and rewindable snapshots
       tick(n) { for (let i = 0; i < n; i++) step(); },
-      snapshot() { return { S: Object.assign({}, S, { fx: [], balls: S.balls.map(bl => Object.assign({}, bl, { seen: new Set(bl.seen) })), coinList: S.coinList.map(c => Object.assign({}, c)), gulls: S.gulls.map(g => Object.assign({}, g)) }), swayV,
+      snapshot() { return { S: Object.assign({}, S, { fx: [], crT: S.crT.slice(), goneT: S.goneT.slice(), balls: S.balls.map(bl => Object.assign({}, bl, { seen: new Set(bl.seen) })), coinList: S.coinList.map(c => Object.assign({}, c)), gulls: S.gulls.map(g => Object.assign({}, g)) }), swayV,
         rex: Object.assign({}, rex, { jumped: rex.jumped ? new Set(rex.jumped) : rex.jumped, cleared: (rex.cleared || []).slice() }), input: Object.assign({}, input) }; },
-      restore(sn) { Object.assign(S, sn.S, { fx: [], balls: sn.S.balls.map(bl => Object.assign({}, bl, { seen: new Set(bl.seen) })), coinList: sn.S.coinList.map(c => Object.assign({}, c)), gulls: (sn.S.gulls || []).map(g => Object.assign({}, g)) }); swayV = sn.swayV || 0;
+      restore(sn) { Object.assign(S, sn.S, { fx: [], crT: (sn.S.crT || S.crT).slice(), goneT: (sn.S.goneT || S.goneT).slice(), balls: sn.S.balls.map(bl => Object.assign({}, bl, { seen: new Set(bl.seen) })), coinList: sn.S.coinList.map(c => Object.assign({}, c)), gulls: (sn.S.gulls || []).map(g => Object.assign({}, g)) }); swayV = sn.swayV || 0;
         Object.assign(rex, sn.rex, { jumped: sn.rex.jumped ? new Set(sn.rex.jumped) : sn.rex.jumped, cleared: (sn.rex.cleared || []).slice() }); Object.assign(input, sn.input); }
     };
   }
@@ -526,4 +611,74 @@ Object.assign(CLIMB_LAYOUTS, {
 CLIMB_LAYOUTS.crowsNestTop.floors[7] = { x1: 56, x2: 168, yl: 78, yr: 78, flow: -1 };
 CLIMB_LAYOUTS.crowsNestTop.ladders = CLIMB_LAYOUTS.crowsNestTop.ladders.map(L => L.b === 7 ? (L.broken ? Object.assign(L, { x: 152 }) : Object.assign(L, { x: 66 })) : L);
 const CROWS_BY_LEVEL = ["lowerRigging", "brokenRatlines", "yardarmGaps", "crowsNestTop"];
+/* ---- Cliffs of Insanity (landmark 7): up the face of Skull Rock beside the waterfall. Ledges are the girders, vines are the ladders,
+   Pete rolls boulders down (and later bouncing coconuts). Layouts are written per ledge row: levels[] = { x1, x2, yl, yr, flow, segs (gaps), crumble }
+   and cliffLayout() cuts them into floor segments (crumbly pieces are their own segments) and maps ladders/coins/Pete onto them. ---- */
+const CLIMB_SKIN_CLIFF = { scene: "cliff", ropeLadders: true, boulders: true, fallX: 200, sky: ["#3b2a5a", "#6a3d6e", "#a85a6a", "#e08a5e", "#f6b86a"], cloud: "rgba(255,214,170,.55)",
+  rock: "#8f8b80", rock2: "#88847a", rockDark: "#6a665d", rockLight: "#aaa598", moss: "#5f8a3c", mossDark: "#466b2a", eye: "#2a2620", fall: "#bfe6f6", fallHi: "#ffffff",
+  jungle: "#2f5a2c", ledge: "#6e5a42", ledgeDark: "#352a1e", mossTop: "#78b844", crack: "#a8875a", ladder: "#3f8a2e", rung: "#7cc04a", vineRope: "#3f8a2e", sea: "#3a8ab0", foam: "#e8f6ff" };
+function cliffLayout(o) {
+  const floors = [], rows = [];
+  o.levels.forEach((lv, li) => {
+    const yAt = x => lv.yl + (lv.yr - lv.yl) * (x - lv.x1) / (lv.x2 - lv.x1), ids = [];
+    (lv.segs || [[lv.x1, lv.x2]]).forEach(([a, b]) => {
+      const cuts = (lv.crumble || []).filter(c => c[0] >= a && c[1] <= b).sort((p, q) => p[0] - q[0]); let x = a; const pieces = [];
+      cuts.forEach(c => { if (c[0] > x) pieces.push([x, c[0], false]); pieces.push([c[0], c[1], true]); x = c[1]; }); if (x < b) pieces.push([x, b, false]);
+      pieces.forEach(([p, q, cr]) => { const f = { x1: p, x2: q, yl: yAt(p), yr: yAt(q) }; if (lv.flow) f.flow = lv.flow; if (cr) f.crumble = true; ids.push(floors.length); floors.push(f); });
+    });
+    rows.push(ids);
+  });
+  const at = (li, x) => { const ids = rows[li]; return ids.find(i => x >= floors[i].x1 && x <= floors[i].x2 && !floors[i].crumble) ?? ids.find(i => x >= floors[i].x1 && x <= floors[i].x2) ?? ids[0]; };
+  const goal = o.levels.length - 1;
+  return Object.assign({}, o, { floors, levels: undefined,
+    ladders: o.ladders.map(L => Object.assign({}, L, { a: at(L.a, L.x), b: at(L.b, L.x) })),
+    coins: o.coins.map(c => ({ floor: at(c.level, c.x), x: c.x, h: c.h })),
+    start: { x: o.start.x, floor: at(0, o.start.x) }, captain: Object.assign({}, o.captain, { floor: at(goal, o.captain.x) }), goalFloor: at(goal, o.captain.x),
+    skin: o.skin || CLIMB_SKIN_CLIFF, mapItem: null, capHasMap: true });
+}
+const cliffSkin = o => Object.assign({}, CLIMB_SKIN_CLIFF, o);
+Object.assign(CLIMB_LAYOUTS, {
+  // L1 Mossy Ledges (gentle): plenty of vines, slow boulders rolling down the sloped ledges
+  mossyLedges: cliffLayout({
+    title: "Mossy Ledges", hint: "CLIMB THE VINES! JUMP THE BOULDERS", intro: "THE TRAIL ENDS AT SKULL ROCK!\nUP THE VINES!", capExit: "climb", capLine: "UP HERE, LANDLUBBER!",
+    levels: [{ x1: 0, x2: 224, yl: 244, yr: 244, flow: -1 }, { x1: 16, x2: 224, yl: 214, yr: 206 }, { x1: 0, x2: 196, yl: 174, yr: 182 }, { x1: 16, x2: 196, yl: 150, yr: 142 },
+      { x1: 0, x2: 196, yl: 110, yr: 118 }, { x1: 0, x2: 152, yl: 78, yr: 78, flow: 1 }],
+    ladders: [{ x: 186, a: 0, b: 1 }, { x: 30, a: 1, b: 2 }, { x: 112, a: 1, b: 2 }, { x: 72, a: 2, b: 3 }, { x: 180, a: 2, b: 3 }, { x: 36, a: 3, b: 4 }, { x: 150, a: 3, b: 4 }, { x: 132, a: 4, b: 5 }],
+    coins: [{ level: 1, x: 214 }, { level: 2, x: 8 }, { level: 3, x: 188 }, { level: 4, x: 184, h: 17 }],
+    start: { x: 14 }, captain: { x: 18, dir: 1 },
+    knobs: { ballSpeed: 0.58, throwEvery: 220, throwJitter: 40, ladderChance: 0.12, maxBalls: 3, firstThrow: 160, introFrames: 220 } }),
+  // L2 Broken Cliff Face: cracked ledges crumble if Rex stands on them for 2 seconds (they grow back), snapped vines
+  brokenCliff: cliffLayout({
+    title: "Broken Cliff Face", hint: "CRACKED LEDGES CRUMBLE! KEEP MOVING", capExit: "climb", capLine: "THE ROCK BE CRUMBLIN'!",
+    levels: [{ x1: 0, x2: 224, yl: 244, yr: 244, flow: 1 }, { x1: 0, x2: 196, yl: 206, yr: 214, crumble: [[52, 84]] }, { x1: 16, x2: 196, yl: 182, yr: 174, crumble: [[112, 136]] },
+      { x1: 0, x2: 196, yl: 142, yr: 150, crumble: [[84, 116]] }, { x1: 16, x2: 196, yl: 118, yr: 110, crumble: [[120, 156]] }, { x1: 72, x2: 196, yl: 78, yr: 78, flow: -1 }],
+    ladders: [{ x: 24, a: 0, b: 1 }, { x: 100, a: 1, b: 2 }, { x: 180, a: 1, b: 2, broken: true }, { x: 150, a: 2, b: 3 }, { x: 40, a: 2, b: 3, broken: true },
+      { x: 180, a: 3, b: 4 }, { x: 60, a: 3, b: 4 }, { x: 96, a: 4, b: 5 }],
+    coins: [{ level: 1, x: 188 }, { level: 2, x: 24 }, { level: 3, x: 188 }, { level: 4, x: 188 }],
+    start: { x: 10 }, captain: { x: 180, dir: -1 },
+    knobs: { ballSpeed: 0.78, throwEvery: 175, throwJitter: 40, ladderChance: 0.25, maxBalls: 4, firstThrow: 120 } }),
+  // L3 Beside the Waterfall: gaps to jump, coconuts that bounce unpredictably, and spray that pushes Rex back down the vines by the falls
+  besideFalls: cliffLayout({
+    title: "Beside the Waterfall", hint: "SPRAY PUSHES YOU DOWN! COCONUTS BOUNCE", capExit: "climb", capLine: "COCONUTS FOR YE!",
+    levels: [{ x1: 0, x2: 224, yl: 244, yr: 244, flow: -1 }, { x1: 16, x2: 196, yl: 214, yr: 206, segs: [[16, 104], [122, 196]] }, { x1: 0, x2: 196, yl: 174, yr: 182, segs: [[0, 84], [102, 196]] },
+      { x1: 16, x2: 196, yl: 150, yr: 142, segs: [[16, 130], [148, 196]] }, { x1: 0, x2: 196, yl: 110, yr: 118, segs: [[0, 60], [78, 196]] }, { x1: 0, x2: 152, yl: 78, yr: 78, flow: 1 }],
+    ladders: [{ x: 186, a: 0, b: 1 }, { x: 40, a: 1, b: 2 }, { x: 150, a: 1, b: 2, broken: true }, { x: 184, a: 2, b: 3 }, { x: 40, a: 3, b: 4 }, { x: 120, a: 4, b: 5 }],
+    spray: [{ x: 186, period: 260, on: 70 }, { x: 184, period: 240, on: 60, phase: 120 }],
+    coins: [{ level: 1, x: 24 }, { level: 2, x: 190 }, { level: 3, x: 24 }, { level: 4, x: 190, h: 17 }],
+    start: { x: 14 }, captain: { x: 18, dir: 1 },
+    knobs: { ballSpeed: 0.85, throwEvery: 150, throwJitter: 35, ladderChance: 0.3, maxBalls: 5, firstThrow: 100, cocoEvery: 2, bounceH: 18, bouncePeriod: 44 } }),
+  // L4 Up to the Skull: boulders, bouncing coconuts, a crumbly ledge and the spray, all together. Pete runs into the cave in the skull's mouth.
+  upToSkull: cliffLayout({
+    title: "Up to the Skull", hint: "ALL TOGETHER NOW! UP TO THE SKULL", capExit: "cave", capLine: "YE'LL NEVER FIND ME IN HERE!", rexLine: "HE RAN INTO THE SKULL!", winLine: "INTO THE CRYSTAL CAVES!",
+    caveMouth: { x: 112 },
+    levels: [{ x1: 0, x2: 224, yl: 244, yr: 244, flow: 1 }, { x1: 0, x2: 196, yl: 206, yr: 214, segs: [[0, 120], [138, 196]] }, { x1: 16, x2: 196, yl: 182, yr: 174, crumble: [[96, 124]] },
+      { x1: 0, x2: 196, yl: 142, yr: 150, segs: [[0, 70], [88, 196]] }, { x1: 16, x2: 196, yl: 118, yr: 110, crumble: [[120, 148]] }, { x1: 56, x2: 168, yl: 78, yr: 78, flow: -1 }],
+    ladders: [{ x: 20, a: 0, b: 1 }, { x: 60, a: 1, b: 2, broken: true }, { x: 184, a: 1, b: 2 }, { x: 40, a: 2, b: 3 }, { x: 150, a: 2, b: 3, broken: true },
+      { x: 184, a: 3, b: 4 }, { x: 66, a: 4, b: 5 }, { x: 160, a: 4, b: 5, broken: true }],
+    spray: [{ x: 184, period: 250, on: 60, phase: 60 }],
+    coins: [{ level: 1, x: 100 }, { level: 2, x: 190 }, { level: 3, x: 10 }, { level: 4, x: 30 }],
+    start: { x: 10 }, captain: { x: 140, dir: -1 },
+    knobs: { ballSpeed: 0.92, throwEvery: 140, throwJitter: 30, ladderChance: 0.3, maxBalls: 5, firstThrow: 90, cocoEvery: 3, bounceH: 18, bouncePeriod: 44, winFrames: 330 } })
+});
+const CLIFF_BY_LEVEL = ["mossyLedges", "brokenCliff", "besideFalls", "upToSkull"];
 /*CLIMB-END*/

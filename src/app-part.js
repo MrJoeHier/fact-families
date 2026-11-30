@@ -242,7 +242,7 @@ const OP_HINT = { add: ["2 + 3 = ?", "? + 5 = 9"], sub: ["9 − 4 = ?", "9 − ?
 // Final story plan (Joe 2026-11-30): 10 landmarks + the Rowboat Duel (stop 11, the end point). Ops still cycle Add, Sub, Mult, Div, Mixed twice (E.STOP_OPS).
 // Landmarks not rebuilt yet reuse today's levels of their game as stand-ins, so the whole quest plays start to finish.
 const ENGINE_AT_STOP = ["crossing", "runner", "cave", "climb", "crossing", "runner", "climb", "cave", "runner", "crossing"];
-const BUILT_STOPS = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true };   // landmarks rebuilt for the final plan (their levels use their own level names)
+const BUILT_STOPS = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true };   // landmarks rebuilt for the final plan (their levels use their own level names)
 const ENGINE_INFO = { climb: { name: "Climb", like: "Donkey Kong style", c1: "#2a3f6b", c2: "#070d1c" }, crossing: { name: "Crossing", like: "Frogger style", c1: "#1d6b6b", c2: "#062020" },
   runner: { name: "Runner", like: "Pitfall style", c1: "#5d7a24", c2: "#141c06" }, cave: { name: "Treasure Cave", like: "Lode Runner style", c1: "#7a5a32", c2: "#1c1206" } };
 // ONE quest on ONE map (Joe 2026-11-28): chase Pirate Pete across Pirate Island and get the map and the Ruby Treasure back.
@@ -1006,8 +1006,8 @@ function arcWinCard(eng, layout, st, from) {
 function arcLevel(stop, level) {
   const engine = ENGINE_AT_STOP[stop - 1], key = "s" + stop + "l" + level, L = ARCADE_LAYOUTS[engine];
   if (L[key]) return { engine, layout: key };
-  // The Treasure Hold (3) and the Crow's Nest Climb (4) have their own 4 levels; Cliffs of Insanity (7) and Crystal Caves (8) use the older climb and hold levels as stand-ins.
-  const BY_LEVEL = { crossing: stop === 5 ? REEF_BY_LEVEL : CROSSING_BY_LEVEL, climb: stop === 4 ? CROWS_BY_LEVEL : CLIMB_BY_LEVEL, runner: stop === 6 ? SKULL_BY_LEVEL : RUNNER_BY_LEVEL, cave: stop === 3 ? CAVE_BY_LEVEL : null }[engine];
+  // Landmarks 3, 4 and 7 have their own 4 levels (CAVE_BY_LEVEL, CROWS_BY_LEVEL, CLIFF_BY_LEVEL); Crystal Caves (8) uses the older hold level as a stand-in.
+  const BY_LEVEL = { crossing: stop === 5 ? REEF_BY_LEVEL : CROSSING_BY_LEVEL, climb: stop === 4 ? CROWS_BY_LEVEL : stop === 7 ? CLIFF_BY_LEVEL : CLIMB_BY_LEVEL, runner: stop === 6 ? SKULL_BY_LEVEL : RUNNER_BY_LEVEL, cave: stop === 3 ? CAVE_BY_LEVEL : null }[engine];
   const B = L[BY_LEVEL ? BY_LEVEL[level - 1] : ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
   const lay = JSON.parse(JSON.stringify(B)); lay.skin = B.skin;   // skins can hold canvases/functions: keep the same object
   lay.knobs = Object.assign({}, B.knobs);
@@ -1020,8 +1020,9 @@ function arcLevel(stop, level) {
   if (engine === "climb") {
     // each level is its own layout (gentle, broken ladders, gap beams, bouncing cannonballs) with its own knobs
     const D = ClimbEngine.DEFAULT_KNOBS, g = k => K[k] != null ? K[k] : D[k];
-    if (later) Object.assign(K, { ballSpeed: +(g("ballSpeed") * (1 + 0.08 * later)).toFixed(3), throwEvery: Math.round(g("throwEvery") * (1 - 0.07 * later)), ladderChance: Math.min(0.5, g("ladderChance") + 0.03 * later), maxBalls: g("maxBalls") + later });
-    if (B.skin.scene !== "mast") lay.skin = Object.assign({}, B.skin, { sky: CLIMB_SKIES[(stop + level) % CLIMB_SKIES.length] });
+    // Cliffs of Insanity (stop 7) has its own 4 Skull Rock levels and speeds (CLIFF_BY_LEVEL)
+    if (later && stop !== 7) Object.assign(K, { ballSpeed: +(g("ballSpeed") * (1 + 0.08 * later)).toFixed(3), throwEvery: Math.round(g("throwEvery") * (1 - 0.07 * later)), ladderChance: Math.min(0.5, g("ladderChance") + 0.03 * later), maxBalls: g("maxBalls") + later });
+    if (B.skin.scene !== "mast" && B.skin.scene !== "cliff") lay.skin = Object.assign({}, B.skin, { sky: CLIMB_SKIES[(stop + level) % CLIMB_SKIES.length] });
   } else if (engine === "crossing") {
     // each level is its own hand-made layout (street, docks, wharf, ship) and its own speed: a steep ramp from L1 to L4.
     // Later landmarks run a little faster again. Stop 6 mirrors the lanes left/right, and from stop 6 the wharf's rowboat lane gets a shark fin too.
