@@ -32,7 +32,9 @@ Rex Ranger, age 10, gets home from school and tells Mom that a dirty rascal name
 
 Older saves move to the new map at Aboard the Black Factor (landmark 2), keeping treasure and mastery.
 
-2. At each landmark, a parchment banner tells the story. A one-minute math round (20 facts) in that landmark's operation earns lives.
+The treasure map shows the story's world: Port Town on the mainland, the Black Factor at sea (landmarks 2–4 are on the ship: deck, hold, crow's nest), Shipwreck Reef, and Skull Island with its jungle, Skull Rock (cliffs above, crystal caves below), Danger Mountain and Shark Lagoon, where Pete's rowboat waits for the duel.
+
+2. At each landmark, a parchment banner tells the story. A one-minute math round (20 facts) in that landmark's operation earns lives. Each landmark's math minute has its own pixel backdrop (port town, ship deck, hold, storm mast, reef, jungle, cliffs, crystal cave, mountain, lagoon, and a sunset rowboat for the duel). The fact board stays solid and the dots, messages and counter sit on solid parchment pills, so the scene never lowers contrast (`src/scenes-part.js`).
 3. Next come **4 arcade levels**, each harder than the one before. Landmarks 6–10 start harder than landmarks 1–5. The 40 levels are made from the four hand-made games. Each level changes speed, enemies and timers, mirrors or flips the layout, moves coins, and adds hazards.
 4. Running out of lives sends you back to a math minute. Win it to continue on the **same** level. Clearing level 4 moves you to the next landmark, and leftover lives carry over.
 5. Landmarks 1–5 ask for the answer after the equals sign. Landmarks 6–10 mix in missing first and second numbers. Answers are checked as you type. Each fact form needs 3 quick correct answers to "explode." Mixed landmarks draw from all four operations.
@@ -72,4 +74,6 @@ Then visit `http://127.0.0.1:8000/`.
 - `python3 qa/crossing-levels.test.py http://127.0.0.1:PORT/`
 - `python3 qa/levels-ramp.test.py http://127.0.0.1:PORT/`
 - `python3 qa/cave-levels.test.py http://127.0.0.1:PORT/`
+- `python3 qa/duel.test.py http://127.0.0.1:PORT/`
+- `python3 qa/scenes.test.py http://127.0.0.1:PORT/` (backdrops, contrast, map art)
 - `python3 qa/landmarks.test.py http://127.0.0.1:PORT/` (screenshots go to `$OUT`, default `/tmp/ffqa/`)

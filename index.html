@@ -4260,8 +4260,8 @@ function introScreen(kind) {
 
 /* ================= journey map ================= */
 // Stop positions (0-1) for a wide map and a tall map; index 0..9 = stops 1..10, index 10 = end point (11).
-const MAP_W = [[.07,.80],[.17,.62],[.29,.74],[.38,.52],[.27,.33],[.43,.20],[.57,.34],[.66,.60],[.79,.72],[.86,.48],[.88,.18]];
-const MAP_T = [[.22,.92],[.55,.86],[.80,.77],[.55,.68],[.22,.61],[.40,.51],[.75,.45],[.62,.35],[.30,.28],[.45,.17],[.76,.08]];
+const MAP_W = [[.11,.79],[.25,.66],[.34,.76],[.385,.47],[.44,.27],[.555,.53],[.62,.245],[.72,.45],[.84,.30],[.775,.665],[.895,.765]];
+const MAP_T = [[.19,.925],[.40,.79],[.59,.845],[.69,.66],[.28,.585],[.22,.455],[.44,.40],[.73,.43],[.80,.27],[.50,.215],[.33,.13]];
 function smoothPath(pts) {
   let d = "M" + pts[0][0].toFixed(1) + " " + pts[0][1].toFixed(1);
   for (let i = 0; i < pts.length - 1; i++) {
@@ -4278,18 +4278,9 @@ function mapSvg(opIdx, stopNow, rexFrom) {
     '<defs><radialGradient id="pg" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#f6e7c4"/><stop offset=".7" stop-color="#e5cc98"/><stop offset="1" stop-color="#c9a76a"/></radialGradient>' +
     '<clipPath id="rexclip"><circle r="' + (R * 1.25) + '"/></clipPath><filter id="sh"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-opacity=".45"/></filter></defs>' +
     '<rect width="' + W + '" height="' + H + '" rx="26" fill="url(#pg)" stroke="#6b4a2a" stroke-width="10"/>';
-  // terrain (hand-drawn feel; no hints of what is at each stop)
-  if (wide) {
-    s += '<path d="M0 520 C200 470 260 600 420 560 S640 430 760 500 S980 640 1120 590 S1400 420 1600 470" fill="none" stroke="#6fa6c8" stroke-width="34" stroke-linecap="round" opacity=".75"/>' +
-      '<path d="M0 520 C200 470 260 600 420 560 S640 430 760 500 S980 640 1120 590 S1400 420 1600 470" fill="none" stroke="#a9d3ea" stroke-width="10" stroke-dasharray="30 40" opacity=".8"/>';
-    s += mountains([[1040, 260], [1180, 220], [1320, 250], [1460, 200]], 1);
-    s += trees([[120, 200], [190, 250], [80, 330], [560, 640], [620, 700], [500, 760], [980, 780], [1060, 820], [1500, 760], [1420, 820], [300, 860], [1250, 700]]);
-  } else {
-    s += '<path d="M0 820 C200 780 300 900 480 860 S760 760 900 800" fill="none" stroke="#6fa6c8" stroke-width="30" stroke-linecap="round" opacity=".75"/>' +
-      '<path d="M0 820 C200 780 300 900 480 860 S760 760 900 800" fill="none" stroke="#a9d3ea" stroke-width="9" stroke-dasharray="26 34" opacity=".8"/>';
-    s += mountains([[150, 170], [300, 130], [560, 190]], 0.8);
-    s += trees([[90, 1130], [150, 1200], [780, 1180], [820, 1260], [120, 720], [800, 600], [60, 480], [820, 300], [140, 330], [480, 1060]]);
-  }
+  // the story's world: Port Town on the mainland, the Black Factor at sea (stops 2-4 are on the ship), the reef, and Skull Island
+  // (jungle, Skull Rock cliffs and caves, Danger Mountain, Shark Lagoon with Pete's rowboat)
+  s += mapArt(wide, W, H, P);
   // trail
   const d = smoothPath(P);
   s += '<path d="' + d + '" fill="none" stroke="#7a5530" stroke-width="' + (16 * sc) + '" stroke-linecap="round" opacity=".35"/>' +
@@ -4324,6 +4315,63 @@ function mapSvg(opIdx, stopNow, rexFrom) {
     '<image href="' + ASSETS.rex + '" x="' + (-rr) + '" y="' + (-rr) + '" width="' + (rr * 2) + '" height="' + (rr * 2) + '" clip-path="url(#rexclip)" preserveAspectRatio="xMidYMid slice"/>' +
     '<path d="M-12 ' + (rr + 3) + ' L12 ' + (rr + 3) + ' L0 ' + (rr + 22) + 'Z" fill="#3b2a1a"/></g></g>';
   return s + "</svg>";
+}
+const MAP_SEA = "#b9d8cf", MAP_SEA_D = "#7fb0aa", MAP_LAND = "#ecd8a4", MAP_COAST = "#8a6a3a";
+function mapArt(wide, W, H, P) {
+  const X = (f, g) => wide ? f : g;   // pick the wide or the tall value
+  let s = '<rect x="10" y="10" width="' + (W - 20) + '" height="' + (H - 20) + '" rx="20" fill="' + MAP_SEA + '" opacity=".85"/>';
+  // sea swirls
+  const wv = wide ? [[300, 120], [520, 90], [700, 560], [260, 420], [120, 300], [760, 830], [620, 840], [480, 360], [1560, 880]] : [[100, 1000], [780, 1300], [820, 760], [80, 470], [600, 1320], [760, 120], [140, 60], [460, 980]];
+  wv.forEach(([x, y]) => { s += '<path d="M' + x + " " + y + " q12 -12 24 0 q12 -12 24 0 M" + (x + 14) + " " + (y + 16) + ' q10 -10 20 0" fill="none" stroke="' + MAP_SEA_D + '" stroke-width="4" stroke-linecap="round"/>'; });
+  const land = d => '<path d="' + d + '" fill="' + MAP_SEA_D + '" opacity=".55" transform="translate(0 8)"/><path d="' + d + '" fill="' + MAP_LAND + '" stroke="' + MAP_COAST + '" stroke-width="5"/>' +
+    '<path d="' + d + '" fill="none" stroke="#f8ecd0" stroke-width="3" stroke-dasharray="10 12" transform="translate(0 0)" opacity=".7"/>';
+  // mainland with Port Town
+  s += land(X("M10 520 C140 500 250 560 320 640 S420 820 460 890 L10 890Z", "M10 1150 C190 1120 300 1190 350 1300 S380 1390 390 1390 L10 1390Z"));
+  const houses = X([[40, 820], [82, 808], [124, 826], [166, 812], [208, 828], [250, 815]], [[26, 1240], [62, 1226], [98, 1244], [36, 1300], [76, 1290]]);
+  houses.forEach(([x, y], i) => { const c = ["#f1e1b8", "#e8b48a", "#cfe0ef", "#f3d27a", "#e9c9a0", "#d8e6c8"][i % 6];
+    s += '<g transform="translate(' + x + " " + y + ')"><rect x="0" y="0" width="34" height="30" fill="' + c + '" stroke="#5a3b20" stroke-width="3"/><path d="M-4 2 L17 -18 L38 2Z" fill="#b8432f" stroke="#5a3b20" stroke-width="3"/><rect x="13" y="14" width="9" height="16" fill="#6b4a2a"/><rect x="5" y="6" width="6" height="6" fill="#ffe08a"/><rect x="24" y="6" width="6" height="6" fill="#ffe08a"/></g>'; });
+  s += X('<path d="M300 650 L380 640" stroke="#6b4220" stroke-width="10" stroke-linecap="round"/><path d="M318 652 v22 M344 648 v22 M370 644 v22" stroke="#5a3b20" stroke-width="5"/>', '<path d="M330 1220 L400 1200" stroke="#6b4220" stroke-width="10" stroke-linecap="round"/>');
+  // the Black Factor: stop 2 on the stern deck, stop 3 in the hold, stop 4 up at the crow's nest
+  const sh = X({ x: 330, w: 420, y: 620, m1: 470, m2: 616, top: 380 }, { x: 290, w: 440, y: 1135, m1: 450, m2: 620, top: 880 });
+  s += '<g class="mship" opacity=".95">' +
+    '<path d="M' + sh.x + " " + sh.y + " L" + (sh.x + sh.w) + " " + (sh.y - 10) + " L" + (sh.x + sh.w - 40) + " " + (sh.y + 110) + " L" + (sh.x + 40) + " " + (sh.y + 110) + 'Z" fill="#7a4a24" stroke="#3b2414" stroke-width="6"/>' +
+    '<path d="M' + (sh.x + 14) + " " + (sh.y + 30) + " L" + (sh.x + sh.w - 18) + " " + (sh.y + 22) + '" stroke="#f3c65a" stroke-width="5"/>' +
+    [0, 1, 2, 3, 4, 5].map(k => '<circle cx="' + (sh.x + 70 + k * 56) + '" cy="' + (sh.y + 62) + '" r="7" fill="#2a1a0e"/>').join("") +
+    [sh.m1, sh.m2].map((m, k) => '<rect x="' + (m - 6) + '" y="' + (sh.top + k * 10) + '" width="12" height="' + (sh.y - sh.top - k * 10) + '" fill="#5a3418" stroke="#3b2414" stroke-width="3"/>' +
+      '<path d="M' + (m - 70) + " " + (sh.top + 60 + k * 10) + " Q" + m + " " + (sh.top + 40 + k * 10) + " " + (m + 70) + " " + (sh.top + 60 + k * 10) + " L" + (m + 62) + " " + (sh.top + 160 + k * 10) + " Q" + m + " " + (sh.top + 140 + k * 10) + " " + (m - 62) + " " + (sh.top + 160 + k * 10) + 'Z" fill="#4a4038" stroke="#2a201a" stroke-width="3" opacity=".9"/>' +
+      '<path d="M' + (m + 6) + " " + (sh.top + k * 10) + " l34 10 l-34 10Z" + '" fill="#1a1a1a"/>').join("") +
+    '<circle cx="' + sh.m1 + '" cy="' + (sh.top + 105) + '" r="12" fill="#f4ead2"/><rect x="' + (sh.m1 - 7) + '" y="' + (sh.top + 101) + '" width="5" height="5" fill="#2a201a"/><rect x="' + (sh.m1 + 2) + '" y="' + (sh.top + 101) + '" width="5" height="5" fill="#2a201a"/>' +
+    '<path d="M' + (sh.x - 20) + " " + (sh.y + 118) + " q30 -16 60 0 q30 -16 60 0 q30 -16 60 0 q30 -16 60 0 q30 -16 60 0 q30 -16 60 0 q30 -16 60 0 q30 -16 60 0" + '" fill="none" stroke="#4f8f9a" stroke-width="5" stroke-linecap="round"/></g>';
+  // Shipwreck Reef: rocks and a broken wreck around stop 5
+  const rf = P[4], rocks = X([[-90, -60], [96, -10], [-110, 40], [70, 60], [-40, -90]], [[-120, -50], [110, -30], [-100, 60], [130, 50]]);
+  rocks.forEach(([dx, dy], i) => { s += '<path d="M' + (rf[0] + dx - 22) + " " + (rf[1] + dy + 10) + " q8 -26 22 -24 q18 -4 24 24Z" + '" fill="#8a8494" stroke="#4a4652" stroke-width="3"/><path d="M' + (rf[0] + dx - 30) + " " + (rf[1] + dy + 14) + ' q15 -8 30 0 q15 -8 30 0" fill="none" stroke="#f8fbfb" stroke-width="3"/>'; });
+  s += '<g transform="translate(' + (rf[0] + X(-150, 150)) + " " + (rf[1] + X(-10, -90)) + ') rotate(-18)"><path d="M-40 0 L40 0 L30 18 L-30 18Z" fill="#6b4220" stroke="#3b2414" stroke-width="3"/><rect x="-4" y="-46" width="6" height="46" fill="#5a3418"/><path d="M2 -42 L26 -30 L2 -20Z" fill="#d9c9a4"/></g>';
+  // Skull Island
+  s += land(X("M860 430 C850 270 930 120 1070 90 S1390 40 1510 110 S1590 330 1565 500 S1530 820 1380 855 S1010 860 925 745 S868 560 860 430Z",
+    "M70 690 C50 500 120 140 380 80 S830 50 860 250 S880 640 780 740 S330 800 70 690Z"));
+  // jungle around stop 6
+  const jg = P[5], palms = X([[-70, -70], [-40, 80], [60, 90], [-90, 30], [80, -60], [20, -110]], [[-80, -70], [90, -60], [-60, 80], [100, 70], [0, -120]]);
+  palms.forEach(([dx, dy]) => { const x = jg[0] + dx, y = jg[1] + dy; s += '<g transform="translate(' + x + " " + y + ')"><path d="M0 22 Q4 6 2 -10" stroke="#6b4220" stroke-width="6" fill="none"/><path d="M2 -10 q-22 -6 -30 8 M2 -10 q22 -6 30 8 M2 -10 q-14 -18 -26 -14 M2 -10 q14 -18 26 -14" stroke="#3f8a3c" stroke-width="7" fill="none" stroke-linecap="round"/></g>'; });
+  // Skull Rock (the cliffs, stop 7) with the crystal caves under it (stop 8)
+  const sk = X({ x: 1140, y: 150, w: 150, h: 140 }, { x: 600, y: 420, w: 150, h: 130 });
+  s += '<g class="mskull"><path d="M' + (sk.x - sk.w / 2) + " " + (sk.y + sk.h) + " L" + (sk.x - sk.w * 0.45) + " " + (sk.y + sk.h * 0.3) + " Q" + sk.x + " " + (sk.y - sk.h * 0.25) + " " + (sk.x + sk.w * 0.45) + " " + (sk.y + sk.h * 0.3) + " L" + (sk.x + sk.w / 2) + " " + (sk.y + sk.h) + 'Z" fill="#a29fa8" stroke="#4a4652" stroke-width="5"/>' +
+    '<ellipse cx="' + (sk.x - sk.w * 0.2) + '" cy="' + (sk.y + sk.h * 0.42) + '" rx="' + (sk.w * 0.12) + '" ry="' + (sk.h * 0.12) + '" fill="#3a3942"/><ellipse cx="' + (sk.x + sk.w * 0.2) + '" cy="' + (sk.y + sk.h * 0.42) + '" rx="' + (sk.w * 0.12) + '" ry="' + (sk.h * 0.12) + '" fill="#3a3942"/>' +
+    '<path d="M' + (sk.x - 8) + " " + (sk.y + sk.h * 0.62) + " l8 -14 l8 14Z" + '" fill="#3a3942"/>' +
+    '<path d="M' + (sk.x - sk.w * 0.24) + " " + (sk.y + sk.h) + " Q" + sk.x + " " + (sk.y + sk.h * 0.66) + " " + (sk.x + sk.w * 0.24) + " " + (sk.y + sk.h) + 'Z" fill="#2a2048"/>' +
+    '<path d="M' + (sk.x - 14) + " " + (sk.y + sk.h) + " l6 -20 l6 20Z M" + (sk.x + 4) + " " + (sk.y + sk.h) + " l5 -14 l5 14Z" + '" fill="#3fe0ff"/><path d="M' + (sk.x + 16) + " " + (sk.y + sk.h) + " l5 -16 l5 16Z" + '" fill="#ff4fa8"/>' +
+    '<path d="M' + (sk.x - sk.w * 0.47) + " " + (sk.y + sk.h * 0.35) + " q-10 40 -2 " + (sk.h * 0.62) + '" stroke="#cfefff" stroke-width="8" fill="none" stroke-linecap="round"/></g>';
+  // Danger Mountain (stop 9)
+  const mt = P[8];
+  s += mountains(X([[mt[0] - 80, mt[1] - 110], [mt[0] + 20, mt[1] - 150], [mt[0] + 130, mt[1] - 100]], [[mt[0] - 150, mt[1] - 90], [mt[0] - 40, mt[1] - 130], [mt[0] + 60, mt[1] - 80]]), wide ? 0.8 : 0.7);
+  s += [[-60, 50], [70, 40]].map(([dx, dy]) => '<circle cx="' + (mt[0] + dx) + '" cy="' + (mt[1] + dy) + '" r="11" fill="#8a7a68" stroke="#4a3e32" stroke-width="3"/>').join("");
+  // Shark Lagoon (stop 10) with Pete's rowboat at the duel (stop 11)
+  const lg = X({ x: 1360, y: 690, rx: 170, ry: 105 }, { x: 410, y: 200, rx: 230, ry: 100 });
+  s += '<ellipse cx="' + lg.x + '" cy="' + lg.y + '" rx="' + lg.rx + '" ry="' + lg.ry + '" fill="#8fd0c8" stroke="' + MAP_COAST + '" stroke-width="5"/>' +
+    '<path d="M' + (lg.x - lg.rx * 0.55) + " " + (lg.y + 30) + " l14 -26 l10 26Z" + '" fill="#6b7a86" stroke="#3a4650" stroke-width="3"/><path d="M' + (lg.x - lg.rx * 0.55 - 14) + " " + (lg.y + 32) + ' q20 -8 40 0" stroke="#f8fbfb" stroke-width="3" fill="none"/>' +
+    [[-0.2, -0.45], [0.1, 0.5], [-0.75, -0.2]].map(([fx, fy]) => '<ellipse cx="' + (lg.x + lg.rx * fx) + '" cy="' + (lg.y + lg.ry * fy) + '" rx="13" ry="7" fill="#4f9a3c" stroke="#2f6b2a" stroke-width="2"/>').join("");
+  X([[lg.x - lg.rx - 10, lg.y - 30], [lg.x + lg.rx + 6, lg.y - 50], [lg.x - lg.rx + 40, lg.y + lg.ry]], [[lg.x - lg.rx - 6, lg.y + 30], [lg.x + lg.rx + 6, lg.y + 10]]).forEach(([x, y]) => {
+    s += '<g transform="translate(' + x + " " + y + ')"><path d="M-14 16 Q0 -2 14 16 M-6 16 Q0 4 6 16" stroke="#5a4630" stroke-width="4" fill="none"/><circle cy="-8" r="18" fill="#2f6b34" stroke="#1f4a24" stroke-width="3"/></g>'; });
+  return s;
 }
 function mountains(list, k) {
   return list.map(([x, y]) => '<path d="M' + (x - 120 * k) + " " + (y + 110 * k) + " L" + x + " " + (y - 60 * k) + " L" + (x + 120 * k) + " " + (y + 110 * k) + 'Z" fill="#9a8466" stroke="#5a4630" stroke-width="4"/>' +
