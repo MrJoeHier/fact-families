@@ -512,6 +512,64 @@ with sync_playwright() as p:
     g = ev("[ArcadeKit.GLYPH5.B, ArcadeKit.GLYPH5.D, ArcadeKit.GLYPH5.R, ArcadeKit.GLYPH5.P]")
     check(len(set(g)) == 4, "small font: B, D, R and P are four different glyphs (%s)" % g)
 
+    # ---- Landmark 10: Shark Lagoon (crossing), 4 levels across the lagoon to Pete's rowboat ----
+    print("== landmark 10: Shark Lagoon")
+    LV10 = ["1-mangrove-roots", "2-mangrove-channel", "3-open-lagoon", "4-catch-pete"]
+    for lv in (1, 2, 3, 4):
+        open_level(10, lv); ev("() => { const a = __FF.arc; a.steps(150); }")
+        canvas("L10-shark-lagoon-%s.png" % LV10[lv - 1])
+        info = ev("[__FF.arc.layout.title, __FF.arc.layout.goal.type, __FF.arc.coinList.length]")
+        check(info == [["Mangrove Roots", "Mangrove Channel", "Open Lagoon", "Catch Pete"][lv - 1] + " %d/4" % lv, "rowboat" if lv == 4 else "mangrove", 4], "Shark Lagoon level %d: %s" % (lv, info))
+    # shark fins: a splash, never a bite
+    open_level(10, 1)
+    r = ev("""() => { const a = __FF.arc, R = 3, fx = a.laneAt(R).fins; let c = a.clock(); for (let k = 0; k < 6000; k++) { const P = fx.count * fx.spacing; const v = (((fx.offset + fx.dir * fx.speed * a.K.speedMul * (c + k)) % P) + P) % P - fx.len + fx.len / 2; if (v > 40 && v < 190 && a.platformAt(R, v, c + k) && a.platformAt(R, v, c + k + 1)) { a.setClock(c + k); a.teleportX(v, R); break; } }
+      a.rex.inv = 0; a.steps(1); return { mode: a.S.mode, text: a.S.dieText, kind: a.S.dieKind }; }""")
+    check(r["mode"] == "dying" and r["text"] == "SPLASH!" and r["kind"] == "splash", "a shark fin = a splash, never a bite (%s)" % r)
+    open_level(10, 1); find_clock("(() => { const fx = a.laneAt(9).fins, P = fx.count * fx.spacing, v = (((fx.offset + fx.dir * fx.speed * a.K.speedMul * c) % P) + P) % P; return v > 80 && v < 140; })()"); ev("() => __FF.arc.teleport(7, 12)"); canvas("L10-shark-lagoon-shark-fin.png")
+    # still rocks: they never move, Rex can stand on one for 3 s
+    open_level(10, 1)
+    r = ev("() => { const a = __FF.arc, R = 2, x0 = a.items(R)[2]; a.teleportX(x0 + 11, R); a.rex.inv = 0; let n = 0; while (a.S.mode === 'play' && n++ < 180) a.steps(1); return { mode: a.S.mode, still: a.items(R)[2] === x0, x: a.rex.x - x0 }; }")
+    check(r["mode"] == "play" and r["still"] and r["x"] == 11, "a lagoon rock stays put and holds Rex (%s)" % r)
+    # dolphins leap in arcs and carry Rex up with them
+    open_level(10, 2)
+    r = ev("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R); let c = a.clock(); for (let k = 0; k < 3000; k++) { const x = a.items(R, c + k)[1]; if (a.leapH(R, 1, c + k) === 0 && a.leapH(R, 1, c + k + 20) > 0 && x > 20 && x < 90) { a.setClock(c + k); break; } }
+      a.teleportX(a.items(R)[1] + l.len / 2, R); a.rex.inv = 0; let top = 0, n = 0; while (a.S.mode === 'play' && n++ < 90) { a.steps(1); top = Math.max(top, a.leapH(R, 1)); } return { mode: a.S.mode, top: Math.round(top) }; }""")
+    check(r["mode"] == "play" and r["top"] >= 10, "a dolphin leaps in an arc with Rex riding it (%s)" % r)
+    open_level(10, 2); find_clock("a.leapH(5, 1, c) > 10 && a.items(5, c)[1] > 60 && a.items(5, c)[1] < 150"); ev("() => { const a = __FF.arc; a.teleportX(a.items(5)[1] + 16, 5); a.draw(); }"); canvas("L10-shark-lagoon-dolphin-leap.png")
+    # whirlpools pull a rider toward their middle
+    open_level(10, 3)
+    r = ev("() => { const a = __FF.arc, R = 2, l = a.laneAt(R), w = l.whirl[0]; const base = l.dir * l.speed * a.K.speedMul; return { left: +(a.carry(R, w.x - 20) - base).toFixed(2), right: +(a.carry(R, w.x + 20) - base).toFixed(2), off: +(a.carry(R, w.x + w.w + 10) - base).toFixed(2) }; }")
+    check(r["left"] > 0 and r["right"] < 0 and r["off"] == 0, "a whirlpool pulls Rex sideways toward its middle (%s)" % r)
+    open_level(10, 3); ev("() => { const a = __FF.arc; a.teleport(7, 6); a.steps(30); }"); canvas("L10-shark-lagoon-whirlpools.png")
+    # Pete's rowboat rocks back and forth; landing in it wins, missing it = SPLASH
+    open_level(10, 4)
+    r = ev("""() => { const a = __FF.arc, c0 = a.clock(); let mn = 1e9, mx = -1e9; for (let k = 0; k < 900; k++) { const x = a.boatX(c0 + k); mn = Math.min(mn, x); mx = Math.max(mx, x); }
+      const bx = a.boatX(); return { span: Math.round(mx - mn), inBoat: a.groundOk(0, bx + 28), beside: a.groundOk(0, bx - 8) }; }""")
+    check(r["span"] > 100 and r["inBoat"] == "ok" and r["beside"] == "water", "Pete's rowboat rocks back and forth along the last lane (%s)" % r)
+    open_level(10, 4)
+    r = ev("() => { const a = __FF.arc; let c = a.clock(); for (let k = 0; k < 3000; k++) if (a.boatX(c + k) > 120) { a.setClock(c + k); break; } a.holdTraffic(true); a.teleportX(40, 1); a.rex.inv = 0; a.input.tap = 'up'; let n = 0; while (a.S.mode === 'play' && n++ < 30) a.steps(1); return [a.S.mode, a.S.dieText]; }")
+    check(r == ["dying", "SPLASH!"], "missing Pete's rowboat = SPLASH (%s)" % r)
+    # intro: "He's getting away! Hop across the lagoon!"; a HOP tap skips it
+    open_level(10, 1, False); ev("() => { const a = __FF.arc; while (a.S.t < 60) a.steps(1); }"); canvas("beat-L10-intro-hes-getting-away.png")
+    check(ev("__FF.arc.S.mode") == "ready" and "GETTING AWAY" in ev("__FF.arc.layout.intro"), "Shark Lagoon level 1 intro: 'He's getting away! Hop across the lagoon!'")
+    ev("() => { const a = __FF.arc; a.steps(5); a.input.jumpQ = 8; a.steps(1); }")
+    check(ev("[__FF.arc.S.mode, __FF.arc.rex.row]") == ["play", 12], "a HOP tap skips the lagoon intro (and Rex doesn't hop)")
+    # level 4 end in the real journey: Rex jumps into Pete's rowboat, swords up -> the Rowboat Duel
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 10, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(300); ev("__FF.arc.pause()")
+    ev("""() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); let c = a.clock(); for (let k = 0; k < 3000; k++) if (Math.abs(a.boatX(c + k) - 60) < 1 && a.boatX(c + k + 8) > a.boatX(c + k)) { a.setClock(c + k); break; }
+      a.holdTraffic(true); a.teleportX(a.boatX() + 26, 1); a.rex.inv = 99; a.input.tap = 'up'; let k = 0; while (a.S.mode === 'play' && k++ < 30) a.steps(1); }""")
+    check(ev("__FF.arc.S.mode") == "win", "landing in Pete's rowboat wins Catch Pete")
+    for t, nm in ((40, "1-avast-swords-up-lad"), (160, "2-give-back-the-rubies"), (280, "3-stage-clear")):
+        ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L10-end-%s.png" % nm)
+    ev("() => __FF.arc.resume()"); page.wait_for_timeout(2400)
+    t = page.inner_text("#overlay-root")
+    check(ev("__FF.G.overlay") == "arcwin" and "Shark Lagoon cleared" in t and "rowboat" in t and "Rowboat Duel" in t, "stage-clear card: Rex jumped into Pete's rowboat, swords up (%s)" % t[:140].replace("\n", " "))
+    page.screenshot(path=OUT + "beat-L10-end-4-card.png")
+    page.click('[data-act="arc-next"]'); page.wait_for_timeout(500)
+    check(ev("__FF.G.screen") == "intro" and ev("__FF.intro.kind") == "showdown", "-> the Rowboat Duel (showdown placeholder until round 11 is built)")
+    page.screenshot(path=OUT + "beat-L10-end-5-to-the-duel.png")
+
     # ---- 5. iPad touch controls (real touch events on the on-screen buttons) ----
     print("== iPad touch")
     cdp = ctx.new_cdp_session(page)
@@ -622,6 +680,14 @@ with sync_playwright() as p:
     x1 = ev("__FF.arc.rex.x"); page.screenshot(path=OUT + "ipad-danger-mountain-touch.png")
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); page.wait_for_timeout(100)
     check(x1 > x0 + 10, "iPad: holding the d-pad right runs Rex down the trail (%s -> %s)" % (x0, x1))
+    # Shark Lagoon: HOP skips the intro, then hops Rex up onto the lily pads
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 10, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(900); tap("#jumpb"); page.wait_for_timeout(200)
+    check(wait_play(), "iPad: tapping HOP during the lagoon intro skips to play")
+    ev("() => { const a = __FF.arc; let c = a.clock(); for (let k = 0; k < 3000; k++) if (a.items(11, c + k).some(x => Math.abs(x + 15 - a.rex.x) < 2)) { a.setClock(c + k); break; } }")
+    tap("#jumpb", 60); page.wait_for_timeout(400)
+    r10 = ev("[__FF.arc.rex.row, __FF.arc.S.mode]"); page.screenshot(path=OUT + "ipad-shark-lagoon-touch.png")
+    check(r10 == [11, "play"], "iPad: HOP hops Rex onto a lily pad (%s)" % r10)
     check(not errs, "no page/console errors (%s)" % errs[:3])
     br.close()
 print("\nFAILED: %d" % len(fails) if fails else "\nALL OK")

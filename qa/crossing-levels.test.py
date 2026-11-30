@@ -77,17 +77,23 @@ with sync_playwright() as p:
         want = {1: "Floating Wreckage 1/4", 2: "Tide Flats 2/4", 3: "Wreckage Field 3/4", 4: "The Surf Zone 4/4"}[lv]
         check(g[0] == "crossing" and g[1] == "beach" and g[2] == want and (("~" in g[4]) == (lv == 2)) and (("W" in g[4]) == (lv == 4)) and (("D" in g[4] and "J" in g[4]) == (lv == 3)),
               "Shipwreck Reef level %d -> %s, beach goal, speed x%s (%s)" % (lv, g[2], g[3], g[4]))
-    for stop in (1, 10):
+    for lv in (1, 2, 3, 4):
+        g = page.evaluate("([s, l]) => { const b = __FF.arcLevel(s, l), L = __FF.ARCADE_LAYOUTS[b.engine][b.layout]; return [b.engine, L.goal && L.goal.type, L.title, L.knobs.speedMul, L.lanes.map(q => q.kind || q.type).join(' '), L.lanes.some(q => q.gators), L.lanes.some(q => q.leap), L.lanes.some(q => q.whirl), L.lanes.some(q => q.fins && q.fins.kind === 'shark')]; }", [10, lv])
+        want = {1: "Mangrove Roots 1/4", 2: "Mangrove Channel 2/4", 3: "Open Lagoon 3/4", 4: "Catch Pete 4/4"}[lv]
+        check(g[0] == "crossing" and g[1] == ("rowboat" if lv == 4 else "mangrove") and g[2] == want and g[5] == (lv >= 2) and g[6] == (lv >= 2) and g[7] == (lv >= 3) and g[8],
+              "Shark Lagoon level %d -> %s, %s goal, speed x%s, gators %s, dolphins %s, whirlpools %s, shark fins %s" % (lv, g[2], g[1], g[3], g[5], g[6], g[7], g[8]))
+    for stop in (1,):
         for lv in (1, 2, 3, 4):
             g = page.evaluate("([s, l]) => { const b = __FF.arcLevel(s, l), L = __FF.ARCADE_LAYOUTS[b.engine][b.layout]; return [b.engine, L.goal && L.goal.type, L.hint, L.knobs.speedMul, L.lanes.some(q => q.dive), L.lanes.some(q => q.gators), L.lanes.some(q => q.swing), (L.goal && L.goal.ship && L.goal.ship.name) || '']; }", [stop, lv])
             want_goal = {1: "street", 2: "dock", 3: "dock", 4: "ship"}[lv]
-            nets = lv == 4 and stop != 10; gators = lv == 4 and stop == 10
+            nets = lv == 4; gators = False
             check(g[0] == "crossing" and g[1] == want_goal and g[4] == (lv >= 3) and g[5] == gators and g[6] == nets and (g[7] == "BLACK FACTOR") == (stop == 1 and lv == 4),
                   "stop %d level %d -> %s (%s, speed x%s, nets %s, gators %s, hull name '%s')" % (stop, lv, want_goal, g[2], g[3], g[6], g[5], g[7]))
     # ---- winnable: plan + play each level at every Crossing landmark ----
     for stop in (1, 5, 10):
         for lv in (1, 2, 3, 4):
             open_level(stop, lv)
+            if stop == 10 and lv == 1: page.evaluate("() => { const a = __FF.arc; a.setTime(30); }")
             plan = page.evaluate(PLAN_JS, 1400)
             if not plan["acts"]:
                 check(False, "stop %d level %d: planner found a way across (%s)" % (stop, lv, plan)); continue
@@ -168,19 +174,19 @@ with sync_playwright() as p:
     open_level(1, 4)
     r = page.evaluate("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R), xs = a.items(R); let gap = xs[1] - 12; a.teleportX(gap, R); a.rex.inv = 0; a.steps(1); return { mode: a.S.mode, text: a.S.dieText }; }""")
     check(r["mode"] == "dying" and r["text"] == "SPLASH!", "missing the nets = splash (%s)" % r)
-    # gators moved to Shark Lagoon (stop 10 level 4 stand-in, row 5: items 0 and 2 are gators)
-    open_level(10, 4)
-    r = page.evaluate("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R), c0 = a.clock(); let c = c0; for (let k = 0; k < 3000; k++) { const x = a.items(R, c0 + k)[0]; if (x > 10 && x < 60) { c = c0 + k; break; } }
+    # log gators live in Shark Lagoon (level 2 row 2: items 0 and 2 are gators)
+    open_level(10, 2)
+    r = page.evaluate("""() => { const a = __FF.arc, R = 2, l = a.laneAt(R), c0 = a.clock(); let c = c0; for (let k = 0; k < 3000; k++) { const x = a.items(R, c0 + k)[0]; if (x > 10 && x < 60) { c = c0 + k; break; } }
       a.setClock(c); const xs = a.items(R), back = l.dir > 0 ? xs[0] + 14 : xs[0] + l.len - 14;
       a.teleportX(back, R); a.rex.inv = 0; let n = 0; while (a.S.mode === 'play' && n++ < 120) a.steps(1); return { mode: a.S.mode, n }; }""")
     check(r["mode"] == "play", "gator back is rideable for 2 s (%s)" % r)
-    open_level(10, 4)
-    r = page.evaluate("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R); let c = a.clock(); for (let k = 0; k < 3000; k++) { const x = a.items(R, c + k)[0]; if (x > 10 && x < 100) { a.setClock(c + k); break; } } const xs = a.items(R), head = l.dir > 0 ? xs[0] + l.len - 6 : xs[0] + 6;
+    open_level(10, 2)
+    r = page.evaluate("""() => { const a = __FF.arc, R = 2, l = a.laneAt(R); let c = a.clock(); for (let k = 0; k < 3000; k++) { const x = a.items(R, c + k)[0]; if (x > 10 && x < 100) { a.setClock(c + k); break; } } const xs = a.items(R), head = l.dir > 0 ? xs[0] + l.len - 6 : xs[0] + 6;
       // hop onto the head from the row below: stand still on row 6 barrels? simpler: freeze traffic, place Rex on row 6 under the head, hop up
       a.setClock(a.clock()); a.teleportX(head, R); a.rex.inv = 0; a.steps(1); return { mode: a.S.mode, text: a.S.dieText }; }""")
     check(r["mode"] == "dying" and r["text"] == "CHOMP!", "landing on a gator head = CHOMP (%s)" % r)
-    open_level(10, 4)
-    r = page.evaluate("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R), xs = a.items(R), mid = xs[1] + l.len - 6;
+    open_level(10, 2)
+    r = page.evaluate("""() => { const a = __FF.arc, R = 6, l = a.laneAt(R); let c = a.clock(); for (let k = 0; k < 3000; k++) { const x = a.items(R, c + k)[0]; if (x > 90 && x < 140) { a.setClock(c + k); break; } } const xs = a.items(R), mid = l.dir > 0 ? xs[0] + l.len - 6 : xs[0] + 6;
       a.teleportX(mid, R); a.rex.inv = 0; let n = 0; while (a.S.mode === 'play' && n++ < 60) a.steps(1); return { mode: a.S.mode }; }""")
     check(r["mode"] == "play", "a plain log's front end is still safe (only gators bite) (%s)" % r)
     # sharks still bump
@@ -204,9 +210,9 @@ with sync_playwright() as p:
     open_level(1, 4)
     page.evaluate("""() => { const a = __FF.arc, x = 190; let c = a.clock(); for (let k = 0; k < 4000; k++) if (a.platformAt(1, x, c + k)) { a.setClock(c + k); break; } a.teleportX(x, 1); a.rex.inv = 0; a.input.tap = 'up'; a.steps(22); a.S.paused = false; a.draw(); a.S.paused = true; }""")
     snap("crossing-ship-slip.png", 130)
-    # gator chomp moment (Shark Lagoon stand-in)
-    open_level(10, 4)
-    page.evaluate("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R), xs = a.items(R); a.teleportX(l.dir > 0 ? xs[0] + l.len - 6 : xs[0] + 6, R); a.rex.inv = 0; a.steps(14); a.S.paused = false; a.draw(); a.S.paused = true; }""")
+    # gator chomp moment (Shark Lagoon level 2)
+    open_level(10, 2)
+    page.evaluate("""() => { const a = __FF.arc, R = 2, l = a.laneAt(R), xs = a.items(R); a.teleportX(l.dir > 0 ? xs[0] + l.len - 6 : xs[0] + 6, R); a.rex.inv = 0; a.steps(14); a.S.paused = false; a.draw(); a.S.paused = true; }""")
     snap("crossing-gator-chomp.png")
     # touch: the on-screen HOP button hops on level 1
     open_level(1, 1); page.evaluate("__FF.arc.resume(); __FF.arc.holdTraffic(true)")

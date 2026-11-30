@@ -242,7 +242,7 @@ const OP_HINT = { add: ["2 + 3 = ?", "? + 5 = 9"], sub: ["9 − 4 = ?", "9 − ?
 // Final story plan (Joe 2026-11-30): 10 landmarks + the Rowboat Duel (stop 11, the end point). Ops still cycle Add, Sub, Mult, Div, Mixed twice (E.STOP_OPS).
 // Landmarks not rebuilt yet reuse today's levels of their game as stand-ins, so the whole quest plays start to finish.
 const ENGINE_AT_STOP = ["crossing", "runner", "cave", "climb", "crossing", "runner", "climb", "cave", "runner", "crossing"];
-const BUILT_STOPS = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true };   // landmarks rebuilt for the final plan (their levels use their own level names)
+const BUILT_STOPS = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true };   // landmarks rebuilt for the final plan (their levels use their own level names)
 const ENGINE_INFO = { climb: { name: "Climb", like: "Donkey Kong style", c1: "#2a3f6b", c2: "#070d1c" }, crossing: { name: "Crossing", like: "Frogger style", c1: "#1d6b6b", c2: "#062020" },
   runner: { name: "Runner", like: "Pitfall style", c1: "#5d7a24", c2: "#141c06" }, cave: { name: "Treasure Cave", like: "Lode Runner style", c1: "#7a5a32", c2: "#1c1206" } };
 // ONE quest on ONE map (Joe 2026-11-28): chase Pirate Pete across Pirate Island and get the map and the Ruby Treasure back.
@@ -1006,8 +1006,8 @@ function arcWinCard(eng, layout, st, from) {
 function arcLevel(stop, level) {
   const engine = ENGINE_AT_STOP[stop - 1], key = "s" + stop + "l" + level, L = ARCADE_LAYOUTS[engine];
   if (L[key]) return { engine, layout: key };
-  // Landmarks 3, 4, 7, 8 and 9 have their own 4 levels (CAVE_BY_LEVEL, CROWS_BY_LEVEL, CLIFF_BY_LEVEL, CRYSTAL_BY_LEVEL, MOUNTAIN_BY_LEVEL).
-  const BY_LEVEL = { crossing: stop === 5 ? REEF_BY_LEVEL : CROSSING_BY_LEVEL, climb: stop === 4 ? CROWS_BY_LEVEL : stop === 7 ? CLIFF_BY_LEVEL : CLIMB_BY_LEVEL, runner: stop === 6 ? SKULL_BY_LEVEL : stop === 9 ? MOUNTAIN_BY_LEVEL : RUNNER_BY_LEVEL, cave: stop === 3 ? CAVE_BY_LEVEL : stop === 8 ? CRYSTAL_BY_LEVEL : null }[engine];
+  // Landmarks 3 to 10 have their own 4 levels (CAVE_BY_LEVEL, CROWS_BY_LEVEL, REEF_BY_LEVEL, SKULL_BY_LEVEL, CLIFF_BY_LEVEL, CRYSTAL_BY_LEVEL, MOUNTAIN_BY_LEVEL, LAGOON_BY_LEVEL).
+  const BY_LEVEL = { crossing: stop === 5 ? REEF_BY_LEVEL : stop === 10 ? LAGOON_BY_LEVEL : CROSSING_BY_LEVEL, climb: stop === 4 ? CROWS_BY_LEVEL : stop === 7 ? CLIFF_BY_LEVEL : CLIMB_BY_LEVEL, runner: stop === 6 ? SKULL_BY_LEVEL : stop === 9 ? MOUNTAIN_BY_LEVEL : RUNNER_BY_LEVEL, cave: stop === 3 ? CAVE_BY_LEVEL : stop === 8 ? CRYSTAL_BY_LEVEL : null }[engine];
   const B = L[BY_LEVEL ? BY_LEVEL[level - 1] : ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
   const lay = JSON.parse(JSON.stringify(B)); lay.skin = B.skin;   // skins can hold canvases/functions: keep the same object
   lay.knobs = Object.assign({}, B.knobs);
@@ -1026,17 +1026,15 @@ function arcLevel(stop, level) {
   } else if (engine === "crossing") {
     // each level is its own hand-made layout (street, docks, wharf, ship) and its own speed: a steep ramp from L1 to L4.
     // Later landmarks run a little faster again. Stop 6 mirrors the lanes left/right, and from stop 6 the wharf's rowboat lane gets a shark fin too.
-    // Port Town Chase (stop 1) and Shipwreck Reef (5, its own REEF_BY_LEVEL layouts and speeds) are real landmarks.
-    // Shark Lagoon (10) is a stand-in until it is rebuilt: level 4 brings back the gator logs (gators belong to Shark Lagoon).
-    if (stop === 10 && level === E.LEVELS) { const G4 = L.gatorShip; Object.assign(lay, JSON.parse(JSON.stringify(G4))); lay.skin = G4.skin; lay.knobs = Object.assign(K, G4.knobs); lay.title = name + " " + level + "/" + E.LEVELS; lay.level = level; lay.stop = stop; lay.cardText = ARC_STOP_CARD[stop - 1]; }
+    // Port Town Chase (stop 1), Shipwreck Reef (5) and Shark Lagoon (10, LAGOON_BY_LEVEL) have their own layouts and speeds.
     if (stop !== 1 && lay.goal && lay.goal.ship) delete lay.goal.ship.name;
-    if (stop !== 5) K.speedMul = +((lay.knobs.speedMul || 1) + 0.1 * later - (later === 2 ? 0.05 : 0)).toFixed(2);
-    if (later === 1 && stop !== 5) {
+    if (stop !== 5 && stop !== 10) K.speedMul = +((lay.knobs.speedMul || 1) + 0.1 * later - (later === 2 ? 0.05 : 0)).toFixed(2);
+    if (later === 1 && stop !== 5 && stop !== 10) {
       lay.lanes.forEach(l => { if (l.dir) l.dir = -l.dir; if (l.fins) l.fins.dir = -l.fins.dir; if (l.spans) l.spans = l.spans.map(s => [W_ARC - s[1], W_ARC - s[0]]).reverse();
         if (l.swing) l.offset = W_ARC - (l.offset || 0) - (l.count - 1) * l.spacing - l.len; });
       lay.coins = lay.coins.map(c => c.lane ? c : Object.assign({}, c, { x: W_ARC - c.x }));
     }
-    if (later >= 1 && level === 3 && stop !== 5) { const l5 = lay.lanes.find(l => l.row === 5); if (l5 && !l5.fins) l5.fins = { dir: -l5.dir, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 120 }; }
+    if (later >= 1 && level === 3 && stop !== 5 && stop !== 10) { const l5 = lay.lanes.find(l => l.row === 5); if (l5 && !l5.fins) l5.fins = { dir: -l5.dir, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 120 }; }
   } else if (engine === "runner") {
     // each level is its own section of the Black Factor (stern, main mast, cargo deck, bow); later landmarks are a bit quicker.
     // The opening chase beat (Pete runs off with the map) and the rope down into the hold belong to Aboard the Black Factor only.

@@ -16,6 +16,11 @@
      fins.kind    - "jelly": drifting jellyfish instead of shark fins (soft BOOP and a splash)
      wave         - any lane: { period, warn, dur, phase }: a big wave foams in (warning), then sweeps the whole lane (WHOOSH)
      goal "beach" - palm-tree beach (whole row safe); layout.startDeck "wreck" draws the tilted wreck you start on
+   Shark Lagoon adds: kind "rock" (still rocks, speed 0), "lily" (drifting lily pads), "dolphin" (leap { period, dur, stagger }:
+     dolphins leap out of the water in arcs, carrying Rex up with them), fins.kind "shark" (a splash, never a bite),
+     whirl: [{ x, w, pull }] whirlpools that pull a rider sideways toward their middle, ground/lane type "roots" (mangrove bank: safe),
+     goal "mangrove" (the whole far bank is safe) and goal "rowboat" (boat { len, x1, x2, period }: Pete's rowboat rocks back and
+     forth along row 0; landing in it wins, missing it = SPLASH).
    Goal row 0: goal.type "street" | "dock" (the whole row is safe) or "ship" (curved hull: only the flat deck holds you, the
    curved bow and stern ends = SLIP into the water). 24 seconds per life. Lanes, coins and skin are data; speedMul scales the level. */
 const CrossingEngine = (() => {
@@ -49,6 +54,16 @@ const CrossingEngine = (() => {
       for (let x = 0; x < W; x++) { const lift = Math.round((W - x) / 40); fr(x, y + 2 - lift + 2, 1, T - 2 + lift - 2, (x >> 3) & 1 ? sk.plank : sk.plankTop); if (!(x % 8)) fr(x, y + 2 - lift + 2, 1, T - 4, sk.plankDark); }
       fr(0, y + T - 2, W, 2, sk.plankDark); fr(170, y - 10, 4, 14, sk.mast); fr(168, y - 12, 8, 3, sk.mast); fr(200, y + 4, 24, T - 4, sk.water);
       fr(196, y + 6, 4, 1, sk.foam); fr(204, y + 9, 6, 1, sk.foam); }
+    function roots(y, rr) {   // a muddy mangrove bank: arching roots, little leaves, safe to stand on
+      fr(0, y, W, T, sk.mud); const q = seeded(rr * 37 + 9); fr(0, y, W, 1, sk.mudHi); fr(0, y + T - 1, W, 1, sk.mudDark);
+      for (let x = Math.floor(q() * 10); x < W; x += 14 + Math.floor(q() * 8)) { c.fillStyle = sk.root; for (let k = 0; k < 9; k++) c.fillRect(x + k, y + 3 + Math.round(Math.abs(k - 4) * 1.2), 1, 2); c.fillRect(x + 4, y + 1, 1, 3); c.fillStyle = sk.leaf; c.fillRect(x + 3, y, 3, 1); }
+      c.fillStyle = sk.mudDark; for (let k = 0; k < 18; k++) c.fillRect(Math.floor(q() * W), y + 8 + Math.floor(q() * 6), 2, 1); }
+    function lagoonBack() {   // bright lagoon: Skull Rock looming behind, mangrove trees along the far bank
+      fr(0, 22, W, y0 - 22, sk.skyLow); c.fillStyle = sk.hill; for (let x = 0; x < W; x += 2) { const h = 8 + Math.round(4 * Math.sin(x / 19) + 3 * Math.sin(x / 7)); c.fillRect(x, y0 - h, 2, h); }
+      const rx = 128, ry = y0 - 30; fr(rx, ry + 4, 44, 26, sk.rock); fr(rx + 4, ry, 36, 6, sk.rock); fr(rx + 8, ry - 3, 28, 4, sk.rock); fr(rx + 2, ry + 4, 3, 26, sk.rockLight);
+      fr(rx + 9, ry + 7, 9, 8, sk.rockDark); fr(rx + 26, ry + 7, 9, 8, sk.rockDark); fr(rx + 19, ry + 16, 6, 4, sk.rockDark); for (let k = 0; k < 5; k++) fr(rx + 12 + k * 4, ry + 23, 2, 3, sk.rockDark);
+      for (const tx of [10, 46, 84, 186, 212]) { fr(tx - 9, y0 - 22, 20, 9, sk.leafDark); fr(tx - 6, y0 - 26, 14, 5, sk.leaf); fr(tx - 11, y0 - 17, 24, 5, sk.leaf);
+        c.fillStyle = sk.root; for (let k = -6; k <= 6; k += 3) { c.fillRect(tx + k, y0 - 13, 1, 13); c.fillRect(tx + k - (k < 0 ? 1 : -1), y0 - 4, 2, 1); } } }
     function flagstones(y) {
       fr(0, y, W, T, sk.walk); c.fillStyle = sk.walkDark; fr(0, y, W, 1, sk.walkDark); fr(0, y + 8, W, 1, sk.walkDark);
       for (let x = 0; x < W; x += 16) { c.fillRect(x, y, 1, 8); c.fillRect(x + 8, y + 8, 1, 8); }
@@ -95,6 +110,10 @@ const CrossingEngine = (() => {
         [[-9, 2], [-6, -2], [0, -4], [6, -2], [9, 2]].forEach(([dx, dy]) => { for (let k = 0; k <= 6; k++) fr(tx + Math.round(dx * k / 6), ty + Math.round(dy * k / 6 + (k * k) / 14), 3, 2, sk.leaf); });
         fr(tx - 1, ty, 3, 3, sk.coconut);
       }
+    } else if (goal.type === "mangrove") {
+      lagoonBack(); roots(y0, 0);
+    } else if (goal.type === "rowboat") {
+      lagoonBack(); water(y0, 0);
     } else {
       // open sea behind the ship, then water under it
       fr(0, 26, W, y0 - 26, sk.sea); fr(0, 26, W, 1, sk.seaHi); water(y0, 0);
@@ -108,6 +127,7 @@ const CrossingEngine = (() => {
       else if (type === "road") cobbles(y, rr);
       else if (type === "dock") { if (lane && lane.ground === "plank") { planks(y, 0, W); fr(0, y + 7, W, 1, sk.plankDark); } else stoneQuay(y, rr); }
       else if (type === "walk") flagstones(y);
+      else if (type === "roots") roots(y, rr);
       else if (lane && lane.spans) {
         water(y, rr);
         lane.spans.forEach(s => { planks(y, s[0], s[1]); fr(s[0], y + T - 2, s[1] - s[0], 2, sk.plankDark); for (let x = s[0] + 2; x < s[1] - 3; x += 20) fr(x, y + 2, 3, 4, sk.post); fr(s[0], y, 1, T, sk.post); fr(s[1] - 1, y, 1, T, sk.post); });
@@ -157,7 +177,7 @@ const CrossingEngine = (() => {
       const v = ((sp.offset || 0) + i * sp.spacing + sp.dir * sp.speed * spd() * k) % P; out.push(((v + P) % P) - sp.len); } return out; };
     // how far a water lane carries a rider at x this frame (logs/boats drift at a steady speed; a swinging net moves with its swing)
     function carry(rr, x, clk) {
-      const l = laneAt(rr); if (!l || l.type !== "water") return 0; if (!l.swing) return l.dir * l.speed * spd();
+      const l = laneAt(rr); if (!l || l.type !== "water") return 0; if (!l.swing) return l.dir * l.speed * spd() + whirlPull(l, x);
       const k = clk == null ? clock : clk, a = itemsOf(l, null, k), b = itemsOf(l, null, k - 1); let best = 0, bd = 1e9;
       for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] + l.len / 2 - x); if (d < bd) { bd = d; best = a[i] - b[i]; } }
       return best;
@@ -180,6 +200,12 @@ const CrossingEngine = (() => {
       const p = (((clk == null ? clock : clk) * spd() + (d.phase || 0)) % d.period + d.period) % d.period;
       return p < d.period - d.warn - d.dur ? "calm" : p < d.period - d.dur ? "warn" : "sweep";
     }
+    // Pete's rowboat (goal "rowboat"): its left edge rocks back and forth between x1 and x2
+    function boatX(clk) { const bt = goal.boat; if (!bt) return null; const k = (clk == null ? clock : clk) * spd(); return bt.x1 + (bt.x2 - bt.x1) * (0.5 - 0.5 * Math.cos(2 * Math.PI * k / bt.period)); }
+    // dolphins: height of the leap (0 while swimming)
+    function leapH(l, i, clk) { const d = l && l.leap; if (!d) return 0; const p = (((clk == null ? clock : clk) * spd() + i * (d.stagger || 0)) % d.period + d.period) % d.period; return p < d.dur ? Math.sin(Math.PI * p / d.dur) * 12 : 0; }
+    // whirlpools pull a rider toward their middle
+    function whirlPull(l, x) { if (!l.whirl) return 0; for (const w of l.whirl) { const d = w.x - x; if (Math.abs(d) < w.w) return Math.sign(d) * Math.min(Math.abs(d), w.pull); } return 0; }
     const isGator = (l, i) => !!(l.gators && l.gators.indexOf(i) >= 0);
     const inHead = (l, ix, x) => l.dir > 0 ? x >= ix + l.len - G.K.gatorHead : x <= ix + G.K.gatorHead;
     function platformAt(rr, x, clk) {
@@ -197,6 +223,7 @@ const CrossingEngine = (() => {
     }
     // is this spot solid ground that does not move? (safe rows, full piers, pier spans, the street/dock goal, the ship's flat deck)
     function groundOk(rr, x, clk) {
+      if (rr === 0 && goal.type === "rowboat") { const bx = boatX(clk); return x >= bx + 6 && x <= bx + goal.boat.len - 6 ? "ok" : "water"; }
       if (rr === 0) { if (goal.type !== "ship") return "ok"; const rise = shipRise(goal.ship, x); return rise == null ? "water" : rise > 0 ? "slip" : "ok"; }
       const l = laneAt(rr);
       if (l && l.type === "tide") return tideState(l, clk) !== "wet" && l.spans.some(s => x >= s[0] + 2 && x <= s[1] - 2) ? "ok" : "water";
@@ -242,7 +269,7 @@ const CrossingEngine = (() => {
         if (g === "water" && laneAt(rex.row) && laneAt(rex.row).type === "tide") return G.die("splash", null, "TIDE'S IN!");
         if (g === "slip") return G.die("splash", null, "SLIP!");
         if (g === "water") return G.die("splash", null);
-        if (rex.row === 0) { if (landed) { G.sfx("bonus"); return G.win(); } }
+        if (rex.row === 0) { if (landed) { if (goal.type === "rowboat") { rex.x = Math.round(boatX()) + 10; rex.face = "right"; } G.sfx("bonus"); return G.win(); } }   // in Pete's rowboat: Rex at the front, Pete at the back
         const l = laneAt(rex.row);
         if (l && l.type === "water") {
           rex.x += carry(rex.row, rex.x);
@@ -257,6 +284,7 @@ const CrossingEngine = (() => {
         const hl = laneAt(rex.hop ? Math.round(rex.hop.fr + (rex.hop.tr - rex.hop.fr) * rex.hop.t / K.hopFrames) : rex.row) || laneAt(rex.row);
         if (hl && hl.wave && waveState(hl) === "sweep") return G.die("splash", null, "WHOOSH!");
         if (hl && hl.fins && hl.fins.kind === "jelly") return G.die("splash", null, "BOOP!");
+        if (hl && hl.fins && hl.fins.kind === "shark") return G.die("splash", null, "SPLASH!");   // a shark fin swims by: splash, never a bite
         return G.die("hit", hz, laneAt(rex.row) && laneAt(rex.row).fins ? "BUMP!" : "BONK!");
       }
       if (!rex.hop) coins.forEach((c, i) => { if (!c.got && c.row === rex.row && Math.abs(coinPos(c) - rex.x) < 9) { c.got = true; G.coin(rex.x, rex.y - 12, i); } });
@@ -311,7 +339,22 @@ const CrossingEngine = (() => {
         b.fillStyle = "#4a2a10"; for (let k = 2; k < len - 1; k += 4) b.fillRect(x + k, y + 3, 1, 10); for (let k = 0; k < 10; k += 3) b.fillRect(x + 1, y + 3 + k, len - 2, 1);
         R(len / 2 - 1, y + 1, 2, 3, "#3a2412");
       }
-      else if (kind === "fin") { spr(b, SP.fin, x + 2, y + 6, l.fins.dir < 0); b.fillStyle = "#e8f6ff"; b.fillRect(l.fins.dir < 0 ? x + 9 : x - 2, y + 11, 4, 1); }
+      else if (kind === "rock") {   // a still, mossy rock sticking out of the lagoon
+        R(1, y + 5, len - 2, 9, "#7d7a72"); R(3, y + 3, len - 6, 3, "#9c988e"); R(4, y + 3, 4, 1, "#c2beb2"); R(1, y + 12, len - 2, 2, "#5a5750");
+        R(2, y + 4, len - 8, 1, "#5c9a3c"); R(len - 7, y + 6, 3, 1, "#5c9a3c"); R(0, y + 13, len, 1, "#e8fbff");
+      } else if (kind === "lily") {   // a drifting lily pad with a notch and a pink flower
+        R(1, y + 5, len - 2, 8, "#3f9b4a"); R(3, y + 4, len - 6, 1, "#3f9b4a"); R(3, y + 13, len - 6, 1, "#2c7a38"); R(2, y + 6, len - 4, 1, "#62bf5e");
+        R(Math.floor(len / 2), y + 5, 3, 4, "#1fb0b8"); R(5, y + 7, 4, 3, "#ff9ec7"); R(6, y + 6, 2, 1, "#ffd0e4"); R(6, y + 8, 2, 1, "#ffe066");
+      } else if (kind === "dolphin") {   // a friendly dolphin that swims along, then leaps in an arc (riders go up with it)
+        const h = Math.round(leapH(l, i)), yy = y - h, tail = (f >> 3) & 1;
+        if (h > 0) { b.fillStyle = "#e8fbff"; b.fillRect(x + 2, y + 12, len - 4, 1); }
+        R(3, yy + 6, len - 9, 7, "#5b8fb8"); R(5, yy + 5, len - 13, 1, "#5b8fb8"); R(5, yy + 11, len - 12, 2, "#cfe4f2");
+        R(len - 7, yy + 8, 5, 3, "#5b8fb8"); R(len - 3, yy + 9, 3, 2, "#5b8fb8"); R(len - 8, yy + 7, 1, 1, "#1a1a1a"); R(len - 5, yy + 10, 2, 1, "#2e5a80");   // head, smile
+        R(Math.floor(len / 2) - 2, yy + 2, 3, 4, "#4a7aa0"); R(Math.floor(len / 2) - 1, yy + 1, 2, 1, "#4a7aa0");   // dorsal fin
+        R(0, yy + 6 - tail, 3, 2, "#4a7aa0"); R(0, yy + 10 + tail, 3, 2, "#4a7aa0"); R(2, yy + 8, 2, 2, "#4a7aa0");   // tail flukes
+        if (h === 0) R(1, y + 13, len - 2, 1, "#e8fbff");
+      }
+      else if (kind === "fin" || kind === "shark") { spr(b, SP.fin, x + 2, y + 6, l.fins.dir < 0); b.fillStyle = "#e8f6ff"; b.fillRect(l.fins.dir < 0 ? x + 9 : x - 2, y + 11, 4, 1); }
       else if (kind === "wagon") {   // horse pulling a hay wagon
         horse(R, len - 14, y, f, "#8a5a2b"); R(len - 17, y + 7, 4, 1, "#4a2a10");
         R(0, y + 4, 20, 7, "#a8703a"); R(0, y + 4, 20, 1, "#c8904f"); R(0, y + 10, 20, 1, "#4a2a10"); R(1, y + 1, 18, 3, "#e6c25a"); R(3, y, 12, 1, "#f3d77a");
@@ -366,6 +409,13 @@ const CrossingEngine = (() => {
         b.fillStyle = "#1a1a1a"; b.fillRect(x + 3, y + 5 + bob, 1, 1); b.fillRect(x + 6, y + 5 + bob, 1, 1);
       }
     }
+    // Pete's rowboat: Pete at the back end with the ruby chest, rowing (f = frame) or standing, swords up (f = null, the win scene)
+    function drawRowboat(b, x, y, f) {
+      const len = goal.boat.len, R = (dx, yy, w, h, col) => { b.fillStyle = col; b.fillRect(x + dx, y + yy, w, h); };
+      R(2, 7, len - 4, 7, "#8a5426"); R(0, 6, len, 2, "#a8703a"); R(4, 13, len - 8, 1, "#4a2a10"); R(1, 14, len - 2, 1, "#e8fbff");
+      R(len - 16, 2, 8, 5, "#7a3b12"); R(len - 16, 2, 8, 1, "#f3c65a"); R(len - 13, 4, 2, 2, "#f3c65a"); R(len - 15, 1, 2, 1, "#ff4d6d"); R(len - 11, 1, 2, 1, "#ff4d6d");   // the ruby chest
+      if (f != null) { const o = (f >> 4) & 1; R(len - 4 + o, 4, 1, 10, "#d8b27a"); R(4 - o, 4, 1, 10, "#d8b27a"); G.drawCaptain(x + len - 30, y + 8, "stand", true); }
+    }
     let bg, winT = 0;
     const hooks = {
       knobs: DEFAULT_KNOBS, rex,
@@ -388,6 +438,9 @@ const CrossingEngine = (() => {
               if (st === "warn") { const k = (f >> 2) & 3; b.fillRect(s[0], y + 2, 2 + k, T - 4); b.fillRect(s[1] - 2 - k, y + 2, 2 + k, T - 4); for (let x = s[0] + 6; x < s[1] - 6; x += 11) b.fillRect(x + ((f >> 3) & 1), y + 7, 2, 1); } });
           }
           if (l.type === "water") { b.fillStyle = layout.skin.foam; for (let x = ((f * l.dir * 0.3) % 24 + 24) % 24 - 24; x < W; x += 24) b.fillRect(Math.round(x), y + 13, 6, 1); }
+          if (l.whirl) l.whirl.forEach(w => { b.fillStyle = "#e8fbff"; for (let k = 0; k < 3; k++) { const rad = 4 + k * 5, a0 = f / (8 + k * 3) * (k & 1 ? -1 : 1);   // a spinning whirlpool: rings of foam
+              for (let j = 0; j < 6; j++) { const a = a0 + j * Math.PI / 3; b.fillRect(Math.round(w.x + Math.cos(a) * rad * 1.6), Math.round(y + 8 + Math.sin(a) * rad * 0.35), 2, 1); } }
+            b.fillStyle = "#127c88"; b.fillRect(w.x - 3, y + 7, 6, 2); });
           if (l.kind) itemsOf(l).forEach((x, i) => drawItem(b, l, l.kind, Math.round(x), y, l.len, i));
           if (l.fins) itemsOf(l, l.fins).forEach(x => drawItem(b, l, l.fins.kind || "fin", Math.round(x), y, l.fins.len));
         });
@@ -398,8 +451,10 @@ const CrossingEngine = (() => {
         // boot prints in the sand (Pete went this way)
         if (layout.bootPrints && G.S.mode === "win") { b.fillStyle = layout.skin.sandDark; const t = winT; for (let k = 0; k < 9; k++) { if (t < 70 + k * 10) break; const px = layout.captain.x + 8 + k * 11, py = rowTop(0) + 6 + (k & 1) * 4; b.fillRect(px, py, 4, 2); b.fillRect(px + 1, py + 2, 2, 1); } }
         coins.forEach(c => { if (!c.got) G.drawCoin(coinPos(c), rowTop(c.row) + 7); });
+        if (goal.type === "mangrove" && layout.farBoat) { const fx2 = 196 - ((clock * 0.04) % 60), fy = rowTop(0) - 4; b.fillStyle = "#6b3e1f"; b.fillRect(Math.round(fx2), fy, 12, 3); b.fillStyle = "#c0392b"; b.fillRect(Math.round(fx2) + 7, fy - 5, 3, 5); b.fillStyle = "#1a1a1a"; b.fillRect(Math.round(fx2) + 7, fy - 6, 3, 1); }   // Pete rowing away in the distance
+        if (goal.type === "rowboat") drawRowboat(b, Math.round(boatX()), rowTop(0), G.S.mode === "win" ? null : f);
         // Pete at the goal, taunting (runs off in the win scene)
-        if (G.S.mode !== "win" && !layout.noCaptain) G.drawCaptain(layout.captain.x, rowTop(0) + (layout.captain.dy || 0), (f >> 5) & 1 ? "run" : "stand", true);
+        if (G.S.mode !== "win" && !layout.noCaptain && goal.type !== "rowboat") G.drawCaptain(layout.captain.x, rowTop(0) + (layout.captain.dy || 0), (f >> 5) & 1 ? "run" : "stand", true);
       },
       hud(b) {
         if (!G.K.timeLimit) return;
@@ -410,8 +465,8 @@ const CrossingEngine = (() => {
         b.fillText(String(secs), 106, 10);
       },
       drawRex(b) {
-        const st = rex.hop ? "jump" : rex.face === "up" ? "climb" : "stand";
-        G.drawRex(st, rex.x, rex.y, rex.face === "left", rex.anim);
+        const st = rex.hop ? "jump" : rex.face === "up" ? "climb" : "stand", pl = !rex.hop && G.S.mode === "play" ? platformAt(rex.row, rex.x) : null;
+        G.drawRex(st, rex.x, rex.y - (pl && pl.lane.leap ? Math.round(leapH(pl.lane, pl.i)) : 0), rex.face === "left", rex.anim);
       },
       drawFront(b) {
         const S = G.S, K = G.K;
@@ -419,6 +474,14 @@ const CrossingEngine = (() => {
       },
       drawWin(b, t) {
         winT = t;
+        if (goal.type === "rowboat") {   // Rex jumped into Pete's rowboat: Pete turns, both raise wooden swords
+          const bx = Math.round(boatX()), cy = rowTop(0) + 8, px = bx + goal.boat.len - 30, sw = (t >> 3) & 1;
+          G.drawCaptain(px, cy, t > 30 ? "stand" : "run", true); b.fillStyle = "#c8904f"; b.fillRect(px - 9, cy - 20 - sw, 2, 10); b.fillStyle = "#5a3b20"; b.fillRect(px - 11, cy - 11 - sw, 6, 2);
+          if (t > 30) { b.fillStyle = "#c8904f"; b.fillRect(Math.round(rex.x) + 5, rex.y - 21 + sw, 2, 10); b.fillStyle = "#5a3b20"; b.fillRect(Math.round(rex.x) + 3, rex.y - 12 + sw, 6, 2); }
+          if (t > 8 && t < 120) G.bubble(Math.min(170, Math.max(56, px)), cy - 30, layout.capLine || "AVAST! SWORDS UP!");
+          if (t > 120 && t < 230) G.bubble(Math.min(176, Math.max(48, rex.x)), rex.y - 26, layout.rexWinLine || "GIVE BACK THE RUBIES!");
+          return;
+        }
         if (layout.noCaptain) { if (layout.rexWinLine && t > 20 && t < 200) G.bubble(Math.min(176, Math.max(48, rex.x)), rex.y - 22, layout.rexWinLine); return; }
         if (layout.rexWinLine && t > 120 && t < 230) G.bubble(Math.min(176, Math.max(48, rex.x)), rex.y - 22, layout.rexWinLine);
         const cx = layout.captain.x + Math.max(0, t - 70) * 1.6, cy = rowTop(0) + (layout.captain.dy || 0);
@@ -432,7 +495,7 @@ const CrossingEngine = (() => {
         teleportX(x, row) { rex.hop = null; rex.row = row; rex.x = x; rex.y = feet(row); },
         holdTraffic(v) { traffic = !v; },
         setTime(s) { time = s * 60; }, timeLeft: () => time / 60, clock: () => clock, setClock(v) { clock = v; },
-        platformAt, hazardAt, groundOk, carry, tideState: (rr, clk) => tideState(laneAt(rr), clk), waveState: (rr, clk) => waveState(laneAt(rr), clk), diveState: (rr, i, clk) => diveState(laneAt(rr), i, clk), shipRise: x => goal.ship ? shipRise(goal.ship, x) : null,
+        platformAt, hazardAt, groundOk, carry, boatX, leapH: (rr, i, clk) => leapH(laneAt(rr), i, clk), tideState: (rr, clk) => tideState(laneAt(rr), clk), waveState: (rr, clk) => waveState(laneAt(rr), clk), diveState: (rr, i, clk) => diveState(laneAt(rr), i, clk), shipRise: x => goal.ship ? shipRise(goal.ship, x) : null,
         coinPos: i => coinPos(coins[i]), coinList: coins, laneAt, items: (rr, clk) => { const l = laneAt(rr); return l ? itemsOf(l, null, clk) : []; },
         rowOfFeet: () => rex.row, T, rowTop, goal
       })
@@ -537,26 +600,6 @@ const CROSSING_LAYOUTS = {
     ],
     coins: [{ row: 8, x: 40 }, { row: 8, x: 168 }, { row: 4, x: 168 }, { row: 10, lane: true, item: 1 }],
     knobs: { speedMul: 1.45 }
-  },
-  // stand-in for Shark Lagoon level 4 until that landmark is rebuilt: the old gator logs (ride the back, the head end bites)
-  gatorShip: {
-    title: "Gator Run", hint: "GATOR HEADS BITE! AIM MID-SHIP", winLine: "ACROSS THE LAGOON!", capLine: "BLAST! A STOWAWAY!",
-    skin: CROSSING_SKIN_SHIP, goal: { type: "ship", ship: { x0: 20, x1: 196, lip: 30, mast1: 78, mast2: 142 } }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 156, dy: 12 }, seed: 31,
-    lanes: [
-      { row: 1, type: "water", kind: "log", dir: -1, speed: 0.36, len: 64, count: 3, spacing: 112, offset: 10, gators: [0, 1] },
-      { row: 2, type: "water", kind: "boat", dir: 1, speed: 0.4, len: 44, count: 3, spacing: 96, offset: 30, fins: { dir: -1, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 150 } },
-      { row: 3, type: "water", kind: "turtles", dir: -1, speed: 0.36, len: 46, count: 3, spacing: 112, offset: 60, dive: { items: [0, 2], period: 340, warn: 70, under: 80, phase: [0, 170] } },
-      { row: 4, type: "pier", spans: [[8, 96], [136, 216]] },
-      { row: 5, type: "water", kind: "log", dir: 1, speed: 0.32, len: 64, count: 3, spacing: 112, offset: 20, gators: [0, 2] },
-      { row: 6, type: "water", kind: "barrels", dir: -1, speed: 0.46, len: 32, count: 4, spacing: 72, offset: 40, fins: { dir: 1, speed: 0.55, len: 10, count: 1, spacing: 300, offset: 40 } },
-      { row: 7, type: "water", kind: "turtles", dir: 1, speed: 0.34, len: 46, count: 3, spacing: 112, offset: 0, dive: { items: [1], period: 320, warn: 70, under: 70, phase: [60] } },
-      { row: 8, type: "pier", spans: [[0, 80], [120, 188]] },
-      { row: 9, type: "water", kind: "log", dir: -1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 50, gators: [0, 2] },
-      { row: 10, type: "water", kind: "boat", dir: 1, speed: 0.38, len: 44, count: 3, spacing: 96, offset: 0 },
-      { row: 11, type: "water", kind: "barrels", dir: -1, speed: 0.42, len: 32, count: 4, spacing: 72, offset: 30 }
-    ],
-    coins: [{ row: 8, x: 40 }, { row: 8, x: 168 }, { row: 4, x: 168 }, { row: 10, lane: true, item: 1 }],
-    knobs: { speedMul: 1.45 }
   }
 };
 // the four Crossing levels in order (level 1..4 of every Crossing landmark); older keys kept as aliases
@@ -648,4 +691,90 @@ Object.assign(CROSSING_LAYOUTS, {
   })
 });
 const REEF_BY_LEVEL = ["reefWreckage", "reefTideFlats", "reefWreckField", "reefSurf"];
+// ---- Landmark 10: Shark Lagoon. Pete rows off with the rubies: hop across the bright lagoon on rocks, lily pads, logs, dolphins and turtles ----
+const CROSSING_SKIN_LAGOON = Object.assign({}, CROSSING_SKIN_HARBOR, { sky: "#8fdcf4", skyLow: "#bdeaf2", water: "#1cb5bf", water2: "#19a8b3", waterHi: "#6fe0e2", foam: "#e8fbff",
+  hill: "#3f9b4a", rock: "#a9a598", rockDark: "#4f4b44", rockLight: "#c9c5b8", leaf: "#2f9e44", leafDark: "#1f7a34", root: "#6b4a2a",
+  mud: "#7a5a36", mudHi: "#9c7a4e", mudDark: "#5a4026", wall: "#137a86" });
+const LAGOON_BASE = { skin: CROSSING_SKIN_LAGOON, goal: { type: "mangrove" }, ground: "roots", top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 186, dy: 12 }, noCaptain: true, farBoat: true };
+Object.assign(CROSSING_LAYOUTS, {
+  // L1: mangrove roots and lily pads. Slow shark fins (a splash, never a bite) and still rocks to hop.
+  lagoonRoots: Object.assign({}, LAGOON_BASE, {
+    title: "Mangrove Roots", hint: "HOP THE ROCKS! MIND THE FINS!", winLine: "ACROSS THE ROOTS!", seed: 61,
+    intro: "HE'S GETTING AWAY!\nHOP ACROSS THE LAGOON!",
+    lanes: [
+      { row: 1, type: "water", kind: "lily", dir: 1, speed: 0.3, len: 30, count: 4, spacing: 64, offset: 10 },
+      { row: 2, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 30 },
+      { row: 3, type: "water", kind: "log", dir: -1, speed: 0.3, len: 60, count: 3, spacing: 104, offset: 20, fins: { kind: "shark", dir: 1, speed: 0.25, len: 10, count: 1, spacing: 300, offset: 100 } },
+      { row: 4, type: "roots" },
+      { row: 5, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 14 },
+      { row: 6, type: "water", kind: "lily", dir: -1, speed: 0.32, len: 30, count: 4, spacing: 64, offset: 30 },
+      { row: 7, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 38 },
+      { row: 8, type: "roots" },
+      { row: 9, type: "water", kind: "log", dir: 1, speed: 0.28, len: 64, count: 3, spacing: 112, offset: 40, fins: { kind: "shark", dir: -1, speed: 0.22, len: 10, count: 1, spacing: 300, offset: 200 } },
+      { row: 10, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 22 },
+      { row: 11, type: "water", kind: "lily", dir: 1, speed: 0.28, len: 30, count: 4, spacing: 64, offset: 0 }
+    ],
+    coins: [{ row: 8, x: 40 }, { row: 4, x: 184 }, { row: 6, lane: true, item: 1 }, { row: 2, lane: true, item: 3 }],
+    knobs: { speedMul: 1.2, timeLimit: 30, introFrames: 200 }
+  }),
+  // L2: the mangrove channel. Log gators (ride the back, the head end snaps) and dolphins that leap in arcs, carrying Rex with them.
+  lagoonChannel: Object.assign({}, LAGOON_BASE, {
+    title: "Mangrove Channel", hint: "GATOR HEADS SNAP! RIDE DOLPHINS!", winLine: "THROUGH THE CHANNEL!", seed: 67,
+    lanes: [
+      { row: 1, type: "water", kind: "dolphin", dir: -1, speed: 0.5, len: 32, count: 3, spacing: 88, offset: 20, leap: { period: 210, dur: 50, stagger: 70 } },
+      { row: 2, type: "water", kind: "log", dir: 1, speed: 0.32, len: 64, count: 3, spacing: 112, offset: 30, gators: [0, 2] },
+      { row: 3, type: "water", kind: "lily", dir: -1, speed: 0.32, len: 30, count: 4, spacing: 64, offset: 40, fins: { kind: "shark", dir: 1, speed: 0.3, len: 10, count: 1, spacing: 300, offset: 60 } },
+      { row: 4, type: "roots" },
+      { row: 5, type: "water", kind: "dolphin", dir: 1, speed: 0.55, len: 32, count: 3, spacing: 88, offset: 10, leap: { period: 190, dur: 46, stagger: 60 } },
+      { row: 6, type: "water", kind: "log", dir: -1, speed: 0.34, len: 64, count: 3, spacing: 112, offset: 50, gators: [1] },
+      { row: 7, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 26 },
+      { row: 8, type: "roots" },
+      { row: 9, type: "water", kind: "log", dir: 1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 10, gators: [0, 2] },
+      { row: 10, type: "water", kind: "dolphin", dir: -1, speed: 0.48, len: 32, count: 3, spacing: 88, offset: 40, leap: { period: 220, dur: 50, stagger: 80 } },
+      { row: 11, type: "water", kind: "lily", dir: 1, speed: 0.3, len: 30, count: 4, spacing: 64, offset: 20 }
+    ],
+    coins: [{ row: 8, x: 184 }, { row: 4, x: 40 }, { row: 5, lane: true, item: 1 }, { row: 7, lane: true, item: 2 }],
+    knobs: { speedMul: 1.3, timeLimit: 30 }
+  }),
+  // L3: the open lagoon. Whirlpools pull Rex sideways along whatever he rides; turtles dive faster.
+  lagoonOpen: Object.assign({}, LAGOON_BASE, {
+    title: "Open Lagoon", hint: "WHIRLPOOLS PULL! TURTLES DIVE!", winLine: "ACROSS THE LAGOON!", seed: 71,
+    lanes: [
+      { row: 1, type: "water", kind: "turtles", dir: 1, speed: 0.38, len: 46, count: 3, spacing: 112, offset: 10, dive: { items: [0, 2], period: 250, warn: 50, under: 70, phase: [0, 125] } },
+      { row: 2, type: "water", kind: "lily", dir: -1, speed: 0.34, len: 30, count: 4, spacing: 64, offset: 20, whirl: [{ x: 112, w: 36, pull: 0.22 }] },
+      { row: 3, type: "water", kind: "dolphin", dir: 1, speed: 0.5, len: 32, count: 3, spacing: 88, offset: 30, leap: { period: 200, dur: 48, stagger: 66 } },
+      { row: 4, type: "water", kind: "log", dir: -1, speed: 0.34, len: 64, count: 3, spacing: 112, offset: 50, whirl: [{ x: 60, w: 34, pull: 0.25 }], fins: { kind: "shark", dir: 1, speed: 0.32, len: 10, count: 1, spacing: 300, offset: 160 } },
+      { row: 5, type: "water", kind: "turtles", dir: -1, speed: 0.38, len: 46, count: 3, spacing: 112, offset: 30, dive: { items: [1], period: 240, warn: 50, under: 70, phase: [60] } },
+      { row: 6, type: "roots" },
+      { row: 7, type: "water", kind: "lily", dir: 1, speed: 0.34, len: 30, count: 4, spacing: 64, offset: 10, whirl: [{ x: 160, w: 36, pull: 0.22 }] },
+      { row: 8, type: "water", kind: "turtles", dir: 1, speed: 0.4, len: 46, count: 3, spacing: 112, offset: 70, dive: { items: [0, 2], period: 230, warn: 50, under: 66, phase: [40, 155] } },
+      { row: 9, type: "water", kind: "log", dir: -1, speed: 0.32, len: 64, count: 3, spacing: 112, offset: 20, gators: [1] },
+      { row: 10, type: "water", kind: "dolphin", dir: 1, speed: 0.5, len: 32, count: 3, spacing: 88, offset: 60, leap: { period: 210, dur: 50, stagger: 70 } },
+      { row: 11, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 30 }
+    ],
+    coins: [{ row: 6, x: 40 }, { row: 6, x: 184 }, { row: 7, lane: true, item: 2 }, { row: 11, lane: true, item: 4 }],
+    knobs: { speedMul: 1.4, timeLimit: 32 }
+  }),
+  // L4: catch Pete. Everything at once, and the last lane is Pete's rowboat rocking back and forth: land in it to start the duel.
+  lagoonCatchPete: Object.assign({}, LAGOON_BASE, {
+    title: "Catch Pete", hint: "JUMP INTO PETE'S ROWBOAT!", winLine: "SWORDS UP!", capLine: "AVAST! SWORDS UP, LAD!", rexWinLine: "GIVE BACK THE RUBIES!", seed: 79,
+    noCaptain: false, farBoat: false, goal: { type: "rowboat", boat: { len: 56, x1: 12, x2: 152, period: 420 } },
+    lanes: [
+      { row: 1, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 34, fins: { kind: "shark", dir: -1, speed: 0.34, len: 10, count: 1, spacing: 300, offset: 40 } },
+      { row: 2, type: "water", kind: "dolphin", dir: -1, speed: 0.52, len: 32, count: 3, spacing: 88, offset: 10, leap: { period: 200, dur: 48, stagger: 66 } },
+      { row: 3, type: "water", kind: "log", dir: 1, speed: 0.34, len: 64, count: 3, spacing: 112, offset: 40, gators: [0, 2] },
+      { row: 4, type: "roots" },
+      { row: 5, type: "water", kind: "turtles", dir: -1, speed: 0.4, len: 46, count: 3, spacing: 112, offset: 20, dive: { items: [0, 2], period: 240, warn: 50, under: 70, phase: [0, 120] } },
+      { row: 6, type: "water", kind: "lily", dir: 1, speed: 0.36, len: 30, count: 4, spacing: 64, offset: 30, whirl: [{ x: 96, w: 36, pull: 0.24 }] },
+      { row: 7, type: "water", kind: "log", dir: -1, speed: 0.34, len: 64, count: 3, spacing: 112, offset: 60, gators: [1], fins: { kind: "shark", dir: 1, speed: 0.34, len: 10, count: 1, spacing: 300, offset: 120 } },
+      { row: 8, type: "roots" },
+      { row: 9, type: "water", kind: "dolphin", dir: 1, speed: 0.5, len: 32, count: 3, spacing: 88, offset: 50, leap: { period: 220, dur: 50, stagger: 74 } },
+      { row: 10, type: "water", kind: "lily", dir: -1, speed: 0.34, len: 30, count: 4, spacing: 64, offset: 0, whirl: [{ x: 150, w: 34, pull: 0.24 }] },
+      { row: 11, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 18 }
+    ],
+    coins: [{ row: 8, x: 40 }, { row: 4, x: 184 }, { row: 1, lane: true, item: 2 }, { row: 9, lane: true, item: 1 }],
+    knobs: { speedMul: 1.5, timeLimit: 34, winFrames: 300 }
+  })
+});
+const LAGOON_BY_LEVEL = ["lagoonRoots", "lagoonChannel", "lagoonOpen", "lagoonCatchPete"];
 /*CROSSING-END*/
