@@ -647,13 +647,29 @@ const ArcadeKit = (() => {
   function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
   const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
   const font = '8px "Arcade MVM", monospace', fontS = '6px "Arcade MVM", monospace';
+  // Small text (6px) is drawn with our own crisp 5x5 pixel letters instead of the 8px arcade font shrunk down, where B and D,
+  // or O and Q, blur into each other ("RUBY" could read "RUDY"). Same 6px advance per letter, so every bubble keeps its size.
+  const GLYPH5 = {"A": 18415150, "B": 16301615, "C": 31491134, "D": 16303663, "E": 32554047, "F": 1096767, "G": 32039998, "H": 18415153, "I": 32641183, "J": 6594844, "K": 18128177, "L": 32539681, "M": 18405233, "N": 18667121, "O": 15255086, "P": 1097263, "Q": 23385646, "R": 18136623, "S": 16267326, "T": 4329631, "U": 15255089, "V": 4539953, "W": 18732593, "X": 18157905, "Y": 4329809, "Z": 32575775, "0": 15324974, "1": 14815366, "2": 32553487, "3": 16267791, "4": 8682793, "5": 16268351, "6": 15252526, "7": 4334111, "8": 15252014, "9": 15235630, "!": 4198532, "?": 4207150, ".": 4194304, ",": 2228224, "'": 132, "\"": 330, "-": 14336, "+": 145536, ":": 131200, "/": 1118480, "(": 8523912, ")": 2232450, "&": 23386406, "=": 459200, "*": 332096, "×": 332096, "÷": 4208644, "%": 17895697, "#": 11512810, "<": 8521864, ">": 2236546};
+  function pixelFont(ctx) {
+    const fill = ctx.fillText.bind(ctx), meas = ctx.measureText.bind(ctx), small = () => /^6px/.test(ctx.font);
+    ctx.measureText = t => small() ? { width: String(t).length * 6 } : meas(t);
+    ctx.fillText = (t, x, y, mw) => {
+      if (!small()) return fill(t, x, y, mw);
+      t = String(t).toUpperCase(); const al = ctx.textAlign, w = t.length * 6;
+      const x0 = Math.round(x - (al === "center" ? w / 2 : al === "right" || al === "end" ? w : 0)), y0 = Math.round(y) - 5;
+      for (let i = 0; i < t.length; i++) { const ch = t[i], g = GLYPH5[ch];
+        if (ch === " ") continue; if (g === undefined) { const a0 = ctx.textAlign; ctx.textAlign = "left"; fill(ch, x0 + i * 6, y); ctx.textAlign = a0; continue; }
+        for (let k = 0; k < 25; k++) if (g & (1 << k)) ctx.fillRect(x0 + i * 6 + (k % 5), y0 + Math.floor(k / 5), 1, 1); }
+    };
+    return ctx;
+  }
 
   // hooks: { knobs, rex (object, x = center, y = feet), init(), update() -> during play, respawn(), drawWorld(b), drawFront(b),
   //          drawWin(b, t), hud(b) -> extra HUD, coinIcon, coinTotal(), api (extra methods) }
   function makeGame(canvas, layout, opts, hooks) {
     const K = Object.assign({}, BASE_KNOBS, hooks.knobs, layout.knobs), rng = opts.rng || Math.random, sfx = opts.sfx || (() => {});
     const buf = document.createElement("canvas"); buf.width = W; buf.height = H;
-    const b = buf.getContext("2d"), ctx = canvas.getContext("2d");
+    const b = pixelFont(buf.getContext("2d")), ctx = canvas.getContext("2d");
     const S = { mode: "ready", t: 0, frame: 0, lives: opts.lives, coins: 0, score: 0, jumps: 0, deaths: 0, fx: [], paused: false, ended: false, dieKind: null, dieText: "" };
     const rex = hooks.rex, input = { left: false, right: false, up: false, down: false, jumpQ: 0, jump: false, jumpTap: false };
     const G = { K, S, rex, input, b, rng, sfx, layout, W, H, clamp, spr, SPR, PAL, font, fontS };
@@ -777,7 +793,7 @@ const ArcadeKit = (() => {
     }, hooks.api ? hooks.api(G) : {});
     return G;
   }
-  return { W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS };
+  return { W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5 };
 })();
 /*KIT-END*/
 /*CLIMB-START*/
@@ -967,7 +983,7 @@ const ClimbEngine = (() => {
     const floors = mkFloors(layout), buf = document.createElement("canvas"); buf.width = W; buf.height = H;
     let swayV = 0;   // -1..1: the storm leans the mast; every yardarm tilts around the mast (only with knobs.sway)
     if (K.sway) floors.forEach((f, i) => { if (i === 0) return; const base = f.y, mx = layout.mastX || 112; f.y = x => base(x) + swayV * K.sway * (x - mx) / 112; });
-    const b = buf.getContext("2d"), bg = prerender(layout, floors, !!K.sway), ctx = canvas.getContext("2d");
+    const b = ArcadeKit.pixelFont(buf.getContext("2d")), bg = prerender(layout, floors, !!K.sway), ctx = canvas.getContext("2d");
     const rot = document.createElement("canvas"); rot.width = W; rot.height = H;
     const font = '8px "Arcade MVM", monospace', fontS = '6px "Arcade MVM", monospace';
     const capFloor = floors[layout.captain.floor], capY = () => capFloor.y(layout.captain.x);
@@ -1441,7 +1457,7 @@ Object.assign(CLIMB_LAYOUTS, {
     knobs: { ballSpeed: 0.78, throwEvery: 175, throwJitter: 40, ladderChance: 0.25, maxBalls: 4, firstThrow: 120 } }),
   // L3 Beside the Waterfall: gaps to jump, coconuts that bounce unpredictably, and spray that pushes Rex back down the vines by the falls
   besideFalls: cliffLayout({
-    title: "Beside the Waterfall", hint: "SPRAY PUSHES YOU DOWN! COCONUTS BOUNCE", capExit: "climb", capLine: "COCONUTS FOR YE!",
+    title: "Beside the Waterfall", hint: "SPRAY PUSHES! COCONUTS BOUNCE!", capExit: "climb", capLine: "COCONUTS FOR YE!",
     levels: [{ x1: 0, x2: 224, yl: 244, yr: 244, flow: -1 }, { x1: 16, x2: 196, yl: 214, yr: 206, segs: [[16, 104], [122, 196]] }, { x1: 0, x2: 196, yl: 174, yr: 182, segs: [[0, 84], [102, 196]] },
       { x1: 16, x2: 196, yl: 150, yr: 142, segs: [[16, 130], [148, 196]] }, { x1: 0, x2: 196, yl: 110, yr: 118, segs: [[0, 60], [78, 196]] }, { x1: 0, x2: 152, yl: 78, yr: 78, flow: 1 }],
     ladders: [{ x: 186, a: 0, b: 1 }, { x: 40, a: 1, b: 2 }, { x: 150, a: 1, b: 2, broken: true }, { x: 184, a: 2, b: 3 }, { x: 40, a: 3, b: 4 }, { x: 120, a: 4, b: 5 }],
@@ -2076,7 +2092,7 @@ Object.assign(CROSSING_LAYOUTS, {
   }),
   // L3: the wreckage field. Broken hull pieces tilt and bubble, then sink; pink jellyfish drift through the water.
   reefWreckField: Object.assign({}, REEF_BASE, {
-    title: "Wreckage Field", hint: "BUBBLES = IT'S SINKING! MIND THE JELLYFISH!", winLine: "THROUGH THE WRECKAGE!", noCaptain: true, seed: 47,
+    title: "Wreckage Field", hint: "BUBBLES = SINKING! MIND THE JELLIES!", winLine: "THROUGH THE WRECKAGE!", noCaptain: true, seed: 47,
     lanes: [
       { row: 1, type: "sand" },
       { row: 2, type: "water", kind: "crates", dir: -1, speed: 0.4, len: 32, count: 4, spacing: 72, offset: 10 },
@@ -2095,7 +2111,7 @@ Object.assign(CROSSING_LAYOUTS, {
   }),
   // L4: the surf zone. Big waves foam up, then sweep a whole lane; ride the sea turtles in to Skull Island's beach.
   reefSurf: Object.assign({}, REEF_BASE, {
-    title: "The Surf Zone", hint: "FOAM = A BIG WAVE! RIDE THE SEA TURTLES!", winLine: "SKULL ISLAND!", capLine: "SEE YE IN THE JUNGLE!", rexWinLine: "PIRATE BOOT PRINTS!", bootPrints: true, seed: 53, captain: { x: 112, dy: 12 },
+    title: "The Surf Zone", hint: "FOAM = BIG WAVE! RIDE THE TURTLES!", winLine: "SKULL ISLAND!", capLine: "SEE YE IN THE JUNGLE!", rexWinLine: "PIRATE BOOT PRINTS!", bootPrints: true, seed: 53, captain: { x: 112, dy: 12 },
     lanes: [
       { row: 1, type: "sand", wave: { period: 330, warn: 80, dur: 36, phase: 250 } },
       { row: 2, type: "water", kind: "seaturtle", dir: -1, speed: 0.34, len: 34, count: 3, spacing: 88, offset: 20 },
@@ -2126,15 +2142,21 @@ const REEF_BY_LEVEL = ["reefWreckage", "reefTideFlats", "reefWreckField", "reefS
      quick[] quicksand patches (Rex wades slowly and jumps lower; never a life), floats[] logs drifting back and forth over a river hole,
      bridges[] swaying rope bridges over a gap (gaps[] = missing planks), monkeys[] that drop coconuts (barrels.kind "coconut"),
      barrels.kind "log" (rolling logs) and "boar" (a wild boar charges in from the right after a "!" warning),
-     goal { x } = the end of the trail on the last screen (no Pete), capExit "climbUp" = Pete climbs Skull Rock at the end. */
+     goal { x } = the end of the trail on the last screen (no Pete), capExit "climbUp" = Pete climbs Skull Rock at the end.
+   Danger Mountain (skin.mountain; scenes trail / rocky / canyon / mud) adds: vipers[] { x, period, phase } coiled in the grass that hiss,
+     then lunge (a cartoon bite: "OUCH!" and a life; jump them while they're coiled), falls[] { x, period, phase } falling rocks (a shadow
+     grows on the trail first), barrels.kind "boulder" (rolling boulders), mud: true screens (Rex slides downhill and can't stop:
+     right = faster, left = brake a little, JUMP still jumps), and boat { x } on the last screen: Pete's rowboat at the lagoon shore
+     (layout.boatExit: he rows away with the ruby chest when Rex reaches the goal). */
 const RunnerEngine = (() => {
   const { W, H, spr, seeded, clamp, makeGame } = ArcadeKit;
-  const DECK = 200, BR = 4.5;
+  const DECK = 200, BR = 4.5, CHEST_PAL = Object.assign({}, ArcadeKit.PAL, { h: "#ff4d6d", D: "#5a3214", d: "#8a5426", o: "#f3c65a" });
   const DEFAULT_KNOBS = { runSpeed: 1.1, jumpV: -2.6, gravity: 0.16, grabR: 11, releaseVX: 1.55, releaseVY: -2.0, regrabFrames: 18,
-    speedMul: 1, barrelGap: 150, barrelJitter: 60, barrelHopV: -2.5, timeLimit: 120, hitR: 3.4, winFrames: 260 };
+    speedMul: 1, barrelGap: 150, barrelJitter: 60, barrelHopV: -2.5, timeLimit: 120, hitR: 3.4, winFrames: 260, slideSpeed: 1.7, viperLunge: 36, viperHiss: 40 };
   const SP = {
     barrel: ["..dddd..", ".dDddDd.", "dcDddDcd", "dcddddcd", "dcddddcd", "dcDddDcd", ".dDddDd.", "..dddd.."],
     barrel2: ["..dddd..", ".dcccdd.", "dDddddDd", "dDddddDd", "dDddddDd", "dDddddDd", ".dcccdd.", "..dddd.."],
+    chest: ["..h.hh.h..", "DDDDDDDDDD", "Ddddoddddd", "oooooooooo", "DddddodddD", "DDDDDDDDDD"],
     sign: ["YYYYYYYYYY", "Y........Y", "Y..WW....Y", "Y..WWWW..Y", "Y..WW....Y", "Y........Y", "YYYYYYYYYY", "....dd....", "....dd...."]
   };
   // Skull Island backdrop: jungle trees, ferns and vines (or a river with a waterfall, a canopy of rope bridges, or old stone ruins), a dirt path
@@ -2142,8 +2164,9 @@ const RunnerEngine = (() => {
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d"), sk = layout.skin, r = seeded(53 + idx * 11);
     const fr = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, scene = sk.scene, lastScr = idx === layout.screens.length - 1;
     const bands = sk.sky; for (let i = 0; i < bands.length; i++) fr(0, 13 + Math.floor(i * 100 / bands.length), W, Math.ceil(100 / bands.length) + 1, bands[i]);
+    if (sk.mountain) mountainBack(c, fr, sk, scr, idx, r, lastScr);
     // far jungle: rounded tree crowns in two shades
-    for (let x = -8; x < W + 8; x += 14) { const h = 30 + Math.floor(r() * 24); fr(x, DECK - 60 - h, 16, h + 60, sk.far); fr(x + 3, DECK - 64 - h, 10, 4, sk.far); }
+    if (!sk.mountain) for (let x = -8; x < W + 8; x += 14) { const h = 30 + Math.floor(r() * 24); fr(x, DECK - 60 - h, 16, h + 60, sk.far); fr(x + 3, DECK - 64 - h, 10, 4, sk.far); }
     if (scene === "river") {   // a waterfall pouring off a rocky cliff into the river (animated stripes are drawn every frame)
       const wx = 150 - (idx * 37) % 70; fr(wx - 14, 40, 54, DECK - 40, sk.cliff); fr(wx - 14, 40, 54, 3, sk.cliffDark); for (let y = 52; y < DECK; y += 14) fr(wx - 14 + (y % 9), y, 10, 2, sk.cliffDark);
       fr(wx, 44, 26, DECK - 44, sk.fall); fr(wx + 4, 44, 2, DECK - 44, sk.fallHi);
@@ -2155,7 +2178,7 @@ const RunnerEngine = (() => {
       for (let x = 0; x < W; x += 30) { const h = 30 + ((x * 13 + idx * 7) % 40); fr(x + 2, DECK - h, 26, h, sk.stone); for (let y = DECK - h; y < DECK; y += 8) fr(x + 2, y, 26, 1, sk.stoneDark); fr(x + 2 + ((x >> 1) % 13), DECK - h, 8, 3, sk.moss); }
     }
     // big trunks with hanging vines + leafy crowns
-    const trunks = (scene === "bridge" ? [12, 206] : [[30, 170], [60, 196], [20, 120]][idx % 3]).concat((scr.monkeys || []).map(m => m.x + 16));
+    const trunks = (sk.mountain ? (scene === "trail" ? [[26, 186], [70, 200], [16, 150]][idx % 3] : scene === "canyon" ? [8] : []) : scene === "bridge" ? [12, 206] : [[30, 170], [60, 196], [20, 120]][idx % 3]).concat((scr.monkeys || []).map(m => m.x + 16));
     trunks.forEach(tx => { fr(tx, 13, 12, DECK - 13, sk.trunk); fr(tx, 13, 3, DECK - 13, sk.trunkDark); for (let y = 30; y < DECK; y += 23) fr(tx + 4, y, 5, 2, sk.trunkDark);
       for (let k = 0; k < 7; k++) fr(tx - 18 + k * 7, 13 + (k & 1) * 4, 12, 14, k & 1 ? sk.leaf : sk.leafDark);
       for (let v = 0; v < 3; v++) { const vx = tx - 10 + v * 13, len = 30 + ((vx * 7) % 40); for (let y = 24; y < 24 + len; y += 2) fr(vx + Math.round(Math.sin(y / 9) * 1.5), y, 1, 2, sk.vine); fr(vx - 1, 24 + len, 3, 2, sk.leaf); } });
@@ -2169,7 +2192,12 @@ const RunnerEngine = (() => {
     // ferns along the trail
     for (let x = 4; x < W; x += 19 + Math.floor(r() * 10)) { const col = r() < 0.5 ? sk.leaf : sk.leafDark; for (let k = 0; k < 5; k++) fr(x + k * 2 - 4, DECK - 3 - Math.abs(k - 2) * 3 - 3, 2, 6, col); }
     // the dirt trail (or a plank walkway between the treetops)
-    if (scene === "bridge") { fr(0, DECK, W, 10, sk.plank); fr(0, DECK, W, 1, sk.plankTop); c.fillStyle = sk.plankDark; for (let x = 0; x < W; x += 8) c.fillRect(x, DECK + 1, 1, 9); fr(0, DECK + 10, W, H - DECK - 10, sk.mist); fr(0, DECK + 10, W, 2, sk.plankDark); }
+    if (scene === "mud") {   // a slick muddy chute down the mountain: wet streaks slanting downhill
+      fr(0, DECK, W, 10, sk.mud); fr(0, DECK, W, 2, sk.mudHi); c.fillStyle = sk.mudDark; for (let k = 0; k < 30; k++) { const x = Math.floor(r() * W), y = DECK + 3 + Math.floor(r() * 6); c.fillRect(x, y, 6, 1); }
+      fr(0, DECK + 10, W, H - DECK - 10, sk.earth); c.fillStyle = sk.earthDark; for (let y = DECK + 16; y < H; y += 8) for (let x = (y % 16); x < W; x += 22) c.fillRect(x, y, 7, 2);
+      if (lastScr && scr.boat) { fr(150, DECK, W - 150, 10, sk.sand); fr(150, DECK, W - 150, 1, sk.sandHi); fr(184, DECK + 2, W - 184, H - DECK - 2, sk.lagoon); fr(184, DECK + 2, W - 184, 1, sk.lagoonHi); }
+    }
+    else if (scene === "bridge") { fr(0, DECK, W, 10, sk.plank); fr(0, DECK, W, 1, sk.plankTop); c.fillStyle = sk.plankDark; for (let x = 0; x < W; x += 8) c.fillRect(x, DECK + 1, 1, 9); fr(0, DECK + 10, W, H - DECK - 10, sk.mist); fr(0, DECK + 10, W, 2, sk.plankDark); }
     else { fr(0, DECK, W, 10, sk.path); fr(0, DECK, W, 2, sk.grass); c.fillStyle = sk.pathDark; for (let k = 0; k < 40; k++) c.fillRect(Math.floor(r() * W), DECK + 3 + Math.floor(r() * 6), 2, 1);
       fr(0, DECK + 10, W, H - DECK - 10, sk.earth); c.fillStyle = sk.earthDark; for (let y = DECK + 16; y < H; y += 8) for (let x = (y % 16); x < W; x += 22) c.fillRect(x, y, 7, 2); }
     // pirate boot prints along the trail
@@ -2177,6 +2205,8 @@ const RunnerEngine = (() => {
     // holes: a pit with leaves, the river (water), or a deep gap in the canopy
     (scr.holes || []).forEach(h => {
       if (scene === "river") { fr(h.x1, DECK + 2, h.x2 - h.x1, H - DECK - 2, sk.water); fr(h.x1, DECK + 2, h.x2 - h.x1, 1, sk.waterHi); for (let x = h.x1 + 3; x < h.x2 - 3; x += 11) fr(x, DECK + 8 + (x % 5), 5, 1, sk.waterHi); }
+      else if (scene === "canyon") { fr(h.x1, DECK, h.x2 - h.x1, H - DECK, sk.canyon); for (let y = DECK; y < H; y += 6) { fr(h.x1, y, 4 + (y % 5), 6, sk.rockDark); fr(h.x2 - 4 - (y % 4), y, 4 + (y % 4), 6, sk.rockDark); }
+        fr(h.x1 + 6, H - 8, h.x2 - h.x1 - 12, 4, sk.water); fr(h.x1 + 10, H - 8, 6, 1, sk.waterHi); }
       else if (scene === "bridge") { fr(h.x1, DECK, h.x2 - h.x1, H - DECK, sk.mist); fr(h.x1, DECK + 20, h.x2 - h.x1, H - DECK - 20, sk.far); fr(h.x1, DECK + 34, h.x2 - h.x1, 3, sk.water); }
       else { fr(h.x1, DECK, h.x2 - h.x1, H - DECK, sk.pit); for (let x = h.x1 + 2; x < h.x2 - 2; x += 6) fr(x, H - 10 - (x % 4), 4, 3, sk.leafDark); }
       fr(h.x1, DECK, 1, 12, sk.earthDark); fr(h.x2 - 1, DECK, 1, 12, sk.earthDark);
@@ -2184,6 +2214,7 @@ const RunnerEngine = (() => {
     // obstacles: stepping stones in the river, fallen logs on the trail, stone blocks in the ruins
     (scr.crates || []).forEach(k => { const y = DECK - k.h;
       if (scene === "river") { fr(k.x, y, k.w, k.h + 4, sk.stone); fr(k.x + 1, y, k.w - 2, 1, sk.rockLight); fr(k.x, y + k.h + 3, k.w, 1, sk.stoneDark); }
+      else if (sk.mountain) { fr(k.x, y + 1, k.w, k.h, sk.stone); fr(k.x + 2, y, k.w - 4, 2, sk.rockLight); fr(k.x, y + k.h - 1, k.w, 2, sk.stoneDark); fr(k.x + k.w - 4, y + 2, 2, k.h - 3, sk.stoneDark); }
       else if (scene === "ruins") { fr(k.x, y, k.w, k.h, sk.stone); fr(k.x, y, k.w, 1, sk.rockLight); fr(k.x, y + Math.floor(k.h / 2), k.w, 1, sk.stoneDark); fr(k.x, y, 3, 2, sk.moss); }
       else { fr(k.x, y + 1, k.w, k.h - 1, sk.trunk); fr(k.x, y, k.w, 2, sk.trunkLight); fr(k.x, y + k.h - 1, k.w, 1, sk.trunkDark); fr(k.x + k.w - 3, y + 1, 3, k.h - 1, sk.trunkLight); fr(k.x + k.w - 2, y + 3, 1, k.h - 5, sk.trunkDark); }
     });
@@ -2193,6 +2224,21 @@ const RunnerEngine = (() => {
     (scr.monkeys || []).forEach(m => { fr(m.x - 22, m.y + 10, 40, 3, sk.trunk); fr(m.x - 22, m.y + 12, 40, 1, sk.trunkDark); });
     if (lastScr && scr.goal) { fr(scr.goal.x + 4, DECK - 24, 2, 24, sk.trunkDark); fr(scr.goal.x - 6, DECK - 26, 20, 9, sk.sign); fr(scr.goal.x - 5, DECK - 25, 18, 7, sk.signFace); fr(scr.goal.x + 7, DECK - 23, 4, 3, sk.trunkDark); fr(scr.goal.x - 1, DECK - 22, 8, 1, sk.trunkDark); }
     return cv;
+  }
+  // Danger Mountain backdrop: a steep slope going down to the right, misty treetops, Shark Lagoon shining far below
+  // (Skull Rock out in it), rocky outcrops on the rocky slope, canyon walls, or the mud chute
+  function mountainBack(c, fr, sk, scr, idx, r, lastScr) {
+    fr(0, 113, W, DECK - 113, sk.sky[sk.sky.length - 1]);
+    fr(0, 118, W, 30, sk.lagoon); c.fillStyle = sk.lagoonHi; for (let i = 0; i < 22; i++) c.fillRect(Math.floor(r() * W), 120 + Math.floor(r() * 26), 4 + Math.floor(r() * 4), 1);
+    if (idx % 2 === 0) { const sx = 30 + (idx * 47) % 120; fr(sx, 110, 22, 12, sk.rockDark); fr(sx + 3, 106, 16, 4, sk.rockDark); fr(sx + 5, 112, 4, 3, sk.lagoon); fr(sx + 13, 112, 4, 3, sk.lagoon); }   // Skull Rock, far out in the lagoon
+    // the mountainside slopes down to the right, misty treetops below it
+    c.fillStyle = sk.slope; for (let x = 0; x < W; x++) { const top = 40 + Math.round(x * 0.42) + Math.round(Math.sin((x + idx * 60) / 17) * 4); c.fillRect(x, top, 1, Math.max(0, 118 - top)); }
+    c.fillStyle = sk.slopeDark; for (let x = 0; x < W; x += 3) { const top = 40 + Math.round(x * 0.42) + Math.round(Math.sin((x + idx * 60) / 17) * 4); c.fillRect(x, top, 2, 2); }
+    for (let x = -6; x < W + 6; x += 12) { const h = 14 + Math.floor(r() * 16); fr(x, DECK - 30 - h, 14, h + 30, sk.far); fr(x + 2, DECK - 33 - h, 10, 3, sk.far); }
+    c.fillStyle = sk.mistA; c.fillRect(0, 138, W, 14); c.fillStyle = sk.mistB; c.fillRect(0, 146, W, 10);
+    if (sk.scene === "rocky") [[20, 30], [96, 24], [170, 34]].forEach(([x, h], k) => { const xx = (x + idx * 31) % 200; fr(xx, DECK - h, 26, h, sk.stone); fr(xx + 4, DECK - h - 6, 16, 6, sk.stone); fr(xx + 2, DECK - h, 6, h, sk.rockLight); fr(xx + 20, DECK - h, 6, h, sk.stoneDark); fr(xx + 6, DECK - h - 6, 6, 2, sk.moss); });
+    if (sk.scene === "canyon") { fr(0, 60, 18, DECK - 60, sk.stone); fr(206, 70, 18, DECK - 70, sk.stone); for (let y = 66; y < DECK; y += 9) { fr(2, y, 12, 1, sk.stoneDark); fr(208, y + 4, 12, 1, sk.stoneDark); } }
+    if (sk.scene === "mud") { c.fillStyle = sk.mudDark; for (let k = 0; k < 6; k++) { const x = (k * 41 + idx * 13) % W; for (let i = 0; i < 18; i++) c.fillRect(x + i * 2, DECK - 30 + Math.round(i * 0.9), 2, 1); } }
   }
   function prerender(layout, scr, idx) {
     if (layout.skin.jungle) return junglePrerender(layout, scr, idx);
@@ -2277,6 +2323,19 @@ const RunnerEngine = (() => {
     // drifting logs: each glides back and forth between x1 and x2 (left edge = fx)
     function floatX(fl, f) { const span = fl.x2 - fl.w - fl.x1; return fl.x1 + span * (0.5 - 0.5 * Math.cos(2 * Math.PI * ((f == null ? G.S.frame : f) + (fl.phase || 0)) / fl.period)); }
     const floatAt = x => (scr().floats || []).find(fl => { const fx = floatX(fl); return x > fx - 2 && x < fx + fl.w + 2; });
+    // vipers: "rest" (coiled, still bites if you walk into it) -> "hiss" (head up, SSS!) -> "lunge" (strikes forward, to the left)
+    function viperState(v, f) { if (!hazards) return "rest"; const p = (((f == null ? G.S.frame : f) + (v.phase || 0)) % v.period + v.period) % v.period, K = G.K;
+      return p >= v.period - K.viperLunge ? "lunge" : p >= v.period - K.viperLunge - K.viperHiss ? "hiss" : "rest"; }
+    // falling rocks: a shadow grows on the trail for 60 frames, then the rock drops in 12, then crumbles to dust
+    function fallState(fl, f) { if (!hazards) return { st: "none" }; const p = (((f == null ? G.S.frame : f) + (fl.phase || 0)) % fl.period + fl.period) % fl.period;
+      return p < 60 ? { st: "shadow", k: p / 60 } : p < 72 ? { st: "fall", y: 26 + (DECK - 26) * (p - 60) / 12 } : p < 90 ? { st: "dust", k: (p - 72) / 18 } : { st: "none" }; }
+    function hitHazards() {
+      if (rex.inv > 0 || !hazards) return null; const x1 = rex.x - 3, x2 = rex.x + 3, y1 = rex.y - 13, y2 = rex.y - 1;
+      for (const v of scr().vipers || []) { const st = viperState(v), bx1 = v.x - (st === "lunge" ? 17 : 7), bx2 = v.x + 5, by1 = DECK - (st === "lunge" ? 14 : st === "hiss" ? 9 : 5);
+        if (x2 > bx1 && x1 < bx2 && y2 > by1 && y1 < DECK) return { x: v.x, text: "OUCH!" }; }
+      for (const fl of scr().falls || []) { const s2 = fallState(fl); if (s2.st === "fall" && Math.abs(rex.x - fl.x) < 8 && s2.y > y1 && s2.y - 10 < y2) return { x: fl.x, text: "BONK!" }; }
+      return null;
+    }
     const inQuick = x => (scr().quick || []).some(q => x > q.x1 + 2 && x < q.x2 - 2);
     const inHole = x => (scr().holes || []).some(h => x > h.x1 + 2 && x < h.x2 - 2 && trapState(h) === "open");
     const crateAt = x => (scr().crates || []).find(k => x > k.x - 3 && x < k.x + k.w + 3);
@@ -2321,7 +2380,7 @@ const RunnerEngine = (() => {
     }
     function hitBarrel() {
       if (rex.inv > 0) return null; const x1 = rex.x - 3, x2 = rex.x + 3, y1 = rex.y - 13, y2 = rex.y - 1, r = G.K.hitR;
-      const rr = (scr().barrels || {}).kind === "boar" ? 5.5 : r;
+      const rr = (scr().barrels || {}).kind === "boar" ? 5.5 : (scr().barrels || {}).kind === "boulder" ? 4.6 : r;
       return barrels.find(bl => bl.live && (() => { const r = rr, nx = clamp(bl.x, x1, x2), ny = clamp(bl.y, y1, y2), dx = bl.x - nx, dy = bl.y - ny; return dx * dx + dy * dy < r * r; })());
     }
     function update() {
@@ -2336,11 +2395,11 @@ const RunnerEngine = (() => {
       } else if (rex.state === "ground") {
         rex.noGrab = null;
         const fl = rex.y >= DECK - 2 && (scr().holes || []).some(h => rex.x > h.x1 && rex.x < h.x2) ? floatAt(rex.x) : null; if (fl) rex.x += floatX(fl) - floatX(fl, G.S.frame - 1);   // ride a drifting log
-        const qs = rex.y >= DECK - 0.5 && inQuick(rex.x), spd = K.runSpeed * (qs ? (K.quickSlow || 0.4) : 1);
-        rex.quick = qs;
-        if (takeJump()) { rex.state = "air"; rex.vy = K.jumpV * (qs ? (K.quickJump || 0.78) : 1); rex.vx = dx * spd; rex.over = []; if (dx) rex.face = dx; G.sfx("jump"); }
+        const mud = !!scr().mud, qs = rex.y >= DECK - 0.5 && inQuick(rex.x), spd = mud ? K.slideSpeed * (dx > 0 ? 1.2 : dx < 0 ? 0.65 : 1) : K.runSpeed * (qs ? (K.quickSlow || 0.4) : 1);
+        rex.quick = qs; rex.mud = mud; const dxe = mud ? 1 : dx;   // on the mud slide Rex can't stop: always sliding downhill (to the right)
+        if (takeJump()) { rex.state = "air"; rex.vy = K.jumpV * (qs ? (K.quickJump || 0.78) : 1); rex.vx = dxe * spd; rex.over = []; if (dxe) rex.face = dxe; G.sfx("jump"); }
         else {
-          if (dx) { rex.face = dx; rex.x = blockCrates(rex.x + dx * spd); rex.anim += qs ? ((G.S.frame & 1) ? 1 : 0) : 1; } else rex.anim = 0;
+          if (dxe) { rex.face = dxe; rex.x = blockCrates(rex.x + dxe * spd); rex.anim += qs ? ((G.S.frame & 1) ? 1 : 0) : 1; } else rex.anim = 0;
           const sy = supportY(rex.x); if (sy == null || sy > rex.y + 1) { rex.state = "air"; rex.vy = 0; rex.vx = dx * K.runSpeed * 0.7; rex.over = []; } else rex.y = sy;
         }
       } else {
@@ -2355,10 +2414,21 @@ const RunnerEngine = (() => {
       if (rex.x > W - 3) { if (scrI < last) goScreen(scrI + 1, 6); else rex.x = W - 3; }
       if (rex.x < 3) { if (scrI > 0) goScreen(scrI - 1, W - 6); else rex.x = 3; }
       const hb = hitBarrel(); if (hb) { rex.over = []; return G.die("hit", hb.x); }
+      const hz = hitHazards(); if (hz) { rex.over = []; return G.die("hit", hz.x, hz.text); }
       if (rex.landedT > 0 && --rex.landedT === 0 && rex.over.length) { const n = rex.over.length; rex.over = []; G.S.jumps += n; G.bonus(K.jumpPoints * n, rex.x, rex.y - 18); }
       coins.forEach((c, i) => { if (!c.got && c.scr === scrI && Math.abs(c.x - rex.x) < 8 && Math.abs(c.y - (rex.y - 8)) < 11) { c.got = true; G.coin(c.x, c.y, i); } });
       const cap = scr().captain; if (cap && rex.state === "ground" && rex.x >= cap.x - 16) { barrels = []; G.win(); }
       const gl = scrI === last && scr().goal; if (gl && rex.state === "ground" && rex.x >= gl.x - 8) { barrels = []; G.win(); }
+    }
+    // Pete in his rowboat at the lagoon shore, the ruby chest on board; when rowing, the oars dip and the boat pulls away
+    function drawBoat(b, x, f, rowing) {
+      const sk = layout.skin, y = DECK + 6 + Math.round(Math.sin(f / 14) * 1), oar = rowing ? Math.sin(f / 6) : 0;
+      b.save(); b.beginPath(); b.rect(0, 0, W, y - 1); b.clip(); spr(b, ArcadeKit.SPR.cap, x - 7, y - 21, rowing ? false : true); b.restore();
+      spr(b, ArcadeKit.SPR.parrot, x + 3, y - 18, rowing ? false : true);
+      spr(b, SP.chest, x + 6, y - 9, false, CHEST_PAL);
+      b.fillStyle = sk.boat; b.fillRect(x - 14, y - 2, 30, 6); b.fillRect(x - 11, y + 4, 24, 2); b.fillStyle = sk.boatDark; b.fillRect(x - 14, y - 2, 30, 1); b.fillRect(x - 11, y + 5, 24, 1);
+      b.fillStyle = sk.boatDark; for (let i = 0; i < 8; i++) b.fillRect(Math.round(x - 2 - i * (1.6 + oar * 0.6)), Math.round(y - 6 + i * 1.2), 1, 1);
+      b.fillStyle = sk.lagoonHi; b.fillRect(x - 18, y + 3, 4, 1); b.fillRect(x + 16, y + 2, 4, 1); if (rowing) { b.fillRect(x - 26, y + 4, 6, 1); b.fillRect(x - 34, y + 3, 4, 1); }
     }
     const hooks = {
       knobs: DEFAULT_KNOBS, rex,
@@ -2399,6 +2469,29 @@ const RunnerEngine = (() => {
           const bs = scr().barrels; if (bs && bs.kind === "boar" && hazards && barrels.some(bl => !bl.live && bl.delay < 45) && (f >> 3) & 1) {   // the boar is coming!
             b.fillStyle = "#ffd23f"; b.fillRect(W - 10, DECK - 30, 3, 10); b.fillRect(W - 10, DECK - 17, 3, 3); b.fillStyle = "#c8a46a"; b.fillRect(W - 14, DECK - 5, 6, 3); b.fillRect(W - 8, DECK - 8, 5, 4); }
         }
+        if (sk.mountain) {
+          (scr().falls || []).forEach(fl => { const s2 = fallState(fl);   // shadow first, then the rock, then a puff of dust
+            b.fillStyle = sk.stoneDark; b.fillRect(fl.x - 10, 25, 20, 3); b.fillStyle = sk.stone; b.fillRect(fl.x - 9, 25, 18, 1);   // a rocky ledge up the slope
+            if (s2.st === "shadow" || s2.st === "fall") { const k = s2.st === "fall" ? 1 : s2.k, w = Math.round(3 + 9 * k); b.fillStyle = "rgba(0,0,0," + (0.25 + 0.35 * k).toFixed(2) + ")"; b.fillRect(fl.x - w, DECK - 1, w * 2, 3); b.fillRect(fl.x - w + 2, DECK - 2, w * 2 - 4, 5); }
+            if (s2.st === "shadow") { const jig = s2.k > 0.4 ? ((f >> 1) & 1) : 0; b.fillStyle = sk.stoneDark; b.fillRect(fl.x - 5 + jig, 18, 10, 8); b.fillStyle = sk.stone; b.fillRect(fl.x - 4 + jig, 17, 8, 7); }   // the rock teeters at the top of the screen
+            if (s2.st === "shadow" && s2.k > 0.5 && (f >> 3) & 1) { b.fillStyle = "#ffd23f"; b.fillRect(fl.x - 1, 30, 2, 6); b.fillRect(fl.x - 1, 38, 2, 2); }
+            if (s2.st === "fall") { const y = Math.round(s2.y); b.fillStyle = sk.stoneDark; b.fillRect(fl.x - 5, y - 9, 10, 9); b.fillStyle = sk.stone; b.fillRect(fl.x - 4, y - 10, 8, 8); b.fillStyle = sk.rockLight; b.fillRect(fl.x - 3, y - 9, 3, 2); }
+            if (s2.st === "dust") { b.fillStyle = "rgba(220,200,160," + (0.8 - 0.7 * s2.k).toFixed(2) + ")"; for (let i = 0; i < 6; i++) b.fillRect(Math.round(fl.x - 8 + i * 3 + (i & 1 ? s2.k * 6 : -s2.k * 6)), Math.round(DECK - 3 - s2.k * 8 - (i % 3) * 2), 3, 2);
+              b.fillStyle = sk.stoneDark; [-6, -1, 4].forEach(dx2 => b.fillRect(fl.x + dx2 + Math.round(dx2 * s2.k), DECK - 2, 2, 2)); }
+          });
+          (scr().vipers || []).forEach(v => { const st = viperState(v), x = v.x, wig = (f >> 3) & 1;   // a green snake coiled in the grass (no fangs, no blood: a cartoon "chomp")
+            b.fillStyle = sk.viper; b.fillRect(x - 6, DECK - 3, 12, 3); b.fillRect(x - 4, DECK - 5, 9, 2); b.fillStyle = sk.viperDark; for (let i = -5; i < 6; i += 3) b.fillRect(x + i, DECK - 3, 1, 1); b.fillRect(x - 6, DECK - 1, 12, 1);
+            b.fillStyle = sk.viperBelly; b.fillRect(x + 4, DECK - 2, 3, 1);
+            const hx = st === "lunge" ? x - 15 : st === "hiss" ? x - 6 : x - 6, hy = st === "lunge" ? DECK - 13 : st === "hiss" ? DECK - 10 : DECK - 6;
+            if (st !== "rest") { b.fillStyle = sk.viper; for (let i = 0; i <= 6; i++) b.fillRect(Math.round(x - 3 + (hx - x + 3) * i / 6), Math.round(DECK - 4 + (hy - DECK + 4) * i / 6), 3, 3); }
+            b.fillStyle = sk.viper; b.fillRect(hx - 2, hy - 1, 6, 4); b.fillStyle = "#1a1a1a"; b.fillRect(hx - 1, hy, 1, 1); b.fillRect(hx + 2, hy, 1, 1);
+            if (st === "lunge" || (st === "hiss" && wig)) { b.fillStyle = "#e74c3c"; b.fillRect(hx - 4, hy + 2, 2, 1); b.fillRect(hx - 5, hy + 1 + wig, 1, 1); }
+            if (st === "hiss") { b.font = G.fontS; b.fillStyle = "#000"; b.fillText("SSS!", x - 9, DECK - 17); b.fillStyle = "#c8f08a"; b.fillText("SSS!", x - 10, DECK - 18); }
+          });
+          if (rex.mud && rex.state === "ground" && G.S.mode === "play") { b.fillStyle = sk.mudHi; for (let i = 0; i < 4; i++) b.fillRect(Math.round(rex.x) - 6 - i * 3, DECK - 2 - ((f + i * 3) % 6 < 3 ? 2 : 0) - i, 2, 2); }
+          if (scr().mud) { b.fillStyle = sk.mudHi; for (let k = 0; k < 5; k++) { const x = W - ((f * 3 + k * 53) % (W + 20)); b.fillRect(x, DECK + 4 + (k % 3) * 2, 8, 1); } }
+          const bt = scr().boat; if (bt && !(G.S.mode === "win" && layout.boatExit)) drawBoat(b, bt.x, f, false);
+        }
         (scr().ropes || []).forEach(rp => { const e = rex.state === "hang" && rex.rope === rp ? ropeEnd(rp, f) : ropeEnd(rp, f);
           if (sk.jungle) {   // a jungle vine hanging from a branch, with leaves along it
             const n = 40; for (let i = 0; i <= n; i++) { const vx = Math.round(rp.px + (e.x - rp.px) * i / n), vy = Math.round(rp.py + (e.y - rp.py) * i / n); b.fillStyle = sk.vine; b.fillRect(vx, vy, 2, 2); if (i % 6 === 3) { b.fillStyle = sk.leaf; b.fillRect(vx + ((i >> 1) & 1 ? 2 : -3), vy, 3, 2); } }
@@ -2418,6 +2511,9 @@ const RunnerEngine = (() => {
             b.fillStyle = "#6b4a36"; b.fillRect(x - 12, by - 10, 6, 6); b.fillStyle = "#c8907a"; b.fillRect(x - 14, by - 8, 3, 3); b.fillStyle = "#1a1a1a"; b.fillRect(x - 13, by - 7, 1, 1); b.fillRect(x - 10, by - 9, 1, 1);
             b.fillStyle = "#fff6c8"; b.fillRect(x - 13, by - 6, 1, 2); b.fillStyle = "#3a2418"; b.fillRect(x - 6 + leg * 2, by - 3, 2, 3); b.fillRect(x - 1 - leg * 2, by - 3, 2, 3); b.fillRect(x + 3 + leg * 2, by - 3, 2, 3); b.fillRect(x + 7 - leg, by - 3, 2, 3);
             b.fillRect(x + 9, by - 10, 2, 1); b.fillStyle = "#c8a46a"; if ((G.S.frame >> 1) & 1) { b.fillRect(x + 12, by - 2, 3, 2); b.fillRect(x + 16, by - 4, 2, 2); }
+          } else if (kind === "boulder") {   // a round grey boulder bouncing down the slope
+            b.fillStyle = sk.stoneDark; b.fillRect(x - 4, y - 4, 9, 9); b.fillRect(x - 5, y - 2, 11, 5); b.fillStyle = sk.stone; b.fillRect(x - 3, y - 4, 7, 7); b.fillRect(x - 4, y - 2, 9, 3);
+            b.fillStyle = sk.rockLight; b.fillRect(x - 2 + [0, 2, 2, 0][rt], y - 3 + [0, 0, 2, 2][rt], 2, 2); b.fillStyle = sk.stoneDark; b.fillRect(x + [1, -1, -2, 1][rt], y + [1, 1, -1, -2][rt], 2, 1);
           } else spr(b, (bl.rot >> 3) & 1 ? SP.barrel2 : SP.barrel, bl.x - 4, bl.y - 4, false); });
         const cap = scr().captain; if (cap && G.S.mode !== "win") G.drawCaptain(cap.x, DECK, (f >> 4) & 1 ? "run" : "stand", true);
         if (scrI < last && (f >> 4) & 1) spr(b, SP.sign, W - 14, sk.jungle ? 150 : 158, false);
@@ -2426,7 +2522,7 @@ const RunnerEngine = (() => {
         if (rex.state === "slide") {   // following Pete down the rope: hidden below the deck line
           if (rex.y - 18 > DECK) return; b.save(); b.beginPath(); b.rect(0, 0, W, DECK); b.clip(); G.drawRex("hang", rex.x, rex.y, false, rex.anim); b.restore(); return;
         }
-        const st = rex.state === "hang" ? "hang" : rex.state === "air" ? "jump" : rex.anim ? "walk" : "stand";
+        const st = rex.state === "hang" ? "hang" : rex.state === "air" ? "jump" : rex.mud && rex.state === "ground" ? ((G.S.frame >> 3) & 1 ? "walk" : "stand") : rex.anim ? "walk" : "stand";
         if (rex.quick && rex.state === "ground") {   // wading through quicksand: Rex sinks to his ankles
           b.save(); b.beginPath(); b.rect(0, 0, W, DECK); b.clip(); G.drawRex(st, rex.x, rex.y + 3, rex.face < 0, rex.anim); b.restore();
           b.fillStyle = layout.skin.quickDark; b.fillRect(Math.round(rex.x) - 6, DECK - 1, 12, 2); return; }
@@ -2448,6 +2544,12 @@ const RunnerEngine = (() => {
         else if (rex.state === "slide") { rex.slideT++; if (rex.slideT > 8) rex.y += 1.3; rex.anim++; }
       },
       drawWin(b, t) {
+        if (scr().goal && !scr().captain && scr().boat && layout.boatExit) {   // Danger Mountain's end: Pete rows off across Shark Lagoon with the rubies
+          const bx = scr().boat.x + Math.max(0, t - 40) * 0.3; drawBoat(b, bx, G.S.frame, t > 40);
+          if (t > 6 && t < 130) G.bubble(Math.min(170, bx - 40), DECK - 36, layout.capLine || "SO LONG, LAD!");
+          if (t > 130 && t < G.K.winFrames - 112) G.bubble(Math.min(170, rex.x), rex.y - 30, layout.rexWinLine || "HE'S GETTING AWAY!");
+          return;
+        }
         if (scr().goal && !scr().captain) { if (layout.rexWinLine && t > 10 && t < 200) G.bubble(Math.min(170, rex.x), rex.y - 30, layout.rexWinLine); return; }
         if (layout.capExit === "climbUp") {   // Pete scrambles up the vines on Skull Rock and out of sight; Rex looks up at the rock
           const cap = scr().captain, vx = 214, y = t < 40 ? DECK : DECK - Math.min(220, (t - 40) * 1.4);
@@ -2486,7 +2588,7 @@ const RunnerEngine = (() => {
         holdHazards(v) { hazards = !v; if (v) barrels.forEach(bl => { bl.live = false; bl.delay = 1e9; }); },
         spawnBarrelAt(x) { barrels.push({ x, y: DECK - BR, vy: 0, rot: 0, delay: 0, live: true, id: Math.random() }); },
         clearBarrels() { barrels = []; },
-        ropeEnd: (i) => ropeEnd(scr().ropes[i], G.S.frame), screen: () => scrI, trapState: (i, f) => trapState(scr().holes[i], f),
+        ropeEnd: (i) => ropeEnd(scr().ropes[i], G.S.frame), screen: () => scrI, viperState: (i, f) => viperState(scr().vipers[i], f), fallState: (i, f) => fallState(scr().falls[i], f), trapState: (i, f) => trapState(scr().holes[i], f),
         // test helpers for a search bot: rewindable snapshots of the whole game state
         tick(n) { for (let i = 0; i < n; i++) g.stepOnly(); },
         snapshot() {
@@ -2602,7 +2704,7 @@ Object.assign(RUNNER_LAYOUTS, {
   },
   // L3 Rope Bridges: swaying rope bridges high in the treetops (watch for missing planks) and monkeys dropping coconuts
   ropeBridges: {
-    title: "Rope Bridges", hint: "MIND THE MISSING PLANKS! MONKEYS DROP COCONUTS!", winLine: "OVER THE TREETOPS!", rexWinLine: "I CAN SEE SKULL ROCK!", skin: RUNNER_SKIN_CANOPY,
+    title: "Rope Bridges", hint: "MISSING PLANKS! WATCH THE MONKEYS!", winLine: "OVER THE TREETOPS!", rexWinLine: "I CAN SEE SKULL ROCK!", skin: RUNNER_SKIN_CANOPY,
     screens: [
       { monkeys: [{ x: 160, y: 104 }], barrels: { kind: "coconut", count: 1, speed: 0.7 }, coins: [{ x: 70, y: 164 }, { x: 196, y: 164 }] },
       { holes: [{ x1: 28, x2: 196 }], bridges: [{ x1: 28, x2: 196, sag: 9, period: 150, gaps: [[98, 116]] }], coins: [{ x: 60, y: 168 }, { x: 107, y: 166 }] },
@@ -2625,6 +2727,64 @@ Object.assign(RUNNER_LAYOUTS, {
   }
 });
 const SKULL_BY_LEVEL = ["junglePath", "riverCrossing", "ropeBridges", "boarCharge"];
+// ---- Landmark 9: Danger Mountain. "Got to catch that Pirate Pete!" Down the mountain through the jungle to Shark Lagoon ----
+const RUNNER_SKIN_MOUNT = Object.assign({}, RUNNER_SKIN_JUNGLE, { mountain: true, scene: "trail", prints: true, sky: ["#7ec4ea", "#94cfee", "#acdaf0", "#c4e4ef", "#d8ecec"],
+  far: "#3f7f48", slope: "#6f7f62", slopeDark: "#59684e", lagoon: "#2fa6c8", lagoonHi: "#bff0ff", mistA: "rgba(235,245,240,.45)", mistB: "rgba(235,245,240,.35)",
+  stone: "#9a9488", stoneDark: "#66604f", rockLight: "#c9c3b4", viper: "#5cbf4a", viperDark: "#2e7a2a", viperBelly: "#d8f0a0",
+  mud: "#7a5232", mudHi: "#a87a4e", mudDark: "#5a3a20", sand: "#e8d49a", sandHi: "#fff0c0", canyon: "#3a2c22", boat: "#8a5426", boatDark: "#4a2a10" });
+const RUNNER_SKIN_ROCKY = Object.assign({}, RUNNER_SKIN_MOUNT, { scene: "rocky", prints: false, sky: ["#8fbfe0", "#a4c9e2", "#b9d3e2", "#cddbe0", "#dde2dc"], path: "#9a8060", pathDark: "#6e5a40", grass: "#8aa860" });
+const RUNNER_SKIN_CANYON = Object.assign({}, RUNNER_SKIN_MOUNT, { scene: "canyon", prints: false, sky: ["#f0b070", "#f2c080", "#f0cf92", "#e6d8a4", "#d8dcb0"], far: "#4a7a44" });
+const RUNNER_SKIN_MUD = Object.assign({}, RUNNER_SKIN_MOUNT, { scene: "mud", prints: false, sky: ["#6fb8e6", "#88c6ec", "#a2d3ef", "#bcdfee", "#d2e8ea"] });
+Object.assign(RUNNER_LAYOUTS, {
+  // L1 Jungle Trail (gentle): heading downhill; vipers coiled in the grass hiss, then lunge. Jump them while they're coiled up.
+  mountainTrail: {
+    title: "Jungle Trail", hint: "SSS! = VIPER! JUMP IT WHEN COILED", winLine: "DOWN THE MOUNTAIN!", intro: "GOT TO CATCH THAT\nPIRATE PETE!", introKind: "prints",
+    rexWinLine: "ROCKS AHEAD!", skin: RUNNER_SKIN_MOUNT,
+    screens: [
+      { vipers: [{ x: 120, period: 170 }], crates: [{ x: 172, w: 18, h: 8 }], coins: [{ x: 80, y: 164 }, { x: 181, y: 158 }] },
+      { holes: [{ x1: 96, x2: 116 }], vipers: [{ x: 166, period: 160, phase: 60 }], coins: [{ x: 106, y: 164 }, { x: 200, y: 164 }] },
+      { vipers: [{ x: 70, period: 150 }, { x: 156, period: 150, phase: 75 }], barrels: { kind: "boulder", count: 1, speed: 0.5 }, coins: [{ x: 40, y: 164 }, { x: 112, y: 164 }] },
+      { holes: [{ x1: 64, x2: 168 }], ropes: [{ px: 116, py: 46, len: 128, amp: 0.6, period: 175 }], coins: [{ x: 40, y: 164 }, { x: 196, y: 164 }], goal: { x: 206 } }
+    ],
+    knobs: { speedMul: 1, timeLimit: 120, barrelGap: 230, barrelJitter: 40, introFrames: 190 }
+  },
+  // L2 Rocky Slope: boulders rolling down, and falling rocks (watch for the shadow, then the rock drops)
+  rockySlope: {
+    title: "Rocky Slope", hint: "SHADOW = FALLING ROCK! JUMP BOULDERS", winLine: "OFF THE ROCKY SLOPE!", rexWinLine: "A CANYON!", skin: RUNNER_SKIN_ROCKY,
+    screens: [
+      { barrels: { kind: "boulder", count: 1, speed: 0.7 }, falls: [{ x: 120, period: 200 }], coins: [{ x: 70, y: 164 }, { x: 150, y: 164 }] },
+      { crates: [{ x: 60, w: 16, h: 10 }], falls: [{ x: 110, period: 180, phase: 40 }, { x: 166, period: 180, phase: 130 }], coins: [{ x: 110, y: 164 }, { x: 200, y: 164 }] },
+      { holes: [{ x1: 90, x2: 112 }], barrels: { kind: "boulder", count: 2, speed: 0.75 }, coins: [{ x: 101, y: 164 }, { x: 180, y: 164 }] },
+      { crates: [{ x: 150, w: 16, h: 12 }], falls: [{ x: 70, period: 170 }, { x: 120, period: 170, phase: 85 }], barrels: { kind: "boulder", count: 1, speed: 0.75 }, coins: [{ x: 40, y: 164 }, { x: 95, y: 164 }], goal: { x: 206 } }
+    ],
+    knobs: { speedMul: 1, timeLimit: 115, barrelGap: 190 }
+  },
+  // L3 Canyon Crossing: swaying rope bridges over deep gaps (missing planks), vipers waiting on the far side
+  canyonCrossing: {
+    title: "Canyon Crossing", hint: "MIND THE GAPS! VIPERS AHEAD!", winLine: "ACROSS THE CANYON!", rexWinLine: "A MUD SLIDE!", skin: RUNNER_SKIN_CANYON,
+    screens: [
+      { vipers: [{ x: 150, period: 160 }], coins: [{ x: 80, y: 164 }, { x: 196, y: 164 }] },
+      { holes: [{ x1: 28, x2: 196 }], bridges: [{ x1: 28, x2: 196, sag: 9, period: 150, gaps: [[100, 116]] }], coins: [{ x: 60, y: 168 }, { x: 108, y: 166 }] },
+      { holes: [{ x1: 90, x2: 200 }], bridges: [{ x1: 90, x2: 200, sag: 10, period: 140, phase: 40, gaps: [[124, 140], [164, 178]] }], vipers: [{ x: 50, period: 150, phase: 40 }], coins: [{ x: 50, y: 164 }, { x: 152, y: 168 }] },
+      { holes: [{ x1: 30, x2: 120 }], bridges: [{ x1: 30, x2: 120, sag: 8, period: 130, gaps: [[70, 84]] }], vipers: [{ x: 160, period: 140, phase: 20 }], coins: [{ x: 77, y: 168 }, { x: 190, y: 164 }], goal: { x: 206 } }
+    ],
+    knobs: { speedMul: 1, timeLimit: 110 }
+  },
+  // L4 The Mud Slide: Rex slides down the muddy slope and can't stop (right = faster, left = brake); jump the rocks and logs,
+  // all the way to the lagoon shore, just as Pete rows away with the rubies
+  mudSlide: {
+    title: "The Mud Slide", hint: "WHEEE! NO STOPPING! JUMP ROCKS!", winLine: "ON TO SHARK LAGOON!", capLine: "SO LONG, LAD!\nTHE RUBIES BE MINE!", rexWinLine: "HE'S GETTING AWAY!", boatExit: true,
+    skin: RUNNER_SKIN_MUD,
+    screens: [
+      { mud: true, crates: [{ x: 110, w: 14, h: 7 }], coins: [{ x: 70, y: 164 }, { x: 170, y: 164 }] },
+      { mud: true, crates: [{ x: 150, w: 14, h: 8 }], barrels: { kind: "log", count: 1, speed: 0.5 }, coins: [{ x: 90, y: 164 }, { x: 196, y: 164 }] },
+      { mud: true, holes: [{ x1: 100, x2: 124 }], crates: [{ x: 50, w: 14, h: 7 }], barrels: { kind: "log", count: 1, speed: 0.5 }, coins: [{ x: 112, y: 164 }, { x: 180, y: 164 }] },
+      { mud: true, crates: [{ x: 70, w: 14, h: 7 }], coins: [{ x: 40, y: 164 }, { x: 120, y: 164 }], goal: { x: 170 }, boat: { x: 204 } }
+    ],
+    knobs: { speedMul: 1, timeLimit: 100, barrelGap: 200, slideSpeed: 1.7, winFrames: 340 }
+  }
+});
+const MOUNTAIN_BY_LEVEL = ["mountainTrail", "rockySlope", "canyonCrossing", "mudSlide"];
 /*RUNNER-END*/
 /*CAVE-START*/
 /* Treasure Cave arcade engine (Lode Runner style). A 14x15 tile grid of planks (#, diggable), beams (=), ladders (H) and
@@ -3476,7 +3636,7 @@ const OP_HINT = { add: ["2 + 3 = ?", "? + 5 = 9"], sub: ["9 − 4 = ?", "9 − ?
 // Final story plan (Joe 2026-11-30): 10 landmarks + the Rowboat Duel (stop 11, the end point). Ops still cycle Add, Sub, Mult, Div, Mixed twice (E.STOP_OPS).
 // Landmarks not rebuilt yet reuse today's levels of their game as stand-ins, so the whole quest plays start to finish.
 const ENGINE_AT_STOP = ["crossing", "runner", "cave", "climb", "crossing", "runner", "climb", "cave", "runner", "crossing"];
-const BUILT_STOPS = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true };   // landmarks rebuilt for the final plan (their levels use their own level names)
+const BUILT_STOPS = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true };   // landmarks rebuilt for the final plan (their levels use their own level names)
 const ENGINE_INFO = { climb: { name: "Climb", like: "Donkey Kong style", c1: "#2a3f6b", c2: "#070d1c" }, crossing: { name: "Crossing", like: "Frogger style", c1: "#1d6b6b", c2: "#062020" },
   runner: { name: "Runner", like: "Pitfall style", c1: "#5d7a24", c2: "#141c06" }, cave: { name: "Treasure Cave", like: "Lode Runner style", c1: "#7a5a32", c2: "#1c1206" } };
 // ONE quest on ONE map (Joe 2026-11-28): chase Pirate Pete across Pirate Island and get the map and the Ruby Treasure back.
@@ -4240,8 +4400,8 @@ function arcWinCard(eng, layout, st, from) {
 function arcLevel(stop, level) {
   const engine = ENGINE_AT_STOP[stop - 1], key = "s" + stop + "l" + level, L = ARCADE_LAYOUTS[engine];
   if (L[key]) return { engine, layout: key };
-  // Landmarks 3, 4, 7 and 8 have their own 4 levels (CAVE_BY_LEVEL, CROWS_BY_LEVEL, CLIFF_BY_LEVEL, CRYSTAL_BY_LEVEL).
-  const BY_LEVEL = { crossing: stop === 5 ? REEF_BY_LEVEL : CROSSING_BY_LEVEL, climb: stop === 4 ? CROWS_BY_LEVEL : stop === 7 ? CLIFF_BY_LEVEL : CLIMB_BY_LEVEL, runner: stop === 6 ? SKULL_BY_LEVEL : RUNNER_BY_LEVEL, cave: stop === 3 ? CAVE_BY_LEVEL : stop === 8 ? CRYSTAL_BY_LEVEL : null }[engine];
+  // Landmarks 3, 4, 7, 8 and 9 have their own 4 levels (CAVE_BY_LEVEL, CROWS_BY_LEVEL, CLIFF_BY_LEVEL, CRYSTAL_BY_LEVEL, MOUNTAIN_BY_LEVEL).
+  const BY_LEVEL = { crossing: stop === 5 ? REEF_BY_LEVEL : CROSSING_BY_LEVEL, climb: stop === 4 ? CROWS_BY_LEVEL : stop === 7 ? CLIFF_BY_LEVEL : CLIMB_BY_LEVEL, runner: stop === 6 ? SKULL_BY_LEVEL : stop === 9 ? MOUNTAIN_BY_LEVEL : RUNNER_BY_LEVEL, cave: stop === 3 ? CAVE_BY_LEVEL : stop === 8 ? CRYSTAL_BY_LEVEL : null }[engine];
   const B = L[BY_LEVEL ? BY_LEVEL[level - 1] : ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
   const lay = JSON.parse(JSON.stringify(B)); lay.skin = B.skin;   // skins can hold canvases/functions: keep the same object
   lay.knobs = Object.assign({}, B.knobs);
@@ -4274,9 +4434,9 @@ function arcLevel(stop, level) {
   } else if (engine === "runner") {
     // each level is its own section of the Black Factor (stern, main mast, cargo deck, bow); later landmarks are a bit quicker.
     // The opening chase beat (Pete runs off with the map) and the rope down into the hold belong to Aboard the Black Factor only.
-    // Skull Island (stop 6) has its own 4 jungle levels with their own intro, speeds and ending (SKULL_BY_LEVEL).
-    if (stop !== 2 && stop !== 6) { delete lay.intro; delete lay.ropeExit; delete K.introFrames; if (B.ropeExit) { lay.capLine = "YE'LL NEVER FIND ME GOLD!"; K.winFrames = 270; } }
-    if (later && stop !== 6) Object.assign(K, { speedMul: +(1 + 0.08 * later).toFixed(2), timeLimit: (K.timeLimit || 120) - 8 * later, barrelGap: Math.max(96, (K.barrelGap || 150) - 12 * later) });
+    // Skull Island (stop 6) and Danger Mountain (9) have their own 4 levels with their own intro, speeds and ending (SKULL_BY_LEVEL, MOUNTAIN_BY_LEVEL).
+    if (stop !== 2 && stop !== 6 && stop !== 9) { delete lay.intro; delete lay.ropeExit; delete K.introFrames; if (B.ropeExit) { lay.capLine = "YE'LL NEVER FIND ME GOLD!"; K.winFrames = 270; } }
+    if (later && stop !== 6 && stop !== 9) Object.assign(K, { speedMul: +(1 + 0.08 * later).toFixed(2), timeLimit: (K.timeLimit || 120) - 8 * later, barrelGap: Math.max(96, (K.barrelGap || 150) - 12 * later) });
   } else if (engine === "cave" && stop !== 3 && stop !== 8) {
     Object.assign(K, { guardFrames: Math.max(9, Math.round(14 - 0.7 * t)), wakeFrames: Math.max(40, 100 - 8 * t), holeFrames: Math.max(240, 330 - 12 * t) });
     if (flip) lay.map = lay.map.map(r => r.split("").reverse().join(""));   // mirrored hold (still solvable: mirror image)

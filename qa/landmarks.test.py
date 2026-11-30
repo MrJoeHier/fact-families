@@ -101,7 +101,7 @@ with sync_playwright() as p:
     open_level(2, 1, False); ev("() => { const a = __FF.arc; a.steps(30); a.pressJump(); a.steps(1); }")
     check(ev("__FF.arc.S.mode") == "play" and ev("__FF.arc.rex.state") == "ground", "a JUMP tap skips the intro (and doesn't make Rex jump)")
     open_level(9, 1, False); ev("() => { const a = __FF.arc; a.steps(80); }")
-    check(ev("__FF.arc.S.mode") == "play" and not ev("__FF.arc.layout.intro"), "the Black Factor intro only plays at landmark 2 (stand-in at landmark 9 has none)")
+    check(ev("[__FF.arc.layout.introKind, __FF.arc.K.introFrames !== 200]") == ["prints", True], "the Black Factor intro (Pete runs off) only plays at landmark 2; Danger Mountain has Rex's own line")
     # level 4 end: Pete taunts, slides down a rope through the hatch; Rex follows below (real journey -> card -> stop 3)
     ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 2, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
     page.wait_for_timeout(300); ev("__FF.arc.pause()")
@@ -235,7 +235,6 @@ with sync_playwright() as p:
         canvas("L6-skull-island-%s.png" % LV6[lv - 1])
         info = ev("[__FF.arc.layout.title, __FF.arc.layout.skin.scene, __FF.arc.layout.screens.length]")
         check(info == [["Jungle Path", "River Crossing", "Rope Bridges", "Boar Charge"][lv - 1] + " %d/4" % lv, ["jungle", "river", "bridge", "ruins"][lv - 1], 4], "Skull Island level %d: %s" % (lv, info))
-    open_level(9, 1); check(ev("__FF.arc.layout.skin.jungle") is None, "Danger Mountain (stand-in) keeps the old deck levels")
     # every coin can be reached (search bot with hazards held, starting from the left of the coin's screen), and none by just running the trail
     COIN_BOT = r"""(i) => { const a = __FF.arc, c = a.coinList[i]; a.holdHazards(true); a.clearBarrels(); a.coinList.forEach(q => { q.got = false; }); a.S.coins = 0; a.S.lives = 99;
       a.teleport(c.scr, 8); a.rex.inv = 999; const ACTS = [[], ["right"], ["left"], ["right", "jump"], ["jump"], ["left", "jump"]];
@@ -443,6 +442,76 @@ with sync_playwright() as p:
     page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-9.png")
     check("sneaky parrot" in page.inner_text("#mstext").lower(), "landmark 9 banner: that sneaky parrot gave the rubies to Pete")
 
+    # ---- Landmark 9: Danger Mountain (runner), 4 levels down the mountain to Shark Lagoon ----
+    print("== landmark 9: Danger Mountain")
+    LV9 = ["1-jungle-trail", "2-rocky-slope", "3-canyon-crossing", "4-the-mud-slide"]
+    T9 = ["Jungle Trail", "Rocky Slope", "Canyon Crossing", "The Mud Slide"]
+    for lv in (1, 2, 3, 4):
+        open_level(9, lv); ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 30); a.tick(4); }"); canvas("L9-danger-mountain-%s.png" % LV9[lv - 1])
+        info = ev("[__FF.arc.layout.title, !!__FF.arc.layout.skin.mountain, __FF.arc.layout.skin.scene, __FF.arc.layout.screens.length, __FF.arc.coinList.length]")
+        check(info == [T9[lv - 1] + " %d/4" % lv, True, ["trail", "rocky", "canyon", "mud"][lv - 1], 4, 8], "Danger Mountain level %d: %s" % (lv, info))
+        walked = ev(WALK6); miss = []
+        for i in range(8):
+            open_level(9, lv); r = ev(COIN_BOT, i)
+            if not r["ok"]: miss.append((i, ev("(i) => { const c = __FF.arc.coinList[i]; return [c.scr, c.x, c.y]; }", i), r))
+        check(not miss, "Danger Mountain level %d: all 8 coins reachable by the search bot %s" % (lv, miss))
+        check(walked == [], "Danger Mountain level %d: running straight down the trail collects no coins %s" % (lv, walked))
+    # vipers: coiled (rest) -> hiss (SSS!) -> lunge; standing in front of a lunge = OUCH! and a life; jumping a coiled viper is fine
+    open_level(9, 1)
+    r = ev("""() => { const a = __FF.arc, v = a.layout.screens[0].vipers[0]; const seq = []; for (let f = 0; f < v.period; f++) { const st = a.viperState(0, f); if (seq[seq.length - 1] !== st) seq.push(st); }
+      let f = 0; while (a.viperState(0, a.S.frame) !== 'rest' || a.viperState(0, a.S.frame + 30) !== 'rest') { a.tick(1); if (f++ > 400) break; }
+      a.teleport(0, v.x - 22); a.rex.inv = 0; a.pressJump(); a.input.right = true; let k = 0; while (k++ < 40 && a.S.mode === 'play') a.tick(1); a.input.right = false; const jumped = a.S.mode === 'play' && a.rex.x > v.x;
+      a.teleport(0, v.x - 12); a.rex.inv = 0; k = 0; while (a.S.mode === 'play' && k++ < 400) a.tick(1); return { seq, jumped, mode: a.S.mode, text: a.S.dieText }; }""")
+    check(r["seq"][:3] == ["rest", "hiss", "lunge"] and r["jumped"] and r["mode"] == "dying" and r["text"] == "OUCH!", "viper: coiled -> hiss -> lunge; jump it while coiled, a lunge = OUCH! (%s)" % r)
+    open_level(9, 1); ev("() => { const a = __FF.arc; a.teleport(0, 60); a.rex.inv = 99; let k = 0; while (a.viperState(0) !== 'lunge' && k++ < 400) { a.tick(1); a.rex.inv = 99; } a.tick(6); }"); canvas("L9-danger-mountain-viper-lunge.png")
+    # falling rocks: the shadow grows first (warning), then the rock drops; under it = BONK!
+    open_level(9, 2)
+    r = ev("""() => { const a = __FF.arc, fl = a.layout.screens[0].falls[0]; let shadow = -1, fall = -1;
+      for (let f = 0; f < fl.period * 2; f++) { const st = a.fallState(0, f).st; if (shadow < 0 && st === 'shadow') shadow = f; if (shadow >= 0 && fall < 0 && st === 'fall') fall = f; }
+      a.teleport(0, fl.x); a.rex.inv = 0; let k = 0; while (a.S.mode === 'play' && k++ < 500) a.tick(1); return { warn: fall - shadow, mode: a.S.mode, text: a.S.dieText }; }""")
+    check(r["warn"] >= 40 and r["mode"] == "dying" and r["text"] == "BONK!", "falling rock: a shadow warns first (%s frames), then BONK! (%s)" % (r["warn"], r))
+    open_level(9, 2); ev("() => { const a = __FF.arc; a.teleport(0, 40); let k = 0; while (a.fallState(0).st !== 'shadow' && k++ < 400) { a.tick(1); a.rex.inv = 99; } a.tick(30); a.rex.inv = 99; }"); canvas("L9-danger-mountain-rock-shadow.png")
+    # rolling boulders: touching one = BONK (a life)
+    open_level(9, 2)
+    r = ev("""() => { const a = __FF.arc; a.teleport(2, 40); a.rex.inv = 0; let k = 0, seen = false; while (a.S.mode === 'play' && k++ < 900) { if (a.snapshot().barrels.some(b => b.live)) seen = true; a.tick(1); }
+      return { seen, mode: a.S.mode, kind: a.layout.screens[2].barrels.kind }; }""")
+    check(r["seen"] and r["mode"] == "dying" and r["kind"] == "boulder", "a boulder rolls down the slope; touching it costs a life (%s)" % r)
+    open_level(9, 2); ev("() => { const a = __FF.arc; a.teleport(2, 30); let n = 0; while (n++ < 600) { a.rex.inv = 99; const bs = a.snapshot().barrels; if (bs.some(b => b.live && b.x < 160)) break; a.tick(1); } }"); canvas("L9-danger-mountain-boulder.png")
+    # canyon: rope bridges sway; missing planks = OOPS
+    open_level(9, 3)
+    r = ev("() => { const a = __FF.arc, br = a.layout.screens[1].bridges[0]; a.holdHazards(true); a.teleport(1, br.gaps[0][0] + 8); let n = 0; while (a.S.mode === 'play' && n++ < 80) a.tick(1); return [a.S.mode, a.S.dieText]; }")
+    check(r == ["dying", "OOPS!"], "Canyon Crossing: a missing plank on the rope bridge = OOPS (%s)" % r)
+    open_level(9, 3); ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(2, 60); a.tick(30); }"); canvas("L9-danger-mountain-canyon-bridge.png")
+    # the mud slide: Rex keeps sliding downhill even with no keys held, and only slows a little when pushing back
+    open_level(9, 4)
+    r = ev("""() => { const a = __FF.arc; a.holdHazards(true); a.teleport(0, 20); a.tick(2); const x0 = a.rex.x; a.tick(20); const idle = a.rex.x - x0;
+      a.teleport(0, 20); a.tick(2); a.input.left = true; const x1 = a.rex.x; a.tick(20); a.input.left = false; const back = a.rex.x - x1; return { idle: +idle.toFixed(1), back: +back.toFixed(1) }; }""")
+    check(r["idle"] > 20 and 0 < r["back"] < r["idle"], "mud slide: Rex slides on his own and can't stop, pushing back only slows him (%s)" % r)
+    open_level(9, 4); ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 40); a.tick(10); }"); canvas("L9-danger-mountain-mud-slide.png")
+    # intro: "Got to catch that Pirate Pete!"; a JUMP tap skips it
+    open_level(9, 1, False); ev("() => { const a = __FF.arc; while (a.S.t < 60) a.steps(1); }"); canvas("beat-L9-intro-got-to-catch-pirate-pete.png")
+    check(ev("__FF.arc.S.mode") == "ready" and "CATCH THAT" in ev("__FF.arc.layout.intro"), "Danger Mountain level 1 intro: 'Got to catch that Pirate Pete!'")
+    ev("() => { const a = __FF.arc; a.steps(5); a.pressJump(); a.steps(1); }")
+    check(ev("[__FF.arc.S.mode, __FF.arc.rex.state]") == ["play", "ground"], "a JUMP tap skips the Danger Mountain intro")
+    # level 4 end in the real journey: the lagoon shore, Pete rows away with the ruby chest, Rex: he's getting away!
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 9, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(300); ev("__FF.arc.pause()")
+    ev("() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); a.holdHazards(true); a.teleport(3, 130); let k = 0; while (a.S.mode === 'play' && k++ < 200) a.steps(1); }")
+    check(ev("__FF.arc.S.mode") == "win", "sliding onto the lagoon shore wins The Mud Slide")
+    for t, nm in ((30, "1-so-long-lad-the-rubies-be-mine"), (80, "2-pete-rows-away-with-the-chest"), (180, "3-hes-getting-away"), (330, "4-stage-clear")):
+        ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L9-end-%s.png" % nm)
+    ev("() => __FF.arc.resume()"); page.wait_for_timeout(2400)
+    t = page.inner_text("#overlay-root")
+    check(ev("__FF.G.overlay") == "arcwin" and "Danger Mountain cleared" in t and "Shark Lagoon" in t, "stage-clear card: Rex reached Shark Lagoon, Pete is rowing away (%s)" % t[:120].replace("\n", " "))
+    page.screenshot(path=OUT + "beat-L9-end-5-card.png")
+    page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [10, 1, "math"], "-> map at landmark 10, Shark Lagoon")
+    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-10.png")
+    check("getting away" in page.inner_text("#mstext").lower(), "landmark 10 banner: Pete is getting away")
+    # the small pixel font: B and D are different letters (RUBY can't read as RUDY)
+    g = ev("[ArcadeKit.GLYPH5.B, ArcadeKit.GLYPH5.D, ArcadeKit.GLYPH5.R, ArcadeKit.GLYPH5.P]")
+    check(len(set(g)) == 4, "small font: B, D, R and P are four different glyphs (%s)" % g)
+
     # ---- 5. iPad touch controls (real touch events on the on-screen buttons) ----
     print("== iPad touch")
     cdp = ctx.new_cdp_session(page)
@@ -540,6 +609,19 @@ with sync_playwright() as p:
     tap("#digl"); page.wait_for_timeout(400)
     page.screenshot(path=OUT + "ipad-crystal-caves-touch.png")
     check(len(ev("__FF.arc.holes()")) == 1, "iPad: ◀ DIG digs a hole in the cave dirt")
+    # Danger Mountain: JUMP skips the intro, JUMP jumps, the d-pad runs
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 9, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(900); tap("#jumpb"); page.wait_for_timeout(200)
+    check(wait_play(), "iPad: tapping JUMP during the Danger Mountain intro skips to play")
+    ev("__FF.arc.holdHazards(true)"); page.wait_for_timeout(300)
+    tap("#jumpb", 60); page.wait_for_timeout(80)
+    check(ev("__FF.arc.rex.state") == "air", "iPad: Danger Mountain JUMP button jumps")
+    page.wait_for_timeout(700); ev("() => __FF.arc.teleport(0, 30)"); x0 = ev("__FF.arc.rex.x")
+    b = page.locator("#dpad").bounding_box(); x, y = b["x"] + b["width"] * 0.88, b["y"] + b["height"] / 2
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 7}]}); page.wait_for_timeout(600)
+    x1 = ev("__FF.arc.rex.x"); page.screenshot(path=OUT + "ipad-danger-mountain-touch.png")
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); page.wait_for_timeout(100)
+    check(x1 > x0 + 10, "iPad: holding the d-pad right runs Rex down the trail (%s -> %s)" % (x0, x1))
     check(not errs, "no page/console errors (%s)" % errs[:3])
     br.close()
 print("\nFAILED: %d" % len(fails) if fails else "\nALL OK")

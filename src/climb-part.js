@@ -185,7 +185,7 @@ const ClimbEngine = (() => {
     const floors = mkFloors(layout), buf = document.createElement("canvas"); buf.width = W; buf.height = H;
     let swayV = 0;   // -1..1: the storm leans the mast; every yardarm tilts around the mast (only with knobs.sway)
     if (K.sway) floors.forEach((f, i) => { if (i === 0) return; const base = f.y, mx = layout.mastX || 112; f.y = x => base(x) + swayV * K.sway * (x - mx) / 112; });
-    const b = buf.getContext("2d"), bg = prerender(layout, floors, !!K.sway), ctx = canvas.getContext("2d");
+    const b = ArcadeKit.pixelFont(buf.getContext("2d")), bg = prerender(layout, floors, !!K.sway), ctx = canvas.getContext("2d");
     const rot = document.createElement("canvas"); rot.width = W; rot.height = H;
     const font = '8px "Arcade MVM", monospace', fontS = '6px "Arcade MVM", monospace';
     const capFloor = floors[layout.captain.floor], capY = () => capFloor.y(layout.captain.x);
@@ -659,7 +659,7 @@ Object.assign(CLIMB_LAYOUTS, {
     knobs: { ballSpeed: 0.78, throwEvery: 175, throwJitter: 40, ladderChance: 0.25, maxBalls: 4, firstThrow: 120 } }),
   // L3 Beside the Waterfall: gaps to jump, coconuts that bounce unpredictably, and spray that pushes Rex back down the vines by the falls
   besideFalls: cliffLayout({
-    title: "Beside the Waterfall", hint: "SPRAY PUSHES YOU DOWN! COCONUTS BOUNCE", capExit: "climb", capLine: "COCONUTS FOR YE!",
+    title: "Beside the Waterfall", hint: "SPRAY PUSHES! COCONUTS BOUNCE!", capExit: "climb", capLine: "COCONUTS FOR YE!",
     levels: [{ x1: 0, x2: 224, yl: 244, yr: 244, flow: -1 }, { x1: 16, x2: 196, yl: 214, yr: 206, segs: [[16, 104], [122, 196]] }, { x1: 0, x2: 196, yl: 174, yr: 182, segs: [[0, 84], [102, 196]] },
       { x1: 16, x2: 196, yl: 150, yr: 142, segs: [[16, 130], [148, 196]] }, { x1: 0, x2: 196, yl: 110, yr: 118, segs: [[0, 60], [78, 196]] }, { x1: 0, x2: 152, yl: 78, yr: 78, flow: 1 }],
     ladders: [{ x: 186, a: 0, b: 1 }, { x: 40, a: 1, b: 2 }, { x: 150, a: 1, b: 2, broken: true }, { x: 184, a: 2, b: 3 }, { x: 40, a: 3, b: 4 }, { x: 120, a: 4, b: 5 }],

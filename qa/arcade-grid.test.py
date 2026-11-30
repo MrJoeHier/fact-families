@@ -112,7 +112,7 @@ with sync_playwright() as p:
       return { engine: a && a.engine, title: a && a.layout && a.layout.title, knobs: a && a.layout && a.layout.knobs, lives: a && a.S.lives, key: a && a.layoutKey || a && a.key };
     })()""")
     check(live["engine"] == "runner" and live["lives"] == 3, "Runner with 3 lives (got %s, lives %s)" % (live.get("engine"), live.get("lives")))
-    check(live["title"] == expected["title"] == "Danger Mountain 4/4", "title is exact journey name %s" % live.get("title"))
+    check(live["title"] == expected["title"] == "The Mud Slide 4/4", "title is exact journey name %s" % live.get("title"))
     check(live["knobs"] == expected["knobs"], "same difficulty knobs as arcLevel(9, 4): %s" % json.dumps(live.get("knobs")))
     check(ev(page, "__FF.Progress.cur.treasure || 0") == treasure0, "test run does not change the treasure total")
     # Title from arcade pause

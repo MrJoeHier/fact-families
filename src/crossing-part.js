@@ -610,7 +610,7 @@ Object.assign(CROSSING_LAYOUTS, {
   }),
   // L3: the wreckage field. Broken hull pieces tilt and bubble, then sink; pink jellyfish drift through the water.
   reefWreckField: Object.assign({}, REEF_BASE, {
-    title: "Wreckage Field", hint: "BUBBLES = IT'S SINKING! MIND THE JELLYFISH!", winLine: "THROUGH THE WRECKAGE!", noCaptain: true, seed: 47,
+    title: "Wreckage Field", hint: "BUBBLES = SINKING! MIND THE JELLIES!", winLine: "THROUGH THE WRECKAGE!", noCaptain: true, seed: 47,
     lanes: [
       { row: 1, type: "sand" },
       { row: 2, type: "water", kind: "crates", dir: -1, speed: 0.4, len: 32, count: 4, spacing: 72, offset: 10 },
@@ -629,7 +629,7 @@ Object.assign(CROSSING_LAYOUTS, {
   }),
   // L4: the surf zone. Big waves foam up, then sweep a whole lane; ride the sea turtles in to Skull Island's beach.
   reefSurf: Object.assign({}, REEF_BASE, {
-    title: "The Surf Zone", hint: "FOAM = A BIG WAVE! RIDE THE SEA TURTLES!", winLine: "SKULL ISLAND!", capLine: "SEE YE IN THE JUNGLE!", rexWinLine: "PIRATE BOOT PRINTS!", bootPrints: true, seed: 53, captain: { x: 112, dy: 12 },
+    title: "The Surf Zone", hint: "FOAM = BIG WAVE! RIDE THE TURTLES!", winLine: "SKULL ISLAND!", capLine: "SEE YE IN THE JUNGLE!", rexWinLine: "PIRATE BOOT PRINTS!", bootPrints: true, seed: 53, captain: { x: 112, dy: 12 },
     lanes: [
       { row: 1, type: "sand", wave: { period: 330, warn: 80, dur: 36, phase: 250 } },
       { row: 2, type: "water", kind: "seaturtle", dir: -1, speed: 0.34, len: 34, count: 3, spacing: 88, offset: 20 },

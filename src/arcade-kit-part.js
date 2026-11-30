@@ -45,13 +45,29 @@ const ArcadeKit = (() => {
   function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
   const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
   const font = '8px "Arcade MVM", monospace', fontS = '6px "Arcade MVM", monospace';
+  // Small text (6px) is drawn with our own crisp 5x5 pixel letters instead of the 8px arcade font shrunk down, where B and D,
+  // or O and Q, blur into each other ("RUBY" could read "RUDY"). Same 6px advance per letter, so every bubble keeps its size.
+  const GLYPH5 = {"A": 18415150, "B": 16301615, "C": 31491134, "D": 16303663, "E": 32554047, "F": 1096767, "G": 32039998, "H": 18415153, "I": 32641183, "J": 6594844, "K": 18128177, "L": 32539681, "M": 18405233, "N": 18667121, "O": 15255086, "P": 1097263, "Q": 23385646, "R": 18136623, "S": 16267326, "T": 4329631, "U": 15255089, "V": 4539953, "W": 18732593, "X": 18157905, "Y": 4329809, "Z": 32575775, "0": 15324974, "1": 14815366, "2": 32553487, "3": 16267791, "4": 8682793, "5": 16268351, "6": 15252526, "7": 4334111, "8": 15252014, "9": 15235630, "!": 4198532, "?": 4207150, ".": 4194304, ",": 2228224, "'": 132, "\"": 330, "-": 14336, "+": 145536, ":": 131200, "/": 1118480, "(": 8523912, ")": 2232450, "&": 23386406, "=": 459200, "*": 332096, "×": 332096, "÷": 4208644, "%": 17895697, "#": 11512810, "<": 8521864, ">": 2236546};
+  function pixelFont(ctx) {
+    const fill = ctx.fillText.bind(ctx), meas = ctx.measureText.bind(ctx), small = () => /^6px/.test(ctx.font);
+    ctx.measureText = t => small() ? { width: String(t).length * 6 } : meas(t);
+    ctx.fillText = (t, x, y, mw) => {
+      if (!small()) return fill(t, x, y, mw);
+      t = String(t).toUpperCase(); const al = ctx.textAlign, w = t.length * 6;
+      const x0 = Math.round(x - (al === "center" ? w / 2 : al === "right" || al === "end" ? w : 0)), y0 = Math.round(y) - 5;
+      for (let i = 0; i < t.length; i++) { const ch = t[i], g = GLYPH5[ch];
+        if (ch === " ") continue; if (g === undefined) { const a0 = ctx.textAlign; ctx.textAlign = "left"; fill(ch, x0 + i * 6, y); ctx.textAlign = a0; continue; }
+        for (let k = 0; k < 25; k++) if (g & (1 << k)) ctx.fillRect(x0 + i * 6 + (k % 5), y0 + Math.floor(k / 5), 1, 1); }
+    };
+    return ctx;
+  }
 
   // hooks: { knobs, rex (object, x = center, y = feet), init(), update() -> during play, respawn(), drawWorld(b), drawFront(b),
   //          drawWin(b, t), hud(b) -> extra HUD, coinIcon, coinTotal(), api (extra methods) }
   function makeGame(canvas, layout, opts, hooks) {
     const K = Object.assign({}, BASE_KNOBS, hooks.knobs, layout.knobs), rng = opts.rng || Math.random, sfx = opts.sfx || (() => {});
     const buf = document.createElement("canvas"); buf.width = W; buf.height = H;
-    const b = buf.getContext("2d"), ctx = canvas.getContext("2d");
+    const b = pixelFont(buf.getContext("2d")), ctx = canvas.getContext("2d");
     const S = { mode: "ready", t: 0, frame: 0, lives: opts.lives, coins: 0, score: 0, jumps: 0, deaths: 0, fx: [], paused: false, ended: false, dieKind: null, dieText: "" };
     const rex = hooks.rex, input = { left: false, right: false, up: false, down: false, jumpQ: 0, jump: false, jumpTap: false };
     const G = { K, S, rex, input, b, rng, sfx, layout, W, H, clamp, spr, SPR, PAL, font, fontS };
@@ -175,6 +191,6 @@ const ArcadeKit = (() => {
     }, hooks.api ? hooks.api(G) : {});
     return G;
   }
-  return { W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS };
+  return { W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5 };
 })();
 /*KIT-END*/
