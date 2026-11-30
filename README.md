@@ -23,7 +23,7 @@ Rex Ranger, age 10, gets home from school and tells Mom that a dirty rascal name
 | 3 | The Treasure Hold | Multiplication | Cave | rebuilt: Lower Hold, Crate Stacks, Hammock Ropes, Cargo Maze; sleepy deckhands, rats, crates, a trapdoor; Pete's footsteps at the end |
 | 4 | Crow's Nest Climb | Division | Climb | rebuilt: the main mast in a storm; Lower Rigging, Broken Ratlines, Yardarm Gaps, The Crow's Nest; barrels, a mop power-up, seagulls, loose sails, a swaying mast; ends with the crash on the reef |
 | 5 | Shipwreck Reef | Mixed | Crossing | rebuilt: start on the tilted wreck; Floating Wreckage, Tide Flats, Wreckage Field, The Surf Zone; crabs, tide sandbars, sinking hull pieces, jellyfish, big waves, sea turtles; ends on Skull Island's beach with Pete's boot prints |
-| 6 | Skull Island | Addition | Runner | stand-in levels |
+| 6 | Skull Island | Addition | Runner | rebuilt: follow Pete's boot prints through the jungle; Jungle Path, River Crossing, Rope Bridges, Boar Charge; rolling logs, vines, stepping stones, drifting logs, quicksand, swaying rope bridges, coconut-dropping monkeys, a charging wild boar; ends at giant Skull Rock as Pete climbs the cliffs |
 | 7 | Cliffs of Insanity | Subtraction | Climb | stand-in levels |
 | 8 | Crystal Caves | Multiplication | Cave | stand-in levels |
 | 9 | Danger Mountain | Division | Runner | stand-in levels |

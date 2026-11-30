@@ -116,7 +116,7 @@ with sync_playwright() as p:
     n = ev(page, "__FF.arc.coinList.length")
     check(n >= 6, "level has several coins (%d)" % n)
 
-    for stop, level in [(2, 1), (2, 2), (2, 3), (2, 4), (6, 1), (9, 4)]:
+    for stop, level in [(2, 1), (2, 2), (2, 3), (2, 4), (9, 1), (9, 4)]:   # Skull Island (6) coins are checked by a search bot in landmarks.test.py
         print("== journey landmark %d level %d" % (stop, level))
         start_journey_runner(page, stop, level)
         walked = ev(page, WALK)

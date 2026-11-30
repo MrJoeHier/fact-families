@@ -1,4 +1,4 @@
-# Landmarks 1-5 of the final story plan (Port Town Chase, Aboard the Black Factor, The Treasure Hold, Crow's Nest Climb, Shipwreck Reef) + the campaign order.
+# Landmarks 1-6 of the final story plan (Port Town Chase, Aboard the Black Factor, The Treasure Hold, Crow's Nest Climb, Shipwreck Reef, Skull Island) + the campaign order.
 # python3 qa/landmarks.test.py [base_url]     env OUT=dir for screenshots (default /tmp/ffqa/)
 import sys, os, io, base64, json, functools
 print = functools.partial(print, flush=True)
@@ -100,8 +100,8 @@ with sync_playwright() as p:
     check(ev("__FF.arc.S.mode") == "play" and ev("__FF.arc.S.t") <= 2, "intro ends -> play")
     open_level(2, 1, False); ev("() => { const a = __FF.arc; a.steps(30); a.pressJump(); a.steps(1); }")
     check(ev("__FF.arc.S.mode") == "play" and ev("__FF.arc.rex.state") == "ground", "a JUMP tap skips the intro (and doesn't make Rex jump)")
-    open_level(6, 1, False); ev("() => { const a = __FF.arc; a.steps(80); }")
-    check(ev("__FF.arc.S.mode") == "play" and not ev("__FF.arc.layout.intro"), "the Black Factor intro only plays at landmark 2 (stand-in at landmark 6 has none)")
+    open_level(9, 1, False); ev("() => { const a = __FF.arc; a.steps(80); }")
+    check(ev("__FF.arc.S.mode") == "play" and not ev("__FF.arc.layout.intro"), "the Black Factor intro only plays at landmark 2 (stand-in at landmark 9 has none)")
     # level 4 end: Pete taunts, slides down a rope through the hatch; Rex follows below (real journey -> card -> stop 3)
     ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 2, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
     page.wait_for_timeout(300); ev("__FF.arc.pause()")
@@ -229,6 +229,103 @@ with sync_playwright() as p:
     page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-6.png")
     check("boot prints" in page.inner_text("#mstext").lower(), "landmark 6 banner: pirate boot prints into the jungle")
 
+    # ---- 4d. landmark 6: Skull Island ----
+    print("== Skull Island")
+    LV6 = ["1-jungle-path", "2-river-crossing", "3-rope-bridges", "4-boar-charge"]; SHOT6 = [2, 2, 1, 3]
+    for lv in (1, 2, 3, 4):
+        open_level(6, lv); ev("(sc) => { const a = __FF.arc; a.teleport(sc, 20); a.tick(100); }", SHOT6[lv - 1])
+        canvas("L6-skull-island-%s.png" % LV6[lv - 1])
+        info = ev("[__FF.arc.layout.title, __FF.arc.layout.skin.scene, __FF.arc.layout.screens.length]")
+        check(info == [["Jungle Path", "River Crossing", "Rope Bridges", "Boar Charge"][lv - 1] + " %d/4" % lv, ["jungle", "river", "bridge", "ruins"][lv - 1], 4], "Skull Island level %d: %s" % (lv, info))
+    open_level(9, 1); check(ev("__FF.arc.layout.skin.jungle") is None, "Danger Mountain (stand-in) keeps the old deck levels")
+    # every coin can be reached (search bot with hazards held, starting from the left of the coin's screen), and none by just running the trail
+    COIN_BOT = r"""(i) => { const a = __FF.arc, c = a.coinList[i]; a.holdHazards(true); a.clearBarrels(); a.coinList.forEach(q => { q.got = false; }); a.S.coins = 0; a.S.lives = 99;
+      a.teleport(c.scr, 8); a.rex.inv = 999; const ACTS = [[], ["right"], ["left"], ["right", "jump"], ["jump"], ["left", "jump"]];
+      const d = () => Math.abs(a.screen() - c.scr) * 300 + Math.hypot(a.rex.x - c.x, (a.rex.y - 8) - c.y);
+      let beam = [{ sn: a.snapshot() }];
+      for (let k = 0; k < 160; k++) { const next = [], seen = new Set();
+        for (const st of beam) for (const act of ACTS) { a.restore(st.sn); a.input.left = act.includes("left"); a.input.right = act.includes("right"); a.input.jump = false; if (act.includes("jump")) a.pressJump();
+          for (let t = 0; t < 6; t++) { a.tick(1); if (c.got) return { ok: true, k }; }
+          if (a.S.mode !== "play") continue; const key = a.screen() + "|" + Math.round(a.rex.x / 2) + "|" + Math.round(a.rex.y / 2) + "|" + a.rex.state + "|" + Math.round(a.S.frame % 240 / 12); if (seen.has(key)) continue; seen.add(key); next.push({ sn: a.snapshot(), h: d() }); }
+        if (!next.length) return { ok: false, stuck: k }; next.sort((p, q) => p.h - q.h); beam = next.slice(0, 60); }
+      return { ok: false }; }"""
+    WALK6 = r"""() => { const a = __FF.arc, lay = a.layout; a.holdHazards(true); a.clearBarrels(); a.coinList.forEach(q => { q.got = false; }); a.S.coins = 0; a.S.lives = 99;
+      for (let s = 0; s < lay.screens.length; s++) { a.teleport(s, 4); a.rex.inv = 999; a.input.right = true; let n = 0; while (a.screen() === s && a.S.mode === 'play' && n++ < 600) a.tick(1); a.input.right = false; if (a.S.mode !== 'play') { a.S.mode = 'play'; } }
+      return a.coinList.filter(q => q.got).map(q => [q.scr, q.x, q.y]); }"""
+    for lv in (1, 2, 3, 4):
+        open_level(6, lv)
+        walked = ev(WALK6)
+        n = ev("__FF.arc.coinList.length"); miss = []
+        for i in range(n):
+            open_level(6, lv); r = ev(COIN_BOT, i)
+            if not r["ok"]: miss.append((i, ev("(i) => { const c = __FF.arc.coinList[i]; return [c.scr, c.x, c.y]; }", i), r))
+        check(not miss and n == 8, "Skull Island level %d: all %d coins reachable by the search bot %s" % (lv, n, miss))
+        check(walked == [], "Skull Island level %d: running straight along the trail collects no coins %s" % (lv, walked))
+    B = "__FF.arc.snapshot().barrels"
+    # quicksand: Rex wades at less than half speed and jumps lower, and it never costs a life
+    open_level(6, 2)
+    r = ev("""() => { const a = __FF.arc; a.holdHazards(true); a.teleport(0, 40); a.input.right = true; a.tick(20); const v1 = a.rex.x; a.tick(20); const fast = a.rex.x - v1; a.input.right = false;
+      a.teleport(0, 90); a.input.right = true; a.tick(1); const q0 = a.rex.x; a.tick(20); const slow = a.rex.x - q0; a.input.right = false; const inQ = a.rex.quick;
+      a.teleport(0, 30); a.pressJump(); let top1 = 999; for (let k = 0; k < 40; k++) { a.tick(1); top1 = Math.min(top1, a.rex.y); }
+      a.teleport(0, 110); a.tick(1); a.pressJump(); let top2 = 999; for (let k = 0; k < 40; k++) { a.tick(1); top2 = Math.min(top2, a.rex.y); }
+      a.teleport(0, 110); a.tick(1); return { fast: +fast.toFixed(1), slow: +slow.toFixed(1), inQ, jump: Math.round(a.DECK - top1), qjump: Math.round(a.DECK - top2), mode: a.S.mode }; }""")
+    canvas("L6-skull-island-quicksand.png")
+    check(r["inQ"] and r["slow"] < r["fast"] * 0.5 and r["qjump"] < r["jump"] and r["mode"] == "play", "quicksand slows Rex and makes him jump lower, no life lost (%s)" % r)
+    # drifting logs on the river carry Rex; missing them = SPLASH
+    open_level(6, 2)
+    r = ev("""() => { const a = __FF.arc; a.holdHazards(true); a.teleport(2, 20); const fl = a.layout.screens[2].floats[0];
+      let n = 0; while (n++ < 400) { a.tick(1); const s = a.snapshot(); } 
+      // stand on log 1 in the middle and ride it for 2 s
+      const span = fl.x2 - fl.w - fl.x1; let k = 0; for (; k < 400; k++) { const fx = fl.x1 + span * (0.5 - 0.5 * Math.cos(2 * Math.PI * (a.S.frame + 1 + (fl.phase || 0)) / fl.period)); if (fx < fl.x1 + 4) break; a.tick(1); }
+      a.teleport(2, fl.x1 + fl.w / 2 + 2); a.rex.y = a.DECK - 1; const x0 = a.rex.x; let alive = true; for (let i = 0; i < 100; i++) { a.tick(1); if (a.S.mode !== 'play') { alive = false; break; } }
+      const moved = Math.round(a.rex.x - x0); a.teleport(2, 160); a.rex.y = a.DECK - 1; let m = 0; const fx0 = a.snapshot(); for (let i = 0; i < 30 && a.S.mode === 'play'; i++) a.tick(1);
+      return { alive, moved, mode: a.S.mode, text: a.S.dieText }; }""")
+    check(r["alive"] and r["moved"] > 15, "a drifting log carries Rex across the river (%s)" % r)
+    open_level(6, 2); ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 60); a.tick(4); }"); canvas("L6-skull-island-stepping-stones.png")
+    r = ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 92); let n = 0; while (a.S.mode === 'play' && n++ < 60) a.tick(1); return [a.S.mode, a.S.dieText]; }")
+    check(r == ["dying", "SPLASH!"], "falling in the river between the stones = SPLASH (%s)" % r)
+    # rope bridge: the deck sways under Rex; a missing plank drops him (OOPS)
+    open_level(6, 3)
+    r = ev("""() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 70); const ys = []; for (let k = 0; k < 150; k++) { a.tick(1); ys.push(a.rex.y); } const alive = a.S.mode === 'play';
+      a.teleport(1, 107); let n = 0; while (a.S.mode === 'play' && n++ < 80) a.tick(1); return { sway: +(Math.max(...ys) - Math.min(...ys)).toFixed(1), low: +(Math.max(...ys) - a.DECK).toFixed(1), alive, mode: a.S.mode, text: a.S.dieText }; }""")
+    check(r["alive"] and r["sway"] > 2 and r["mode"] == "dying" and r["text"] == "OOPS!", "the rope bridge sways under Rex; a missing plank = OOPS (%s)" % r)
+    open_level(6, 3); ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(2, 60); a.tick(30); }"); canvas("L6-skull-island-rope-bridge.png")
+    # monkeys drop coconuts from the branch, which then roll along the trail
+    open_level(6, 3)
+    r = ev("""() => { const a = __FF.arc, m = a.layout.screens[0].monkeys[0]; a.teleport(0, 20); let first = null, n = 0, shot = false;
+      while (n++ < 600) { a.tick(1); a.rex.inv = 99; const bl = a.snapshot().barrels.find(b => b.live); if (bl && !first) first = { x: Math.round(bl.x), y: Math.round(bl.y) }; if (bl && bl.y > a.DECK - 6) { return { first, rolled: Math.round(m.x - bl.x), n }; } } return { first, n }; }""")
+    m6 = ev("__FF.arc.layout.screens[0].monkeys[0]")
+    check(r.get("first") and abs(r["first"]["x"] - m6["x"]) < 4 and r["first"]["y"] < 140, "a monkey drops a coconut from its branch (%s)" % r)
+    open_level(6, 3); ev("() => { const a = __FF.arc; a.teleport(0, 20); let n = 0; while (n++ < 600) { a.tick(1); a.rex.inv = 99; const bl = a.snapshot().barrels.find(b => b.live); if (bl && bl.y > 150) break; } }"); canvas("L6-skull-island-monkey-coconut.png")
+    # the boar: a "!" warning, then it charges in from the right; touching it = BONK, jumping it is fine
+    open_level(6, 4)
+    r = ev("""() => { const a = __FF.arc; a.teleport(0, 100); a.rex.inv = 0; let warned = -1, live = -1, n = 0;
+      while (a.S.mode === 'play' && n++ < 800) { const bs = a.snapshot().barrels; if (warned < 0 && bs.some(b => !b.live && b.delay < 45)) warned = n; if (live < 0 && bs.some(b => b.live)) live = n; a.tick(1); }
+      return { warned, live, mode: a.S.mode, text: a.S.dieText }; }""")
+    check(r["warned"] > 0 and r["live"] - r["warned"] >= 40 and r["mode"] == "dying" and r["text"] == "BONK!", "boar: the '!' shows first, then it charges; touching it = BONK (%s)" % r)
+    open_level(6, 4); ev("() => { const a = __FF.arc; a.teleport(0, 40); let n = 0; while (n++ < 400) { a.rex.inv = 99; const bs = a.snapshot().barrels; if (bs.some(b => !b.live && b.delay < 30)) break; a.tick(1); } }"); canvas("L6-skull-island-boar-warning.png")
+    ev("() => { const a = __FF.arc; let n = 0; while (n++ < 400) { a.rex.inv = 99; const bs = a.snapshot().barrels; if (bs.some(b => b.live && b.x < 150)) break; a.tick(1); } }"); canvas("L6-skull-island-boar-charge.png")
+    # intro: boot prints, "Let's go!"; a JUMP tap skips it
+    open_level(6, 1, False); ev("() => { const a = __FF.arc; while (a.S.t < 60) a.steps(1); }"); canvas("beat-L6-intro-boot-prints-lets-go.png")
+    check(ev("__FF.arc.S.mode") == "ready" and "LET'S GO" in ev("__FF.arc.layout.intro"), "Skull Island level 1 intro: 'Pirate boot prints... Let's go!'")
+    ev("() => { const a = __FF.arc; a.steps(5); a.pressJump(); a.steps(1); }")
+    check(ev("[__FF.arc.S.mode, __FF.arc.rex.state]") == ["play", "ground"], "a JUMP tap skips the Skull Island intro (and doesn't make Rex jump)")
+    # level 4 end in the real journey: Skull Rock, Pete climbs up the vines, Rex: he's climbing the cliffs!
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 6, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(300); ev("__FF.arc.pause()")
+    ev("() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); a.holdHazards(true); a.teleport(3, 120); a.input.right = true; let k = 0; while (a.S.mode === 'play' && k++ < 200) a.steps(1); a.input.right = false; }")
+    check(ev("__FF.arc.S.mode") == "win", "reaching Skull Rock wins Boar Charge")
+    for t, nm in ((20, "1-catch-me-at-the-top"), (90, "2-pete-climbs-the-vines"), (170, "3-hes-climbing-the-cliffs"), (285, "4-stage-clear")):
+        ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L6-end-%s.png" % nm)
+    ev("() => __FF.arc.resume()"); page.wait_for_timeout(2200)
+    t = page.inner_text("#overlay-root")
+    check(ev("__FF.G.overlay") == "arcwin" and "Skull Island cleared" in t and "Skull Rock" in t, "stage-clear card: the boot prints led to Skull Rock")
+    page.screenshot(path=OUT + "beat-L6-end-5-card.png")
+    page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [7, 1, "math"], "-> map at landmark 7, Cliffs of Insanity")
+    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-7.png")
+    check("skull rock" in page.inner_text("#mstext").lower(), "landmark 7 banner: the trail ends at Skull Rock")
+
     # ---- 5. iPad touch controls (real touch events on the on-screen buttons) ----
     print("== iPad touch")
     cdp = ctx.new_cdp_session(page)
@@ -292,6 +389,17 @@ with sync_playwright() as p:
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); page.wait_for_timeout(300)
     page.screenshot(path=OUT + "ipad-shipwreck-reef-touch.png")
     check(r1 == 7 and ev("__FF.arc.rex.x") > x0, "iPad: HOP hops up a row and the d-pad hops right on the sandbar (row %s)" % r1)
+    # Skull Island: JUMP skips the intro, JUMP jumps, the d-pad runs (and wades through quicksand)
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 6, level: 2, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    wait_play(); ev("__FF.arc.holdHazards(true)")
+    tap("#jumpb", 60); page.wait_for_timeout(80)
+    check(ev("__FF.arc.rex.state") == "air", "iPad: Skull Island JUMP button jumps")
+    page.wait_for_timeout(700); ev("() => __FF.arc.teleport(0, 60)"); x0 = ev("__FF.arc.rex.x")
+    b = page.locator("#dpad").bounding_box(); x, y = b["x"] + b["width"] * 0.88, b["y"] + b["height"] / 2
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 5}]}); page.wait_for_timeout(700)
+    q = ev("[__FF.arc.rex.x, !!__FF.arc.rex.quick]"); page.screenshot(path=OUT + "ipad-skull-island-touch.png")
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); page.wait_for_timeout(100)
+    check(q[0] > x0 + 10, "iPad: holding the d-pad right runs Rex into the quicksand (%s -> %s, in quicksand %s)" % (x0, q[0], q[1]))
     check(not errs, "no page/console errors (%s)" % errs[:3])
     br.close()
 print("\nFAILED: %d" % len(fails) if fails else "\nALL OK")

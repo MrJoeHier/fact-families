@@ -242,7 +242,7 @@ const OP_HINT = { add: ["2 + 3 = ?", "? + 5 = 9"], sub: ["9 − 4 = ?", "9 − ?
 // Final story plan (Joe 2026-11-30): 10 landmarks + the Rowboat Duel (stop 11, the end point). Ops still cycle Add, Sub, Mult, Div, Mixed twice (E.STOP_OPS).
 // Landmarks not rebuilt yet reuse today's levels of their game as stand-ins, so the whole quest plays start to finish.
 const ENGINE_AT_STOP = ["crossing", "runner", "cave", "climb", "crossing", "runner", "climb", "cave", "runner", "crossing"];
-const BUILT_STOPS = { 1: true, 2: true, 3: true, 4: true, 5: true };   // landmarks rebuilt for the final plan (their levels use their own level names)
+const BUILT_STOPS = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true };   // landmarks rebuilt for the final plan (their levels use their own level names)
 const ENGINE_INFO = { climb: { name: "Climb", like: "Donkey Kong style", c1: "#2a3f6b", c2: "#070d1c" }, crossing: { name: "Crossing", like: "Frogger style", c1: "#1d6b6b", c2: "#062020" },
   runner: { name: "Runner", like: "Pitfall style", c1: "#5d7a24", c2: "#141c06" }, cave: { name: "Treasure Cave", like: "Lode Runner style", c1: "#7a5a32", c2: "#1c1206" } };
 // ONE quest on ONE map (Joe 2026-11-28): chase Pirate Pete across Pirate Island and get the map and the Ruby Treasure back.
@@ -1007,7 +1007,7 @@ function arcLevel(stop, level) {
   const engine = ENGINE_AT_STOP[stop - 1], key = "s" + stop + "l" + level, L = ARCADE_LAYOUTS[engine];
   if (L[key]) return { engine, layout: key };
   // The Treasure Hold (3) and the Crow's Nest Climb (4) have their own 4 levels; Cliffs of Insanity (7) and Crystal Caves (8) use the older climb and hold levels as stand-ins.
-  const BY_LEVEL = { crossing: stop === 5 ? REEF_BY_LEVEL : CROSSING_BY_LEVEL, climb: stop === 4 ? CROWS_BY_LEVEL : CLIMB_BY_LEVEL, runner: RUNNER_BY_LEVEL, cave: stop === 3 ? CAVE_BY_LEVEL : null }[engine];
+  const BY_LEVEL = { crossing: stop === 5 ? REEF_BY_LEVEL : CROSSING_BY_LEVEL, climb: stop === 4 ? CROWS_BY_LEVEL : CLIMB_BY_LEVEL, runner: stop === 6 ? SKULL_BY_LEVEL : RUNNER_BY_LEVEL, cave: stop === 3 ? CAVE_BY_LEVEL : null }[engine];
   const B = L[BY_LEVEL ? BY_LEVEL[level - 1] : ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
   const lay = JSON.parse(JSON.stringify(B)); lay.skin = B.skin;   // skins can hold canvases/functions: keep the same object
   lay.knobs = Object.assign({}, B.knobs);
@@ -1039,8 +1039,9 @@ function arcLevel(stop, level) {
   } else if (engine === "runner") {
     // each level is its own section of the Black Factor (stern, main mast, cargo deck, bow); later landmarks are a bit quicker.
     // The opening chase beat (Pete runs off with the map) and the rope down into the hold belong to Aboard the Black Factor only.
-    if (stop !== 2) { delete lay.intro; delete lay.ropeExit; delete K.introFrames; if (B.ropeExit) { lay.capLine = "YE'LL NEVER FIND ME GOLD!"; K.winFrames = 270; } }
-    if (later) Object.assign(K, { speedMul: +(1 + 0.08 * later).toFixed(2), timeLimit: (K.timeLimit || 120) - 8 * later, barrelGap: Math.max(96, (K.barrelGap || 150) - 12 * later) });
+    // Skull Island (stop 6) has its own 4 jungle levels with their own intro, speeds and ending (SKULL_BY_LEVEL).
+    if (stop !== 2 && stop !== 6) { delete lay.intro; delete lay.ropeExit; delete K.introFrames; if (B.ropeExit) { lay.capLine = "YE'LL NEVER FIND ME GOLD!"; K.winFrames = 270; } }
+    if (later && stop !== 6) Object.assign(K, { speedMul: +(1 + 0.08 * later).toFixed(2), timeLimit: (K.timeLimit || 120) - 8 * later, barrelGap: Math.max(96, (K.barrelGap || 150) - 12 * later) });
   } else if (engine === "cave" && stop !== 3) {
     Object.assign(K, { guardFrames: Math.max(9, Math.round(14 - 0.7 * t)), wakeFrames: Math.max(40, 100 - 8 * t), holeFrames: Math.max(240, 330 - 12 * t) });
     if (flip) lay.map = lay.map.map(r => r.split("").reverse().join(""));   // mirrored hold (still solvable: mirror image)
@@ -1051,7 +1052,7 @@ function arcLevel(stop, level) {
 const CLIMB_SKIES = [["#07112a", "#0b1a3a", "#10244c", "#17305e", "#1f3d6e"], ["#2b1b4a", "#45255e", "#6b2f63", "#9a3f5c", "#c8604e"], ["#0d2a3a", "#12404f", "#1b5a66", "#2a7a80", "#4a9a94"], ["#1a1030", "#2a1848", "#3a2260", "#4a2c78", "#5a3690"]];
 const ARC_STOP_CARD = [
   "Rex leaped aboard just as the Black Factor set sail!", "Pete slid down a rope into the ship's hold, and Rex followed him below!", "Rex grabbed the gold! Footsteps on the ladder... Pete is heading up the mast!",
-  "Pete swung away, and CRASH! The Black Factor hit a reef!", "Rex crossed the wreckage and reached the beach of Skull Island!", "The boot prints lead to giant Skull Rock!",
+  "Pete swung away, and CRASH! The Black Factor hit a reef!", "Rex crossed the wreckage and reached the beach of Skull Island!", "The boot prints led to giant Skull Rock, and Pete is climbing the cliffs!",
   "Pete ran into the cave in Skull Rock's mouth. After him!", "Squawk! The parrot snatched the rubies and gave them to Pete!", "Rex reached Shark Lagoon. Pete is rowing away with the rubies!",
   "Rex jumped into Pete's rowboat! Swords up!"
 ];
