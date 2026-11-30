@@ -1,4 +1,4 @@
-# Playwright QA for the Climb arcade (stop 4 "Crow's Nest Climb", stand-in levels): python3 qa/climb.test.py [base_url]
+# Playwright QA for the Climb arcade (stop 4 "Crow's Nest Climb": real journey flow, touch, pause, lives carry-over): python3 qa/climb.test.py [base_url]
 # desktop (keyboard) + iPad landscape/portrait (touch emulation, real multi-touch through CDP)
 import sys, functools
 print = functools.partial(print, flush=True)

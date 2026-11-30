@@ -63,7 +63,7 @@ with sync_playwright() as p:
     ev("__FF.reset(); __FF.guest(); __FF.mapScreen()"); page.wait_for_timeout(200)
     # teacher tools: 11 buttons (10 landmarks + duel)
     ev("__FF.teacherPanel()"); page.wait_for_timeout(200)
-    check(page.locator("[data-tpstop]").count() == 11 and "rebuilt" in page.inner_text("#overlay-root"), "teacher tools list landmarks 1-10 + 11 duel")
+    check(page.locator("[data-tpstop]").count() == 11 and "Crossing level 1" in page.inner_text("#overlay-root") and "stand-in" not in page.inner_text("#overlay-root"), "teacher tools list landmarks 1-10 + 11 duel (no stand-in labels)")
     page.click('[data-tpstop="2"]'); page.wait_for_timeout(150)
     page.screenshot(path=OUT + "teacher-tools.png")
     ev("__FF.overlay && 0"); page.click('[data-act="tp-close"]')

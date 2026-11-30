@@ -186,7 +186,6 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .lives small { display:block; font-weight:600; color:#7a6446; font-size:.78rem; }
 .stats { display:flex; justify-content:center; gap:16px; flex-wrap:wrap; font-weight:800; color:#3b2a1a; margin:6px 0; }
 .stats span b { display:block; font-size:1.4rem; color:#2f6b2a; }
-.ph { font-size:.75rem; color:#8a6d45; font-weight:600; margin-top:8px; }
 .toggle { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:10px 0; font-weight:800; }
 .toggle button { min-width:90px; min-height:48px; border-radius:12px; border:2px solid #b49a6c; background:#fffaf0; font-weight:800; }
 .toggle button.on { border-color:#2f6b3a; background:rgba(47,107,58,.16); }
@@ -289,18 +288,6 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .lquit { position:absolute; z-index:2; right:14px; top:calc(12px + env(safe-area-inset-top)); padding:10px 16px; border-radius:999px; border:1px solid rgba(255,255,255,.45); background:rgba(0,0,0,.5); color:#fff; font-weight:800; opacity:0; pointer-events:none; transition:opacity .3s; }
 .lquit.show { opacity:1; pointer-events:auto; }
 .lquit.lhome { right:auto; left:14px; }
-/* arcade placeholder (style varies per stop via --a1/--a2) */
-.cscreen.arcade { flex-direction:column; gap:14px; text-align:center; padding:20px; background:radial-gradient(ellipse at 50% 40%, var(--a1, #1d1340) 0%, var(--a2, #0b0716) 75%); }
-.cscreen.arcade::before { content:''; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 2px, transparent 2px 5px); }
-.cscreen.arcade > * { position:relative; }
-.cscreen.arcade .ax { font-family:"Arcade MVM", monospace; color:#ffd43b; font-size:clamp(1.3rem, 5.4vw, 3.4rem); line-height:1.25; text-shadow:4px 4px 0 #c1121f, 8px 8px 0 #3a0a06; padding:0 10px; }
-.cscreen.arcade .as { font-family:"Arcade MVM", monospace; color:#fff; font-size:clamp(.75rem, 2.1vw, 1.15rem); line-height:1.8; text-shadow:2px 2px 0 #000; }
-.cscreen.arcade .as.small { color:#ffe9a0; font-size:clamp(.6rem, 1.6vw, .85rem); }
-.cscreen.arcade .carry { color:#9ef0a4; }
-.cscreen.arcade .hearts { font-size:clamp(1.6rem, 5vw, 2.6rem); letter-spacing:6px; color:#ff4d6d; text-shadow:0 0 12px rgba(255,77,109,.6); }
-.abtns { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
-.abtns .big { min-width:200px; font-family:"Arcade MVM", monospace; font-size:clamp(.75rem, 1.8vw, 1rem); min-height:64px; }
-.cscreen.arcade .lquit { position:absolute; }
 .ylose.long { font-size:clamp(1.5rem, 6.4vw, 4.6rem); padding:0 8px; }
 /* explosion + misc */
 .spark { position:fixed; z-index:70; pointer-events:none; border-radius:50%; }
@@ -398,7 +385,7 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
   font-family:"Arcade MVM", monospace; font-size:clamp(12px, 1.75vw, 19px); line-height:1.75; text-align:left; }
 .ibox[hidden] { display:none; }
 .iname { position:absolute; top:-16px; left:14px; background:#ffd43b; color:#3a0a06; font-size:.85em; padding:6px 10px; border:3px solid #fff; border-radius:4px; }
-.ibox.mom .iname { background:#ff8fb1; } .ibox.pete .iname { background:#e74c3c; color:#fff; }
+.ibox.mom .iname { background:#ff8fb1; }
 .inext { position:absolute; right:12px; bottom:6px; color:#ffd43b; opacity:0; } .inext.show { opacity:1; animation:breathe 1s infinite; }
 .iskip { position:absolute; z-index:6; top:calc(12px + env(safe-area-inset-top)); right:12px; min-height:48px; padding:0 18px; border-radius:12px; border:2px solid #f3c65a; background:rgba(20,12,4,.8); color:#ffe9a8; font-family:"Arcade MVM", monospace; font-size:13px; cursor:pointer; }
 .imute { right:auto; left:12px; }

@@ -240,9 +240,7 @@ const OP_HINT = { add: ["2 + 3 = ?", "? + 5 = 9"], sub: ["9 − 4 = ?", "9 − ?
 // Episodes (Joe-approved design): each operation journey is a themed episode of 10 stops + an end treasure.
 // 4 arcade engines are reused at every episode's stops in this order.
 // Final story plan (Joe 2026-11-30): 10 landmarks + the Rowboat Duel (stop 11, the end point). Ops still cycle Add, Sub, Mult, Div, Mixed twice (E.STOP_OPS).
-// Landmarks not rebuilt yet reuse today's levels of their game as stand-ins, so the whole quest plays start to finish.
 const ENGINE_AT_STOP = ["crossing", "runner", "cave", "climb", "crossing", "runner", "climb", "cave", "runner", "crossing"];
-const BUILT_STOPS = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true };   // landmarks rebuilt for the final plan (their levels use their own level names)
 const ENGINE_INFO = { climb: { name: "Climb", like: "Donkey Kong style", c1: "#2a3f6b", c2: "#070d1c" }, crossing: { name: "Crossing", like: "Frogger style", c1: "#1d6b6b", c2: "#062020" },
   runner: { name: "Runner", like: "Pitfall style", c1: "#5d7a24", c2: "#141c06" }, cave: { name: "Treasure Cave", like: "Lode Runner style", c1: "#7a5a32", c2: "#1c1206" } };
 // ONE quest on ONE map (Joe 2026-11-28): chase Pirate Pete across Pirate Island and get the map and the Ruby Treasure back.
@@ -360,7 +358,6 @@ function cine(html, type) {
 const AUDIO_VER = "20261129e";   // cache-bust so iPad/Safari pick up new clips (Rex now voiced by ElevenLabs "VALF - Young & Energetic")
 const vsrc = p => p + "?v=" + AUDIO_VER;
 const VOICE_SRC = { title: vsrc("assets/audio/narration-title.mp3"), mom1: vsrc("assets/audio/intro-mom1.mp3"), rex1: vsrc("assets/audio/intro-rex1.mp3"), mom2: vsrc("assets/audio/intro-mom2.mp3"), rex2: vsrc("assets/audio/intro-rex2.mp3"),
-  spete1: vsrc("assets/audio/showdown-pete1.mp3"), srex1: vsrc("assets/audio/showdown-rex1.mp3"), spete2: vsrc("assets/audio/showdown-pete2.mp3"),
   emom1: vsrc("assets/audio/ending-mom1.mp3"), erex1: vsrc("assets/audio/ending-rex1.mp3"), emom2: vsrc("assets/audio/ending-mom2.mp3"), erex2: vsrc("assets/audio/ending-rex2.mp3") };
 const Voice = (() => {
   const bufs = {}, loading = {}, log = []; let cur = null, gain = null, tok = 0;
@@ -434,12 +431,6 @@ const ENDING_LINES = [
   { who: "mom", v: "emom2", text: "Oh Rex, you are such a good boy! This ruby treasure will keep food on our table for weeks to come! Have some dinner and tell me all about it while I bake your favorite apple strudel!" },
   { who: "rex", v: "erex2", text: "Thanks, Mom. All that homework really paid off!" }
 ];
-// final showdown at Skull Rock (after stop 10, level 4): Pete slips into the lagoon, his parrot drops the ruby chest to Rex
-const SHOWDOWN_LINES = [
-  { who: "pete", v: "spete1", text: "Arrr! You'll never get my rubies, ye little landlubber!" },
-  { who: "rex", v: "srex1", text: "Yes! I got the map and the ruby treasure!" },
-  { who: "pete", v: "spete2", text: "Blast! Ye win this time, Rex Ranger!" }
-];
 const INTRO_SPR = {
   chest: ["..eehee...", ".DeeheeeD.", "DDDDYYDDDD", "DddddYdddD", "DddddddddD", "DDDDDDDDDD"],
   dinner: ["..WWWWWW..", ".WggccggW.", "WWWWWWWWWW"],
@@ -458,17 +449,17 @@ const REX_KID_PAL = Object.assign({}, ArcadeKit.PAL, { B: "#f1c27d" });
 let INTRO = null;
 function introStop() { if (INTRO) { cancelAnimationFrame(INTRO.raf); INTRO.L.forEach(([t, ev, fn]) => t.removeEventListener(ev, fn)); INTRO = null; } }
 function introScreen(kind) {
-  kind = kind === "ending" || kind === "showdown" ? kind : "intro";
-  const END = kind === "ending", SHOW = kind === "showdown", LINES = END ? ENDING_LINES : SHOW ? SHOWDOWN_LINES : INTRO_LINES;
+  kind = kind === "ending" ? kind : "intro";
+  const END = kind === "ending", LINES = END ? ENDING_LINES : INTRO_LINES;
   arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
-  cine('<div class="cscreen intro" id="introscr"><div class="iwrap"><canvas id="introcv" width="256" height="144" aria-label="' + (END ? "Rex brings the ruby treasure home" : SHOW ? "The final showdown at Skull Rock" : "Rex walks home") + '"></canvas>' +
+  cine('<div class="cscreen intro" id="introscr"><div class="iwrap"><canvas id="introcv" width="256" height="144" aria-label="' + (END ? "Rex brings the ruby treasure home" : "Rex walks home") + '"></canvas>' +
     '<div class="ibox" id="ibox" hidden><div class="iname" id="iname"></div><div class="itext" id="itext"></div><div class="inext" id="inext">▼</div></div></div>' +
     '<button class="iskip" data-act="intro-skip">Skip ▶▶</button><button class="tmute imute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="ihint">Tap or press Space to go on</div></div>', "intro");
   audio(); Voice.preload();
-  if (!END && !SHOW) BGM.start("intro", 1);
+  if (!END) BGM.start("intro", 1);
   const cv = document.getElementById("introcv"), b = cv.getContext("2d"), K = ArcadeKit, W = 256, H = 144;
-  const I = INTRO = { kind, phase: SHOW ? "lagoon" : "street", t: 0, x: -14, face: 1, inside: false, line: -1, shown: 0, cps: 0.55, dur: 0, voiceDone: true, wait: 0, done: false, raf: 0, L: [], acc: 0, last: performance.now(), door: 0, fade: 0, steps: 0 };
+  const I = INTRO = { kind, phase: "street", t: 0, x: -14, face: 1, inside: false, line: -1, shown: 0, cps: 0.55, dur: 0, voiceDone: true, wait: 0, done: false, raf: 0, L: [], acc: 0, last: performance.now(), door: 0, fade: 0, steps: 0 };
   const on = (t, ev, fn) => { t.addEventListener(ev, fn); I.L.push([t, ev, fn]); };
   const sp = (s, x, y, flip, pal) => K.spr(b, s, x, y, flip, pal || INTRO_PAL);
   function drawRex(x, y, walk, flip, bob, carry) {
@@ -531,35 +522,8 @@ function introScreen(kind) {
     if (END) { sp(INTRO_SPR.dinner, tX + 4, tY - 3, false, K.PAL); sp(INTRO_SPR.dinner, tX + 24, tY - 3, false, K.PAL); b.fillStyle = "#f3c65a"; b.fillRect(tX + 20, tY - 8, 2, 8); b.fillStyle = "#ffcc55"; b.fillRect(tX + 20, tY - 11, 2, 3); }
     else { sp(INTRO_SPR.book, tX + 5, tY - 5, false, K.PAL); b.fillStyle = "#fff"; b.fillRect(tX + 18, tY - 3, 12, 3); sp(INTRO_SPR.cookie, tX + 22, tY - 5, false, K.PAL); }
   }
-  function lagoon() {
-    ["#f6b25a", "#f8c36e", "#fad48a", "#fbe0a6", "#fde9c0"].forEach((c, i) => { b.fillStyle = c; b.fillRect(0, i * 16, W, 16); });
-    b.fillStyle = "#fff3c4"; b.beginPath(); b.arc(40, 56, 10, 0, 7); b.fill();
-    b.fillStyle = "#6b6a72"; b.beginPath(); b.moveTo(150, 92); b.lineTo(178, 20); b.lineTo(214, 14); b.lineTo(246, 40); b.lineTo(256, 92); b.fill();   // Skull Rock
-    b.fillStyle = "#3a3942"; b.fillRect(192, 34, 10, 9); b.fillRect(214, 34, 10, 9); b.fillRect(205, 48, 6, 6); b.fillRect(196, 60, 26, 3);
-    b.fillStyle = "#1d6f9a"; b.fillRect(0, 80, W, 64); b.fillStyle = "#4fb0d8"; for (let i = 0; i < 30; i++) b.fillRect((i * 37 + I.t / 2) % W, 84 + (i * 13) % 56, 6, 1);
-    b.fillStyle = "#7a6a5a"; b.fillRect(62, 100, 36, 8); b.fillRect(66, 96, 28, 4); b.fillRect(160, 96, 40, 10); b.fillRect(164, 92, 32, 4);   // rocks
-    b.fillStyle = "#5a4a3a"; b.fillRect(62, 106, 36, 2); b.fillRect(160, 104, 40, 2);
-  }
-  function drawShowdown() {
-    lagoon();
-    const P = K.SPR, slip = I.phase === "slip" ? I.t : I.line >= 1 || I.phase === "cheer" ? 999 : -1;
-    // Pete: on his rock; wobble, then a big cartoon splash into the lagoon; then just his head bobbing
-    if (slip < 20) { const jx = slip >= 0 ? ((slip >> 1) & 1 ? 1 : -1) : 0, talk = speakerBob("pete");
-      K.spr(b, P.cap, 173 + jx, 92 - 19 - talk, true); if (slip < 0) sp(INTRO_SPR.chest, 168, 82, false, K.PAL); K.spr(b, (I.t >> 3) & 1 ? P.parrot : P.parrot2, 176 + jx, 70 - talk, true); }
-    else if (slip < 50) { const f = slip - 20; K.spr(b, P.capRun, 176 + f * 0.4, 73 + f * f * 0.05, true); }
-    else { const bob = (I.t >> 4) & 1; K.spr(b, P.cap.slice(0, 7), 176, 108 + bob, true); b.fillStyle = "#4fb0d8"; b.fillRect(172, 115 + bob, 22, 1); }
-    if (slip >= 50 && slip < 90) { b.fillStyle = "#cfefff"; for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI, r = (slip - 50) * 0.9; b.fillRect(183 + Math.cos(a) * r, 112 - Math.sin(a) * r * 0.9 + (slip - 50) * 0.25, 2, 2); }
-      b.font = '10px "Arcade MVM", monospace'; b.textAlign = "center"; b.fillStyle = "#1d3a5a"; b.fillText("SPLASH!", 185, 66); b.fillStyle = "#fff"; b.fillText("SPLASH!", 184, 65); b.textAlign = "left"; }
-    // the parrot flies off with the chest and drops it into Rex's arms
-    const hasChest = slip >= 125;
-    if (slip >= 20 && slip < 125) { const f = Math.min(1, Math.max(0, (slip - 20) / 90)), px = 176 + (84 - 176) * f, py = 70 - Math.sin(f * Math.PI) * 30 + (f > 0.95 ? (slip - 106) * 1.5 : 0);
-      K.spr(b, (I.t >> 2) & 1 ? P.parrot : P.parrot2, px, Math.min(py, 70), true); if (slip < 110) sp(INTRO_SPR.chest, px - 2, Math.min(py, 70) + 5, false, K.PAL); else sp(INTRO_SPR.chest, px - 2, 75 + (slip - 110) * 0.6, false, K.PAL); }
-    if (slip >= 125) K.spr(b, (I.t >> 3) & 1 ? P.parrot : P.parrot2, 98 + Math.sin(I.t / 12) * 6, 52, false);   // parrot stays with Rex now
-    drawRex(80, 96, false, false, I.phase === "cheer" ? Math.max(0, 5 - Math.abs((I.t % 20) - 10)) : speakerBob("rex"), hasChest);
-  }
   function speakerBob(who) { return I.line >= 0 && LINES[I.line] && LINES[I.line].who === who && (Voice.playing || I.shown < LINES[I.line].text.length) && ((I.t >> 3) & 1) ? 1 : 0; }
   function draw() {
-    if (SHOW) { drawShowdown(); if (I.fade > 0) { b.fillStyle = "rgba(0,0,0," + Math.min(1, I.fade) + ")"; b.fillRect(0, 0, W, H); } return; }
     if (!I.inside) { street(); if (I.phase === "street" || (I.phase === "door" && I.t < 26)) drawRex(I.x, 104, I.phase === "street", false, 0, END); }
     else {
       const close = I.phase === "talk" || I.phase === "cheer";   // camera cuts to a 2x close-up for the talking
@@ -589,12 +553,9 @@ function introScreen(kind) {
     });
   }
   function nextLine() { Voice.stop();
-    if (SHOW && I.line === 0) { I.phase = "slip"; I.t = 0; document.getElementById("ibox").hidden = true; return; }
     if (I.line + 1 < LINES.length) startLine(I.line + 1); else { I.phase = "cheer"; I.t = 0; document.getElementById("ibox").hidden = true; SFX.fanfare(); } }
   function advance() {
     if (I.done) return;
-    if (SHOW && I.phase === "slip") { I.t = Math.max(I.t, 150); return; }
-    if (SHOW && I.line < 0) { I.phase = "talk"; I.t = 0; startLine(0); return; }
     if (I.line < 0) { I.inside = true; I.phase = "talk"; I.x = 142; I.face = 1; I.fade = 0; I.door = 0; startLine(0); return; }   // tap during the walk: jump to the talking
     const L = LINES[I.line]; if (!L) return;
     if (I.shown < L.text.length) { I.shown = L.text.length; return; }
@@ -603,16 +564,13 @@ function introScreen(kind) {
   function finish() {
     if (I.done) return; I.done = true; if (kind === "intro") lset(LK.intro, 1); Voice.stop(); BGM.stop(180); introStop();
     if (!Progress.cur) Progress.loginGuest();
-    if (SHOW) return introScreen("ending");   // the showdown leads straight into the dinner ending
     if (END) { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) { E.nextJourney(J); Progress.save(); } }
     SFX.step(); mapScreen();
   }
   I.finish = finish; I.advance = advance;
   function step() {
     I.t++;
-    if (I.phase === "lagoon") { if (I.t >= 40) { I.phase = "talk"; I.t = 0; startLine(0); } }
-    else if (I.phase === "slip") { if (I.t === 22) tone(720, 0, 0.28, "triangle", 0.07, 360); if (I.t === 50) SFX.splash(); if (I.t === 126) SFX.coin(); if (I.t >= 150) { I.phase = "talk"; I.t = 0; startLine(1); } }
-    else if (I.phase === "street") { I.x += 1.0; if ((I.t & 15) === 0) footstep(); if (I.x >= 179) { I.x = 179; I.phase = "door"; I.t = 0; } }
+    if (I.phase === "street") { I.x += 1.0; if ((I.t & 15) === 0) footstep(); if (I.x >= 179) { I.x = 179; I.phase = "door"; I.t = 0; } }
     else if (I.phase === "door") { if (I.t === 8) { I.door = 1; tone(220, 0, 0.18, "triangle", 0.06, 330); } if (I.t === 40) { I.door = 0; tone(140, 0, 0.08, "square", 0.05); } if (I.t > 44) I.fade = (I.t - 44) / 24; if (I.t >= 70) { I.phase = "fadein"; I.t = 0; I.inside = true; I.x = 19; I.door = 1; } }
     else if (I.phase === "fadein") { I.fade = Math.max(0, 1 - I.t / 24); if (I.t >= 26) { I.phase = "walkin"; I.t = 0; I.fade = 0; } }
     else if (I.phase === "walkin") { I.x += 1.0; if ((I.t & 15) === 0) footstep(); if (I.t === 24) { I.door = 0; tone(140, 0, 0.08, "square", 0.05); } if (I.x >= 142) { I.x = 142; I.phase = "talk"; I.t = 0; startLine(0); } }
@@ -621,7 +579,7 @@ function introScreen(kind) {
       if (L && I.shown < L.text.length) { I.shown = Math.min(L.text.length, I.shown + I.cps); }
       else if (L && (I.voiceDone || !settings.sound)) { if (++I.wait > (I.dur > 0 ? 70 : 70 + L.text.length * 1.4)) nextLine(); }
     }
-    else if (I.phase === "cheer") { const t0 = END ? 150 : SHOW ? 50 : 70; if (I.t === 30 && END) SFX.level(); if (I.t > t0) I.fade = (I.t - t0) / 24; if (I.t >= t0 + 26) finish(); }
+    else if (I.phase === "cheer") { const t0 = END ? 150 : 70; if (I.t === 30 && END) SFX.level(); if (I.t > t0) I.fade = (I.t - t0) / 24; if (I.t >= t0 + 26) finish(); }
   }
   function frame(now) {
     if (!INTRO || INTRO !== I) return;
@@ -754,7 +712,7 @@ function teacherPanel() {
     '<div class="seg">' + Array.from({ length: 10 }, (_, i) => '<button data-tpstop="' + (i + 1) + '" class="' + (G.tp.stop === i + 1 ? "sel" : "") + '">' + (i + 1) + "<small> " + ({ add: "+", sub: "−", mul: "×", div: "÷", mixed: "mix" })[E.opAtStop(i + 1)] + "</small></button>").join("") +
       '<button data-tpstop="' + E.END_STOP + '" class="' + (G.tp.stop === E.END_STOP ? "sel" : "") + '">' + E.END_STOP + "<small> duel</small></button></div>" +
     '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-tplevel="' + l + '" class="' + (G.tp.level === l ? "sel" : "") + '">Level ' + l + "</button>").join("") + "</div>" +
-    '<p style="font-size:.85rem;margin:6px 0 0">' + (G.tp.stop === E.END_STOP ? "Landmark " + E.END_STOP + ": " + esc(endName(0)) + " · Mixed · a sword fight powered by unmastered facts (3 lives from here), then the ending" : "Landmark " + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level + (BUILT_STOPS[G.tp.stop] ? " · rebuilt" : " · stand-in levels for now")) + "</p>" +
+    '<p style="font-size:.85rem;margin:6px 0 0">' + (G.tp.stop === E.END_STOP ? "Landmark " + E.END_STOP + ": " + esc(endName(0)) + " · Mixed · a sword fight powered by unmastered facts (3 lives from here), then the ending" : "Landmark " + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level) + "</p>" +
     '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🏆 Play ending</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives and carry-over start at 0.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
@@ -863,20 +821,14 @@ function winCard(l) {
   overlay('<div class="rexav"></div><div class="kick">' + opName(G.op) + " · Landmark " + G.stop + "</div><h1>Round passed!</h1>" +
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
     livesHtml(l, R.carry) + '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
-    '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(Progress.J.stop === E.END_STOP ? "the Rowboat Duel" : stopName(Progress.J.op, G.stop)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>' +
-    '<div class="ph">Lives numbers are placeholders.</div>', "win");
+    '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(Progress.J.stop === E.END_STOP ? "the Rowboat Duel" : stopName(Progress.J.op, G.stop)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>', "win");
 }
 function arcadeScreen() {
   if (Progress.J.stop === E.END_STOP && !Progress.J.done) return duelScreen();
   hold("menu", true); overlay(null); G.R = null; G.cur = null;
-  const J = Progress.J, n = J.lives, built = J.stop <= E.STOPS ? arcLevel(J.stop, J.level || 1) : null;
+  const J = Progress.J, built = J.stop <= E.STOPS ? arcLevel(J.stop, J.level || 1) : null;
   if (built) return arcScreen(built.engine, built.layout, false);
-  const A = ENGINE_INFO[ENGINE_AT_STOP[J.stop - 1]];
-  cine('<div class="cscreen arcade" style="--a1:' + A.c1 + ";--a2:" + A.c2 + '"><div class="as small">' + esc(EPISODES[J.op].name) + " · Landmark " + J.stop + '</div><div class="ax">' + esc(stopName(J.op, J.stop).toUpperCase()) + "</div>" +
-    '<div class="as">' + A.name + " game (" + A.like + ')<br>coming soon!</div><div class="hearts" aria-label="' + n + ' lives">' + "♥".repeat(Math.min(n, 15)) + (n > 15 ? "+" : "") + "</div>" +
-    '<div class="as">' + n + " " + (n === 1 ? "life" : "lives") + (J.lastCarry ? '<br><span class="carry">Carried over: ' + J.lastCarry + "</span>" : "") + "</div>" +
-    '<div class="abtns"><button class="big primary" data-act="beat">Beat it (test)</button><button class="big danger" data-act="lose-life">Lose a life (test)</button></div>' +
-    '<button class="lquit show" data-act="map">Map</button></div>', "arcade");
+  mapScreen();   // no arcade here (quest complete)
 }
 function arcadeLost() {
   hold("menu", true); SFX.lose();
@@ -940,17 +892,6 @@ const ARC_CARD = {
   runner: "Pete jumped down a hatch into the ship's hold. Down after him!",
   cave: "Rex grabbed all the pirate gold. Now up to the crow's nest!"
 };
-// later Pirate Island stops reuse the four levels for now, a little harder each time
-function arcVariant(eng, base, key, extra) {
-  const B = ARCADE_LAYOUTS[eng][base];
-  ARCADE_LAYOUTS[eng][key] = Object.assign({}, B, extra, { knobs: Object.assign({}, B.knobs, extra.knobs) });
-}
-arcVariant("climb", "harborHeist", "crowsNest", { title: "Crow's Nest", capLine: "YE'LL NEVER CATCH ME!", winLine: "HE GOT AWAY AGAIN!", cardText: "Pete swung off the crow's nest on a rope. Keep after him!", knobs: { ballSpeed: 0.9, throwEvery: 145, ladderChance: 0.3 } });
-arcVariant("crossing", "harborCrossing", "shipwreck", { title: "Shipwreck", capLine: "SEE YE ON SKULL ISLAND!", winLine: "ONTO THE ISLAND!", cardText: "Rex crossed the wreck before it sank!", knobs: { speedMul: 1.15 } });
-arcVariant("runner", "deckChase", "skullTrail", { title: "Skull Island Trail", capLine: "THIS WAY TO SKULL ROCK!", winLine: "FOLLOW THOSE BOOT PRINTS!", cardText: "Rex followed the trail across Skull Island!", knobs: { speedMul: 1.12, timeLimit: 110 } });
-arcVariant("crossing", "harborCrossing", "sharkLagoon", { title: "Shark Lagoon", capLine: "THE SHARKS'LL GET YE!", winLine: "SAFE ACROSS!", cardText: "Rex hopped across Shark Lagoon. Skull Rock is next!", knobs: { speedMul: 1.3 } });
-arcVariant("cave", "shipsHold", "skullVault", { title: "Skull Rock Vault", capLine: "THE RUBIES BE MINE!", winLine: "UP TO THE SUMMIT!", cardText: "Rex grabbed the vault's gold. Pete is climbing to the summit!", knobs: { guardFrames: 12, wakeFrames: 70 } });
-arcVariant("climb", "harborHeist", "skullSummit", { title: "Skull Rock Summit", capLine: "NOOOO! ME RUBIES!", winLine: "THE TREASURE IS YOURS!", cardText: "Rex made the last climb to the top of Skull Rock!", knobs: { ballSpeed: 1.0, throwEvery: 130, ladderChance: 0.35, maxBalls: 6 } });
 const ARC_TEST_LIST = [
   ["climb", "harborHeist", "Crow's Nest Climb", "Climb · like Donkey Kong", "Climb the rope ladders, jump the barrels and cannonballs, catch Pirate Pete at the top."],
   ["crossing", "harborCrossing", "Port Town Chase", "Crossing · like Frogger", "Hop across the street, ride boats, logs and turtles, and land on the Black Factor."],
@@ -1016,7 +957,7 @@ function arcLevel(stop, level) {
   const B = L[BY_LEVEL ? BY_LEVEL[level - 1] : ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
   const lay = JSON.parse(JSON.stringify(B)); lay.skin = B.skin;   // skins can hold canvases/functions: keep the same object
   lay.knobs = Object.assign({}, B.knobs);
-  lay.title = (BUILT_STOPS[stop] && B.title ? B.title : name) + " " + level + "/" + E.LEVELS; lay.level = level; lay.stop = stop;
+  lay.title = (B.title || name) + " " + level + "/" + E.LEVELS; lay.level = level; lay.stop = stop;
   lay.winLine = last ? (B.winLine || "STAGE CLEAR!") : "ON TO LEVEL " + (level + 1) + "!";
   lay.cardText = ARC_STOP_CARD[stop - 1];
   const K = lay.knobs, flip = level % 2 === 0;
@@ -1487,8 +1428,6 @@ document.addEventListener("click", e => {
   if (a === "mstart") { SFX.step(); syncFromJourney(); cine(null); return startRound(); }   // one tap on the story banner starts the math
   if (a === "go" || a === "again") { SFX.step(); return startRound(); }
   if (a === "arcade") return arcadeScreen();
-  if (a === "beat") { const from = J.stop; Progress.stopStats(E.opAtStop(from), from).arcadeWins++; E.arcadeBeat(J); Progress.save(); SFX.level(); return afterBeat(from); }
-  if (a === "lose-life") { E.arcadeLoseLife(J); Progress.save(); SFX.buzz(); haptic(40); return J.phase === "math" ? arcadeLost() : arcadeScreen(); }
   if (a === "next-journey" || a === "duel") { SFX.step(); return duelScreen(); }
   if (a === "duel-resume") { overlay(null); hold("pause", false); return; }
   if (a === "duel-home") { overlay(null); duelStop(); return introScreen("ending"); }
@@ -1553,7 +1492,7 @@ window.__FF = {
   duelFinish() { let n = 0; while (G.D && G.D.anim && n++ < 2000) duelStep(); if (G.D) duelDraw(); },
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); const it = ARC_TEST_LIST.find(x => x[0] === eng) || ARC_TEST_LIST[0]; return arcScreen(it[0], key || it[1], true); },
   arcTestMenu, ARCADE_LAYOUTS,
-  voice: Voice, bgm: BGM, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, SHOWDOWN_LINES, EPISODES, arcLevel,
+  voice: Voice, bgm: BGM, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: ENGINE_AT_STOP.indexOf("climb") + 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,
