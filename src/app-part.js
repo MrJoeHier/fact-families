@@ -325,7 +325,7 @@ function renderConq() {
 }
 function renderEq() {
   const c = G.cur, eq = $("#eq");
-  if (!c) { eq.innerHTML = ""; return; }
+  if (!c) { eq.innerHTML = ""; $("#tag").innerHTML = ""; return; }
   const f = c.f, nums = [f.x, f.y, f.z];
   const part = i => i === c.pos ? '<span class="blank' + (c.entry === "" && !c.fixed ? " empty" : "") + (c.fixed ? " fixed" : "") + '" data-pos="' + i + '">' + esc(c.fixed ? c.fixed : c.entry) + "</span>" : '<span class="n">' + nums[i] + "</span>";
   eq.className = "m" + c.step;
@@ -717,12 +717,15 @@ function trees(list) {
   return list.map(([x, y]) => '<g transform="translate(' + x + " " + y + ')"><rect x="-4" y="6" width="8" height="22" fill="#5a3b20"/><circle r="26" fill="#4f7a34" stroke="#2f4f1c" stroke-width="3"/><circle cx="-10" cy="-8" r="10" fill="#6fa04a" opacity=".7"/></g>').join("");
 }
 function mapScreen(rexFrom) {
-  arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null; clearTimeout(loseScreen.t);
+  duelStop(); arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null; clearTimeout(loseScreen.t);
   const J = Progress.J; syncFromJourney();
+  // reached the Rowboat Duel: the lives left over from Shark Lagoon go straight into the duel
+  if (J.stop === E.END_STOP && !J.done && J.phase === "math" && J.carry > 0) { J.lives = J.carry; J.lastCarry = J.carry; J.carry = 0; J.phase = "arcade"; Progress.save(); }
   const tabs = "", unusedTabs = EPISODES.map((ep, i) => '<span class="optab' + (i === J.op && !J.done ? " on" : "") + (i < J.op || (J.done && !ep.soon) ? " done" : "") + (ep.soon ? " soon" : "") + '">' + (i < J.op || (J.done && !ep.soon) ? "✓ " : "") + esc(ep.tab || ep.name) + (ep.soon ? " · soon" : "") + "</span>").join("");
   let info, btn;
   if (J.done) { info = "<b>Quest complete!</b> Rex brought the map and the Ruby Treasure home."; btn = '<button class="big primary" data-act="ending-replay">Watch the ending ▶</button>'; }
-  else if (J.stop === E.END_STOP) { info = "<b>" + esc(EPISODES[J.op].name) + " complete!</b> " + esc(EPISODES[J.op].endLine || "Rex found the " + endName(J.op) + "!"); btn = '<button class="big primary" data-act="next-journey">The Rowboat Duel ▶</button>'; }
+  else if (J.stop === E.END_STOP) { const ready = J.phase === "arcade" && J.lives > 0; info = "<b>Landmark " + E.END_STOP + " · Rowboat Duel</b> · Mixed · " + (ready ? J.lives + " " + (J.lives === 1 ? "life" : "lives") + " for the duel" : "a math minute earns lives for the duel");
+    btn = ready ? '<button class="big primary" data-act="duel">The Rowboat Duel ▶</button>' : '<button class="big primary" data-act="stop">Math round for the duel ▶</button>'; }
   else if (J.phase === "arcade") { info = "<b>Landmark " + J.stop + " · " + esc(stopName(J.op, J.stop)) + "</b> arcade level " + (J.level || 1) + " of " + E.LEVELS + " · " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " waiting"; btn = '<button class="big primary" data-act="arcade">Continue to the arcade ▶</button>'; }
   else { info = "<b>Landmark " + J.stop + " · " + esc(stopName(J.op, J.stop)) + "</b> · " + opName(G.op) + ((J.level || 1) > 1 ? " · arcade level " + J.level + " waiting" : "") + " · " + formText(J.stop) + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""); btn = '<button class="big primary" data-act="stop">Go to Landmark ' + J.stop + " ▶</button>"; }
   const conq = J.done ? "" : '<span class="mconq">Facts conquered ' + E.conquered(G.st, G.pool) + "/" + G.pool.length + "</span>";
@@ -751,7 +754,7 @@ function teacherPanel() {
     '<div class="seg">' + Array.from({ length: 10 }, (_, i) => '<button data-tpstop="' + (i + 1) + '" class="' + (G.tp.stop === i + 1 ? "sel" : "") + '">' + (i + 1) + "<small> " + ({ add: "+", sub: "−", mul: "×", div: "÷", mixed: "mix" })[E.opAtStop(i + 1)] + "</small></button>").join("") +
       '<button data-tpstop="' + E.END_STOP + '" class="' + (G.tp.stop === E.END_STOP ? "sel" : "") + '">' + E.END_STOP + "<small> duel</small></button></div>" +
     '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-tplevel="' + l + '" class="' + (G.tp.level === l ? "sel" : "") + '">Level ' + l + "</button>").join("") + "</div>" +
-    '<p style="font-size:.85rem;margin:6px 0 0">' + (G.tp.stop === E.END_STOP ? "Landmark " + E.END_STOP + ": " + esc(endName(0)) + " · Mixed · not built yet (plays the showdown, then the ending)" : "Landmark " + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level + (BUILT_STOPS[G.tp.stop] ? " · rebuilt" : " · stand-in levels for now")) + "</p>" +
+    '<p style="font-size:.85rem;margin:6px 0 0">' + (G.tp.stop === E.END_STOP ? "Landmark " + E.END_STOP + ": " + esc(endName(0)) + " · Mixed · a sword fight powered by unmastered facts (3 lives from here), then the ending" : "Landmark " + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level + (BUILT_STOPS[G.tp.stop] ? " · rebuilt" : " · stand-in levels for now")) + "</p>" +
     '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🏆 Play ending</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives and carry-over start at 0.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
@@ -765,10 +768,10 @@ function goStop() {
   roundStartCard();
 }
 function roundStartCard() {
-  hold("menu", true); cine(null); G.R = null; G.cur = null; renderEq(); renderPips(); renderConq(); renderHeader(); setMsg("");
+  duelStop(); hold("menu", true); cine(null); G.R = null; G.cur = null; renderEq(); renderPips(); renderConq(); renderHeader(); setMsg("");
   const J = Progress.J, h = OP_HINT[G.op];
   overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + G.stop + "</div><h1>" + (G.stop >= E.FORM_B_FROM ? "Missing Numbers" : "Fact Run") + "</h1>" +
-    "<p>" + E.PROBLEMS_PER_ROUND + " facts in 1 minute. Get all 20 to reach the <b>" + esc(stopName(Progress.J.op, G.stop)) + "</b> arcade.</p>" +
+    "<p>" + E.PROBLEMS_PER_ROUND + " facts in 1 minute. Get all 20 to reach the <b>" + esc(Progress.J.stop === E.END_STOP ? "Rowboat Duel" : stopName(Progress.J.op, G.stop)) + "</b>" + (Progress.J.stop === E.END_STOP ? "" : " arcade") + ".</p>" +
     "<p style='font-size:.9rem'>" + formText(G.stop) + " · e.g. <b>" + esc(G.stop >= E.FORM_B_FROM ? h[0] + "  ·  " + h[1] : h[0]) + "</b><br>Fast answers light up: white → <b style='color:#d98a00'>yellow-orange</b> → <b style='color:#e04a12'>red-orange</b> → 💥. Wrong answers cost 10% strength.</p>" +
     (J.carry ? '<div class="carry big-carry">Carried over: ' + J.carry + " " + (J.carry === 1 ? "life" : "lives") + "</div>" : "") +
     '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
@@ -788,7 +791,7 @@ function nextProblem() {
   renderEq(); renderPips(); renderHeader();
 }
 function typeDigit(d) {
-  const c = G.cur; if (!c || G.busy || !G.R || G.R.over || G.overlay) return;
+  const c = G.cur; if (!c || G.busy || (!G.R && !G.D) || (G.R && G.R.over) || G.overlay) return;
   if (c.entry.length >= 3) return;
   c.entry = c.entry + d; SFX.key(); renderEq();
   // auto-check: right the moment it matches; full-length but wrong = a mistake (entry cleared)
@@ -796,6 +799,7 @@ function typeDigit(d) {
 }
 function backspace() { const c = G.cur; if (!c || G.busy || G.overlay) return; c.entry = c.entry.slice(0, -1); renderEq(); }
 function submit() {
+  if (G.D) return duelSubmit();
   const c = G.cur, R = G.R; if (!c || !R || R.over || G.busy || G.overlay || c.entry === "") return;
   const v = +c.entry, secs = (gnow() - c.t0) / 1000, ok = E.check(c.f, c.pos, v);
   G.lastSecs = secs;
@@ -859,10 +863,11 @@ function winCard(l) {
   overlay('<div class="rexav"></div><div class="kick">' + opName(G.op) + " · Landmark " + G.stop + "</div><h1>Round passed!</h1>" +
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
     livesHtml(l, R.carry) + '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
-    '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(stopName(Progress.J.op, G.stop)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>' +
+    '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(Progress.J.stop === E.END_STOP ? "the Rowboat Duel" : stopName(Progress.J.op, G.stop)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>' +
     '<div class="ph">Lives numbers are placeholders.</div>', "win");
 }
 function arcadeScreen() {
+  if (Progress.J.stop === E.END_STOP && !Progress.J.done) return duelScreen();
   hold("menu", true); overlay(null); G.R = null; G.cur = null;
   const J = Progress.J, n = J.lives, built = J.stop <= E.STOPS ? arcLevel(J.stop, J.level || 1) : null;
   if (built) return arcScreen(built.engine, built.layout, false);
@@ -1218,14 +1223,240 @@ function explode(done) {
   setTimeout(() => { G.exploding = false; done(); }, 820);
 }
 
+/* ================= Round 11: the Rowboat Duel =================
+   A sword fight in Pete's rowboat, powered by the facts Rex hasn't mastered yet (the Mixed pool; when every fact is
+   mastered it drills a mixed review of all of them). How fast Rex answers decides the move (DUEL.* below, easy to tune):
+     wrong, or no answer in 3 s -> Pete strikes, Rex steps back 1     2-3 s -> swords clash, nobody moves
+     1-2 s -> Rex strikes, Pete steps back 1                           under 1 s -> spin move, Pete steps back 1
+     3 right in a row in under 5 s total -> flip, Pete steps back 1 (replaces that 3rd answer's move)
+   Rex starts nearer his end: 3 steps back and he goes over the side (a life; out of lives = a math minute, then the duel
+   starts over), 5 steps forward and Pete tumbles into the lagoon. Answers are graded like a math minute (2 s or less =
+   a mastery step, 3 explode a fact); a timeout leaves the fact's color alone and slips it back into the bag. */
+const DUEL = { SPIN_SECS: 1, STRIKE_SECS: 2, CLASH_SECS: 3, FLIP_RUN: 3, FLIP_SECS: 5, BACK_LOSE: 3, FWD_WIN: 5 };
+const DUEL_W = 224, DUEL_H = 96, DUEL_DECK = 66;
+const duelX = p => 48 + (p + DUEL.BACK_LOSE) * 16;   // middle of the fight at spot p (-3 .. +5)
+function duelMoveFor(secs, ok, run) {   // pure: which move an answer makes (run = this answer's time plus the right answers just before it)
+  if (!ok) return "pete";
+  if (run.length >= DUEL.FLIP_RUN && run.slice(-DUEL.FLIP_RUN).reduce((a, b) => a + b, 0) < DUEL.FLIP_SECS) return "flip";
+  return secs < DUEL.SPIN_SECS ? "spin" : secs < DUEL.STRIKE_SECS ? "rex" : secs < DUEL.CLASH_SECS ? "clash" : "pete";
+}
+const DUEL_STEP = { pete: -1, timeout: -1, clash: 0, rex: 1, spin: 1, flip: 1 };
+const DUEL_LABEL = { pete: "PETE STRIKES!", timeout: "TOO SLOW!", clash: "CLACK!", rex: "STRIKE!", spin: "SPIN MOVE!", flip: "FLIP!" };
+function duelScreen() {
+  const J = Progress.J; arcCleanup(); overlay(null); cine(null); clearTimeout(loseScreen.t); syncFromJourney();
+  hold("menu", false); hold("pause", false); hold("fx", false); G.R = null; G.cur = null; G.busy = true;
+  document.body.classList.add("duel");
+  let cv = document.getElementById("duelcv");
+  if (!cv) { cv = document.createElement("canvas"); cv.id = "duelcv"; cv.width = DUEL_W; cv.height = DUEL_H; cv.setAttribute("aria-label", "Rex and Pirate Pete sword-fight in the rowboat"); $("#stage").insertBefore(cv, $("#plaque")); }
+  const b = ArcadeKit.pixelFont(cv.getContext("2d")); b.imageSmoothingEnabled = false;
+  G.D = { p: 0, from: 0, run: [], anim: null, phase: "intro", f: 0, b, cv, lives: J.lives, drip: 0,
+    stats: { answers: 0, right: 0, quick: 0, conquered: 0, spins: 0, flips: 0, strikes: 0, clashes: 0, hits: 0, timeouts: 0, splashes: 0 } };
+  renderEq(); renderConq(); duelHeader(); setMsg("Fast answers are Rex's sword! Under 2 seconds pushes Pete back.", "good");
+  duelAnim("intro", 110, () => { G.D.phase = "fight"; duelNext(); });
+  cancelAnimationFrame(duelScreen.raf);
+  const loop = () => { if (!G.D) return; if (!G.D.manual) duelStep(); duelDraw(); duelScreen.raf = requestAnimationFrame(loop); };
+  duelScreen.raf = requestAnimationFrame(loop);
+}
+function duelStop() {
+  cancelAnimationFrame(duelScreen.raf); G.D = null; G.busy = false; document.body.classList.remove("duel");
+  const cv = document.getElementById("duelcv"); if (cv) cv.remove();
+}
+function duelHeader() {
+  const D = G.D; if (!D) return;
+  $("#h-lvname").textContent = "Pirate Island · Landmark " + E.END_STOP + " · Rowboat Duel";
+  $("#h-level").textContent = "Mixed · ♥ " + Progress.J.lives;
+  duelTimer();
+}
+function duelTimer() {
+  const el = $("#h-time"), c = G.cur, D = G.D; if (!D) return;
+  const left = c && !c.fixed ? Math.max(0, DUEL.CLASH_SECS - (gnow() - c.t0) / 1000) : DUEL.CLASH_SECS;
+  el.querySelector(".tv").textContent = String(Math.ceil(left));
+  el.style.setProperty("--p", (left / DUEL.CLASH_SECS).toFixed(4));
+  el.classList.toggle("warn", left <= 2 && left > 1); el.classList.toggle("danger", left <= 1); el.classList.toggle("paused", holds.has("pause"));
+  el.setAttribute("aria-label", Math.ceil(left) + " seconds to strike");
+}
+function duelAnim(kind, dur, done) { G.D.anim = { kind, t: 0, dur, done }; }
+function duelStep() {   // one 60 fps frame: animations and their follow-ups
+  const D = G.D; if (!D || holds.has("pause")) return;
+  D.f++; if (D.drip > 0) D.drip--;
+  const a = D.anim; if (!a) return;
+  a.t++;
+  if (a.kind === "lose" && a.t === 40) SFX.splash();
+  if (a.kind === "win" && a.t === 40) SFX.splash();
+  if (a.t >= a.dur) { D.anim = null; if (a.done) a.done(); }
+}
+function duelNext() {   // the next fact (unmastered ones first; a mixed review once all are mastered)
+  const D = G.D; if (!D) return;
+  const f = E.pick(G.st, G.pool, G.rng, G.poolKey);
+  G.cur = { f, pos: f.pos, t0: gnow(), entry: "", graded: false, wrongs: 0, step: f.review ? 0 : (G.st.m[f.id] || 0), fixed: null, review: !!f.review };
+  G.busy = false; renderEq(); duelTimer();
+}
+function duelSubmit() {
+  const c = G.cur, D = G.D; if (!c || !D || D.phase !== "fight" || G.busy || G.overlay || c.entry === "") return;
+  const v = +c.entry, secs = (gnow() - c.t0) / 1000, ok = E.check(c.f, c.pos, v);
+  G.lastSecs = secs; D.stats.answers++;
+  const g = E.grade(G.st, c.f.id, ok, secs, G.rng); c.graded = true; c.result = g; Progress.save();
+  if (ok) { D.run.push(secs); D.stats.right++; if (g.kind === "quick") D.stats.quick++; } else D.run = [];
+  const move = duelMoveFor(secs, ok, D.run); if (move === "flip") D.run = [];
+  c.fixed = ok ? c.entry : String(E.answerOf(c.f, c.pos)); c.entry = "";
+  if (!g.review && (g.kind === "quick" || g.kind === "slow" || g.kind === "wrong")) c.step = Math.min(2, g.step);
+  renderEq(); flashPlaque(!ok ? "no" : g.kind === "quick" && !g.review ? (g.exploded || g.step >= 2 ? "up2" : "up1") : "ok");
+  const t = secs.toFixed(1) + " s";
+  setMsg(!ok ? "✗ The answer is " + E.answerOf(c.f, c.pos) + ". Pete strikes!" : move === "flip" ? "🤸 Flip! 3 in a row, fast! Pete steps back. (" + t + ")" : move === "spin" ? "🌀 Spin move! " + t + " · Pete steps back." :
+    move === "rex" ? "⚔️ Strike! " + t + " · Pete steps back." : move === "clash" ? "🛡️ Clash! " + t + " · under 2 s pushes Pete back." : "Too slow (" + t + ") · Pete strikes!", ok && move !== "pete" && move !== "clash" ? "quick" : ok ? "good" : "bad");
+  if (ok) SFX.quick(D.run.length || 1); else { SFX.buzz(); haptic([30, 40, 30]); }
+  if (g.exploded) { D.stats.conquered++; SFX.boom(); renderConq(); explode(() => {}); }
+  duelMove(move);
+}
+function duelTimeout() {   // no answer in 3 s: Pete strikes; the fact keeps its color and goes back into the bag
+  const c = G.cur, D = G.D; if (!c || !D) return;
+  D.stats.answers++; D.stats.timeouts++; D.run = [];
+  if (!c.review && G.st.bag) G.st.bag.splice(Math.floor(G.rng() * (G.st.bag.length + 1)), 0, c.f.id);
+  c.fixed = String(E.answerOf(c.f, c.pos)); c.entry = ""; renderEq(); flashPlaque("no"); SFX.buzz();
+  setMsg("⏰ Too slow! The answer is " + E.answerOf(c.f, c.pos) + ". Pete strikes!", "bad");
+  duelMove("timeout");
+}
+function duelMove(move) {
+  const D = G.D; G.busy = true;
+  D.from = D.p; D.p += DUEL_STEP[move];
+  const k = { flip: "flips", spin: "spins", rex: "strikes", clash: "clashes", pete: "hits", timeout: "hits" }[move]; D.stats[k]++;
+  duelAnim(move, move === "flip" ? 64 : move === "spin" ? 54 : 44, () => {
+    if (D.p >= DUEL.FWD_WIN) return duelWin();
+    if (D.p <= -DUEL.BACK_LOSE) return duelLose();
+    duelNext();
+  });
+  duelTimer();
+}
+function duelLose() {   // Rex goes over the side with a big splash; Pete laughs; Rex climbs back in dripping and loses a life
+  const D = G.D; D.phase = "lose"; D.stats.splashes++; G.cur = null; renderEq();
+  setMsg("Splash! Rex went over the side.", "bad");
+  duelAnim("lose", 230, () => {
+    const J = Progress.J; E.arcadeLoseLife(J); Progress.save(); duelHeader();
+    if (J.phase === "math") return duelOut();
+    D.p = 0; D.from = 0; D.run = []; D.drip = 240; D.phase = "restart";
+    setMsg("Rex climbed back in, dripping wet. " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " left. Swords up!", "good");
+    duelAnim("restart", 80, () => { D.phase = "fight"; duelNext(); });
+  });
+}
+function duelOut() {   // out of lives: a math minute earns more, then the duel starts over
+  duelStop(); hold("menu", true); SFX.lose();
+  overlay('<div class="rexav"></div><div class="kick">Rowboat Duel · Landmark ' + E.END_STOP + '</div><h1>Out of lives!</h1><p>Pete won this time. A math minute earns more lives, then the duel starts over.</p>' +
+    '<div class="btnrow"><button class="big primary" data-act="stop">Math round ▶</button><button class="big secondary" data-act="map">Map</button></div>', "duelout");
+}
+function duelWin() {   // Pete tumbles into the lagoon; Rex rows home with the ruby treasure
+  const D = G.D; D.phase = "win"; G.cur = null; renderEq(); SFX.win(); setMsg("Splash! Pete tumbled into the lagoon!", "quick");
+  duelAnim("win", 320, () => {
+    D.phase = "done"; hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 60);
+    const s = D.stats;
+    overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + E.END_STOP + "</div><h1>Rowboat Duel won!</h1>" +
+      "<p>Pete tumbled into the lagoon with a splash, and Rex rows home with the ruby treasure!</p>" +
+      '<div class="stats"><span><b>' + s.right + "/" + s.answers + "</b>right</span><span><b>" + s.quick + "</b>quick</span><span><b>" + s.conquered + "</b>💥 conquered</span><span><b>" + (s.spins + s.flips) + "</b>spins + flips</span></div>" +
+      '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
+      '<div class="btnrow"><button class="big primary" data-act="duel-home">Row home ▶</button></div>', "duelwin");
+  });
+}
+function duelPause() {
+  if (!G.D || G.overlay) return;
+  hold("pause", true); duelTimer();
+  overlay('<h1>Paused</h1><p>The duel is on hold.</p><div class="btnrow"><button class="big primary" data-act="duel-resume">Resume</button><button class="big secondary" data-act="map">Quit to map</button></div>', "pause");
+}
+// ---- drawing (224 x 96 pixels, scaled up crisp) ----
+function duelBubble(b, x, y, text) {
+  b.font = ArcadeKit.fontS; const lines = String(text).split("\n"), hh = 4 + 8 * lines.length, w = Math.ceil(Math.max(...lines.map(l => b.measureText(l).width))) + 8;
+  const bx = Math.max(2, Math.min(DUEL_W - w - 2, Math.round(x - w / 2))), by = Math.max(2, Math.round(y - hh));
+  b.fillStyle = "#fff"; b.fillRect(bx, by, w, hh); b.fillStyle = "#000"; b.fillRect(bx, by, w, 1); b.fillRect(bx, by + hh - 1, w, 1); b.fillRect(bx, by, 1, hh); b.fillRect(bx + w - 1, by, 1, hh);
+  lines.forEach((l, i) => b.fillText(l, bx + 4, by + 9 + 8 * i));
+}
+function duelLabel(b, text, y, col) {
+  b.font = ArcadeKit.font; const w = b.measureText(text).width, x = Math.round((DUEL_W - w) / 2);
+  b.fillStyle = "#000"; b.fillText(text, x + 1, y + 1); b.fillStyle = col; b.fillText(text, x, y);
+}
+function duelSword(b, x, y, dir, pose) {   // a wooden practice sword held at (x, y); dir 1 = facing right
+  const R = (dx, dy, w, h, c) => { b.fillStyle = c; b.fillRect(dir > 0 ? x + dx : x - dx - w + 1, y + dy, w, h); };
+  if (pose === "out") { R(0, 0, 3, 2, "#5a3b20"); R(3, 0, 10, 2, "#d9b27a"); R(3, 0, 10, 1, "#f0d29a"); }
+  else if (pose === "low") { R(0, 0, 2, 3, "#5a3b20"); for (let k = 0; k < 8; k++) R(2 + k, 2 + (k >> 1), 1, 2, "#d9b27a"); }
+  else { R(0, -1, 2, 3, "#5a3b20"); R(-1, 1, 4, 1, "#5a3b20"); for (let k = 0; k < 10; k++) R(1 + (k >> 2), -2 - k, 2, 1, k & 1 ? "#d9b27a" : "#f0d29a"); }
+}
+function duelSplash(b, x, t) {
+  b.fillStyle = "#e8fbff"; for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.42, d = t * 0.9; b.fillRect(Math.round(x + Math.cos(a) * d), Math.round(70 + Math.sin(a) * d + t * t * 0.03), 2, 2); }
+  for (let i = 0; i < 2; i++) { const r = (t * 0.6 + i * 6) % 20; b.fillRect(Math.round(x - r), 72, 2, 1); b.fillRect(Math.round(x + r), 72, 2, 1); }
+}
+function duelDraw() {
+  const D = G.D; if (!D) return;
+  const b = D.b, f = D.f, a = D.anim, S = ArcadeKit.SPR, spr = ArcadeKit.spr, at = a ? a.t / a.dur : 1;
+  // the lagoon: sky, Skull Rock and mangroves behind, bright water
+  const sky = ["#8fdcf4", "#a2e2f4", "#b6e8f2", "#c8eef0"]; sky.forEach((c, i) => { b.fillStyle = c; b.fillRect(0, i * 10, DUEL_W, 10); });
+  b.fillStyle = "#c8eef0"; b.fillRect(0, 40, DUEL_W, 14);
+  b.fillStyle = "#3f9b4a"; for (let x = 0; x < DUEL_W; x += 2) { const h = 6 + Math.round(3 * Math.sin(x / 17) + 2 * Math.sin(x / 6)); b.fillRect(x, 54 - h, 2, h); }
+  const rx = 150; b.fillStyle = "#a9a598"; b.fillRect(rx, 26, 40, 28); b.fillRect(rx + 4, 22, 32, 5); b.fillStyle = "#c9c5b8"; b.fillRect(rx + 1, 27, 3, 26);
+  b.fillStyle = "#4f4b44"; b.fillRect(rx + 8, 30, 8, 7); b.fillRect(rx + 24, 30, 8, 7); b.fillRect(rx + 18, 39, 5, 4); for (let k = 0; k < 5; k++) b.fillRect(rx + 11 + k * 4, 46, 2, 3);
+  for (const tx of [14, 52, 96, 206]) { b.fillStyle = "#1f7a34"; b.fillRect(tx - 9, 34, 20, 8); b.fillStyle = "#2f9e44"; b.fillRect(tx - 6, 31, 14, 4); b.fillRect(tx - 11, 38, 24, 4); b.fillStyle = "#6b4a2a"; for (let k = -6; k <= 6; k += 3) b.fillRect(tx + k, 42, 1, 12); }
+  b.fillStyle = "#1cb5bf"; b.fillRect(0, 54, DUEL_W, DUEL_H - 54); b.fillStyle = "#19a8b3"; for (let y = 60; y < DUEL_H; y += 8) b.fillRect(0, y, DUEL_W, 3);
+  b.fillStyle = "#6fe0e2"; for (let y = 58; y < DUEL_H; y += 8) for (let x = ((f >> 2) + y * 7) % 28 - 28; x < DUEL_W; x += 28) b.fillRect(x, y, 6, 1);
+  // the boat (rows away to the left in the win scene)
+  const win = D.phase === "win" || D.phase === "done", winT = win ? (a && a.kind === "win" ? a.t : 320) : 0, row = win && a && a.kind === "win" ? Math.max(0, a.t - 170) : win ? 150 : 0, bx = -Math.round(row * 0.5);
+  const boat = (x, y, w, h, c) => { b.fillStyle = c; b.fillRect(x + bx, y, w, h); };
+  boat(34, DUEL_DECK, 162, 8, "#8a5426"); boat(30, DUEL_DECK - 1, 170, 2, "#a8703a"); boat(38, DUEL_DECK + 8, 154, 2, "#4a2a10"); boat(36, DUEL_DECK + 10, 158, 1, "#e8fbff");
+  boat(112, DUEL_DECK, 4, 3, "#5a3b20");   // the bench
+  // the ruby chest at Pete's end of the boat
+  const chX = winT > 170 ? 104 : 190; boat(chX, DUEL_DECK - 6, 10, 6, "#7a3b12"); boat(chX, DUEL_DECK - 6, 10, 1, "#f3c65a"); boat(chX + 4, DUEL_DECK - 4, 2, 2, "#f3c65a"); boat(chX + 1, DUEL_DECK - 7, 2, 1, "#ff4d6d"); boat(chX + 6, DUEL_DECK - 7, 2, 1, "#ff4d6d");
+  // where the two fighters are this frame
+  const ease = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u);
+  let cx = duelX(D.p), rexDx = 0, peteDx = 0, rexY = DUEL_DECK, rexSpr = S.stand, rexFlip = false, rexSw = "up", peteSw = "up", peteShow = true, rexShow = true, peteY = DUEL_DECK, label = null, labelCol = "#ffd23f";
+  if (a && DUEL_STEP[a.kind] !== undefined) {
+    const hit = a.kind === "flip" ? 0.7 : 0.45, u = ease((at - hit) / (1 - hit));
+    cx = duelX(D.from) + (duelX(D.p) - duelX(D.from)) * u; label = DUEL_LABEL[a.kind];
+    if (a.kind === "rex") { rexDx = at < hit ? 4 * Math.sin(Math.PI * at / hit) : 0; rexSw = at < hit + 0.2 ? "out" : "up"; peteSw = at > hit * 0.8 && at < hit + 0.3 ? "low" : "up"; }
+    else if (a.kind === "spin") { rexFlip = at < hit && ((a.t >> 2) & 1) === 1; rexSw = at < hit ? ((a.t >> 2) & 1 ? "low" : "out") : "up"; peteSw = at > hit ? "low" : "up";
+      if (at < hit) { b.fillStyle = "#fff6a8"; for (let k = 0; k < 6; k++) { const an = a.t / 3 + k * Math.PI / 3; b.fillRect(Math.round(cx - 9 + Math.cos(an) * 10), Math.round(DUEL_DECK - 9 + Math.sin(an) * 4), 2, 1); } } }
+    else if (a.kind === "flip") { const v = Math.min(1, at / hit); rexY = DUEL_DECK - Math.round(Math.sin(Math.PI * v) * 22); rexSpr = at < hit ? S.jump : S.stand; rexFlip = at < hit && ((a.t >> 3) & 1) === 1; rexSw = at < hit ? "out" : "up"; peteSw = at > hit ? "low" : "up"; labelCol = "#9ff07a"; }
+    else if (a.kind === "clash") { rexSw = "out"; peteSw = "out"; rexDx = 2; peteDx = -2; labelCol = "#fff"; if (at > 0.2 && at < 0.8) spr(b, S.star, Math.round(cx) - 2, DUEL_DECK - 13, false); }
+    else { peteDx = at < hit ? -4 * Math.sin(Math.PI * at / hit) : 0; peteSw = at < hit + 0.2 ? "out" : "up"; rexSw = at > hit * 0.8 && at < hit + 0.3 ? "low" : "up"; labelCol = "#ff8a6a"; }
+  }
+  let rexX = cx - 9 + rexDx, peteX = cx + 9 + peteDx;
+  if (a && a.kind === "lose") {   // over the side: up, over the end and into the water; Pete laughs; Rex climbs back
+    const t = a.t; rexX = duelX(-DUEL.BACK_LOSE) - 9; peteX = duelX(-DUEL.BACK_LOSE) + 9;
+    if (t < 40) { rexX -= t * 0.7; rexY = DUEL_DECK - Math.round(Math.sin(Math.PI * t / 50) * 16) + Math.max(0, t - 25) * 0.6; rexSpr = S.jump; rexFlip = (t >> 3) & 1; rexSw = "low"; }
+    else if (t < 170) { rexShow = false; duelSplash(b, rexX - 28, t - 40); if (t > 100) { b.fillStyle = "#f1c27d"; b.fillRect(Math.round(rexX) - 32, 72, 8, 3); spr(b, S.hat, Math.round(rexX) - 35, 69, false); } }
+    else { const u = (t - 170) / 60; rexX = rexX - 28 + 28 * u; rexY = 76 - Math.round(10 * u); rexSpr = S.climb; D.drip = 240; }
+    if (t > 50 && t < 170) duelBubble(b, peteX + 4, DUEL_DECK - 24, "HA, HA! BETTER\nLUCK NEXT TIME!");
+    peteSw = t < 40 ? "out" : "up";
+  }
+  if (win) {   // Pete over the side, the parrot flaps off, Rex rows home with the chest
+    const t = a && a.kind === "win" ? a.t : 320; peteX = duelX(DUEL.FWD_WIN) + 9; rexX = duelX(DUEL.FWD_WIN) - 9;
+    if (t < 40) { peteX += t * 0.8; peteY = DUEL_DECK - Math.round(Math.sin(Math.PI * t / 50) * 14) + Math.max(0, t - 25) * 0.6; rexSw = "out"; }
+    else { peteShow = false; if (t < 120) duelSplash(b, peteX + 32, t - 40);
+      const px = Math.min(DUEL_W - 12, peteX + 32), bob = (f >> 4) & 1; b.fillStyle = "#f1c27d"; b.fillRect(px - 3, 70 + bob, 7, 4); spr(b, S.cap.slice(0, 3), px - 7, 66 + bob, true);
+      if (t > 60 && t < 170) duelBubble(b, px - 30, 42, "BLAST! YE WIN THIS\nTIME, REX RANGER!"); }
+    if (t > 30) { const k = t - 30; spr(b, (f >> 2) & 1 ? S.parrot : S.parrot2, Math.round(peteX + 10 + k * 0.5), Math.round(44 - k * 0.35), true); }
+    if (t > 170) { rexX = 96 + bx; rexSpr = S.stand; rexSw = "none"; const o = (f >> 4) & 1; b.fillStyle = "#d8b27a"; b.fillRect(Math.round(rexX) + 6 + o * 2, DUEL_DECK - 6, 1, 14); b.fillRect(Math.round(rexX) - 7 - o * 2, DUEL_DECK - 6, 1, 14); }
+    if (t > 185 && t < 300) duelBubble(b, rexX + 10, DUEL_DECK - 22, "I GOT THE RUBY\nTREASURE!");
+  }
+  // draw Pete (faces left) and Rex (faces right), with their wooden swords
+  if (peteShow) { spr(b, S.cap, Math.round(peteX) - 7, Math.round(peteY) - 19, true); if (!win) spr(b, (f >> 3) & 1 ? S.parrot : S.parrot2, Math.round(peteX) + 1, Math.round(peteY) - 23, true);
+    duelSword(b, Math.round(peteX) - 6, Math.round(peteY) - 9, -1, peteSw); }
+  if (rexShow) { ArcadeKit.paintRex(b, rexSpr, Math.round(rexX) - 5, Math.round(rexY) - 16, rexFlip); if (rexSw !== "none") duelSword(b, Math.round(rexX) + 5, Math.round(rexY) - 9, 1, rexSw);
+    if (D.drip > 0 && (f & 3) === 0) { b.fillStyle = "#bfe6ff"; b.fillRect(Math.round(rexX) - 4 + ((f >> 2) % 9), Math.round(rexY) - 6 + ((f >> 1) % 6), 1, 2); } }
+  // intro, restart and move labels
+  if (a && a.kind === "intro") { if (a.t < 70) duelBubble(b, peteX, DUEL_DECK - 24, "AVAST! YE'LL NEVER\nGET ME RUBIES!"); else duelLabel(b, "SWORDS UP!", 24, "#ffd23f"); }
+  if (a && a.kind === "restart") duelLabel(b, "SWORDS UP!", 24, "#ffd23f");
+  if (label && at < 0.85) duelLabel(b, label, 22, labelCol);
+  // HUD: lives, and the boat track (3 back = splash, 5 forward = Pete's splash)
+  b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(0, 0, DUEL_W, 10);
+  const lives = Progress.J.lives; for (let i = 0; i < Math.min(lives, 8); i++) spr(b, S.heart, 3 + i * 9, 2, false);
+  if (lives > 8) { b.font = ArcadeKit.fontS; b.fillStyle = "#fff"; b.fillText("+" + (lives - 8), 76, 8); }
+  for (let s = -DUEL.BACK_LOSE; s <= DUEL.FWD_WIN; s++) { const x = 140 + (s + DUEL.BACK_LOSE) * 9; b.fillStyle = s === D.p ? "#ffd23f" : s < 0 ? "#ff8a6a" : s > 0 ? "#9ff07a" : "#ffffff"; b.fillRect(x, 3, s === D.p ? 6 : 4, s === D.p ? 5 : 4); }
+}
+
 /* ================= main loop ================= */
 setInterval(() => {
+  if (G.D) { duelTimer(); const c = G.cur; if (c && !c.fixed && !G.busy && !G.overlay && G.D.phase === "fight" && (gnow() - c.t0) / 1000 >= DUEL.CLASH_SECS) duelTimeout(); return; }
   const R = G.R; if (!R || R.over) { lastClockBeat = null; return; }
   renderTimer();
   syncMathClock();
   if (timeLeft() <= 0 && !G.busy) endRound(false, "time");
 }, 100);
-document.addEventListener("visibilitychange", () => { if (document.hidden && ARC) arcPause(true); if (document.hidden) { hold("hidden", true); if (G.R && !G.R.over && !G.overlay) pauseMenu(); } else hold("hidden", false); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && ARC) arcPause(true); if (document.hidden) { hold("hidden", true); if (G.R && !G.R.over && !G.overlay) pauseMenu(); if (G.D && !G.overlay) duelPause(); } else hold("hidden", false); });
 window.addEventListener("resize", () => { clearTimeout(fitEq.t); fitEq.t = setTimeout(() => { fitEq(); if (G.screen === "map" && !G.overlay) { const w = innerWidth >= innerHeight; if (w !== G.mapWide) mapScreen(); } }, 80); });
 
 /* ================= input ================= */
@@ -1239,7 +1470,7 @@ document.addEventListener("pointerdown", e => {
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-act], [data-tpop], [data-tpstop], [data-tplevel], #btn-pause"); if (!t) return;
   audio();
-  if (t.id === "btn-pause") return pauseMenu();
+  if (t.id === "btn-pause") return G.D ? duelPause() : pauseMenu();
   if (t.dataset.tpop) { G.tp.op = +t.dataset.tpop; G.tpConfirm = false; return teacherPanel(); }
   if (t.dataset.tpstop) { G.tp.stop = +t.dataset.tpstop; G.tpConfirm = false; return teacherPanel(); }
   if (t.dataset.tplevel) { G.tp.level = +t.dataset.tplevel; G.tpConfirm = false; return teacherPanel(); }
@@ -1250,7 +1481,7 @@ document.addEventListener("click", e => {
   if (a === "intro-replay") return replayIntro();
   if (a === "intro-skip") { if (INTRO) INTRO.finish(); return; }
   if (a === "ending-replay") { titleStarted = true; overlay(null); G.tp = null; if (!Progress.cur) Progress.loginGuest(); return introScreen("ending"); }
-  if (a === "title") { overlay(null); hold("pause", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; Voice.stop(); return titleScreen(); }
+  if (a === "title") { duelStop(); overlay(null); hold("pause", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; Voice.stop(); return titleScreen(); }
   if (a === "map") { clearTimeout(loseScreen.t); arcCleanup(); return mapScreen(); }
   if (a === "stop") { SFX.step(); return goStop(); }
   if (a === "mstart") { SFX.step(); syncFromJourney(); cine(null); return startRound(); }   // one tap on the story banner starts the math
@@ -1258,7 +1489,9 @@ document.addEventListener("click", e => {
   if (a === "arcade") return arcadeScreen();
   if (a === "beat") { const from = J.stop; Progress.stopStats(E.opAtStop(from), from).arcadeWins++; E.arcadeBeat(J); Progress.save(); SFX.level(); return afterBeat(from); }
   if (a === "lose-life") { E.arcadeLoseLife(J); Progress.save(); SFX.buzz(); haptic(40); return J.phase === "math" ? arcadeLost() : arcadeScreen(); }
-  if (a === "next-journey") return introScreen("showdown");
+  if (a === "next-journey" || a === "duel") { SFX.step(); return duelScreen(); }
+  if (a === "duel-resume") { overlay(null); hold("pause", false); return; }
+  if (a === "duel-home") { overlay(null); duelStop(); return introScreen("ending"); }
   if (a === "arc-nextlevel") { overlay(null); return arcadeScreen(); }
   if (a === "arc-resume") return arcPause(false);
   if (a === "arctest") { overlay(null); return arcTestMenu(); }
@@ -1271,13 +1504,13 @@ document.addEventListener("click", e => {
   if (a === "arctest-close") { overlay(null); return; }
   if (a === "arctest-map") { overlay(null); arcCleanup(); ARCT = null; if (!Progress.cur) Progress.loginGuest(); return mapScreen(); }
   if (a === "arc-map") { arcCleanup(); return mapScreen(); }
-  if (a === "arc-next") { overlay(null); if (Progress.J.stop === E.END_STOP && !Progress.J.done) return introScreen("showdown"); return afterBeat(+t.dataset.from); }
+  if (a === "arc-next") { overlay(null); return afterBeat(+t.dataset.from); }
   if (a === "resume") return resume();
   if (a === "quit") { hold("pause", false); G.R.over = true; return roundStartCard(); }
   if (a === "sound") { settings.sound = !settings.sound; lset(LK.settings, settings); t.classList.toggle("on", settings.sound); t.textContent = settings.sound ? "On" : "Off"; if (!settings.sound) BGM.stop(150); else if (ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); SFX.step(); return; }
   if (a === "teacher") { G.tp = null; G.tpConfirm = false; return teacherPanel(); }
   if (a === "tp-close") { overlay(null); return; }
-  if (a === "tp-arcade" && G.tp && G.tp.stop === E.END_STOP) { Object.assign(J, { op: 0, stop: E.END_STOP, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); G.tp = null; overlay(null); return introScreen("showdown"); }
+  if (a === "tp-arcade" && G.tp && G.tp.stop === E.END_STOP) { Object.assign(J, { op: 0, stop: E.END_STOP, level: 1, phase: "math", lives: 3, carry: 0, lastCarry: 0, done: false }); J.phase = "arcade"; Progress.save(); G.tp = null; overlay(null); return duelScreen(); }
   if (a === "tp-arcade") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false }); Progress.save(); G.tp = null; overlay(null); return arcadeScreen(); }
   if (a === "tp-jump") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); G.tp = null; return mapScreen(); }
   if (a === "tp-explode") { const op = E.opAtStop(G.tp.stop), st = Progress.opState(op); E.poolFor(op, G.tp.stop).forEach(f => { st.done[f.id] = 1; delete st.m[f.id]; delete st.w[f.id]; }); Progress.save(); toast("All facts at that stop exploded (review mode)"); return; }
@@ -1295,7 +1528,7 @@ document.addEventListener("keydown", e => {
   if (/^[0-9]$/.test(e.key)) { e.preventDefault(); press(document.querySelector('.key[data-key="' + e.key + '"]')); typeDigit(+e.key); return; }
   if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); press(document.querySelector('.key[data-key="back"]')); backspace(); return; }
   if (e.key === "Enter" || e.key === "=") { e.preventDefault(); return; }   // no Go: answers are checked as they are typed
-  if (e.key === "Escape" || e.key === "p") { e.preventDefault(); pauseMenu(); }
+  if (e.key === "Escape" || e.key === "p") { e.preventDefault(); if (G.D) duelPause(); else pauseMenu(); }
 });
 // iOS: block pinch / double-tap zoom gestures (copied)
 document.addEventListener("gesturestart", e => e.preventDefault());
@@ -1314,6 +1547,10 @@ window.__FF = {
   get J() { return Progress.J; },
   jump(op, stop) { const J = Progress.J; Object.assign(J, { op: 0, stop, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); mapScreen(); },
   get arc() { return ARC; },
+  get duel() { const D = G.D; return D && { p: D.p, phase: D.phase, anim: D.anim && D.anim.kind, run: D.run.slice(), stats: Object.assign({}, D.stats), lives: Progress.J.lives }; },
+  duelScreen, DUEL, duelMoveFor, duelX,
+  duelManual(v) { if (G.D) G.D.manual = v; }, duelStep(n) { for (let i = 0; i < (n || 1); i++) duelStep(); duelDraw(); },
+  duelFinish() { let n = 0; while (G.D && G.D.anim && n++ < 2000) duelStep(); if (G.D) duelDraw(); },
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); const it = ARC_TEST_LIST.find(x => x[0] === eng) || ARC_TEST_LIST[0]; return arcScreen(it[0], key || it[1], true); },
   arcTestMenu, ARCADE_LAYOUTS,
   voice: Voice, bgm: BGM, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, SHOWDOWN_LINES, EPISODES, arcLevel,
