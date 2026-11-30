@@ -3,7 +3,8 @@
 import os, sys
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
-OUT = "/workspace/fact-families/qa/"
+import os
+OUT = os.environ.get("OUT", "/tmp/ffqa/")
 SIZES_ALL = [("desktop", 1440, 900, False), ("ipad-portrait", 820, 1180, True), ("ipad-landscape", 1180, 820, True)]
 SIZES = [x for x in SIZES_ALL if not os.environ.get("ONLY") or x[0] in os.environ["ONLY"].split(",")]
 fails = []
@@ -118,11 +119,11 @@ with sync_playwright() as p:
             page.screenshot(path=OUT + "lose-arcade.png")
             ev(page, "__FF.mapScreen()")
             # sprite shots in all 4 games
-            for stop, eng in ((1, "climb"), (2, "crossing"), (3, "runner"), (4, "cave")):
+            for stop, eng in ((4, "climb"), (1, "crossing"), (2, "runner"), (3, "cave")):
                 ev(page, "__FF.jump(0, %d); __FF.J.phase = 'arcade'; __FF.J.lives = 3; __FF.J.level = 1; __FF.arcadeScreen()" % stop)
                 page.wait_for_timeout(800)
                 ev(page, """(() => { const a = __FF.arc; if (!a) return;
-                  if (a.S && a.S.mode === 'ready') { a.S.t = (a.K && a.K.readyFrames) || 75; if (a.steps) a.steps(3); }
+                  if (a.S && a.S.mode === 'ready') { a.S.t = (a.K && (a.K.introFrames || a.K.readyFrames)) || 75; if (a.steps) a.steps(3); }
                   if (a.engine === 'climb' && a.teleport) a.teleport(110, 0);
                   else if (a.rex && a.engine !== 'runner') a.rex.x = Math.max(a.rex.x, 80);
                   if (a.steps) a.steps(1);

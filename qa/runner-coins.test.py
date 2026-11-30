@@ -25,7 +25,7 @@ def boot(page):
     if ev(page, "!__FF.Progress.cur"): ev(page, "__FF.guest()")
 
 def play_ready(page):
-    ev(page, "(() => { const a = __FF.arc; if (!a) return; let n = 0; while (a.S.mode === 'ready' && n < 200) { a.steps(1); n++; } })()")
+    ev(page, "(() => { const a = __FF.arc; if (!a) return; let n = 0; while (a.S.mode === 'ready' && n < 400) { a.steps(1); n++; } })()")
     check(ev(page, "__FF.arc && __FF.arc.S.mode === 'play'"), "READY -> play")
 
 def start_test_runner(page):
@@ -116,7 +116,7 @@ with sync_playwright() as p:
     n = ev(page, "__FF.arc.coinList.length")
     check(n >= 6, "level has several coins (%d)" % n)
 
-    for stop, level in [(3, 1), (3, 2), (3, 3), (3, 4), (7, 1), (7, 4)]:
+    for stop, level in [(2, 1), (2, 2), (2, 3), (2, 4), (6, 1), (9, 4)]:
         print("== journey landmark %d level %d" % (stop, level))
         start_journey_runner(page, stop, level)
         walked = ev(page, WALK)

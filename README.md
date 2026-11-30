@@ -9,25 +9,28 @@ A classroom game for fact families (addition, subtraction, multiplication, and d
 Rex Ranger, age 10, gets home from school and tells Mom that a dirty rascal named **Pirate Pete** stole the map to the ruby treasure. Mom says he can chase Pete only after his homework, so every math minute is homework. The whole game is one quest across **Pirate Island**. At the end, Pete tumbles into the lagoon, his parrot drops the ruby chest, and Rex brings the rubies home for dinner.
 
 - **Title:** tap anywhere to hear Rex's narration (🔊/🔇 mutes all voices). The first time on a device, the arcade **intro cutscene** (Rex and Mom) plays next. It can be replayed from the title (🎬 Intro) and from teacher tools.
-- **Ending:** after landmark 10 comes the **final showdown** cutscene, then the **dinner ending**. Teacher tools have "Play ending".
+- **Ending:** after landmark 10 comes the **Rowboat Duel** (final showdown) cutscene, then the **dinner ending**. Teacher tools have "Play ending".
 - In cutscenes, tap or press Space to go on. **Skip** (or Esc) ends the cutscene.
 
 ## How it works
 
-1. One map with 10 landmarks. Operations cycle Add, Sub, Mult, Div, Mixed twice. Games cycle Climb, Crossing, Runner, Cave:
+1. One map with 10 landmarks, then the **Rowboat Duel** (landmark 11) leads to the final showdown and the ending. Each landmark has its own story and its own 4 levels:
 
-| Landmark | Name | Math | Game |
-|---|---|---|---|
-| 1 | Harbor Heist | Addition | Climb |
-| 2 | Harbor Crossing | Subtraction | Crossing |
-| 3 | Deck Chase | Multiplication | Runner |
-| 4 | The Ship's Hold | Division | Cave |
-| 5 | Crow's Nest | Mixed | Climb |
-| 6 | Shipwreck Reef | Addition | Crossing |
-| 7 | Skull Island Trail | Subtraction | Runner |
-| 8 | Skull Rock Caves | Multiplication | Cave |
-| 9 | Skull Rock Vault | Division | Climb |
-| 10 | Shark Lagoon | Mixed | Crossing |
+| Landmark | Name | Math | Game | Status |
+|---|---|---|---|---|
+| 1 | Port Town Chase | Addition | Crossing | rebuilt: Pete snatches the map; level 4 has swinging cargo nets up to the Black Factor |
+| 2 | Aboard the Black Factor | Subtraction | Runner | rebuilt: stern, main mast, cargo deck, bow; Pete slides down a rope below |
+| 3 | The Treasure Hold | Multiplication | Cave | stand-in levels |
+| 4 | Crow's Nest Climb | Division | Climb | stand-in levels |
+| 5 | Shipwreck Reef | Mixed | Crossing | stand-in levels |
+| 6 | Skull Island | Addition | Runner | stand-in levels |
+| 7 | Cliffs of Insanity | Subtraction | Climb | stand-in levels |
+| 8 | Crystal Caves | Multiplication | Cave | stand-in levels |
+| 9 | Danger Mountain | Division | Runner | stand-in levels |
+| 10 | Shark Lagoon | Mixed | Crossing | stand-in levels (gators on level 4) |
+| 11 | Rowboat Duel | Mixed | showdown | placeholder: plays the final showdown, then the ending |
+
+Older saves move to the new map at Aboard the Black Factor (landmark 2), keeping treasure and mastery.
 
 2. At each landmark, a parchment banner tells the story. A one-minute math round (20 facts) in that landmark's operation earns lives.
 3. Next come **4 arcade levels**, each harder than the one before. Landmarks 6–10 start harder than landmarks 1–5. The 40 levels are made from the four hand-made games. Each level changes speed, enemies and timers, mirrors or flips the layout, moves coins, and adds hazards.
@@ -37,9 +40,9 @@ Rex Ranger, age 10, gets home from school and tells Mom that a dirty rascal name
 
 **Arcade Test:** the 🕹️ Arcade Test button (title screen, map, or teacher tools) opens a grid of every landmark and every level (40 in all). Each button plays that exact journey level, with 3 lives and no math. Test runs don't change the journey or the treasure total. Each arcade game has its own 16-bar chiptune (Climb a 6/8 sea shanty, Crossing a hopping tune, Runner a driving adventure theme, Cave a tiptoe treasure-hunt), quieter than the sound effects and a bit faster on harder levels.
 
-Controls: arrow keys or WASD, Space to jump or hop, P to pause. In The Ship's Hold, Z/Q digs left and X/E digs right. On iPads, big touch buttons sit beside the game.
+Controls: arrow keys or WASD, Space to jump or hop, P to pause. In the cave levels, Z/Q digs left and X/E digs right. On iPads, big touch buttons sit beside the game.
 
-Teacher tools: long-press the map title for one second, or open the site with `?debug=1`. You can jump to any landmark and level, play the intro or ending, explode all facts, or reset.
+Teacher tools: long-press the map title for one second, or open the site with `?debug=1`. You can jump to any landmark (1–11) and level, play the intro or ending, explode all facts, or reset.
 
 ## Run it locally
 
@@ -66,3 +69,6 @@ Then visit `http://127.0.0.1:8000/`.
 - `python3 qa/intro.test.py http://127.0.0.1:PORT/`
 - `python3 qa/streak-tones.test.py http://127.0.0.1:PORT/`
 - `python3 qa/mastery.test.py http://127.0.0.1:PORT/`
+- `python3 qa/crossing-levels.test.py http://127.0.0.1:PORT/`
+- `python3 qa/levels-ramp.test.py http://127.0.0.1:PORT/`
+- `python3 qa/landmarks.test.py http://127.0.0.1:PORT/` (screenshots go to `$OUT`, default `/tmp/ffqa/`)

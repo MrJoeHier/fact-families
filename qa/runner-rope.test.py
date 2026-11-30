@@ -25,7 +25,7 @@ def start_runner(page):
         else:
             ev(page, "__FF.arcTestMenu && __FF.arcTestMenu()")
             page.wait_for_timeout(300)
-    page.locator('.arclev[data-eng="runner"][data-stop="3"][data-level="2"]').first.click(force=True)   # level 2 = The Rigging (ropes)
+    page.locator('.arclev[data-eng="runner"][data-stop="2"][data-level="2"]').first.click(force=True)   # level 2 = The Main Mast (ropes)
     page.wait_for_timeout(400)
     for _ in range(40):
         if ev(page, "__FF.arc && __FF.arc.engine === 'runner' && __FF.arc.S.mode === 'play'"):

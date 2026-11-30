@@ -4,7 +4,8 @@ import sys, os, json, functools, base64, io
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18461/"
-OUT = os.environ.get("OUT", "/workspace/fact-families/qa/")
+import os
+OUT = os.environ.get("OUT", "/tmp/ffqa/")
 fails = []
 def check(cond, msg):
     print(("  ok  " if cond else "  FAIL ") + msg)
@@ -26,14 +27,14 @@ PLAN_JS = r"""
         let row = s.row, x = s.x, hop = s.hop ? Object.assign({}, s.hop) : null, landed = false, dead = false, win = false;
         if (o && !hop) { const nr = row + o[2], nx = x + o[1] * T; if (nr < 0 || nr > 12 || nx < 6 || nx > W - 6) continue; hop = { fx: x, fr: row, tx: nx, tr: nr, t: 0 }; }
         if (hop) {
-          hop.t++; const lt = lane(hop.tr); if (lt && lt.type === "water") hop.tx += lt.dir * lt.speed * K.speedMul;
+          hop.t++; hop.tx += a.carry(hop.tr, hop.tx, clk);
           x = hop.fx + (hop.tx - hop.fx) * hop.t / K.hopFrames;
           if (hop.t >= K.hopFrames) { row = hop.tr; x = hop.tx; hop = null; landed = true; }
         }
         if (!hop) {
           const g = a.groundOk(row, x); if (g !== "ok") dead = true;
           else if (row === 0 && landed) win = true;
-          else { const l = lane(row); if (l && l.type === "water") { x += l.dir * l.speed * K.speedMul; const pl = a.platformAt(row, x, clk); if (!pl || pl.head || x < K.edgeKill || x > W - K.edgeKill) dead = true; } }
+          else { const l = lane(row); if (l && l.type === "water") { x += a.carry(row, x, clk); const pl = a.platformAt(row, x, clk); if (!pl || pl.head || x < K.edgeKill || x > W - K.edgeKill) dead = true; } }
         }
         if (!dead && !win) { const hr = hop ? Math.round(hop.fr + (hop.tr - hop.fr) * hop.t / K.hopFrames) : row; if (a.hazardAt(hr, x, clk) != null) dead = true; }
         if (dead) continue;
@@ -71,13 +72,15 @@ with sync_playwright() as p:
         page.evaluate("__FF.arc.pause()")
         page.evaluate("() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 200) a.steps(1); }")
     # ---- routing: every Crossing landmark level gets the right layout ----
-    for stop in (2, 6, 10):
+    for stop in (1, 5, 10):
         for lv in (1, 2, 3, 4):
-            g = page.evaluate("([s, l]) => { const b = __FF.arcLevel(s, l), L = __FF.ARCADE_LAYOUTS[b.engine][b.layout]; return [b.engine, L.goal && L.goal.type, L.hint, L.knobs.speedMul, L.lanes.some(q => q.dive), L.lanes.some(q => q.gators)]; }", [stop, lv])
+            g = page.evaluate("([s, l]) => { const b = __FF.arcLevel(s, l), L = __FF.ARCADE_LAYOUTS[b.engine][b.layout]; return [b.engine, L.goal && L.goal.type, L.hint, L.knobs.speedMul, L.lanes.some(q => q.dive), L.lanes.some(q => q.gators), L.lanes.some(q => q.swing), (L.goal && L.goal.ship && L.goal.ship.name) || '']; }", [stop, lv])
             want_goal = {1: "street", 2: "dock", 3: "dock", 4: "ship"}[lv]
-            check(g[0] == "crossing" and g[1] == want_goal and g[4] == (lv >= 3) and g[5] == (lv == 4), "stop %d level %d -> %s (%s, speed x%s)" % (stop, lv, want_goal, g[2], g[3]))
+            nets = lv == 4 and stop != 10; gators = lv == 4 and stop == 10
+            check(g[0] == "crossing" and g[1] == want_goal and g[4] == (lv >= 3) and g[5] == gators and g[6] == nets and (g[7] == "BLACK FACTOR") == (stop == 1 and lv == 4),
+                  "stop %d level %d -> %s (%s, speed x%s, nets %s, gators %s, hull name '%s')" % (stop, lv, want_goal, g[2], g[3], g[6], g[5], g[7]))
     # ---- winnable: plan + play each level at every Crossing landmark ----
-    for stop in (2, 6, 10):
+    for stop in (1, 5, 10):
         for lv in (1, 2, 3, 4):
             open_level(stop, lv)
             plan = page.evaluate(PLAN_JS, 1400)
@@ -87,11 +90,11 @@ with sync_playwright() as p:
             check(res[0] == "win", "stop %d level %d: real engine wins following the plan (%d frames, %.1f s left, mode %s %s)" % (stop, lv, plan["frames"], res[2], res[0], res[3]))
     # ---- screenshots, one per level (stop 2), mid-play ----
     for lv in (1, 2, 3, 4):
-        open_level(2, lv); page.evaluate("() => { const a = __FF.arc; a.steps(150); a.teleport(7, 12); a.holdTraffic(true); a.S.paused = false; a.draw(); }"); page.wait_for_timeout(100)
+        open_level(1, lv); page.evaluate("() => { const a = __FF.arc; a.steps(150); a.teleport(7, 12); a.holdTraffic(true); a.S.paused = false; a.draw(); }"); page.wait_for_timeout(100)
         page.locator("#arcv").screenshot(path=OUT + "crossing-L%d-%s.png" % (lv, LEVEL_NAMES[lv]))
     # ---- hazards ----
     # turtles (fish wharf row 4: items 0 and 2 dive, item 1 never does)
-    open_level(2, 3)
+    open_level(1, 3)
     r = page.evaluate("""() => { const a = __FF.arc, R = 4, l = a.laneAt(R);
       // find a clock where item 0 just surfaced and stand on it
       let c = a.clock(); for (let k = 0; k < 2000; k++) { if (a.diveState(R, 0, c + k) === 'up' && a.diveState(R, 0, c + k - 1) !== 'up') { c = c + k; break; } }
@@ -100,7 +103,7 @@ with sync_playwright() as p:
       while (a.S.mode === 'play' && n++ < 800) { a.steps(1); const st = a.diveState(R, 0); if (st === 'warn' && a.S.mode === 'play') warnAlive = true; log.push(st); }
       return { mode: a.S.mode, text: a.S.dieText, warnAlive, stateAtDeath: a.diveState(R, 0, a.clock()), frames: n }; }""")
     check(r["mode"] == "dying" and r["text"] == "GLUG!" and r["warnAlive"] and r["stateAtDeath"] == "under", "turtle: safe while it bobs (warning), GLUG only once it is under (%s)" % r)
-    open_level(2, 3)
+    open_level(1, 3)
     r = page.evaluate("""() => { const a = __FF.arc, R = 4, l = a.laneAt(R), c0 = a.clock(); let solid = true;
       for (let k = 0; k < l.dive.period * 2; k++) { const xs = a.items(R, c0 + k); if (!a.platformAt(R, xs[1] + l.len / 2, c0 + k)) solid = false; }
       // and ride it for real: wait until it is at the left side, then stand on it for 150 frames
@@ -109,51 +112,60 @@ with sync_playwright() as p:
       let n = 0; while (a.S.mode === 'play' && n++ < 150) { a.steps(1); } return { mode: a.S.mode, solid, n }; }""")
     check(r["mode"] == "play" and r["solid"], "turtle that never dives carries Rex a full dive cycle (%s)" % r)
     # screenshot: a diving turtle mid-warning and one under
-    open_level(2, 3)
+    open_level(1, 3)
     page.evaluate("""() => { const a = __FF.arc, R = 4; let c = a.clock(); for (let k = 0; k < 2000; k++) if (a.diveState(R, 0, c + k) === 'warn' && a.diveState(R, 2, c + k) === 'under') { a.setClock(c + k); break; } a.holdTraffic(true); a.teleport(7, 11); a.steps(1); a.S.paused = false; }"""); page.wait_for_timeout(100)
     page.locator("#arcv").screenshot(path=OUT + "crossing-turtles-dive.png")
-    # gators (ship level row 5: items 0 and 2 are gators)
-    open_level(2, 4)
+    # swinging cargo nets (Port Town Chase level 4, rows 1 and 5): ride one for 3 s, it carries Rex both ways and he stays safe
+    open_level(1, 4)
+    r = page.evaluate("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R); a.holdTraffic(false); const xs = a.items(R); a.teleportX(xs[1] + l.len / 2, R); a.rex.inv = 0;
+      let n = 0, mn = 1e9, mx = -1e9; while (a.S.mode === 'play' && n++ < 180) { a.steps(1); mn = Math.min(mn, a.rex.x); mx = Math.max(mx, a.rex.x); }
+      const off = a.rex.x - (a.items(R)[1] + l.len / 2); return { mode: a.S.mode, span: Math.round(mx - mn), off: Math.round(off * 10) / 10 }; }""")
+    check(r["mode"] == "play" and r["span"] > 20 and abs(r["off"]) < 1, "a swinging net carries Rex side to side and he stays on it for 3 s (%s)" % r)
+    open_level(1, 4)
+    r = page.evaluate("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R), xs = a.items(R); let gap = xs[1] - 12; a.teleportX(gap, R); a.rex.inv = 0; a.steps(1); return { mode: a.S.mode, text: a.S.dieText }; }""")
+    check(r["mode"] == "dying" and r["text"] == "SPLASH!", "missing the nets = splash (%s)" % r)
+    # gators moved to Shark Lagoon (stop 10 level 4 stand-in, row 5: items 0 and 2 are gators)
+    open_level(10, 4)
     r = page.evaluate("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R), c0 = a.clock(); let c = c0; for (let k = 0; k < 3000; k++) { const x = a.items(R, c0 + k)[0]; if (x > 10 && x < 60) { c = c0 + k; break; } }
       a.setClock(c); const xs = a.items(R), back = l.dir > 0 ? xs[0] + 14 : xs[0] + l.len - 14;
       a.teleportX(back, R); a.rex.inv = 0; let n = 0; while (a.S.mode === 'play' && n++ < 120) a.steps(1); return { mode: a.S.mode, n }; }""")
     check(r["mode"] == "play", "gator back is rideable for 2 s (%s)" % r)
-    open_level(2, 4)
-    r = page.evaluate("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R), xs = a.items(R), head = l.dir > 0 ? xs[0] + l.len - 6 : xs[0] + 6;
+    open_level(10, 4)
+    r = page.evaluate("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R); let c = a.clock(); for (let k = 0; k < 3000; k++) { const x = a.items(R, c + k)[0]; if (x > 10 && x < 100) { a.setClock(c + k); break; } } const xs = a.items(R), head = l.dir > 0 ? xs[0] + l.len - 6 : xs[0] + 6;
       // hop onto the head from the row below: stand still on row 6 barrels? simpler: freeze traffic, place Rex on row 6 under the head, hop up
       a.setClock(a.clock()); a.teleportX(head, R); a.rex.inv = 0; a.steps(1); return { mode: a.S.mode, text: a.S.dieText }; }""")
     check(r["mode"] == "dying" and r["text"] == "CHOMP!", "landing on a gator head = CHOMP (%s)" % r)
-    open_level(2, 4)
+    open_level(10, 4)
     r = page.evaluate("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R), xs = a.items(R), mid = xs[1] + l.len - 6;
       a.teleportX(mid, R); a.rex.inv = 0; let n = 0; while (a.S.mode === 'play' && n++ < 60) a.steps(1); return { mode: a.S.mode }; }""")
     check(r["mode"] == "play", "a plain log's front end is still safe (only gators bite) (%s)" % r)
     # sharks still bump
-    open_level(2, 4)
+    open_level(1, 4)
     r = page.evaluate("""() => { const a = __FF.arc, R = 2; let c = a.clock(); for (let k = 0; k < 4000; k++) { const fx = a.laneAt(R).fins; const P = fx.count * fx.spacing; const v = (((fx.offset + fx.dir * fx.speed * a.K.speedMul * (c + k)) % P) + P) % P - fx.len + fx.len / 2; if (v > 40 && v < 190 && a.platformAt(R, v, c + k)) { a.setClock(c + k); a.teleportX(v, R); a.rex.inv = 0; a.steps(1); break; } } return { mode: a.S.mode, text: a.S.dieText }; }""")
     check(r["mode"] == "dying" and r["text"] == "BUMP!", "shark fin bumps Rex off (%s)" % r)
     # ship: flat deck wins, curved ends slip, past the hull = splash
     def ship_try(x):
-        open_level(2, 4)
-        return page.evaluate("""(x) => { const a = __FF.arc; let c = a.clock(); for (let k = 0; k < 4000; k++) if (a.platformAt(1, x, c + k) && !a.platformAt(1, x, c + k).head && a.platformAt(1, x - 1, c + k + 1)) { a.setClock(c + k); break; }
+        open_level(1, 4)
+        return page.evaluate("""(x) => { const a = __FF.arc; let c = a.clock(); for (let k = 0; k < 4000; k++) if (a.platformAt(1, x, c + k) && a.platformAt(1, x, c + k + 1)) { a.setClock(c + k); break; }
           a.teleportX(x, 1); a.rex.inv = 0; a.input.tap = 'up'; let n = 0; while (a.S.mode === 'play' && n++ < 30) a.steps(1); return { mode: a.S.mode, text: a.S.dieText, rise: a.shipRise(a.rex.x) }; }""", x)
     for x, want, label in ((112, ("win", None), "middle of the deck"), (60, ("win", None), "deck edge by the stern curve"), (34, ("dying", "SLIP!"), "curved stern end"), (190, ("dying", "SLIP!"), "curved bow end"), (12, ("dying", "SPLASH!"), "past the hull")):
         r = ship_try(x)
         check(r["mode"] == want[0] and (want[1] is None or r["text"] == want[1]), "ship %s (x=%d): %s" % (label, x, r))
     # close-up of the ship
-    open_level(2, 4); page.evaluate("() => { const a = __FF.arc; a.teleport(7, 8); a.holdTraffic(true); a.S.paused = false; a.draw(); }"); page.wait_for_timeout(100)
+    open_level(1, 4); page.evaluate("() => { const a = __FF.arc; a.teleport(7, 8); a.holdTraffic(true); a.S.paused = false; a.draw(); }"); page.wait_for_timeout(100)
     page.locator("#arcv").screenshot(path=OUT + "crossing-ship-full.png")
     b = page.locator("#arcv").bounding_box(); sc = b["width"] / 224
     page.screenshot(path=OUT + "crossing-ship-closeup.png", clip={"x": b["x"], "y": b["y"] + 4 * sc, "width": b["width"], "height": 66 * sc})
     # slip moment
-    open_level(2, 4)
+    open_level(1, 4)
     page.evaluate("""() => { const a = __FF.arc, x = 190; let c = a.clock(); for (let k = 0; k < 4000; k++) if (a.platformAt(1, x, c + k)) { a.setClock(c + k); break; } a.teleportX(x, 1); a.rex.inv = 0; a.input.tap = 'up'; a.steps(22); a.S.paused = false; a.draw(); a.S.paused = true; }""")
     snap("crossing-ship-slip.png", 130)
-    # gator chomp moment
-    open_level(2, 4)
+    # gator chomp moment (Shark Lagoon stand-in)
+    open_level(10, 4)
     page.evaluate("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R), xs = a.items(R); a.teleportX(l.dir > 0 ? xs[0] + l.len - 6 : xs[0] + 6, R); a.rex.inv = 0; a.steps(14); a.S.paused = false; a.draw(); a.S.paused = true; }""")
     snap("crossing-gator-chomp.png")
     # touch: the on-screen HOP button hops on level 1
-    open_level(2, 1); page.evaluate("__FF.arc.resume(); __FF.arc.holdTraffic(true)")
+    open_level(1, 1); page.evaluate("__FF.arc.resume(); __FF.arc.holdTraffic(true)")
     jb = page.locator("#jumpb")
     check(jb.is_visible(), "HOP button shows on iPad")
     bb = jb.bounding_box(); cdp = ctx.new_cdp_session(page)

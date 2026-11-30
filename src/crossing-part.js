@@ -6,6 +6,7 @@
                     turtles: groups listed in dive.items bob as a warning, then dive; standing on them under water = GLUG
                     gators:  logs listed in gators[] have a head at the front end; landing on the head = CHOMP (back is safe)
                     fins:    shark fins swim the lane; touching one = BUMP
+                    nets:    kind "net" + swing { amp, period, stagger, pivot }: cargo nets hang in place and swing side to side; ride them like logs
      pier / walk  - safe ground; a pier with spans[] is a broken dock (only the plank spans hold you)
    Goal row 0: goal.type "street" | "dock" (the whole row is safe) or "ship" (curved hull: only the flat deck holds you, the
    curved bow and stern ends = SLIP into the water). 24 seconds per life. Lanes, coins and skin are data; speedMul scales the level. */
@@ -95,7 +96,14 @@ const CrossingEngine = (() => {
         if (rise === 0) fr(x, feet - 1, 1, 2, sk.deck);      // flat deck line Rex stands on
         else if (rise > 2) fr(x, topY + 1, 1, 1, sk.hullDark);
       }
-      for (let x = sh.x0 + sh.lip + 4; x < sh.x1 - sh.lip - 4; x += 20) fr(x, feet + 2, 4, 3, sk.port);
+      let nameEnd = sh.x0 + sh.lip;
+      if (sh.name) {   // the ship's name painted on the hull in tiny gold letters (3x5 pixel font)
+        const F = { A: "010101111101101", B: "110101110101110", C: "011100100100011", F: "111100110100100", K: "101101110101101", L: "100100100100111", O: "010101101101010", R: "110101110101101", T: "111010010010010", " ": "000000000000000" };
+        let nx = sh.x0 + sh.lip + 2; fr(nx - 2, feet + 1, sh.name.length * 4 + 3, 7, sk.hullDark);
+        for (const ch of sh.name) { const g = F[ch] || F[" "]; for (let k = 0; k < 15; k++) if (g[k] === "1") fr(nx + (k % 3), feet + 2 + Math.floor(k / 3), 1, 1, sk.trim); nx += 4; }
+        nameEnd = nx + 2;
+      }
+      for (let x = Math.max(sh.x0 + sh.lip + 4, nameEnd + 4); x < sh.x1 - sh.lip - 4; x += 20) fr(x, feet + 2, 4, 3, sk.port);
       fr(sh.x0 + sh.lip, feet - 4, sh.x1 - sh.x0 - 2 * sh.lip, 1, sk.trim);   // rail along the flat deck
     }
     return cv;
@@ -109,8 +117,19 @@ const CrossingEngine = (() => {
     const laneAt = rr => layout.lanes.find(l => l.row === rr);
     const period = l => l.count * l.spacing;
     const spd = () => (G ? G.K.speedMul : 1);
-    const itemsOf = (l, set, clk) => { const out = [], sp = (set || l), P = period(sp), k = clk == null ? clock : clk; for (let i = 0; i < sp.count; i++) {
+    const itemsOf = (l, set, clk) => { const out = [], sp = (set || l), P = period(sp), k = clk == null ? clock : clk;
+      if (sp.swing && !set) {   // swinging cargo nets: each hangs in place and swings left and right (left edge = base + amp * sin)
+        const w = sp.swing; for (let i = 0; i < sp.count; i++) out.push((sp.offset || 0) + i * sp.spacing + (sp.dir || 1) * w.amp * Math.sin(2 * Math.PI * k * spd() / w.period + (w.phase || 0) + i * (w.stagger || 0)));
+        return out; }
+      for (let i = 0; i < sp.count; i++) {
       const v = ((sp.offset || 0) + i * sp.spacing + sp.dir * sp.speed * spd() * k) % P; out.push(((v + P) % P) - sp.len); } return out; };
+    // how far a water lane carries a rider at x this frame (logs/boats drift at a steady speed; a swinging net moves with its swing)
+    function carry(rr, x, clk) {
+      const l = laneAt(rr); if (!l || l.type !== "water") return 0; if (!l.swing) return l.dir * l.speed * spd();
+      const k = clk == null ? clock : clk, a = itemsOf(l, null, k), b = itemsOf(l, null, k - 1); let best = 0, bd = 1e9;
+      for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] + l.len / 2 - x); if (d < bd) { bd = d; best = a[i] - b[i]; } }
+      return best;
+    }
     // turtles: "up" | "warn" (bobbing, about to dive) | "under"
     function diveState(l, i, clk) {
       const d = l.dive; if (!d || d.items.indexOf(i) < 0) return "up";
@@ -164,7 +183,7 @@ const CrossingEngine = (() => {
       if (rex.hop) {
         const h = rex.hop; h.t++; const p = h.t / K.hopFrames;
         // a platform keeps carrying the hop target so Rex lands where he aimed
-        const lt = laneAt(h.tr); if (lt && lt.type === "water") h.tx += lt.dir * lt.speed * K.speedMul;
+        h.tx += carry(h.tr, h.tx);
         rex.x = h.fx + (h.tx - h.fx) * p; rex.y = feet(h.fr) + (feet(h.tr) - feet(h.fr)) * p - Math.sin(Math.PI * p) * 5; rex.anim++;
         if (h.t >= K.hopFrames) {
           rex.row = h.tr; rex.x = h.tx; rex.y = feet(rex.row); rex.hop = null; landed = true;
@@ -178,7 +197,7 @@ const CrossingEngine = (() => {
         if (rex.row === 0) { if (landed) { G.sfx("bonus"); return G.win(); } }
         const l = laneAt(rex.row);
         if (l && l.type === "water") {
-          rex.x += l.dir * l.speed * K.speedMul;
+          rex.x += carry(rex.row, rex.x);
           const pl = platformAt(rex.row, rex.x);
           if (!pl) return G.die("splash", null, l.dive ? "GLUG!" : null);
           if (pl.head) return G.die("splash", null, "CHOMP!");
@@ -229,6 +248,15 @@ const CrossingEngine = (() => {
           R(tx + 2, ty + sink, 10, 7 - sink, "#2e7d32"); R(tx + 3, ty + sink, 8, 1, "#66bb6a"); R(tx + 4, ty + 2 + sink, 2, 2, "#1b5e20"); R(tx + 8, ty + 2 + sink, 2, 2, "#1b5e20");
           if (st === "warn") { R(tx + 4, y + 2 - bob, 1, 1, "#e8f6ff"); R(tx + 9, y + 1 + bob, 1, 1, "#e8f6ff"); }
         }
+      }
+      else if (kind === "net") {   // a cargo net full of sacks and a crate, hanging on a rope from a boom high above
+        const cx = x + len / 2, pv = l.swing.pivot || 30, py = y - pv, n = 24;
+        const ax = (l.offset || 0) + i * l.spacing + len / 2;   // pivot right above the net's resting spot
+        b.fillStyle = "#d8b27a"; for (let k = 0; k <= n; k++) b.fillRect(Math.round(ax + (cx - ax) * k / n), Math.round(py + (y + 3 - py) * k / n), 1, 1);
+        b.fillStyle = "#5a3b20"; b.fillRect(Math.round(ax) - 4, py - 2, 9, 2);
+        R(1, y + 3, len - 2, 10, "#8a6a3a"); R(3, y + 4, 8, 6, "#c8a46a"); R(12, y + 3, 9, 8, "#b07a3c"); R(12, y + 3, 9, 1, "#6b4220"); R(len - 11, y + 4, 8, 7, "#d9c08a");
+        b.fillStyle = "#4a2a10"; for (let k = 2; k < len - 1; k += 4) b.fillRect(x + k, y + 3, 1, 10); for (let k = 0; k < 10; k += 3) b.fillRect(x + 1, y + 3 + k, len - 2, 1);
+        R(len / 2 - 1, y + 1, 2, 3, "#3a2412");
       }
       else if (kind === "fin") { spr(b, SP.fin, x + 2, y + 6, l.fins.dir < 0); b.fillStyle = "#e8f6ff"; b.fillRect(l.fins.dir < 0 ? x + 9 : x - 2, y + 11, 4, 1); }
       else if (kind === "wagon") {   // horse pulling a hay wagon
@@ -295,7 +323,7 @@ const CrossingEngine = (() => {
         teleportX(x, row) { rex.hop = null; rex.row = row; rex.x = x; rex.y = feet(row); },
         holdTraffic(v) { traffic = !v; },
         setTime(s) { time = s * 60; }, timeLeft: () => time / 60, clock: () => clock, setClock(v) { clock = v; },
-        platformAt, hazardAt, groundOk, diveState: (rr, i, clk) => diveState(laneAt(rr), i, clk), shipRise: x => goal.ship ? shipRise(goal.ship, x) : null,
+        platformAt, hazardAt, groundOk, carry, diveState: (rr, i, clk) => diveState(laneAt(rr), i, clk), shipRise: x => goal.ship ? shipRise(goal.ship, x) : null,
         coinPos: i => coinPos(coins[i]), coinList: coins, laneAt, items: (rr, clk) => { const l = laneAt(rr); return l ? itemsOf(l, null, clk) : []; },
         rowOfFeet: () => rex.row, T, rowTop, goal
       })
@@ -322,7 +350,7 @@ const CROSSING_LAYOUTS = {
   // L1: a cobblestone street in the port town. Only dodging: horse wagons, carriages, runaway fruit carts, chickens, a rolling barrel.
   // Two flagstone sidewalks to rest on. Gentle speeds and wide gaps.
   portStreet: {
-    title: "Port Town Street", hint: "DODGE THE WAGONS!", winLine: "ACROSS THE STREET!", capLine: "TO THE HARBOR, LADS!",
+    title: "Port Town Street", hint: "DODGE THE WAGONS!", winLine: "ACROSS THE STREET!", capLine: "THE MAP BE MINE! TO ME SHIP!",
     skin: CROSSING_SKIN_STREET, goal: { type: "street" }, ground: "walk", top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 186, dy: 12 }, seed: 5,
     lanes: [
       { row: 1, type: "road", kind: "carriage", dir: -1, speed: 0.42, len: 38, count: 2, spacing: 150, offset: 40 },
@@ -380,10 +408,30 @@ const CROSSING_LAYOUTS = {
     coins: [{ row: 11, x: 40 }, { row: 7, x: 184 }, { row: 3, x: 40 }, { row: 6, lane: true, item: 0 }],
     knobs: { speedMul: 1.3 }
   },
-  // L4: out to Pete's ship. NEW: gators that look like logs (ride the back, the head end bites) and shark fins.
+  // L4: out to Pete's ship, the Black Factor. NEW: swinging cargo nets (they hang from booms and swing side to side) and shark fins.
   // The goal is a curved ship: land on the flat deck; the curved bow and stern ends are too steep and Rex slips into the water.
   pirateShip: {
-    title: "Pete's Ship", hint: "GATOR HEADS BITE! AIM MID-SHIP", winLine: "ABOARD THE SHIP!", capLine: "BLAST! A STOWAWAY!",
+    title: "The Black Factor", hint: "RIDE THE SWINGING NETS! AIM MID-SHIP", winLine: "ABOARD THE BLACK FACTOR!", capLine: "BLAST! HOIST THE SAILS!",
+    skin: CROSSING_SKIN_SHIP, goal: { type: "ship", ship: { x0: 20, x1: 196, lip: 30, mast1: 78, mast2: 142, name: "BLACK FACTOR" } }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 156, dy: 12 }, seed: 31,
+    lanes: [
+      { row: 1, type: "water", kind: "net", dir: 1, len: 30, count: 3, spacing: 70, offset: 27, swing: { amp: 22, period: 230, stagger: 2.1, pivot: 26 } },
+      { row: 2, type: "water", kind: "boat", dir: 1, speed: 0.4, len: 44, count: 3, spacing: 96, offset: 30, fins: { dir: -1, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 150 } },
+      { row: 3, type: "water", kind: "turtles", dir: -1, speed: 0.36, len: 46, count: 3, spacing: 112, offset: 60, dive: { items: [0, 2], period: 340, warn: 70, under: 80, phase: [0, 170] } },
+      { row: 4, type: "pier", spans: [[8, 96], [136, 216]] },
+      { row: 5, type: "water", kind: "net", dir: -1, len: 30, count: 3, spacing: 70, offset: 27, swing: { amp: 24, period: 200, stagger: 1.4, pivot: 18 } },
+      { row: 6, type: "water", kind: "barrels", dir: -1, speed: 0.46, len: 32, count: 4, spacing: 72, offset: 40, fins: { dir: 1, speed: 0.55, len: 10, count: 1, spacing: 300, offset: 40 } },
+      { row: 7, type: "water", kind: "turtles", dir: 1, speed: 0.34, len: 46, count: 3, spacing: 112, offset: 0, dive: { items: [1], period: 320, warn: 70, under: 70, phase: [60] } },
+      { row: 8, type: "pier", spans: [[0, 80], [120, 188]] },
+      { row: 9, type: "water", kind: "log", dir: -1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 50 },
+      { row: 10, type: "water", kind: "boat", dir: 1, speed: 0.38, len: 44, count: 3, spacing: 96, offset: 0 },
+      { row: 11, type: "water", kind: "barrels", dir: -1, speed: 0.42, len: 32, count: 4, spacing: 72, offset: 30 }
+    ],
+    coins: [{ row: 8, x: 40 }, { row: 8, x: 168 }, { row: 4, x: 168 }, { row: 10, lane: true, item: 1 }],
+    knobs: { speedMul: 1.45 }
+  },
+  // stand-in for Shark Lagoon level 4 until that landmark is rebuilt: the old gator logs (ride the back, the head end bites)
+  gatorShip: {
+    title: "Gator Run", hint: "GATOR HEADS BITE! AIM MID-SHIP", winLine: "ACROSS THE LAGOON!", capLine: "BLAST! A STOWAWAY!",
     skin: CROSSING_SKIN_SHIP, goal: { type: "ship", ship: { x0: 20, x1: 196, lip: 30, mast1: 78, mast2: 142 } }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 156, dy: 12 }, seed: 31,
     lanes: [
       { row: 1, type: "water", kind: "log", dir: -1, speed: 0.36, len: 64, count: 3, spacing: 112, offset: 10, gators: [0, 1] },

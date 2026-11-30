@@ -2,8 +2,8 @@
 import sys, json
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
-OUT = "/workspace/fact-families/qa/"
 import os
+OUT = os.environ.get("OUT", "/tmp/ffqa/")
 SIZES_ALL = [("ipad-portrait", 820, 1180, True), ("ipad-landscape", 1180, 820, True), ("iphone", 390, 844, True), ("iphone-landscape", 844, 390, True), ("desktop", 1440, 900, False)]
 SIZES = [x for x in SIZES_ALL if not os.environ.get("ONLY") or x[0] in os.environ["ONLY"].split(",")]
 fails = []
@@ -42,9 +42,9 @@ with sync_playwright() as p:
         page.goto(BASE); page.wait_for_timeout(2200)
         page.screenshot(path=OUT + name + "-1-title.png")
         page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.click("text=Play as Guest", force=True); page.wait_for_timeout(700); page.evaluate("__FF.setAnim(0)")
-        check(page.evaluate("__FF.G.screen") == "map" and "Pirate Island" in page.inner_text("#cine") and "Harbor Heist" in page.inner_text("#cine"), "start -> map, Pirate Island (Addition) with stop names")
+        check(page.evaluate("__FF.G.screen") == "map" and "Pirate Island" in page.inner_text("#cine") and "Port Town Chase" in page.inner_text("#cine") and "Rowboat Duel" in page.inner_text("#cine"), "start -> map, Pirate Island (Addition) with stop names")
         page.wait_for_timeout(3600)
-        check("climbed the harbor crane" in page.inner_text("#mstext") and fits(page, ".mstory") and fits(page, ".mbar .big"), "stop 1 story banner typed on the map, banner + button on screen")
+        check("snatched the treasure map right here in Port Town" in page.inner_text("#mstext") and fits(page, ".mstory") and fits(page, ".mbar .big"), "stop 1 story banner typed on the map, banner + button on screen")
         page.screenshot(path=OUT + name + "-2b-map-story.png")
         if name == "desktop":
             page.click(".mstory"); page.wait_for_timeout(400)
@@ -98,7 +98,7 @@ with sync_playwright() as p:
                 if seen >= {0, 1, 2}: break
                 page.evaluate("__FF.solve(2500)"); page.wait_for_timeout(300)
             check(seen >= {0, 1, 2}, "stop 6 mixes answer-after-= and missing first/second: %s" % sorted(seen))
-            page.keyboard.press("Escape"); page.wait_for_timeout(200); page.click("text=Quit round"); page.wait_for_timeout(300)
+            page.keyboard.press("Escape"); page.wait_for_timeout(200); page.click("text=Quit to map"); page.wait_for_timeout(300)
             page.evaluate("__FF.reset(); __FF.jump(0, 1)"); page.wait_for_timeout(400)
             page.click("text=Go to Landmark 1"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
             c = page.evaluate("__FF.cur()"); page.keyboard.type(str(c["answer"])); page.wait_for_timeout(450)
@@ -143,32 +143,38 @@ with sync_playwright() as p:
             check("Round passed!" in txt and "Base life" in txt and "Total lives" in txt and "Carried over" not in txt, "win card with lives (no carry yet)")
             L1 = page.evaluate("__FF.G.R.lives.total")
             page.screenshot(path=OUT + "desktop-8-win.png")
-            page.click("text=To Harbor Heist"); page.wait_for_timeout(500)
-            check(page.evaluate("__FF.G.screen") == "climb" and page.evaluate("__FF.arc.S.lives") == L1 and page.evaluate("__FF.J.level") == 1, "math win at stop 1 -> Harbor Heist level 1 with %d lives" % L1)
+            page.click("text=To Port Town Chase"); page.wait_for_timeout(500)
+            check(page.evaluate("__FF.G.screen") == "climb" and page.evaluate("__FF.arc.engine") == "crossing" and page.evaluate("__FF.arc.S.lives") == L1 and page.evaluate("__FF.J.level") == 1, "math win at stop 1 -> Port Town Chase (Crossing) level 1 with %d lives" % L1)
             page.screenshot(path=OUT + "desktop-9-arcade.png")
-            page.wait_for_timeout(1400); page.evaluate("__FF.arc.holdThrows(true); __FF.arc.clearBalls(); __FF.arc.rex.inv = 0; __FF.arc.spawnBallAt(__FF.arc.rex.x + 8, 0, -1)"); page.wait_for_timeout(2600)
-            check(page.evaluate("__FF.J.lives") == L1 - 1 and page.evaluate("__FF.G.screen") == "climb", "climb: hit by a cannonball loses a life")
-            def climb_win():
-                for i in range(60):
-                    if page.evaluate("__FF.arc.S.mode") == "play": break
+            def wait_play():
+                for i in range(80):
+                    if page.evaluate("__FF.arc && __FF.arc.S.mode") == "play": return
                     page.wait_for_timeout(100)
-                page.evaluate("__FF.arc.holdThrows(true); __FF.arc.clearBalls(); __FF.arc.teleport(132, 4); __FF.arc.input.up = true"); page.wait_for_timeout(1500)
-                page.evaluate("__FF.arc.input.up = false")
+            wait_play()
+            # a wagon bonks Rex: put him right in front of one on row 3
+            print("   bonk setup:", page.evaluate("(() => { const a = __FF.arc; a.rex.inv = 0; for (let x = 10; x < 214; x++) { const h = a.hazardAt(3, x); if (h != null) { a.teleportX(h, 3); return [h, a.S.mode, a.rex.row]; } } return [a.S.mode, a.laneAt(3)]; })()")); page.wait_for_timeout(2600)
+            check(page.evaluate("__FF.J.lives") == L1 - 1 and page.evaluate("__FF.G.screen") == "climb", "crossing: a wagon bonks Rex and he loses a life (%s)" % page.evaluate("[__FF.J.lives, __FF.G.screen, __FF.arc && __FF.arc.S.mode, __FF.arc && __FF.arc.S.deaths]"))
+            def crossing_win():
+                wait_play()
+                page.evaluate("""(() => { const a = __FF.arc; a.rex.inv = 99; const l = a.laneAt(1);
+                  if (l && l.type === 'water') { let c = a.clock(); for (let k = 0; k < 4000; k++) if (a.platformAt(1, 112, c + k) && !a.platformAt(1, 112, c + k).head && a.platformAt(1, 112, c + k + 1) && !a.platformAt(1, 112, c + k + 1).head) { a.setClock(c + k); break; } a.holdTraffic(true); a.teleportX(112, 1); }
+                  else { a.holdTraffic(true); a.teleport(7, 1); }
+                  a.input.tap = 'up'; })()""")
                 for i in range(60):
                     if page.evaluate("__FF.G.overlay") == "arcwin": break
                     page.wait_for_timeout(200)
-            page.wait_for_timeout(1500); climb_win()
-            check("Level 1 cleared" in page.inner_text("#overlay-root") and page.evaluate("[__FF.J.stop, __FF.J.level, __FF.J.lives]") == [1, 2, L1 - 1], "level 1 cleared -> stop 1 level 2, lives kept")
+            crossing_win()
+            check("Level 1 cleared" in page.inner_text("#overlay-root") and page.evaluate("[__FF.J.stop, __FF.J.level, __FF.J.lives]") == [1, 2, L1 - 1], "level 1 cleared -> stop 1 level 2, lives kept (%s)" % page.evaluate("[__FF.J.stop, __FF.J.level, __FF.J.lives, __FF.G.overlay]"))
             page.screenshot(path=OUT + "desktop-9b-level-cleared.png")
             page.click('[data-act="arc-nextlevel"]'); page.wait_for_timeout(500)
-            check(page.evaluate("__FF.arc.engine") == "climb" and "2/4" in page.evaluate("__FF.arc.layout.title") and page.evaluate("__FF.arc.S.lives") == L1 - 1, "level 2 of Harbor Heist starts with the same lives")
-            page.evaluate("__FF.J.level = 4; __FF.arcadeScreen()"); page.wait_for_timeout(500); climb_win()
-            check("Harbor Heist cleared" in page.inner_text("#overlay-root"), "level 4 cleared -> stop cleared card")
+            check(page.evaluate("__FF.arc.engine") == "crossing" and "2/4" in page.evaluate("__FF.arc.layout.title") and page.evaluate("__FF.arc.S.lives") == L1 - 1, "level 2 of Port Town Chase starts with the same lives (%s)" % page.evaluate("__FF.arc.layout.title"))
+            page.evaluate("__FF.J.level = 4; __FF.arcadeScreen()"); page.wait_for_timeout(500); crossing_win()
+            check("Port Town Chase cleared" in page.inner_text("#overlay-root") and "Black Factor set sail" in page.inner_text("#overlay-root"), "level 4 cleared -> stop cleared card (Rex leaped aboard the Black Factor)")
             page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
             check(page.evaluate("[__FF.J.stop, __FF.J.level]") == [2, 1] and page.evaluate("__FF.J.carry") == L1 - 1, "level 4 beaten -> stop 2 level 1, carry %d" % (L1 - 1))
             page.wait_for_timeout(1700)
             check("Carried over: %d" % (L1 - 1) in page.inner_text("#cine"), "map shows Carried over")
-            page.wait_for_timeout(2500); check("rowing out to his ship" in page.inner_text("#mstext"), "stop 2 story banner after the climb")
+            page.wait_for_timeout(3500); check("from the stern to the bow" in page.inner_text("#mstext"), "stop 2 story banner (Aboard the Black Factor)")
             page.screenshot(path=OUT + "desktop-10-map-stop2.png")
             page.click("text=Go to Landmark 2"); page.wait_for_timeout(400)
             check("Carried over: %d" % (L1 - 1) in page.inner_text("#overlay-root"), "round card shows carry")
@@ -178,22 +184,23 @@ with sync_playwright() as p:
             t = page.inner_text("#overlay-root"); L2 = page.evaluate("__FF.G.R.lives.total")
             check("Carried over" in t and page.evaluate("__FF.J.lives") == L2 + L1 - 1, "win at stop 2: earned %d + carried %d" % (L2, L1 - 1))
             page.screenshot(path=OUT + "desktop-11-win-carry.png")
-            page.click("text=To Harbor Crossing"); page.wait_for_timeout(400)
-            check(page.evaluate("__FF.arc.engine") == "crossing" and page.evaluate("__FF.arc.S.lives") == L2 + L1 - 1, "stop 2 = Harbor Crossing with earned + carried lives (%d)" % (L2 + L1 - 1))
+            page.click("text=To Aboard the Black Factor"); page.wait_for_timeout(400)
+            check(page.evaluate("__FF.arc.engine") == "runner" and page.evaluate("__FF.arc.S.lives") == L2 + L1 - 1, "stop 2 = Aboard the Black Factor (Runner) with earned + carried lives (%d)" % (L2 + L1 - 1))
             page.wait_for_timeout(1500); page.screenshot(path=OUT + "desktop-12-arcade-carry.png")
             page.evaluate("__FF.J.level = 3; __FF.arcadeScreen()"); page.wait_for_timeout(600)
             page.evaluate("__FF.arc.S.lives = 1; __FF.J.lives = 1")   # skip ahead to the last life on level 3
-            for i in range(40):   # splash: hop into open water
+            wait_play()
+            page.evaluate("(() => { const a = __FF.arc; a.holdHazards(true); a.rex.inv = 0; a.teleport(1, 65); })()")   # drop into the open hold
+            for i in range(40):
                 if page.evaluate("__FF.G.screen") != "climb": break
-                page.evaluate("(() => { const a = __FF.arc; if (!a || a.S.mode !== 'play' || a.rex.inv > 0) return; a.holdTraffic(true); for (let c = 1; c < 13; c++) if (!a.platformAt(3, c * 16 + 8)) { a.teleport(c, 3); return; } })()")
-                page.wait_for_timeout(400)
+                page.wait_for_timeout(200)
             page.wait_for_timeout(400)
             check(page.evaluate("__FF.G.screen") == "lose" and page.evaluate("[__FF.J.phase, __FF.J.stop, __FF.J.level, __FF.J.carry]") == ["math", 2, 3, 0], "out of lives on level 3 -> math at stop 2, level 3 waits, nothing carried")
             page.wait_for_timeout(2100); page.click("#cine .again"); page.wait_for_timeout(300)
             check(page.evaluate("__FF.G.overlay") == "start" and "landmark 2" in page.inner_text("#overlay-root").lower(), "one tap back to a landmark-2 math round")
             page.click("text=Go!"); page.wait_for_timeout(300); finish_round(page, 1000)
-            page.click("text=To Harbor Crossing"); page.wait_for_timeout(400)
-            check(page.evaluate("__FF.arc.engine") == "crossing" and "3/4" in page.evaluate("__FF.arc.layout.title"), "math win -> resumes Harbor Crossing at level 3 (%s)" % page.evaluate("__FF.arc.layout.title"))
+            page.click("text=To Aboard the Black Factor"); page.wait_for_timeout(400)
+            check(page.evaluate("__FF.arc.engine") == "runner" and "3/4" in page.evaluate("__FF.arc.layout.title"), "math win -> resumes the Black Factor at level 3 (%s)" % page.evaluate("__FF.arc.layout.title"))
             page.evaluate("__FF.jump(0, 2)"); page.wait_for_timeout(300); page.click("text=Go to Landmark 2"); page.wait_for_timeout(300)
             # timer and strength losses
             page.click("text=Go!"); page.wait_for_timeout(300)
@@ -207,17 +214,17 @@ with sync_playwright() as p:
             page.wait_for_timeout(300)
             check("OUT OF STRENGTH" in page.inner_text("#cine"), "9 mistakes -> lose")
             # teacher tools by long-press
-            page.wait_for_timeout(2100); page.click("#cine .lquit"); page.wait_for_timeout(500)
+            page.wait_for_timeout(2100); page.click("#cine .lquit[data-act=\"map\"]"); page.wait_for_timeout(500)
             box = page.locator("#mtitle").bounding_box(); page.mouse.move(box["x"] + 20, box["y"] + 10); page.mouse.down(); page.wait_for_timeout(1200); page.mouse.up(); page.wait_for_timeout(200)
             check(page.evaluate("__FF.G.overlay") == "teacher", "long-press map title opens teacher tools")
             page.screenshot(path=OUT + "desktop-14-teacher.png")
             page.click('[data-tpstop="6"]'); page.click('[data-act="tp-jump"]'); page.wait_for_timeout(400)
-            check("shipwreck reef" in page.inner_text("#cine").lower() and page.evaluate("__FF.J.stop") == 6, "teacher jump to stop 6 (Shipwreck Reef)")
+            check("skull island" in page.inner_text("#cine").lower() and page.evaluate("__FF.J.stop") == 6, "teacher jump to stop 6 (Skull Island)")
             # review mode
             page.evaluate("__FF.teacherPanel()"); page.wait_for_timeout(200); page.click("text=Explode all facts"); page.click("text=Close"); page.wait_for_timeout(200)
             page.click("text=Go to Landmark 6"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
             check(page.evaluate("__FF.cur().review") is True, "all exploded -> light review")
-            page.keyboard.press("Escape"); page.click("text=Quit round"); page.wait_for_timeout(300)
+            page.keyboard.press("Escape"); page.click("text=Quit to map"); page.wait_for_timeout(300)
             # stop 5: mixed = all four operations
             page.evaluate("__FF.reset(); __FF.jump(0, 5)"); page.wait_for_timeout(400); page.click("text=Go to Landmark 5"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
             ops = set()
@@ -226,7 +233,7 @@ with sync_playwright() as p:
                 if len(ops) >= 3: break
                 page.evaluate("__FF.solve(2500)"); page.wait_for_timeout(300)
             check(len(ops) >= 3, "stop 5 mixes the operations: %s" % sorted(ops))
-            page.keyboard.press("Escape"); page.click("text=Quit round"); page.wait_for_timeout(300)
+            page.keyboard.press("Escape"); page.click("text=Quit to map"); page.wait_for_timeout(300)
             # stop 10 level 4 -> showdown -> dinner ending -> quest complete
             page.evaluate("__FF.jump(0, 10); __FF.J.level = 4"); page.wait_for_timeout(300); page.click("text=Go to Landmark 10"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
             finish_round(page, 1000); page.click("text=To Shark Lagoon"); page.wait_for_timeout(400)
@@ -234,13 +241,11 @@ with sync_playwright() as p:
             for i in range(60):
                 if page.evaluate("__FF.arc.S.mode") == "play": break
                 page.wait_for_timeout(100)
-            for i in range(30):
-                if page.evaluate("__FF.G.overlay") == "arcwin": break
-                page.evaluate("(() => { const a = __FF.arc; if (a.S.mode !== 'play') return; a.holdTraffic(true); a.rex.inv = 99; a.teleport(7, 1); })()"); page.keyboard.press("ArrowUp"); page.wait_for_timeout(400)
+            crossing_win()
             for i in range(40):
                 if page.evaluate("__FF.G.overlay") == "arcwin": break
                 page.wait_for_timeout(200)
-            check("The final showdown" in page.inner_text("#overlay-root"), "stop 10 level 4 cleared -> 'The final showdown' button")
+            check("Rowboat Duel" in page.inner_text("#overlay-root"), "stop 10 level 4 cleared -> 'To the Rowboat Duel' button")
             page.click('[data-act="arc-next"]'); page.wait_for_timeout(600)
             check(page.evaluate("__FF.G.screen") == "intro" and page.evaluate("__FF.intro.kind") == "showdown", "showdown cutscene plays")
             page.wait_for_timeout(2500); page.screenshot(path=OUT + "desktop-15-showdown.png")
@@ -255,7 +260,7 @@ with sync_playwright() as p:
             check(page.locator(".mdbg").count() == 1, "?debug=1 shows teacher button")
         if name == "iphone":
             page.evaluate("__FF.G.R.over = true; __FF.J.phase = 'arcade'; __FF.J.lives = 4; __FF.J.lastCarry = 2; __FF.J.stop = 2; __FF.arcadeScreen(true)"); page.wait_for_timeout(400)
-            check(page.evaluate("__FF.arc.engine") == "crossing" and fits(page, "#arcv"), "stop 2 arcade (Crossing) fits the phone screen")
+            check(page.evaluate("__FF.arc.engine") == "runner" and fits(page, "#arcv"), "stop 2 arcade (Runner) fits the phone screen")
             page.screenshot(path=OUT + "iphone-5-arcade.png")
         check(not errs, "no page errors " + "; ".join(errs))
         ctx.close()

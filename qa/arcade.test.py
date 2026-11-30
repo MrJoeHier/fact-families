@@ -4,7 +4,8 @@ import sys, os, functools
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
-OUT = "/workspace/fact-families/qa/"
+import os
+OUT = os.environ.get("OUT", "/tmp/ffqa/")
 SIZES = [("desktop", 1280, 800, False), ("ipad-landscape", 1180, 820, True), ("ipad-portrait", 820, 1180, True)]
 if os.environ.get("ONLY"): SIZES = [s for s in SIZES if s[0] == os.environ["ONLY"]]
 fails = []
@@ -22,23 +23,23 @@ def center(page, sel, fx=0.5, fy=0.5):
 
 # per game: name, calm (hazards off), position read, a move direction, coin setup, death setup, win setup
 GAMES = {
- "climb": dict(name="Harbor Heist", calm="__FF.arc.holdThrows(true); __FF.arc.clearBalls()", pos="__FF.arc.rex.x", dir="right", key="ArrowRight",
+ "climb": dict(name="Crow's Nest Climb", calm="__FF.arc.holdThrows(true); __FF.arc.clearBalls()", pos="__FF.arc.rex.x", dir="right", key="ArrowRight",
     act="#jumpb", actok="__FF.arc.rex.state === 'air'",
     coin="__FF.arc.teleport(204, 1); __FF.arc.input.right = true", coinend="__FF.arc.input.right = false",
     death="__FF.arc.teleport(120, 0); __FF.arc.rex.inv = 0; __FF.arc.spawnBallAt(128, 0, -1)",
     win="__FF.arc.teleport(132, 4); __FF.arc.input.up = true"),
- "crossing": dict(name="Harbor Crossing", calm="__FF.arc.holdTraffic(true)", pos="-__FF.arc.rex.row", dir="up", key="ArrowUp",
+ "crossing": dict(name="Port Town Chase", calm="__FF.arc.holdTraffic(true)", pos="-__FF.arc.rex.row", dir="up", key="ArrowUp",
     act="#jumpb", actok="__FF.arc.rex.hop != null || __FF.arc.rex.row <= 11",
     # works on every Crossing level (street, docks, wharf, ship): uses the level's own coins, hazards and goal
     coin="(() => { const a = __FF.arc, c = a.coinList.find(q => q.lane == null && !q.got); a.teleportX(c.x, c.row); })()", coinend="",
     death="(() => { const a = __FF.arc; a.rex.inv = 0; a.holdTraffic(true); const l = a.layout.lanes.find(q => q.type === 'road' || q.type === 'dock'); if (l) { const v = a.items(l.row).find(x => x + l.len / 2 > 12 && x + l.len / 2 < 212); a.teleportX(v + l.len / 2, l.row); return l.row; } const w = a.layout.lanes.find(q => q.type === 'water'); for (let c = 1; c < 13; c++) if (!a.platformAt(w.row, c * 16 + 8) && a.groundOk(w.row + 1, c * 16 + 8) === 'ok' && !a.laneAt(w.row + 1)) { a.teleport(c, w.row + 1); a.input.up = true; return c; } a.teleportX(1, w.row); return -1; })()",
     win="(() => { const a = __FF.arc, l = a.laneAt(1); for (let c = 1; c < 13; c++) { const x = c * 16 + 8; if (a.groundOk(0, x) !== 'ok') continue; if (l.type === 'water' ? (a.platformAt(1, x) && !a.platformAt(1, x).head) : (a.hazardAt(1, x) == null)) { a.teleport(c, 1); a.input.up = true; return c; } } })()"),
- "runner": dict(name="Deck Chase", calm="__FF.arc.holdHazards(true); __FF.arc.clearBarrels()", pos="__FF.arc.rex.x", dir="right", key="ArrowRight",
+ "runner": dict(name="Aboard the Black Factor", calm="__FF.arc.holdHazards(true); __FF.arc.clearBarrels()", pos="__FF.arc.rex.x", dir="right", key="ArrowRight",
     act="#jumpb", actok="__FF.arc.rex.state === 'air'",
     coin="(() => { const a = __FF.arc, c = a.coinList.find(q => !q.got) || a.coinList[0]; a.teleport(c.scr, c.x); a.rex.y = c.y + 8; a.rex.state = 'air'; a.rex.vy = 0; a.steps(2); })()", coinend="",
     death="(() => { const a = __FF.arc; a.rex.inv = 0; const sc = a.layout.screens; for (let i = 0; i < sc.length; i++) { const h = (sc[i].holes || []).find(q => !q.trap); if (h) { a.teleport(i, (h.x1 + h.x2) / 2); return i; } } })()",
     win="__FF.arc.teleport(__FF.arc.layout.screens.length - 1, 178); __FF.arc.input.right = true"),
- "cave": dict(name="The Ship's Hold", calm="__FF.arc.holdGuards(true)", pos="__FF.arc.rex.c", dir="right", key="ArrowRight",
+ "cave": dict(name="The Treasure Hold", calm="__FF.arc.holdGuards(true)", pos="__FF.arc.rex.c", dir="right", key="ArrowRight",
     act="#digl", actok="__FF.arc.holes().length > 0", actsetup="__FF.arc.teleport(7, 10)",
     coin="__FF.arc.teleport(9, 14); __FF.arc.input.left = true", coinend="__FF.arc.input.left = false",
     death="__FF.arc.rex.inv = 0; __FF.arc.teleport(3, 14); __FF.arc.placeGuard(0, 3, 14)",
@@ -66,7 +67,7 @@ with sync_playwright() as p:
         picks = page.locator(".arclev")
         check(ev(page, "__FF.G.overlay") == "arctest" and picks.count() == 40, "Arcade Test menu lists 40 levels (10 landmarks × 4)")
         text = page.locator("#arctable").inner_text()
-        names = ["Harbor Heist", "Harbor Crossing", "Deck Chase", "The Ship's Hold", "Crow's Nest", "Shipwreck Reef", "Skull Island Trail", "Skull Rock Caves", "Skull Rock Vault", "Shark Lagoon"]
+        names = ["Port Town Chase", "Aboard the Black Factor", "The Treasure Hold", "Crow's Nest Climb", "Shipwreck Reef", "Skull Island", "Cliffs of Insanity", "Crystal Caves", "Danger Mountain", "Shark Lagoon"]
         kinds = ["Climb", "Crossing", "Runner", "Treasure Cave"]
         check(all(n in text for n in names), "menu names every landmark")
         check(all(k in text for k in kinds), "menu shows each game type")
@@ -184,9 +185,9 @@ with sync_playwright() as p:
         page.locator('#overlay-root [data-act="arctest"]').click(); page.wait_for_timeout(300)
         check(ev(page, "__FF.G.overlay") == "arctest", "teacher menu -> Arcade Test")
         ev(page, "__FF.mapScreen()")
-        # --- real journey wiring (desktop): stops 2, 3, 4 use the new games; a win counts treasure + advances the map
+        # --- real journey wiring (desktop): stops 1, 2, 3 (Crossing, Runner, Cave); a win counts treasure + advances the map
         if size == "desktop":
-            for stop, eng in [(2, "crossing"), (3, "runner"), (4, "cave")]:
+            for stop, eng in [(1, "crossing"), (2, "runner"), (3, "cave")]:
                 g = GAMES[eng]
                 ev(page, "__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(250)
                 page.click('[data-tpstop="%d"]' % stop); page.click('[data-tplevel="4"]'); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(400)
@@ -201,7 +202,7 @@ with sync_playwright() as p:
                 if stop == 2: page.screenshot(path=OUT + "desktop-journey-stop2-clear.png")
                 page.click('[data-act="arc-next"]'); page.wait_for_timeout(400)
                 check(ev(page, "[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [stop + 1, 1, "math"], "level 4 cleared -> map advances to stop %d, level 1" % (stop + 1))
-            for stop, eng in [(5, "climb"), (6, "crossing"), (7, "runner"), (8, "cave"), (9, "climb"), (10, "crossing")]:
+            for stop, eng in [(4, "climb"), (5, "crossing"), (6, "runner"), (7, "climb"), (8, "cave"), (9, "runner"), (10, "crossing")]:
                 ev(page, "__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(200)
                 page.click('[data-tpstop="%d"]' % stop); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(300)
                 check(ev(page, "__FF.arc && __FF.arc.engine") == eng, "stop %d plays the %s engine" % (stop, eng))

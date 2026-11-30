@@ -1,10 +1,11 @@
-# Playwright QA for the Climb arcade (stop 1 "Harbor Heist"): python3 qa/climb.test.py [base_url]
+# Playwright QA for the Climb arcade (stop 4 "Crow's Nest Climb", stand-in levels): python3 qa/climb.test.py [base_url]
 # desktop (keyboard) + iPad landscape/portrait (touch emulation, real multi-touch through CDP)
 import sys, functools
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
-OUT = "/workspace/fact-families/qa/"
+import os
+OUT = os.environ.get("OUT", "/tmp/ffqa/")
 SIZES = [("desktop", 1280, 800, False), ("ipad-landscape", 1180, 820, True), ("ipad-portrait", 820, 1180, True)]
 fails = []
 def check(cond, msg):
@@ -33,16 +34,16 @@ with sync_playwright() as p:
         cdp = ctx.new_cdp_session(page) if touch else None
         def touches(pts, kind):
             cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i, "radiusX": 8, "radiusY": 8} for (i, x, y) in pts]})
-        # --- real flow: pass the stop 1 math round -> Climb with the earned lives
+        # --- real flow: pass the stop 4 math round -> Climb with the earned lives
         ev(page, "__FF.setAnim(0)")
-        page.click("text=Go to Landmark 1"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
+        ev(page, "__FF.jump(0, 4)"); page.wait_for_timeout(300); page.click("text=Go to Landmark 4"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
         for i in range(40):
             if ev(page, "!__FF.G.R || __FF.G.R.over"): break
             ev(page, "__FF.solve(1000)"); page.wait_for_timeout(250)
         page.wait_for_timeout(500)
         L = ev(page, "__FF.J.lives")
-        page.click("text=To Harbor Heist"); page.wait_for_timeout(500)
-        check(ev(page, "__FF.G.screen") == "climb" and ev(page, "__FF.arc.S.lives") == L, "math win at stop 1 launches the Climb with the %d earned lives" % L)
+        page.click("text=To Crow's Nest Climb"); page.wait_for_timeout(500)
+        check(ev(page, "__FF.G.screen") == "climb" and ev(page, "__FF.arc.S.lives") == L, "math win at stop 4 launches the Climb with the %d earned lives" % L)
         check(wait_for(page, "__FF.arc.S.mode === 'play'"), "READY -> play")
         # layout: field letterboxed, buttons on screen and not covering the field, no scrolling
         r = ev(page, """(() => { const c = document.getElementById('arcv').getBoundingClientRect(), q = s => document.querySelector(s).getBoundingClientRect();
@@ -132,23 +133,23 @@ with sync_playwright() as p:
         check(wait_for(page, "__FF.G.overlay === 'arcwin'", 6000), "cutscene ends -> stage-clear card")
         lives = ev(page, "__FF.arc ? -1 : __FF.J.carry")
         txt = page.inner_text("#overlay-root")
-        check("Harbor Heist cleared" in txt and "treasure total" in txt.lower(), "card shows coins + treasure total")
+        check("Crow's Nest Climb cleared" in txt and "treasure total" in txt.lower(), "card shows coins + treasure total")
         page.screenshot(path=OUT + name + "-climb-5-clear.png")
         page.click('[data-act="arc-next"]'); page.wait_for_timeout(400)
-        check(ev(page, "[__FF.J.stop, __FF.J.phase, __FF.J.carry]") == [2, "math", l0 - 1], "map advances to stop 2, %d lives carried over" % (l0 - 1))
+        check(ev(page, "[__FF.J.stop, __FF.J.phase, __FF.J.carry]") == [5, "math", l0 - 1], "map advances to stop 5, %d lives carried over" % (l0 - 1))
         page.wait_for_timeout(2500)
-        check("Carried over: %d" % (l0 - 1) in page.inner_text("#cine") and "Harbor Crossing" in page.inner_text("#cine"), "map shows Carried over + stop 2 name")
+        check("Carried over: %d" % (l0 - 1) in page.inner_text("#cine") and "Shipwreck Reef" in page.inner_text("#cine"), "map shows Carried over + stop 5 name")
         # --- out of lives -> back to math at the same stop
         ev(page, "__FF.climb(1)"); wait_for(page, "__FF.arc.S.mode === 'play'"); calm(page)
         ev(page, "__FF.arc.rex.inv = 0; __FF.arc.spawnBallAt(__FF.arc.rex.x + 8, 0, -1)")
         check(wait_for(page, "__FF.G.screen === 'lose'", 6000) and "Pete got away" in page.inner_text("#cine"), "last life lost -> Pete got away")
-        check(ev(page, "[__FF.J.stop, __FF.J.phase]") == [1, "math"] and ev(page, "__FF.arc") is None, "back to math at stop 1, game cleaned up")
+        check(ev(page, "[__FF.J.stop, __FF.J.phase]") == [4, "math"] and ev(page, "__FF.arc") is None, "back to math at stop 4, game cleaned up")
         page.wait_for_timeout(2200); page.click("#cine .again"); page.wait_for_timeout(300)
-        check(ev(page, "__FF.G.overlay") == "start", "one tap back to the stop 1 math round")
+        check(ev(page, "__FF.G.overlay") == "start", "one tap back to the stop 4 math round")
         # --- teacher menu: Play arcade for this landmark
         page.keyboard.press("Escape") if False else None
         ev(page, "__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(300)
-        page.click('[data-tpstop="1"]'); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(400)
+        page.click('[data-tpstop="4"]'); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(400)
         check(ev(page, "__FF.G.screen") == "climb", "teacher 'Play arcade for this landmark' opens the Climb")
         ev(page, "__FF.mapScreen()"); page.wait_for_timeout(200)
         check(ev(page, "__FF.arc") is None and ev(page, "__FF.G.screen") == "map", "leaving the arcade cleans it up")

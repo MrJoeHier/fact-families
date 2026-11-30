@@ -4,7 +4,8 @@ import sys, os, functools
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
-OUT = "/workspace/fact-families/qa/"
+import os
+OUT = os.environ.get("OUT", "/tmp/ffqa/")
 SIZES = [("desktop", 1280, 800, False), ("ipad-landscape", 1180, 820, True), ("ipad-portrait", 820, 1180, True)]
 if os.environ.get("ONLY"): SIZES = [s for s in SIZES if s[0] == os.environ["ONLY"]]
 fails = []

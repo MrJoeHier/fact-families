@@ -195,8 +195,12 @@ const LocalDB = {
 const Progress = {
   cur: null, mode: "guest", db: LocalDB,
   loginGuest() {
-    const r = this.db.load() || { id: "guest", name: "Guest", v: 2, pools: {}, journey: E.newJourney(), stats: {}, ts: 0 };
-    r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3; this.cur = r; this.mode = "guest"; return r;
+    const r = this.db.load() || { id: "guest", name: "Guest", v: 2, map: 2, pools: {}, journey: E.newJourney(), stats: {}, ts: 0 };
+    r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3;
+    // map v2 (final story plan, 2026-11-30): same 10 stops and the same math at each stop, but most stops changed game, so the
+    // per-level collected-coin lists (indices into the old game's coins) are cleared. Stop, level, lives, treasure and facts all stay.
+    if ((r.map || 1) < 2) { r.coins = {}; r.map = 2; this.cur = r; this.save(); }
+    this.cur = r; this.mode = "guest"; return r;
   },
   get J() { return this.cur.journey; },
   opState(op) {
@@ -232,28 +236,31 @@ const G = { screen: "title", op: "add", stop: 1, pool: null, poolKey: null, st: 
 const OP_HINT = { add: ["2 + 3 = ?", "? + 5 = 9"], sub: ["9 − 4 = ?", "9 − ? = 4"], mul: ["6 × 7 = ?", "7 × ? = 42"], div: ["42 ÷ 6 = ?", "? ÷ 6 = 7"], mixed: ["6 × 7 = ?", "9 − ? = 4"] };
 // Episodes (Joe-approved design): each operation journey is a themed episode of 10 stops + an end treasure.
 // 4 arcade engines are reused at every episode's stops in this order.
-const ENGINE_AT_STOP = ["climb", "crossing", "runner", "cave", "climb", "crossing", "runner", "cave", "climb", "crossing"];   // games cycle; ops: E.STOP_OPS
+// Final story plan (Joe 2026-11-30): 10 landmarks + the Rowboat Duel (stop 11, the end point). Ops still cycle Add, Sub, Mult, Div, Mixed twice (E.STOP_OPS).
+// Landmarks not rebuilt yet reuse today's levels of their game as stand-ins, so the whole quest plays start to finish.
+const ENGINE_AT_STOP = ["crossing", "runner", "cave", "climb", "crossing", "runner", "climb", "cave", "runner", "crossing"];
+const BUILT_STOPS = { 1: true, 2: true };   // landmarks rebuilt for the final plan (their levels use their own level names)
 const ENGINE_INFO = { climb: { name: "Climb", like: "Donkey Kong style", c1: "#2a3f6b", c2: "#070d1c" }, crossing: { name: "Crossing", like: "Frogger style", c1: "#1d6b6b", c2: "#062020" },
   runner: { name: "Runner", like: "Pitfall style", c1: "#5d7a24", c2: "#141c06" }, cave: { name: "Treasure Cave", like: "Lode Runner style", c1: "#7a5a32", c2: "#1c1206" } };
 // ONE quest on ONE map (Joe 2026-11-28): chase Pirate Pete across Pirate Island and get the map and the Ruby Treasure back.
 // Stop n: math minute in E.opAtStop(n) (Add, Sub, Mult, Div, Mixed, twice), then 4 arcade levels of ENGINE_AT_STOP[n-1].
 const EPISODES = [
-  { op: "quest", name: "Pirate Island", end: "Chest of Rubies", endLine: "Rex got the map and the Ruby Treasure back!",
-    stops: ["Harbor Heist", "Harbor Crossing", "Deck Chase", "The Ship's Hold", "Crow's Nest", "Shipwreck Reef", "Skull Island Trail", "Skull Rock Caves", "Skull Rock Vault", "Shark Lagoon"],
-    // story banners on the map before each stop (story[0] = stop 1 ...), endStory at the end point
+  { op: "quest", name: "Pirate Island", end: "Rowboat Duel", endLine: "Rex caught up with Pete in his rowboat. Swords up!",
+    stops: ["Port Town Chase", "Aboard the Black Factor", "The Treasure Hold", "Crow's Nest Climb", "Shipwreck Reef", "Skull Island", "Cliffs of Insanity", "Crystal Caves", "Danger Mountain", "Shark Lagoon"],
+    // story banners on the map before each stop (story[0] = stop 1 ...), endStory at the end point (the Rowboat Duel)
     story: [
-      "Pirate Pete snatched the treasure map and climbed the harbor crane! Climb after him and dodge his cannonballs!",
-      "Pete is rowing out to his ship! Hop across the harbor on boats and floating barrels to catch up.",
-      "Rex is aboard! Race across the deck, jump the rolling barrels, and swing on the ropes.",
-      "Pete's gold is stashed down in the ship's hold. Grab every coin and dig traps for his deckhands!",
-      "Pete climbed up to the crow's nest with the map! Climb the rigging and watch out for cannonballs!",
-      "Crash! The ship hit a reef. Hop across the floating wreckage to reach Skull Island.",
-      "Pete's boot prints lead into the jungle. Run the trail and leap over the pits!",
-      "The trail goes into the caves under Skull Rock. Collect the gold and dodge Pete's guards!",
-      "Pete grabbed the Ruby Treasure from the vault! Climb after him before he gets away!",
-      "Pete is escaping across Shark Lagoon with the rubies! Hop the rocks and logs, steer clear of the fins, and catch him at Skull Rock!"
+      "Pirate Pete snatched the treasure map right here in Port Town! Dodge the wagons, cross the docks, and leap aboard his ship, the Black Factor, before it sets sail!",
+      "Rex made it aboard the Black Factor! Pete is running from the stern to the bow with the map. Chase him the whole length of the ship!",
+      "Below deck, sleepy deckhands guard Pete's gold. Grab the gold, then find Pirate Pete!",
+      "Pete climbed the mast to the crow's nest! Climb the rigging and dodge everything he rolls down at you!",
+      "Crash! The Black Factor hit a reef! From the tilted wreck, hop across the floating wreckage and waves to the beach of Skull Island.",
+      "Pirate boot prints lead into the jungle... Let's go! Watch out for the wild boar!",
+      "The trail ends at giant Skull Rock! Climb the vines and ledges beside the waterfall, and watch out for what Pete rolls down!",
+      "Watch out for the Gorilla Guardians! Deep in the glowing crystal caves, collect the gold and find the ruby treasure.",
+      "That sneaky parrot gave the rubies to Pete! Got to catch that Pirate Pete! Race down Danger Mountain through the jungle.",
+      "Pete is rowing off with the rubies! He's getting away! Hop across Shark Lagoon and jump into his rowboat!"
     ],
-    endStory: "With a splash, Pete tumbles into the lagoon, and his parrot drops the ruby chest. Rex has the map and the Ruby Treasure back! Time to go home for dinner." }
+    endStory: "Rex jumped into Pete's rowboat! It's a duel for the ruby treasure, and fast answers are Rex's sword!" }
 ];
 // arcade for (stop, level): built from the four hand-made levels with knobs + layout changes (see arcLevel below)
 const W_ARC = 224;   // arcade buffer width (ArcadeKit.W)
@@ -677,9 +684,10 @@ function mapSvg(opIdx, stopNow, rexFrom) {
     s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" transform="translate(' + p[0].toFixed(1) + " " + p[1].toFixed(1) + ')">';
     if (end) {
       s += '<circle r="' + (R * 1.15) + '" fill="' + (passed || cur ? "#f3c65a" : "#efe3c4") + '" stroke="#3b2a1a" stroke-width="5" filter="url(#sh)"/>' +
-        '<g transform="scale(' + sc + ')"><rect x="-22" y="-8" width="44" height="26" rx="3" fill="#8a5a2b" stroke="#3b2a1a" stroke-width="3"/><path d="M-22 -8 Q0 -30 22 -8Z" fill="#a8703a" stroke="#3b2a1a" stroke-width="3"/>' +
-        '<rect x="-22" y="-2" width="44" height="4" fill="#f3c65a"/><rect x="-4" y="-4" width="8" height="10" fill="#f3c65a" stroke="#3b2a1a" stroke-width="1.5"/>' +
-        '<circle cx="-13" cy="-12" r="4" fill="#e0245e"/><circle cx="-4" cy="-17" r="4.5" fill="#ff3b6b"/><circle cx="8" cy="-15" r="4" fill="#c2185b"/><circle cx="15" cy="-10" r="3" fill="#ff5a8a"/></g>' +
+        '<g transform="scale(' + sc + ')"><path d="M-12 -24 L12 4 M12 -24 L-12 4" stroke="#cfd6dd" stroke-width="5" stroke-linecap="round"/><path d="M-12 -24 L12 4 M12 -24 L-12 4" stroke="#3b2a1a" stroke-width="1.5" stroke-linecap="round" opacity=".6"/>' +
+        '<path d="M-7 -1 L-1 -7 M7 -1 L1 -7" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/>' +
+        '<path d="M-28 4 L28 4 Q22 22 0 22 Q-22 22 -28 4Z" fill="#8a5a2b" stroke="#3b2a1a" stroke-width="3"/><rect x="-24" y="6" width="48" height="3" fill="#f3c65a"/>' +
+        '<circle cx="-8" cy="14" r="3" fill="#e0245e"/><circle cx="0" cy="12" r="3.5" fill="#ff3b6b"/><circle cx="8" cy="14" r="3" fill="#c2185b"/></g>' +
         '<text y="' + (R * 1.15 + 34) + '" text-anchor="middle" class="slbl">' + esc(endName(opIdx)) + '</text>';
     } else {
       s += (cur ? '<circle class="ring" r="' + (R + 12) + '" fill="none" stroke="#f3c65a" stroke-width="6"/>' : "") +
@@ -711,14 +719,14 @@ function mapScreen(rexFrom) {
   const tabs = "", unusedTabs = EPISODES.map((ep, i) => '<span class="optab' + (i === J.op && !J.done ? " on" : "") + (i < J.op || (J.done && !ep.soon) ? " done" : "") + (ep.soon ? " soon" : "") + '">' + (i < J.op || (J.done && !ep.soon) ? "✓ " : "") + esc(ep.tab || ep.name) + (ep.soon ? " · soon" : "") + "</span>").join("");
   let info, btn;
   if (J.done) { info = "<b>Quest complete!</b> Rex brought the map and the Ruby Treasure home."; btn = '<button class="big primary" data-act="ending-replay">Watch the ending ▶</button>'; }
-  else if (J.stop === E.END_STOP) { info = "<b>" + esc(EPISODES[J.op].name) + " complete!</b> " + esc(EPISODES[J.op].endLine || "Rex found the " + endName(J.op) + "!"); btn = '<button class="big primary" data-act="next-journey">The final showdown ▶</button>'; }
+  else if (J.stop === E.END_STOP) { info = "<b>" + esc(EPISODES[J.op].name) + " complete!</b> " + esc(EPISODES[J.op].endLine || "Rex found the " + endName(J.op) + "!"); btn = '<button class="big primary" data-act="next-journey">The Rowboat Duel ▶</button>'; }
   else if (J.phase === "arcade") { info = "<b>Landmark " + J.stop + " · " + esc(stopName(J.op, J.stop)) + "</b> arcade level " + (J.level || 1) + " of " + E.LEVELS + " · " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " waiting"; btn = '<button class="big primary" data-act="arcade">Continue to the arcade ▶</button>'; }
   else { info = "<b>Landmark " + J.stop + " · " + esc(stopName(J.op, J.stop)) + "</b> · " + opName(G.op) + ((J.level || 1) > 1 ? " · arcade level " + J.level + " waiting" : "") + " · " + formText(J.stop) + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""); btn = '<button class="big primary" data-act="stop">Go to Landmark ' + J.stop + " ▶</button>"; }
   const conq = J.done ? "" : '<span class="mconq">Facts conquered ' + E.conquered(G.st, G.pool) + "/" + G.pool.length + "</span>";
   G.mapWide = innerWidth >= innerHeight;
   const story = storyFor(J);
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk">' + esc(story.head) + (J.carry && J.stop !== E.END_STOP ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
-  cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, 10) + " · " + (J.stop > 10 ? "the end" : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
+  cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, E.END_STOP) + " · " + (J.stop > 10 ? endName(J.op) : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
     (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
     '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div><div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
@@ -737,9 +745,10 @@ function mapScreen(rexFrom) {
 function teacherPanel() {
   const J = Progress.J; G.tp = G.tp || { op: 0, stop: Math.min(J.stop, 10), level: J.level || 1 }; G.tp.level = G.tp.level || 1;
   overlay('<div class="kick">Teacher / test tools</div><h2>Jump to a stop</h2>' +
-    '<div class="seg">' + Array.from({ length: 10 }, (_, i) => '<button data-tpstop="' + (i + 1) + '" class="' + (G.tp.stop === i + 1 ? "sel" : "") + '">' + (i + 1) + "<small> " + ({ add: "+", sub: "−", mul: "×", div: "÷", mixed: "mix" })[E.opAtStop(i + 1)] + "</small></button>").join("") + "</div>" +
+    '<div class="seg">' + Array.from({ length: 10 }, (_, i) => '<button data-tpstop="' + (i + 1) + '" class="' + (G.tp.stop === i + 1 ? "sel" : "") + '">' + (i + 1) + "<small> " + ({ add: "+", sub: "−", mul: "×", div: "÷", mixed: "mix" })[E.opAtStop(i + 1)] + "</small></button>").join("") +
+      '<button data-tpstop="' + E.END_STOP + '" class="' + (G.tp.stop === E.END_STOP ? "sel" : "") + '">' + E.END_STOP + "<small> duel</small></button></div>" +
     '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-tplevel="' + l + '" class="' + (G.tp.level === l ? "sel" : "") + '">Level ' + l + "</button>").join("") + "</div>" +
-    '<p style="font-size:.85rem;margin:6px 0 0">Landmark ' + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level + "</p>" +
+    '<p style="font-size:.85rem;margin:6px 0 0">' + (G.tp.stop === E.END_STOP ? "Landmark " + E.END_STOP + ": " + esc(endName(0)) + " · Mixed · not built yet (plays the showdown, then the ending)" : "Landmark " + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level + (BUILT_STOPS[G.tp.stop] ? " · rebuilt" : " · stand-in levels for now")) + "</p>" +
     '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🏆 Play ending</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives and carry-over start at 0.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
@@ -892,7 +901,7 @@ function afterBeat(from) { mapScreen(from); }
 // story banner on the journey map: parchment strip at the bottom, text typed letter by letter
 function storyFor(J) {
   const ep = EPISODES[J.op]; if (J.done) return null;
-  if (J.stop === E.END_STOP) return ep.endStory ? { head: ep.name + " complete! · " + endName(J.op), text: ep.endStory } : null;
+  if (J.stop === E.END_STOP) return ep.endStory ? { head: "Landmark " + E.END_STOP + " · " + endName(J.op) + " · Mixed", text: ep.endStory } : null;
   if (J.phase !== "math" || !ep.story || !ep.story[J.stop - 1]) return null;
   return { head: "Landmark " + J.stop + " · " + stopName(J.op, J.stop) + " · " + opName(E.opAtStop(J.stop)) + ((J.level || 1) > 1 ? " · level " + J.level : ""), text: ep.story[J.stop - 1] };
 }
@@ -936,8 +945,8 @@ arcVariant("cave", "shipsHold", "skullVault", { title: "Skull Rock Vault", capLi
 arcVariant("climb", "harborHeist", "skullSummit", { title: "Skull Rock Summit", capLine: "NOOOO! ME RUBIES!", winLine: "THE TREASURE IS YOURS!", cardText: "Rex made the last climb to the top of Skull Rock!", knobs: { ballSpeed: 1.0, throwEvery: 130, ladderChance: 0.35, maxBalls: 6 } });
 const ARC_TEST_LIST = [
   ["climb", "harborHeist", "Harbor Heist", "Climb · like Donkey Kong", "Climb ladders, jump the cannonballs, catch Pirate Pete at the top."],
-  ["crossing", "harborCrossing", "Harbor Crossing", "Crossing · like Frogger", "Hop across the street, ride boats, logs and turtles, and land on the ship."],
-  ["runner", "deckChase", "Deck Chase", "Runner · like Pitfall", "Run the deck, jump barrels and holes, swing on the rope."],
+  ["crossing", "harborCrossing", "Port Town Chase", "Crossing · like Frogger", "Hop across the street, ride boats, logs and turtles, and land on the Black Factor."],
+  ["runner", "deckChase", "Aboard the Black Factor", "Runner · like Pitfall", "Run the deck, jump barrels and holes, swing on the rope."],
   ["cave", "shipsHold", "The Ship's Hold", "Treasure Cave · like Lode Runner", "Grab all the gold, dig holes to trap the deckhands, take the exit ladder."]
 ];
 function arcSfx(n) {
@@ -987,7 +996,7 @@ function arcWinCard(eng, layout, st, from) {
     '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span><span><b>" + st.score + "</b>score</span><span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
     '<div class="lives"><div class="carry"><span>Lives left<small>' + (sameStop ? "you keep them for the next level" : "they carry over to the next landmark") + "</small></span><span>" + st.lives + "</span></div></div>" +
     '<div class="btnrow">' + (sameStop ? '<button class="big primary" data-act="arc-nextlevel">Level ' + J.level + " ▶</button>" + '<button class="big secondary" data-act="map">Map</button>'
-      : '<button class="big primary" data-act="arc-next" data-from="' + from + '">' + (last ? "The final showdown ▶" : "Follow the map ▶") + "</button>") + "</div>", "arcwin");
+      : '<button class="big primary" data-act="arc-next" data-from="' + from + '">' + (last ? "To the Rowboat Duel ▶" : "Follow the map ▶") + "</button>") + "</div>", "arcwin");
 }
 // ---- 40 arcade screens: stop n uses its engine's hand-made level, made harder with knobs and changed layouts per level ----
 // tier 0..6: stops 1-5 start at tier 0, stops 6-10 at tier 3; +1 per level.
@@ -998,12 +1007,12 @@ function arcLevel(stop, level) {
   const B = L[BY_LEVEL ? BY_LEVEL[level - 1] : ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
   const lay = JSON.parse(JSON.stringify(B)); lay.skin = B.skin;   // skins can hold canvases/functions: keep the same object
   lay.knobs = Object.assign({}, B.knobs);
-  lay.title = name + " " + level + "/" + E.LEVELS; lay.level = level; lay.stop = stop;
+  lay.title = (BUILT_STOPS[stop] && B.title ? B.title : name) + " " + level + "/" + E.LEVELS; lay.level = level; lay.stop = stop;
   lay.winLine = last ? (B.winLine || "STAGE CLEAR!") : "ON TO LEVEL " + (level + 1) + "!";
   lay.cardText = ARC_STOP_CARD[stop - 1];
   const K = lay.knobs, flip = level % 2 === 0;
-  // later landmarks of the same game (stops 5-10) run a bit hotter on top of the per-level ramp built into each layout
-  const later = stop >= 9 ? 2 : stop >= 5 ? 1 : 0;
+  // later landmarks of the same game run a bit hotter on top of the per-level ramp built into each layout (later = 0, 1, 2: how many earlier stops use this game)
+  const later = ENGINE_AT_STOP.slice(0, stop - 1).filter(e => e === engine).length;
   if (engine === "climb") {
     // each level is its own layout (gentle, broken ladders, gap beams, bouncing cannonballs) with its own knobs
     const D = ClimbEngine.DEFAULT_KNOBS, g = k => K[k] != null ? K[k] : D[k];
@@ -1012,14 +1021,21 @@ function arcLevel(stop, level) {
   } else if (engine === "crossing") {
     // each level is its own hand-made layout (street, docks, wharf, ship) and its own speed: a steep ramp from L1 to L4.
     // Later landmarks run a little faster again. Stop 6 mirrors the lanes left/right, and from stop 6 the wharf's rowboat lane gets a shark fin too.
-    K.speedMul = +((B.knobs.speedMul || 1) + (stop >= 6 ? 0.1 : 0) + (stop >= 10 ? 0.05 : 0)).toFixed(2);
-    if (stop === 6) {
-      lay.lanes.forEach(l => { if (l.dir) l.dir = -l.dir; if (l.fins) l.fins.dir = -l.fins.dir; if (l.spans) l.spans = l.spans.map(s => [W_ARC - s[1], W_ARC - s[0]]).reverse(); });
+    // Port Town Chase (stop 1) is the real landmark. Shipwreck Reef (5) and Shark Lagoon (10) are stand-ins until they are rebuilt:
+    // stop 5 mirrors the lanes, stop 10 level 4 brings back the gator logs (gators belong to Shark Lagoon).
+    if (stop === 10 && level === E.LEVELS) { const G4 = L.gatorShip; Object.assign(lay, JSON.parse(JSON.stringify(G4))); lay.skin = G4.skin; lay.knobs = Object.assign(K, G4.knobs); lay.title = name + " " + level + "/" + E.LEVELS; lay.level = level; lay.stop = stop; lay.cardText = ARC_STOP_CARD[stop - 1]; }
+    if (stop !== 1 && lay.goal && lay.goal.ship) delete lay.goal.ship.name;
+    K.speedMul = +((lay.knobs.speedMul || 1) + 0.1 * later - (later === 2 ? 0.05 : 0)).toFixed(2);
+    if (later === 1) {
+      lay.lanes.forEach(l => { if (l.dir) l.dir = -l.dir; if (l.fins) l.fins.dir = -l.fins.dir; if (l.spans) l.spans = l.spans.map(s => [W_ARC - s[1], W_ARC - s[0]]).reverse();
+        if (l.swing) l.offset = W_ARC - (l.offset || 0) - (l.count - 1) * l.spacing - l.len; });
       lay.coins = lay.coins.map(c => c.lane ? c : Object.assign({}, c, { x: W_ARC - c.x }));
     }
-    if (stop >= 6 && level === 3) { const l5 = lay.lanes.find(l => l.row === 5); if (l5 && !l5.fins) l5.fins = { dir: -l5.dir, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 120 }; }
+    if (later >= 1 && level === 3) { const l5 = lay.lanes.find(l => l.row === 5); if (l5 && !l5.fins) l5.fins = { dir: -l5.dir, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 120 }; }
   } else if (engine === "runner") {
-    // each level is its own layout (main deck, rigging ropes, cargo crates, trapdoors); later landmarks are a bit quicker
+    // each level is its own section of the Black Factor (stern, main mast, cargo deck, bow); later landmarks are a bit quicker.
+    // The opening chase beat (Pete runs off with the map) and the rope down into the hold belong to Aboard the Black Factor only.
+    if (stop !== 2) { delete lay.intro; delete lay.ropeExit; delete K.introFrames; if (B.ropeExit) { lay.capLine = "YE'LL NEVER FIND ME GOLD!"; K.winFrames = 270; } }
     if (later) Object.assign(K, { speedMul: +(1 + 0.08 * later).toFixed(2), timeLimit: (K.timeLimit || 120) - 8 * later, barrelGap: Math.max(96, (K.barrelGap || 150) - 12 * later) });
   } else if (engine === "cave") {
     Object.assign(K, { guardFrames: Math.max(9, Math.round(14 - 0.7 * t)), wakeFrames: Math.max(40, 100 - 8 * t), holeFrames: Math.max(240, 330 - 12 * t) });
@@ -1030,10 +1046,10 @@ function arcLevel(stop, level) {
 }
 const CLIMB_SKIES = [["#07112a", "#0b1a3a", "#10244c", "#17305e", "#1f3d6e"], ["#2b1b4a", "#45255e", "#6b2f63", "#9a3f5c", "#c8604e"], ["#0d2a3a", "#12404f", "#1b5a66", "#2a7a80", "#4a9a94"], ["#1a1030", "#2a1848", "#3a2260", "#4a2c78", "#5a3690"]];
 const ARC_STOP_CARD = [
-  "Pete swung away with the map. After him, Rex!", "Rex made it across the harbor and climbed aboard Pete's ship!", "Pete dove down a hatch into the ship's hold. Down after him!",
-  "Rex grabbed Pete's gold! Pete is climbing to the crow's nest.", "Pete swung off the crow's nest, and the ship is heading for a reef!", "Rex crossed the wreck and reached Skull Island!",
-  "Rex followed the trail to the caves under Skull Rock!", "Rex got through the caves! Pete is up in the treasure vault.", "Pete jumped down with the rubies and ran for the lagoon!",
-  "Rex caught up with Pete at Skull Rock!"
+  "Rex leaped aboard just as the Black Factor set sail!", "Pete slid down a rope into the ship's hold, and Rex followed him below!", "Rex grabbed the gold! Footsteps on the ladder... Pete is heading up the mast!",
+  "Pete swung away, and CRASH! The Black Factor hit a reef!", "Rex crossed the wreckage and reached the beach of Skull Island!", "The boot prints lead to giant Skull Rock!",
+  "Pete ran into the cave in Skull Rock's mouth. After him!", "Squawk! The parrot snatched the rubies and gave them to Pete!", "Rex reached Shark Lagoon. Pete is rowing away with the rubies!",
+  "Rex jumped into Pete's rowboat! Swords up!"
 ];
 // ---- Arcade Test: every landmark × every level, 3 lives, no math; nothing about the journey changes ----
 function arcTestMenu() {
@@ -1257,6 +1273,7 @@ document.addEventListener("click", e => {
   if (a === "sound") { settings.sound = !settings.sound; lset(LK.settings, settings); t.classList.toggle("on", settings.sound); t.textContent = settings.sound ? "On" : "Off"; if (!settings.sound) BGM.stop(150); else if (ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); SFX.step(); return; }
   if (a === "teacher") { G.tp = null; G.tpConfirm = false; return teacherPanel(); }
   if (a === "tp-close") { overlay(null); return; }
+  if (a === "tp-arcade" && G.tp && G.tp.stop === E.END_STOP) { Object.assign(J, { op: 0, stop: E.END_STOP, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); G.tp = null; overlay(null); return introScreen("showdown"); }
   if (a === "tp-arcade") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false }); Progress.save(); G.tp = null; overlay(null); return arcadeScreen(); }
   if (a === "tp-jump") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); G.tp = null; return mapScreen(); }
   if (a === "tp-explode") { const op = E.opAtStop(G.tp.stop), st = Progress.opState(op); E.poolFor(op, G.tp.stop).forEach(f => { st.done[f.id] = 1; delete st.m[f.id]; delete st.w[f.id]; }); Progress.save(); toast("All facts at that stop exploded (review mode)"); return; }
@@ -1297,7 +1314,7 @@ window.__FF = {
   arcTestMenu, ARCADE_LAYOUTS,
   voice: Voice, bgm: BGM, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, SHOWDOWN_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
-  climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
+  climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: ENGINE_AT_STOP.indexOf("climb") + 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,
   mapScreen, goStop, startRound, endRound, arcadeLost, arcadeScreen, titleScreen, teacherPanel, guest() { Progress.loginGuest(); },
   reset() { Progress.resetAll(); }

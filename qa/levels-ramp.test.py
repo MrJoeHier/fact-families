@@ -6,7 +6,8 @@ import sys, os, io, base64, functools
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18462/"
-OUT = os.environ.get("OUT", "/workspace/fact-families/qa/")
+import os
+OUT = os.environ.get("OUT", "/tmp/ffqa/")
 fails = []
 def check(cond, msg):
     print(("  ok  " if cond else "  FAIL ") + msg)
@@ -68,7 +69,7 @@ REPLAY_JS = r"""
   return [a.S.mode, a.S.deaths, a.S.coins];
 }
 """
-NAMES = {"climb": ["harbor-heist", "broken-ladders", "gap-beams", "bounce-deck"], "runner": ["main-deck", "rigging", "cargo-deck", "trapdoor-deck"]}
+NAMES = {"climb": ["harbor-heist", "broken-ladders", "gap-beams", "bounce-deck"], "runner": ["stern", "main-mast", "cargo-deck", "bow"]}
 with sync_playwright() as p:
     br = p.chromium.launch(channel="chrome", args=["--no-sandbox"])
     page = br.new_page(viewport={"width": 1180, "height": 820}); errs = []
@@ -85,7 +86,7 @@ with sync_playwright() as p:
         url = page.evaluate("(() => { const a = __FF.arc, was = a.S.paused; a.S.paused = false; a.draw(); const u = document.getElementById('arcv').toDataURL('image/png'); a.S.paused = was; return u; })()")
         im = Image.open(io.BytesIO(base64.b64decode(url.split(",")[1]))).convert("RGB").resize((224, 256), Image.NEAREST)
         im.save(OUT + name, optimize=True)
-    engines = [("climb", (1, 5, 9)), ("runner", (3, 7))]
+    engines = [("climb", (4, 7)), ("runner", (2, 6, 9))]
     if os.environ.get("ONLY"): engines = [e for e in engines if e[0] == os.environ["ONLY"]]
     for eng, stops in engines:
         print("==", eng)
@@ -106,7 +107,7 @@ with sync_playwright() as p:
                 check(rp[0] == "win" and rp[1] == 0, "stop %d L%d %s [%s] %s: won in %.1f s, replayed from the start -> %s, lives lost %d" % (stop, lv, info[1], info[2], info[3], res["segs"] * 6 / 60, rp[0], rp[1]))
     # ---- rope: after letting go, the same rope never catches Rex again; a tap while hanging always lets go ----
     if not os.environ.get("ONLY") or os.environ["ONLY"] == "runner":
-        open_level(3, 2)
+        open_level(2, 2)
         r = page.evaluate("""() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 30); a.hangOn(0); a.rex.inv = 999; const s0 = a.snapshot(), out = { trials: 0, regrab: 0, stuck: 0, ex: [] };
           for (let w = 0; w < 170; w += 2) for (const hold of [0, 1, 3, 8, 30]) {
             a.restore(s0); a.tick(w);
@@ -116,11 +117,11 @@ with sync_playwright() as p:
             out.trials++; if (regrab) { out.regrab++; out.ex.push([w, hold]); } if (!left) out.stuck++;
           } return out; }""")
         check(r["regrab"] == 0 and r["stuck"] == 0, "rope: %d let-go taps/holds at every point of the swing: never stuck, never re-caught by the same rope (%s)" % (r["trials"], r))
-        open_level(3, 2)
+        open_level(2, 2)
         r = page.evaluate("""() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 30); a.hangOn(0); a.tick(30); a.pressJump(); a.tick(1);
           const st1 = a.rex.state; a.tick(40); return { st1, jumpTap: a.input.jumpTap, jumpQ: a.input.jumpQ }; }""")
         check(r["st1"] == "air" and not r["jumpTap"] and r["jumpQ"] == 0, "rope: a tap while hanging lets go on the next frame, and nothing lingers in the buffer (%s)" % r)
-        open_level(3, 2)
+        open_level(2, 2)
         r = page.evaluate("""() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 30); a.tick(1); const e = a.ropeEnd(0);
           // (a) a press 3 frames before catching the rope: Rex grabs and lets go at once (never swallowed)
           a.rex.state = 'air'; a.rex.vy = 0; a.rex.vx = 0; a.rex.regrab = 0; a.pressJump(); for (let k = 0; k < 3; k++) { a.rex.vy = 0; a.rex.y = 120; a.tick(1); } const e2 = a.ropeEnd(0); a.rex.x = e2.x; a.rex.y = e2.y + 14; a.rex.vy = 0; a.tick(2);

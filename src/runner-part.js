@@ -19,13 +19,48 @@ const RunnerEngine = (() => {
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d"), sk = layout.skin, r = seeded(31 + idx * 7);
     const bands = sk.sky; for (let i = 0; i < bands.length; i++) { c.fillStyle = bands[i]; c.fillRect(0, 13 + Math.floor(i * 120 / bands.length), W, Math.ceil(120 / bands.length) + 1); }
     c.fillStyle = sk.sea; c.fillRect(0, 133, W, DECK - 133); c.fillStyle = sk.seaLight; for (let i = 0; i < 26; i++) c.fillRect(Math.floor(r() * W), 136 + Math.floor(r() * 34), 5, 1);
-    // masts, sails and rigging (positions vary by screen)
-    const masts = [[40 + idx * 37 % 60, 1], [150 + idx * 23 % 50, 0.8]];
-    masts.forEach(([mx, s]) => {
+    const scene = sk.scene || "", lastScr = idx === layout.screens.length - 1, fr = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+    if (sk.gulls) { c.fillStyle = "#fff"; for (let i = 0; i < 3; i++) { const gx = 30 + Math.floor(r() * 170), gy = 24 + Math.floor(r() * 40); c.fillRect(gx, gy, 3, 1); c.fillRect(gx + 4, gy, 3, 1); c.fillRect(gx + 3, gy + 1, 1, 1); } }
+    // masts, sails and rigging (positions vary by screen); each ship section has its own backdrop (stern, main mast, cargo, bow)
+    const masts = scene === "mast" ? [[100 + (idx % 2) * 24, 1.5]] : scene === "stern" ? (idx === 0 ? [[190, 0.7]] : [[60 + idx * 50, 0.8]]) : scene === "bow" ? [[50 + idx * 30, 0.9]] : [[40 + idx * 37 % 60, 1], [150 + idx * 23 % 50, 0.8]];
+    if (scene === "mast") {   // the big main mast: a thick trunk, two huge sails, a yard, and rope shrouds fanning down to the rail
+      const mx = masts[0][0]; fr(mx - 3, 13, 10, DECK - 13, sk.mast); fr(mx - 3, 13, 2, DECK - 13, sk.mastDark || "#3d2714");
+      fr(mx - 56, 22, 118, 4, sk.mast); fr(mx - 50, 26, 106, 46, sk.sail); fr(mx - 50, 70, 106, 3, sk.sailShade);
+      fr(mx - 44, 82, 94, 4, sk.mast); fr(mx - 40, 86, 86, 38, sk.sail); fr(mx - 40, 122, 86, 3, sk.sailShade);
+      fr(mx - 8, 14, 22, 6, sk.mastDark || "#3d2714");   // fighting top up high
+      c.fillStyle = sk.rope; for (let k = -3; k <= 3; k++) { if (!k) continue; const fx = mx + 2 + k * 26; for (let i = 0; i <= 40; i++) { const t = i / 40; c.fillRect(Math.round(mx + 2 + (fx - mx - 2) * t), Math.round(20 + (174 - 20) * t), 1, 1); } }
+      for (let y = 60; y < 176; y += 12) { const t = (y - 20) / 154; c.fillRect(Math.round(mx + 2 - 78 * t), y, Math.round(156 * t), 1); }   // ratlines across the shrouds
+    } else masts.forEach(([mx, s]) => {
       c.fillStyle = sk.mast; c.fillRect(mx, 13, 4, DECK - 13);
       c.fillStyle = sk.sail; c.fillRect(mx - 30 * s, 30, 64 * s, 36 * s); c.fillStyle = sk.sailShade; c.fillRect(mx - 30 * s, 30 + 34 * s, 64 * s, 3);
       c.fillStyle = sk.rope; for (let i = 0; i < 9; i++) { c.fillRect(mx - 18 + i * 2, 60 + i * 15, 1, 1); c.fillRect(mx + 22 - i * 2, 60 + i * 15, 1, 1); }
     });
+    if (scene === "stern" && idx === 0) {   // the captain's cabin (windows + door + lantern) and the big ship's wheel
+      fr(0, 104, 96, DECK - 104, sk.cabin || "#7a4a22"); fr(0, 100, 100, 5, sk.rail); fr(0, 104, 96, 2, sk.railDark);
+      for (let x = 8; x < 70; x += 28) { fr(x, 118, 16, 14, sk.cabinWin || "#ffd56a"); fr(x + 7, 118, 2, 14, sk.railDark); fr(x, 124, 16, 2, sk.railDark); fr(x - 1, 117, 18, 1, sk.railDark); }
+      fr(72, 150, 16, 26, sk.railDark); fr(74, 152, 12, 24, sk.cabinDoor || "#5a3216"); fr(83, 163, 2, 2, "#f3c65a");
+      fr(92, 110, 2, 10, sk.railDark); fr(89, 120, 8, 8, "#ffcf5a"); fr(90, 121, 6, 6, "#fff2b0");   // lantern
+      const wx = 150, wy = 150; c.fillStyle = sk.mastDark || "#3d2714"; fr(wx - 2, wy, 4, DECK - wy, sk.mastDark || "#3d2714");
+      c.fillStyle = sk.wheel || "#c8904f"; for (let a = 0; a < 64; a++) { const t = a / 64 * Math.PI * 2; c.fillRect(Math.round(wx + Math.cos(t) * 11), Math.round(wy + Math.sin(t) * 11), 2, 2); }
+      for (let k = 0; k < 8; k++) { const t = k / 8 * Math.PI * 2; for (let d = 0; d <= 15; d++) c.fillRect(Math.round(wx + Math.cos(t) * d), Math.round(wy + Math.sin(t) * d), 1, 1); }
+      fr(wx - 2, wy - 2, 5, 5, sk.mastDark || "#3d2714");
+    }
+    if (scene === "stern" && idx > 0) { fr(4, 150, 3, 26, sk.railDark); fr(0, 148, 12, 3, sk.rail); }   // stair post down from the quarterdeck
+    if (scene === "cargo") {   // stacked cargo behind the rail and a cargo net hanging from a crane boom
+      const shade = sk.cargoBack || "#6b4a2a", dark = sk.crateDark;
+      [[10, 150, 26, 26], [36, 160, 20, 16], [150, 140, 30, 36], [180, 156, 22, 20], [100 + (idx * 13) % 30, 158, 18, 18]].forEach(([x, y, w, h], k) => {
+        if ((k + idx) % 4 === 3) return; fr(x, y, w, h, shade); fr(x, y, w, 1, dark); fr(x, y + h - 1, w, 1, dark); fr(x, y, 1, h, dark); fr(x + w - 1, y, 1, h, dark); fr(x + 2, y + Math.floor(h / 2), w - 4, 1, dark); });
+      const bx = 60 + (idx * 41) % 90; fr(bx, 40, 3, 136, sk.mast); fr(bx, 40, 60, 3, sk.mast); fr(bx + 56, 43, 1, 50, sk.rope);
+      c.fillStyle = sk.rope; for (let i = 0; i < 6; i++) { fr(bx + 46, 93 + i * 3, 21, 1, sk.rope); fr(bx + 46 + i * 4, 93, 1, 16, sk.rope); }
+      fr(bx + 49, 100, 6, 6, "#c0392b"); fr(bx + 57, 98, 6, 8, "#e6c25a");
+    }
+    if (scene === "bow") {
+      if (lastScr) {   // the very front: bowsprit poking out over the sea, a jib sail and a figurehead
+        fr(170, 150, 54, 4, sk.mast); c.fillStyle = sk.sail; for (let i = 0; i < 40; i++) c.fillRect(190 - Math.floor(i * 0.9), 60 + i * 2, Math.floor(i * 0.9) + 2, 2);
+        c.fillStyle = sk.rope; for (let i = 0; i <= 30; i++) c.fillRect(Math.round(222 - i * 1.1), Math.round(150 - i * 3), 1, 1);
+        fr(214, 172, 8, 6, "#f3c65a"); fr(216, 166, 5, 6, "#f3c65a"); fr(217, 167, 2, 2, "#3a2412");   // little golden figurehead
+      } else { fr(30 + idx * 40, 166, 18, 10, sk.railDark); fr(33 + idx * 40, 160, 12, 6, sk.mast); fr(37 + idx * 40, 156, 4, 4, sk.railDark); }   // capstan
+    }
     // railing
     c.fillStyle = sk.rail; c.fillRect(0, 176, W, 3); for (let x = 4; x < W; x += 16) c.fillRect(x, 176, 3, DECK - 176);
     c.fillStyle = sk.railDark; c.fillRect(0, 179, W, 1);
@@ -157,11 +192,38 @@ const RunnerEngine = (() => {
         if (scrI < last && (f >> 4) & 1) spr(b, SP.sign, W - 14, 158, false);
       },
       drawRex(b) {
+        if (rex.state === "slide") {   // following Pete down the rope: hidden below the deck line
+          if (rex.y - 18 > DECK) return; b.save(); b.beginPath(); b.rect(0, 0, W, DECK); b.clip(); G.drawRex("hang", rex.x, rex.y, false, rex.anim); b.restore(); return;
+        }
         const st = rex.state === "hang" ? "hang" : rex.state === "air" ? "jump" : rex.anim ? "walk" : "stand";
         G.drawRex(st, rex.x, rex.y, rex.face < 0, rex.anim);
       },
+      drawFront(b) {
+        // level intro (first READY only): Pete runs off to the right with the map, Rex calls after him
+        if (!layout.intro || G.S.mode !== "ready" || G.S.deaths || scrI !== 0) return;
+        const t = G.S.t, px = 60 + Math.max(0, t - 12) * 1.9;
+        if (px < W + 16) { G.drawCaptain(px, DECK, (t >> 3) & 1 ? "run" : "stand", false); b.fillStyle = "#f6e7c4"; b.fillRect(Math.round(px) + 5, DECK - 12, 5, 4); b.fillStyle = "#a8703a"; b.fillRect(Math.round(px) + 5, DECK - 12, 5, 1); }
+        if (t < 40) G.bubble(px, DECK - 34, "HA HA! THE MAP BE MINE!");
+        else if (t > 55) G.bubble(rex.x + 60, rex.y - 30, layout.intro);
+      },
+      winStep(t) {
+        if (!layout.ropeExit) return;
+        const cap = scr().captain || { x: 200 }, hatchX = cap.x - 2;
+        if (t > 112 && rex.state !== "slide") { if (rex.x < hatchX - 1) { rex.x = Math.min(hatchX, rex.x + 1.2); rex.anim++; rex.face = 1; rex.state = "ground"; } else { rex.state = "slide"; rex.x = hatchX; rex.y -= 14; rex.slideT = 0; } }
+        else if (rex.state === "slide") { rex.slideT++; if (rex.slideT > 8) rex.y += 1.3; rex.anim++; }
+      },
       drawWin(b, t) {
         const cap = scr().captain || { x: 200 }, hatchX = cap.x - 2;
+        if (layout.ropeExit) {   // Pete taunts, grabs a rope and slides down it through the open hatch; Rex follows him below
+          b.fillStyle = "#1a0f06"; b.fillRect(hatchX - 9, DECK, 18, 4);
+          b.fillStyle = layout.skin.ropeLine; for (let y = 13; y < DECK + 3; y += 2) b.fillRect(hatchX, y, 1, 2); b.fillStyle = layout.skin.mast; b.fillRect(hatchX - 8, 13, 16, 3);
+          if (t < 45) G.drawCaptain(cap.x, DECK, (t >> 3) & 1 ? "run" : "stand", true);
+          else if (t < 60) G.drawCaptain(cap.x + (hatchX - cap.x) * (t - 45) / 15, DECK - 26 * Math.sin((t - 45) / 15 * Math.PI / 2), "stand", true);   // leaps up onto the rope
+          else if (t < 66) G.drawCaptain(hatchX, DECK - 26, "stand", true);
+          else if (t < 125) { b.save(); b.beginPath(); b.rect(0, 0, W, DECK); b.clip(); G.drawCaptain(hatchX, DECK - 26 + (t - 66) * 0.85, "stand", true); b.restore(); }   // slides down through the hatch
+          if (t > 4 && t < 75) G.bubble(cap.x - 40, DECK - 38, layout.capLine || "YOU CAN'T CATCH ME!");
+          return;
+        }
         b.fillStyle = "#1a0f06"; b.fillRect(hatchX - 9, DECK, 18, 4);
         if (t < 70) G.drawCaptain(cap.x, DECK - (t > 40 ? Math.sin((t - 40) / 30 * Math.PI) * 10 : 0), (t >> 3) & 1 ? "run" : "stand", true);
         else if (t < 100) { b.save(); b.beginPath(); b.rect(0, 0, W, DECK); b.clip(); G.drawCaptain(cap.x, DECK + (t - 70) * 1.2, "stand", true); b.restore(); }
@@ -200,22 +262,27 @@ const RunnerEngine = (() => {
 const RUNNER_SKIN_SHIP = { sky: ["#3a2f6b", "#5a3f7a", "#8a4f78", "#c26a6a", "#e8955a"], sea: "#2a4f7a", seaLight: "#7fb0d8", mast: "#5a3b20", sail: "#efe6d0",
   sailShade: "#cfc2a4", rope: "#d8b27a", ropeLine: "#d8b27a", ropeKnot: "#8a5a2b", rail: "#8a5a2b", railDark: "#4a2a10", plank: "#a8703a", plankTop: "#d29a5a",
   plankDark: "#6b3e1f", hull: "#5a3216", hullDark: "#43240f", port: "#20140a", portRim: "#c8904f", hold: "#120a04", holdCrate: "#3a2410", crate: "#b07a3c", crateDark: "#6b4220" };
+// Aboard the Black Factor: each level is one section of Pete's ship, stern (back) to bow (front), with its own sky and backdrop
+const RUNNER_SKIN_STERN = Object.assign({}, RUNNER_SKIN_SHIP, { scene: "stern", gulls: true, sky: ["#4f86c6", "#6f9fd6", "#97badf", "#c9d6d2", "#efdcae"], sea: "#2d6a9f", seaLight: "#9fd0ee", cabin: "#7a4a22", cabinWin: "#ffd56a", wheel: "#d29a5a" });
+const RUNNER_SKIN_MAST = Object.assign({}, RUNNER_SKIN_SHIP, { scene: "mast", gulls: true, sky: ["#45679f", "#6f84b4", "#b39aa4", "#e2aa7c", "#f4c47c"], sea: "#2a5d8f", seaLight: "#8fc0e0", mastDark: "#3d2714" });
+const RUNNER_SKIN_CARGO = Object.assign({}, RUNNER_SKIN_SHIP, { scene: "cargo", cargoBack: "#7a5530" });
+const RUNNER_SKIN_BOW = Object.assign({}, RUNNER_SKIN_SHIP, { scene: "bow", sky: ["#1d2148", "#2c2c60", "#4a3470", "#7a4470", "#b8586a"], sea: "#22416a", seaLight: "#6f98c8", sail: "#e2d8c0", sailShade: "#b9ad92" });
 const RUNNER_LAYOUTS = {
-  // L1 Main Deck (gentle): 3 screens, one slow barrel at a time, a low crate and one small hole. No ropes yet.
-  mainDeck: {
-    title: "Main Deck", hint: "RUN RIGHT! JUMP THE BARRELS", winLine: "ON TO THE RIGGING!", capLine: "TOO SLOW, LAD!",
-    skin: RUNNER_SKIN_SHIP,
+  // L1 The Stern (easy): the captain's cabin and the big wheel. Pete runs off with the map. One slow barrel at a time, one small hole.
+  sternDeck: {
+    title: "The Stern", hint: "RUN RIGHT! JUMP THE BARRELS", winLine: "ON TO THE MAIN DECK!", capLine: "TOO SLOW, LAD!", intro: "HE'S GETTING AWAY WITH THE MAP!",
+    skin: RUNNER_SKIN_STERN,
     screens: [
-      { crates: [{ x: 120, w: 16, h: 10 }], coins: [{ x: 60, y: 164 }, { x: 150, y: 164 }] },
-      { holes: [{ x1: 112, x2: 130 }], barrels: { count: 1, speed: 0.65 }, coins: [{ x: 121, y: 164 }, { x: 196, y: 164 }] },
-      { crates: [{ x: 80, w: 16, h: 12 }], barrels: { count: 1, speed: 0.7 }, coins: [{ x: 40, y: 164 }, { x: 150, y: 164 }], captain: { x: 206 } }
+      { crates: [{ x: 176, w: 14, h: 8 }], coins: [{ x: 100, y: 164 }, { x: 150, y: 164 }] },
+      { holes: [{ x1: 112, x2: 128 }], barrels: { count: 1, speed: 0.55 }, coins: [{ x: 120, y: 164 }, { x: 196, y: 164 }] },
+      { crates: [{ x: 90, w: 16, h: 10 }], barrels: { count: 1, speed: 0.6 }, coins: [{ x: 40, y: 164 }, { x: 150, y: 164 }], captain: { x: 206 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 120, barrelGap: 190, barrelJitter: 50 }
+    knobs: { speedMul: 1, timeLimit: 130, barrelGap: 230, barrelJitter: 40, introFrames: 200 }
   },
-  // L2 The Rigging: ropes. One rope over the open hold, then TWO ropes in a row (let go of one, catch the next).
-  rigging: {
-    title: "The Rigging", hint: "JUMP INTO THE ROPE, SPACE LETS GO", winLine: "ACROSS THE RIGGING!", capLine: "SWING ALL YE LIKE!",
-    skin: RUNNER_SKIN_SHIP,
+  // L2 The Main Mast: rope swings. One rope over an open cargo hatch, then TWO ropes in a row (let go of one, catch the next).
+  mainMast: {
+    title: "The Main Mast", hint: "JUMP INTO THE ROPE, SPACE LETS GO", winLine: "PAST THE MAIN MAST!", capLine: "SWING ALL YE LIKE!",
+    skin: RUNNER_SKIN_MAST,
     screens: [
       { crates: [{ x: 96, w: 16, h: 12 }], barrels: { count: 1, speed: 0.8 }, coins: [{ x: 80, y: 164 }, { x: 180, y: 164 }] },
       { holes: [{ x1: 64, x2: 168 }], ropes: [{ px: 116, py: 46, len: 128, amp: 0.62, period: 170 }], coins: [{ x: 40, y: 164 }, { x: 196, y: 164 }] },
@@ -224,10 +291,10 @@ const RUNNER_LAYOUTS = {
     ],
     knobs: { speedMul: 1, timeLimit: 110, barrelGap: 170 }
   },
-  // L3 Cargo Deck: crate stairs to jump up and over, holes between the crates, two faster barrels hopping the cargo.
+  // L3 The Cargo Deck: crate stairs to hop up and over, holes between the crates, two faster barrels hopping the cargo, one rope.
   cargoDeck: {
-    title: "Cargo Deck", hint: "HOP UP THE CRATES!", winLine: "OVER THE CARGO!", capLine: "MIND ME CARGO!",
-    skin: RUNNER_SKIN_SHIP,
+    title: "The Cargo Deck", hint: "HOP UP THE CRATES!", winLine: "OVER THE CARGO!", capLine: "MIND ME CARGO!",
+    skin: RUNNER_SKIN_CARGO,
     screens: [
       { crates: [{ x: 70, w: 16, h: 9 }, { x: 93, w: 16, h: 17 }, { x: 116, w: 16, h: 9 }], barrels: { count: 1, speed: 0.95 }, coins: [{ x: 146, y: 164 }, { x: 190, y: 164 }] },
       { crates: [{ x: 30, w: 16, h: 12 }], holes: [{ x1: 54, x2: 76 }, { x1: 132, x2: 154 }], barrels: { count: 2, speed: 0.95 }, coins: [{ x: 65, y: 164 }, { x: 143, y: 164 }] },
@@ -236,20 +303,22 @@ const RUNNER_LAYOUTS = {
     ],
     knobs: { speedMul: 1, timeLimit: 100, barrelGap: 140 }
   },
-  // L4 Trapdoor Deck: hatches that rattle, then drop open on a timer; plus a rope, three barrels and a tighter clock.
-  trapDeck: {
-    title: "Trapdoor Deck", hint: "RATTLING HATCHES DROP OPEN!", winLine: "DOWN TO THE HOLD!", capLine: "YE'LL NEVER FIND ME GOLD!",
-    skin: RUNNER_SKIN_SHIP,
+  // L4 The Bow: rattling trapdoor hatches that drop open on a timer, a rope, three barrels and a tighter clock.
+  // At the very front Pete taunts, slides down a rope through the hatch, and Rex follows him below (into The Treasure Hold).
+  bowDeck: {
+    title: "The Bow", hint: "RATTLING HATCHES DROP OPEN!", winLine: "DOWN THE ROPE AFTER HIM!", capLine: "YOU CAN'T CATCH ME!", ropeExit: true,
+    skin: RUNNER_SKIN_BOW,
     screens: [
       { holes: [{ x1: 70, x2: 98, trap: { period: 150, open: 55 } }, { x1: 140, x2: 168, trap: { period: 150, open: 55, phase: 75 } }], barrels: { count: 1, speed: 1.0 }, coins: [{ x: 84, y: 164 }, { x: 154, y: 164 }] },
       { holes: [{ x1: 56, x2: 160 }, { x1: 180, x2: 204, trap: { period: 140, open: 50, phase: 30 } }], ropes: [{ px: 108, py: 46, len: 128, amp: 0.62, period: 165 }], coins: [{ x: 30, y: 164 }, { x: 170, y: 164 }] },
       { holes: [{ x1: 40, x2: 64, trap: { period: 120, open: 45 } }, { x1: 96, x2: 120, trap: { period: 120, open: 45, phase: 40 } }, { x1: 152, x2: 176, trap: { period: 120, open: 45, phase: 80 } }], barrels: { count: 1, speed: 1.05 }, coins: [{ x: 108, y: 164 }, { x: 200, y: 164 }] },
-      { crates: [{ x: 50, w: 16, h: 12 }], holes: [{ x1: 120, x2: 146, trap: { period: 130, open: 50, phase: 20 } }], barrels: { count: 3, speed: 1.05 }, coins: [{ x: 92, y: 164 }, { x: 133, y: 164 }], captain: { x: 206 } }
+      { crates: [{ x: 50, w: 16, h: 12 }], holes: [{ x1: 120, x2: 146, trap: { period: 130, open: 50, phase: 20 } }], barrels: { count: 3, speed: 1.05 }, coins: [{ x: 92, y: 164 }, { x: 133, y: 164 }], captain: { x: 196 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 90, barrelGap: 120 }
+    knobs: { speedMul: 1, timeLimit: 90, barrelGap: 120, winFrames: 320 }
   }
 };
-// the four Deck Chase levels in order; deckChase stays as an alias (Arcade Test card, older tests)
-const RUNNER_BY_LEVEL = ["mainDeck", "rigging", "cargoDeck", "trapDeck"];
-RUNNER_LAYOUTS.deckChase = Object.assign({}, RUNNER_LAYOUTS.rigging, { title: "Deck Chase" });
+// the four runner levels in order (stern -> bow); older keys stay as aliases (Arcade Test card, older tests)
+const RUNNER_BY_LEVEL = ["sternDeck", "mainMast", "cargoDeck", "bowDeck"];
+RUNNER_LAYOUTS.mainDeck = RUNNER_LAYOUTS.sternDeck; RUNNER_LAYOUTS.rigging = RUNNER_LAYOUTS.mainMast; RUNNER_LAYOUTS.trapDeck = RUNNER_LAYOUTS.bowDeck;
+RUNNER_LAYOUTS.deckChase = Object.assign({}, RUNNER_LAYOUTS.mainMast, { title: "Deck Chase" });
 /*RUNNER-END*/

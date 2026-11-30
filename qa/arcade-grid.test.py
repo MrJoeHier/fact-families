@@ -5,7 +5,8 @@ print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
-OUT = "/workspace/fact-families/qa/"
+import os
+OUT = os.environ.get("OUT", "/tmp/ffqa/")
 fails = []
 def check(cond, msg):
     print(("  ok  " if cond else "  FAIL ") + msg)
@@ -18,15 +19,15 @@ def wait_for(page, js, ms=8000):
     return False
 
 LANDMARKS = [
-    (1, "Harbor Heist", "Climb"),
-    (2, "Harbor Crossing", "Crossing"),
-    (3, "Deck Chase", "Runner"),
-    (4, "The Ship's Hold", "Treasure Cave"),
-    (5, "Crow's Nest", "Climb"),
-    (6, "Shipwreck Reef", "Crossing"),
-    (7, "Skull Island Trail", "Runner"),
-    (8, "Skull Rock Caves", "Treasure Cave"),
-    (9, "Skull Rock Vault", "Climb"),
+    (1, "Port Town Chase", "Crossing"),
+    (2, "Aboard the Black Factor", "Runner"),
+    (3, "The Treasure Hold", "Treasure Cave"),
+    (4, "Crow's Nest Climb", "Climb"),
+    (5, "Shipwreck Reef", "Crossing"),
+    (6, "Skull Island", "Runner"),
+    (7, "Cliffs of Insanity", "Climb"),
+    (8, "Crystal Caves", "Treasure Cave"),
+    (9, "Danger Mountain", "Runner"),
     (10, "Shark Lagoon", "Crossing"),
 ]
 
@@ -100,19 +101,19 @@ with sync_playwright() as p:
 
     treasure0 = ev(page, "(__FF.Progress.loginGuest(), __FF.Progress.cur.treasure || 0)")
     expected = ev(page, """(() => {
-      const b = __FF.arcLevel(7, 4), lay = __FF.ARCADE_LAYOUTS[b.engine][b.layout];
+      const b = __FF.arcLevel(9, 4), lay = __FF.ARCADE_LAYOUTS[b.engine][b.layout];
       return { engine: b.engine, key: b.layout, title: lay.title, knobs: lay.knobs };
     })()""")
-    page.locator('.arclev[data-stop="7"][data-level="4"]').click()
+    page.locator('.arclev[data-stop="9"][data-level="4"]').click()
     page.wait_for_timeout(400)
-    check(wait_for(page, "__FF.arc && __FF.arc.engine === 'runner' && __FF.arc.S.mode === 'play'"), "landmark 7 level 4 opens Runner")
+    check(wait_for(page, "__FF.arc && __FF.arc.engine === 'runner' && __FF.arc.S.mode === 'play'"), "landmark 9 level 4 opens Runner")
     live = ev(page, """(() => {
       const a = __FF.arc;
       return { engine: a && a.engine, title: a && a.layout && a.layout.title, knobs: a && a.layout && a.layout.knobs, lives: a && a.S.lives, key: a && a.layoutKey || a && a.key };
     })()""")
     check(live["engine"] == "runner" and live["lives"] == 3, "Runner with 3 lives (got %s, lives %s)" % (live.get("engine"), live.get("lives")))
-    check(live["title"] == expected["title"] == "Skull Island Trail 4/4", "title is exact journey name %s" % live.get("title"))
-    check(live["knobs"] == expected["knobs"], "same difficulty knobs as arcLevel(7, 4): %s" % json.dumps(live.get("knobs")))
+    check(live["title"] == expected["title"] == "Danger Mountain 4/4", "title is exact journey name %s" % live.get("title"))
+    check(live["knobs"] == expected["knobs"], "same difficulty knobs as arcLevel(9, 4): %s" % json.dumps(live.get("knobs")))
     check(ev(page, "__FF.Progress.cur.treasure || 0") == treasure0, "test run does not change the treasure total")
     # Title from arcade pause
     ev(page, "__FF.arcPause(true)")
@@ -169,21 +170,21 @@ with sync_playwright() as p:
     page.locator('#overlay-root [data-act="title"]').click(); page.wait_for_timeout(400)
     check(ev(page, "__FF.G.screen") == "title" and ev(page, "__FF.G.overlay") is None and ev(page, "__FF.G.R") is None, "math pause Title -> title screen, round cleared")
 
-    print("== Cave win scenes (no Pete in The Ship's Hold)")
-    play_cave(page, 4, 1)
+    print("== Cave win scenes (no Pete in The Treasure Hold)")
+    play_cave(page, 3, 1)
     ev(page, "__FF.arc.steps(50)")
     p1 = ev(page, "__FF.arc.peteWin && __FF.arc.peteWin()")
-    check(p1 is None, "landmark 4 level 1 win has no Pete (got %s)" % p1)
+    check(p1 is None, "landmark 3 level 1 win has no Pete (got %s)" % p1)
     ev(page, "__FF.arcCleanup && __FF.arcCleanup()")
     play_cave(page, 8, 2)
     ev(page, "__FF.arc.steps(50)")
     p2 = ev(page, "__FF.arc.peteWin && __FF.arc.peteWin()")
     check(p2 is None, "landmark 8 level 2 win has no Pete (got %s)" % p2)
     ev(page, "__FF.arcCleanup && __FF.arcCleanup()")
-    play_cave(page, 4, 4)
+    play_cave(page, 3, 4)
     ev(page, "__FF.arc.steps(48)")
     p4 = ev(page, "__FF.arc.peteWin && __FF.arc.peteWin()")
-    check(p4 is None, "Ship's Hold level 4 win has no Pete (got %s)" % p4)
+    check(p4 is None, "Treasure Hold level 4 win has no Pete (got %s)" % p4)
     ev(page, "__FF.arcCleanup && __FF.arcCleanup()")
 
     print("== math lose screens (new art)")

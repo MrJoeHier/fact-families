@@ -117,7 +117,11 @@ const ArcadeKit = (() => {
       S.fx.forEach(f => f.t++); S.fx = S.fx.filter(f => f.t < 45);
       if (input.jumpQ > 0 && S.mode !== "play") input.jumpQ--;
       if (hooks.always) hooks.always();
-      if (S.mode === "ready") { if (S.t >= K.readyFrames) G.setMode("play"); return; }
+      if (S.mode === "ready") {   // the first READY of a level can run a short story beat (K.introFrames); a JUMP tap skips it
+        const intro = !S.deaths && K.introFrames;
+        if (intro && S.t > 20 && input.jumpQ > 0) { input.jumpTap = false; input.jumpQ = 0; G.setMode("play"); return; }
+        if (S.t >= (intro ? K.introFrames : K.readyFrames)) G.setMode("play"); return;
+      }
       if (S.mode === "dying") {
         if (S.t >= K.dieFrames) { if (S.lives > 0) { hooks.respawn(); rex.inv = K.invulnFrames; G.setMode("ready"); } else G.setMode("over"); }
         return;
@@ -145,7 +149,7 @@ const ArcadeKit = (() => {
       spr(b, SPR.coin, 52, 3, false); b.fillStyle = "#fff"; b.fillText(S.coins + "/" + hooks.coinTotal(), 62, 10);
       if (hooks.hud) hooks.hud(b);
       const sc = String(S.score).padStart(6, "0"); b.font = font; b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
-      if (S.mode === "ready") { G.centerText(layout.title.toUpperCase(), 120, "#ffd23f"); G.centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) G.centerText(layout.hint, 148, "#9fd3ff", "s"); }
+      if (S.mode === "ready" && !(K.introFrames && !S.deaths && S.t < K.introFrames - 75)) { G.centerText(layout.title.toUpperCase(), 120, "#ffd23f"); G.centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) G.centerText(layout.hint, 148, "#9fd3ff", "s"); }
       if (S.mode === "over") G.centerText("PETE GOT AWAY!", 128, "#ffd23f");
       if (S.mode === "win" && S.t > K.winFrames - 110) { G.centerText("STAGE CLEAR!", 128, "#ffd23f"); G.centerText(layout.winLine || "WELL DONE, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); G.centerText("PAUSED", 128, "#fff"); }
