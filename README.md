@@ -22,7 +22,7 @@ Rex Ranger, age 10, gets home from school and tells Mom that a dirty rascal name
 | 2 | Aboard the Black Factor | Subtraction | Runner | rebuilt: stern, main mast, cargo deck, bow; Pete slides down a rope below |
 | 3 | The Treasure Hold | Multiplication | Cave | rebuilt: Lower Hold, Crate Stacks, Hammock Ropes, Cargo Maze; sleepy deckhands, rats, crates, a trapdoor; Pete's footsteps at the end |
 | 4 | Crow's Nest Climb | Division | Climb | rebuilt: the main mast in a storm; Lower Rigging, Broken Ratlines, Yardarm Gaps, The Crow's Nest; barrels, a mop power-up, seagulls, loose sails, a swaying mast; ends with the crash on the reef |
-| 5 | Shipwreck Reef | Mixed | Crossing | stand-in levels |
+| 5 | Shipwreck Reef | Mixed | Crossing | rebuilt: start on the tilted wreck; Floating Wreckage, Tide Flats, Wreckage Field, The Surf Zone; crabs, tide sandbars, sinking hull pieces, jellyfish, big waves, sea turtles; ends on Skull Island's beach with Pete's boot prints |
 | 6 | Skull Island | Addition | Runner | stand-in levels |
 | 7 | Cliffs of Insanity | Subtraction | Climb | stand-in levels |
 | 8 | Crystal Caves | Multiplication | Cave | stand-in levels |

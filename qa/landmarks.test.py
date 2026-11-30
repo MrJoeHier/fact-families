@@ -1,4 +1,4 @@
-# Landmarks 1-4 of the final story plan (Port Town Chase, Aboard the Black Factor, The Treasure Hold, Crow's Nest Climb) + the campaign order.
+# Landmarks 1-5 of the final story plan (Port Town Chase, Aboard the Black Factor, The Treasure Hold, Crow's Nest Climb, Shipwreck Reef) + the campaign order.
 # python3 qa/landmarks.test.py [base_url]     env OUT=dir for screenshots (default /tmp/ffqa/)
 import sys, os, io, base64, json, functools
 print = functools.partial(print, flush=True)
@@ -195,6 +195,40 @@ with sync_playwright() as p:
     page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-5.png")
     check("reef" in page.inner_text("#mstext"), "landmark 5 banner picks up the crash")
 
+    # ---- 4c. landmark 5: Shipwreck Reef ----
+    print("== Shipwreck Reef")
+    LV5 = ["1-floating-wreckage", "2-tide-flats", "3-wreckage-field", "4-surf-zone"]
+    for lv in (1, 2, 3, 4):
+        open_level(5, lv); ev("() => { const a = __FF.arc; a.steps(150); }")
+        canvas("L5-shipwreck-reef-%s.png" % LV5[lv - 1])
+        info = ev("[__FF.arc.layout.title, __FF.arc.layout.goal.type, __FF.arc.layout.startDeck]")
+        check(info == [["Floating Wreckage", "Tide Flats", "Wreckage Field", "The Surf Zone"][lv - 1] + " %d/4" % lv, "beach", "wreck"], "Shipwreck Reef level %d: %s" % (lv, info))
+    def find_clock(js):
+        ev("(js) => { const a = __FF.arc, f = new Function('a', 'c', 'return ' + js); let c = a.clock(); for (let k = 0; k < 3000; k++) if (f(a, c + k)) { a.setClock(c + k); break; } a.holdTraffic(true); }", js)
+    open_level(5, 2); find_clock("a.tideState(8, c) === 'warn' && a.tideState(6, c) === 'wet'"); ev("() => __FF.arc.teleport(2, 10)"); canvas("L5-shipwreck-reef-tide-coming-in.png")
+    open_level(5, 3); find_clock("a.diveState(3, 0, c) === 'warn' && a.diveState(8, 2, c) === 'under'"); ev("() => __FF.arc.teleport(7, 9)"); canvas("L5-shipwreck-reef-wreck-sinking-and-jellyfish.png")
+    open_level(5, 4); find_clock("a.waveState(6, c) === 'warn' && a.waveState(3, c) === 'sweep'"); ev("() => __FF.arc.teleport(7, 9)"); canvas("L5-shipwreck-reef-big-waves.png")
+    open_level(5, 1, False); ev("() => { const a = __FF.arc; while (a.S.t < 60) a.steps(1); }"); canvas("beat-L5-intro-we-hit-a-reef.png")
+    check(ev("__FF.arc.S.mode") == "ready" and "REEF" in ev("__FF.arc.layout.intro"), "Shipwreck Reef level 1 intro: 'We hit a reef! Hop to the beach!'")
+    ev("() => { const a = __FF.arc; a.steps(5); a.pressJump && a.pressJump(); a.input.jumpQ = 8; a.steps(1); }")
+    check(ev("[__FF.arc.S.mode, __FF.arc.rex.row]") == ["play", 12], "a HOP tap skips the reef intro (and Rex doesn't hop)")
+    # level 4 end in the real journey: Rex reaches the beach, Pete runs into the jungle, boot prints
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 5, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(300); ev("__FF.arc.pause()")
+    ev("""() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); let c = a.clock(); for (let k = 0; k < 3000; k++) if (a.waveState(1, c + k) === 'calm' && a.waveState(1, c + k + 20) === 'calm') { a.setClock(c + k); break; }
+      a.holdTraffic(true); a.teleport(9, 1); a.rex.inv = 99; a.input.tap = 'up'; let k = 0; while (a.S.mode === 'play' && k++ < 30) a.steps(1); }""")
+    check(ev("__FF.arc.S.mode") == "win", "reaching the beach wins The Surf Zone")
+    for t, nm in ((40, "1-see-ye-in-the-jungle"), (150, "2-pirate-boot-prints"), (240, "3-stage-clear")):
+        ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L5-end-%s.png" % nm)
+    ev("() => __FF.arc.resume()"); page.wait_for_timeout(2200)
+    t = page.inner_text("#overlay-root")
+    check(ev("__FF.G.overlay") == "arcwin" and "Shipwreck Reef cleared" in t and "beach of Skull Island" in t, "stage-clear card: Rex reached the beach of Skull Island")
+    page.screenshot(path=OUT + "beat-L5-end-4-card.png")
+    page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [6, 1, "math"], "-> map at landmark 6, Skull Island")
+    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-6.png")
+    check("boot prints" in page.inner_text("#mstext").lower(), "landmark 6 banner: pirate boot prints into the jungle")
+
     # ---- 5. iPad touch controls (real touch events on the on-screen buttons) ----
     print("== iPad touch")
     cdp = ctx.new_cdp_session(page)
@@ -246,6 +280,18 @@ with sync_playwright() as p:
     st = ev("__FF.arc.rex.state"); page.screenshot(path=OUT + "ipad-crows-nest-touch.png")
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); page.wait_for_timeout(100)
     check(st == "climb", "iPad: holding the d-pad up climbs the rope ladder (%s)" % st)
+    # Shipwreck Reef: HOP button and the d-pad on a sandbar
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 5, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    page.wait_for_timeout(700); tap("#jumpb"); page.wait_for_timeout(200)
+    check(wait_play(), "iPad: tapping HOP during the reef intro skips to play")
+    ev("() => { const a = __FF.arc; a.holdTraffic(true); a.teleport(7, 8); }"); page.wait_for_timeout(100)
+    tap("#jumpb", 60); page.wait_for_timeout(400)
+    r1 = ev("__FF.arc.rex.row")
+    b = page.locator("#dpad").bounding_box(); x, y = b["x"] + b["width"] * 0.88, b["y"] + b["height"] / 2
+    x0 = ev("__FF.arc.rex.x"); cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 4}]}); page.wait_for_timeout(150)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); page.wait_for_timeout(300)
+    page.screenshot(path=OUT + "ipad-shipwreck-reef-touch.png")
+    check(r1 == 7 and ev("__FF.arc.rex.x") > x0, "iPad: HOP hops up a row and the d-pad hops right on the sandbar (row %s)" % r1)
     check(not errs, "no page/console errors (%s)" % errs[:3])
     br.close()
 print("\nFAILED: %d" % len(fails) if fails else "\nALL OK")

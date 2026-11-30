@@ -32,7 +32,7 @@ PLAN_JS = r"""
           if (hop.t >= K.hopFrames) { row = hop.tr; x = hop.tx; hop = null; landed = true; }
         }
         if (!hop) {
-          const g = a.groundOk(row, x); if (g !== "ok") dead = true;
+          const g = a.groundOk(row, x, clk); if (g !== "ok") dead = true;
           else if (row === 0 && landed) win = true;
           else { const l = lane(row); if (l && l.type === "water") { x += a.carry(row, x, clk); const pl = a.platformAt(row, x, clk); if (!pl || pl.head || x < K.edgeKill || x > W - K.edgeKill) dead = true; } }
         }
@@ -72,7 +72,12 @@ with sync_playwright() as p:
         page.evaluate("__FF.arc.pause()")
         page.evaluate("() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 200) a.steps(1); }")
     # ---- routing: every Crossing landmark level gets the right layout ----
-    for stop in (1, 5, 10):
+    for lv in (1, 2, 3, 4):
+        g = page.evaluate("([s, l]) => { const b = __FF.arcLevel(s, l), L = __FF.ARCADE_LAYOUTS[b.engine][b.layout]; return [b.engine, L.goal && L.goal.type, L.title, L.knobs.speedMul, L.lanes.map(q => q.type + (q.tide ? '~' : '') + (q.wave ? 'W' : '') + (q.dive ? 'D' : '') + (q.fins ? 'J' : '')).join(' ')]; }", [5, lv])
+        want = {1: "Floating Wreckage 1/4", 2: "Tide Flats 2/4", 3: "Wreckage Field 3/4", 4: "The Surf Zone 4/4"}[lv]
+        check(g[0] == "crossing" and g[1] == "beach" and g[2] == want and (("~" in g[4]) == (lv == 2)) and (("W" in g[4]) == (lv == 4)) and (("D" in g[4] and "J" in g[4]) == (lv == 3)),
+              "Shipwreck Reef level %d -> %s, beach goal, speed x%s (%s)" % (lv, g[2], g[3], g[4]))
+    for stop in (1, 10):
         for lv in (1, 2, 3, 4):
             g = page.evaluate("([s, l]) => { const b = __FF.arcLevel(s, l), L = __FF.ARCADE_LAYOUTS[b.engine][b.layout]; return [b.engine, L.goal && L.goal.type, L.hint, L.knobs.speedMul, L.lanes.some(q => q.dive), L.lanes.some(q => q.gators), L.lanes.some(q => q.swing), (L.goal && L.goal.ship && L.goal.ship.name) || '']; }", [stop, lv])
             want_goal = {1: "street", 2: "dock", 3: "dock", 4: "ship"}[lv]
@@ -88,6 +93,45 @@ with sync_playwright() as p:
                 check(False, "stop %d level %d: planner found a way across (%s)" % (stop, lv, plan)); continue
             res = page.evaluate("(acts) => { const a = __FF.arc; for (const d of acts) { if (d) a.input.tap = d; a.steps(1); if (a.S.mode !== 'play') break; } let n = 0; while (a.S.mode === 'play' && n++ < 5) a.steps(1); return [a.S.mode, a.S.deaths, a.timeLeft(), a.S.dieText]; }", plan["acts"])
             check(res[0] == "win", "stop %d level %d: real engine wins following the plan (%d frames, %.1f s left, mode %s %s)" % (stop, lv, plan["frames"], res[2], res[0], res[3]))
+    # ---- Shipwreck Reef mechanics ----
+    # tide flats (L2 row 8): a span is solid while dry and in the warning, the tide covers it = TIDE'S IN!, off the spans = splash
+    open_level(5, 2)
+    r = page.evaluate("""() => { const a = __FF.arc, R = 8, c0 = a.clock(); let seen = {};
+      for (let k = 0; k < 400; k++) { const st = a.tideState(R, c0 + k); seen[st] = (seen[st] || 0) + 1; if (st !== 'wet' && a.groundOk(R, 30, c0 + k) !== 'ok') return { bad: k }; if (st === 'wet' && a.groundOk(R, 30, c0 + k) !== 'water') return { bad2: k }; }
+      let c = c0; for (let k = 0; k < 400; k++) if (a.tideState(R, c0 + k) === 'warn' && a.tideState(R, c0 + k - 1) === 'dry') { c = c0 + k; break; }
+      a.setClock(c); a.teleportX(30, R); a.rex.inv = 0; a.holdTraffic(false); let warnAlive = false, n = 0;
+      while (a.S.mode === 'play' && n++ < 400) { a.steps(1); if (a.tideState(R) === 'warn' && a.S.mode === 'play') warnAlive = true; }
+      const off = a.groundOk(R, 90); return { seen, mode: a.S.mode, text: a.S.dieText, warnAlive, off }; }""")
+    check(r.get("mode") == "dying" and r.get("text") == "TIDE'S IN!" and r.get("warnAlive") and r.get("off") == "water" and len(r.get("seen", {})) == 3, "tide flats: sandbar holds while dry and while the foam warns, then the tide covers it (%s)" % r)
+    # sinking wreckage (L3 row 3, items 0 and 2 sink; item 1 never does)
+    open_level(5, 3)
+    r = page.evaluate("""() => { const a = __FF.arc, R = 3, l = a.laneAt(R); let c = a.clock();
+      for (let k = 0; k < 2000; k++) { if (a.diveState(R, 0, c + k) === 'up' && a.diveState(R, 0, c + k - 1) !== 'up') { c = c + k; break; } }
+      for (let k = 0; k < 2000; k++) { const x = a.items(R, c + k)[0]; if (x > 8 && x < 60 && a.diveState(R, 0, c + k) === 'up') { c = c + k; break; } }
+      a.setClock(c); a.teleportX(a.items(R)[0] + l.len / 2, R); a.rex.inv = 0; let warnAlive = false, n = 0;
+      while (a.S.mode === 'play' && n++ < 800) { a.steps(1); if (a.diveState(R, 0) === 'warn' && a.S.mode === 'play') warnAlive = true; }
+      return { mode: a.S.mode, text: a.S.dieText, warnAlive }; }""")
+    check(r["mode"] == "dying" and r["text"] in ("GLUG!", "SPLASH!") and r["warnAlive"], "sinking wreckage: safe while it bubbles, then it sinks (%s)" % r)
+    # jellyfish (L3 row 4): soft BOOP, splash animation
+    open_level(5, 3)
+    r = page.evaluate("""() => { const a = __FF.arc, R = 4, fx = a.laneAt(R).fins; let c = a.clock(); for (let k = 0; k < 4000; k++) { const P = fx.count * fx.spacing; const v = (((fx.offset + fx.dir * fx.speed * a.K.speedMul * (c + k)) % P) + P) % P - fx.len + fx.len / 2; if (v > 30 && v < 190 && a.platformAt(R, v, c + k)) { a.setClock(c + k); a.teleportX(v, R); a.rex.inv = 0; a.steps(1); break; } } return { mode: a.S.mode, text: a.S.dieText, kind: a.S.dieKind }; }""")
+    check(r["mode"] == "dying" and r["text"] == "BOOP!", "jellyfish gives a soft BOOP (%s)" % r)
+    # big waves (L4 row 6 sand): calm is safe, the foam warning is safe, the sweep = WHOOSH
+    open_level(5, 4)
+    r = page.evaluate("""() => { const a = __FF.arc, R = 6, c0 = a.clock(); let c = c0; for (let k = 0; k < 600; k++) if (a.waveState(R, c0 + k) === 'warn' && a.waveState(R, c0 + k - 1) === 'calm') { c = c0 + k; break; }
+      a.setClock(c); a.teleportX(100, R); a.rex.inv = 0; let warnAlive = false, n = 0; while (a.S.mode === 'play' && n++ < 400) { a.steps(1); if (a.waveState(R) === 'warn' && a.S.mode === 'play') warnAlive = true; }
+      return { mode: a.S.mode, text: a.S.dieText, warnAlive, n }; }""")
+    check(r["mode"] == "dying" and r["text"] == "WHOOSH!" and r["warnAlive"], "big wave: foam warning first, then it sweeps the lane (%s)" % r)
+    # sea turtle ride (L4 row 11): carries Rex for 3 s
+    open_level(5, 4)
+    r = page.evaluate("""() => { const a = __FF.arc, R = 11, l = a.laneAt(R); let c = a.clock(); for (let k = 0; k < 3000; k++) { const x = a.items(R, c + k)[0]; if (x > 4 && x < 30) { a.setClock(c + k); break; } }
+      a.teleportX(a.items(R)[0] + l.len / 2, R); a.rex.inv = 0; const x0 = a.rex.x; let n = 0; while (a.S.mode === 'play' && n++ < 180) a.steps(1); return { mode: a.S.mode, moved: Math.round(a.rex.x - x0) }; }""")
+    check(r["mode"] == "play" and r["moved"] > 30, "a sea turtle carries Rex for 3 s (%s)" % r)
+    # crabs on a sandbar bonk (L1 row 6)
+    open_level(5, 1)
+    r = page.evaluate("""() => { const a = __FF.arc, R = 6, l = a.laneAt(R); let c = a.clock(); for (let k = 0; k < 3000; k++) { const x = a.items(R, c + k)[0]; if (x > 40 && x < 160) { a.setClock(c + k); break; } }
+      a.teleportX(a.items(R)[0] + l.len / 2, R); a.rex.inv = 0; a.steps(1); return { mode: a.S.mode, text: a.S.dieText }; }""")
+    check(r["mode"] == "dying" and r["text"] == "BONK!", "a crab on the sandbar bonks Rex (%s)" % r)
     # ---- screenshots, one per level (stop 2), mid-play ----
     for lv in (1, 2, 3, 4):
         open_level(1, lv); page.evaluate("() => { const a = __FF.arc; a.steps(150); a.teleport(7, 12); a.holdTraffic(true); a.S.paused = false; a.draw(); }"); page.wait_for_timeout(100)

@@ -8,6 +8,14 @@
                     fins:    shark fins swim the lane; touching one = BUMP
                     nets:    kind "net" + swing { amp, period, stagger, pivot }: cargo nets hang in place and swing side to side; ride them like logs
      pier / walk  - safe ground; a pier with spans[] is a broken dock (only the plank spans hold you)
+   Shipwreck Reef adds (all clock-driven, so the planner can look ahead):
+     sand         - a sandbar: safe ground; with a kind (crab) it is a road where crabs scuttle sideways (BONK)
+     tide         - tide flats: sandbar spans[] that the tide covers and uncovers (tide { period, warn, wet, phase });
+                    standing on a span when the water is in = SPLASH; outside the spans = SPLASH
+     water kinds  - crates, plank, seaturtle (ride them); wreck = hull pieces that tilt, then sink (uses dive like turtles: GLUG)
+     fins.kind    - "jelly": drifting jellyfish instead of shark fins (soft BOOP and a splash)
+     wave         - any lane: { period, warn, dur, phase }: a big wave foams in (warning), then sweeps the whole lane (WHOOSH)
+     goal "beach" - palm-tree beach (whole row safe); layout.startDeck "wreck" draws the tilted wreck you start on
    Goal row 0: goal.type "street" | "dock" (the whole row is safe) or "ship" (curved hull: only the flat deck holds you, the
    curved bow and stern ends = SLIP into the water). 24 seconds per life. Lanes, coins and skin are data; speedMul scales the level. */
 const CrossingEngine = (() => {
@@ -32,7 +40,15 @@ const CrossingEngine = (() => {
       fr(x0, y, x1 - x0, T, g.plank); c.fillStyle = g.plankDark; for (let x = x0 - (x0 % 8); x < x1; x += 8) if (x >= x0) c.fillRect(x, y, 1, T);
       fr(x0, y + T - 1, x1 - x0, 1, g.plankDark); fr(x0, y, x1 - x0, 1, g.plankTop);
     }
-    function water(y, rr) { fr(0, y, W, T, (rr & 1) ? sk.water : sk.water2); c.fillStyle = sk.waterHi; for (let x = (rr * 13) % 32; x < W; x += 32) c.fillRect(x, y + 4 + (rr % 3) * 3, 5, 1); }
+    function water(y, rr) { fr(0, y, W, T, (rr & 1) ? sk.water : sk.water2); c.fillStyle = sk.waterHi; for (let x = (rr * 13) % 32; x < W; x += 32) c.fillRect(x, y + 4 + (rr % 3) * 3, 5, 1);
+      if (sk.coral) { const q = seeded(rr * 17 + 3); for (let x = Math.floor(q() * 30); x < W; x += 34 + Math.floor(q() * 30)) { const col = sk.coral[Math.floor(q() * sk.coral.length)]; c.fillStyle = col; c.fillRect(x, y + 12, 5, 3); c.fillRect(x + 1, y + 10, 1, 2); c.fillRect(x + 3, y + 9, 1, 3); } } }
+    function sandbar(y, rr) { fr(0, y, W, T, sk.sand); const q = seeded(rr * 29 + 5); c.fillStyle = sk.sandDark; for (let k = 0; k < 26; k++) c.fillRect(Math.floor(q() * W), y + 2 + Math.floor(q() * 12), 2, 1);
+      fr(0, y, W, 1, sk.foam); fr(0, y + T - 1, W, 1, sk.sandDark); c.fillStyle = sk.shell; for (let k = 0; k < 4; k++) c.fillRect(Math.floor(q() * W), y + 4 + Math.floor(q() * 8), 2, 2); }
+    function wreckDeck(y) {   // the tilted deck of the wrecked Black Factor: slanted planks, a snapped mast, water lapping at the low side
+      water(y, 0);
+      for (let x = 0; x < W; x++) { const lift = Math.round((W - x) / 40); fr(x, y + 2 - lift + 2, 1, T - 2 + lift - 2, (x >> 3) & 1 ? sk.plank : sk.plankTop); if (!(x % 8)) fr(x, y + 2 - lift + 2, 1, T - 4, sk.plankDark); }
+      fr(0, y + T - 2, W, 2, sk.plankDark); fr(170, y - 10, 4, 14, sk.mast); fr(168, y - 12, 8, 3, sk.mast); fr(200, y + 4, 24, T - 4, sk.water);
+      fr(196, y + 6, 4, 1, sk.foam); fr(204, y + 9, 6, 1, sk.foam); }
     function flagstones(y) {
       fr(0, y, W, T, sk.walk); c.fillStyle = sk.walkDark; fr(0, y, W, 1, sk.walkDark); fr(0, y + 8, W, 1, sk.walkDark);
       for (let x = 0; x < W; x += 16) { c.fillRect(x, y, 1, 8); c.fillRect(x + 8, y + 8, 1, 8); }
@@ -65,6 +81,20 @@ const CrossingEngine = (() => {
       for (let x = 8; x < W; x += 52) { fr(x, y0 - 18, 34, 18, sk.shed); fr(x - 2, y0 - 22, 38, 4, sk.shedRoof); fr(x + 12, y0 - 10, 10, 10, sk.door); }
       for (let x = 44; x < W; x += 52) { fr(x, y0 - 8, 8, 8, sk.crate); fr(x + 1, y0 - 4, 6, 1, sk.crateDark); }
       planks(y0, 0, W); for (let x = 6; x < W; x += 40) fr(x, y0 + 2, 4, 5, sk.post);
+    } else if (goal.type === "beach") {
+      // Skull Island: green jungle hills, the grey skull rock far off, palm trees and a sandy beach
+      fr(0, 22, W, y0 - 22, sk.skyLow);
+      c.fillStyle = sk.hill; for (let x = -10; x < W + 10; x += 2) { const h = 10 + Math.round(6 * Math.sin(x / 23) + 4 * Math.sin(x / 9 + 1)); c.fillRect(x, y0 - h, 2, h); }
+      fr(150, y0 - 26, 26, 16, sk.rock); fr(154, y0 - 30, 18, 4, sk.rock); fr(156, y0 - 22, 5, 5, sk.rockDark); fr(165, y0 - 22, 5, 5, sk.rockDark); fr(161, y0 - 16, 4, 3, sk.rockDark);
+      c.fillStyle = sk.hillDark; for (let x = 0; x < W; x += 6) c.fillRect(x, y0 - 6 - ((x * 7) % 5), 5, 6);
+      fr(0, y0, W, T, sk.sand); c.fillStyle = sk.sandDark; for (let k = 0; k < 40; k++) c.fillRect(Math.floor(r() * W), y0 + 2 + Math.floor(r() * 12), 2, 1);
+      fr(0, y0 + T - 2, W, 2, sk.foam);
+      for (const px of [14, 62, 118, 204]) {   // palm trees: curved trunk + fronds
+        for (let k = 0; k < 22; k++) fr(px + Math.round(Math.sin(k / 8) * 3), y0 + 6 - k, 3, 1, k & 2 ? sk.trunk : sk.trunkDark);
+        const tx = px + Math.round(Math.sin(21 / 8) * 3) + 1, ty = y0 - 16;
+        [[-9, 2], [-6, -2], [0, -4], [6, -2], [9, 2]].forEach(([dx, dy]) => { for (let k = 0; k <= 6; k++) fr(tx + Math.round(dx * k / 6), ty + Math.round(dy * k / 6 + (k * k) / 14), 3, 2, sk.leaf); });
+        fr(tx - 1, ty, 3, 3, sk.coconut);
+      }
     } else {
       // open sea behind the ship, then water under it
       fr(0, 26, W, y0 - 26, sk.sea); fr(0, 26, W, 1, sk.seaHi); water(y0, 0);
@@ -72,7 +102,9 @@ const CrossingEngine = (() => {
     // lanes
     for (let rr = 1; rr < layout.rows; rr++) {
       const lane = layout.lanes.find(l => l.row === rr), y = rowTop(rr), type = lane ? lane.type : (layout.ground || "pier");
-      if (type === "water") water(y, rr);
+      if (rr === layout.rows - 1 && layout.startDeck === "wreck") wreckDeck(y);
+      else if (type === "water" || type === "tide") water(y, rr);
+      else if (type === "sand") sandbar(y, rr);
       else if (type === "road") cobbles(y, rr);
       else if (type === "dock") { if (lane && lane.ground === "plank") { planks(y, 0, W); fr(0, y + 7, W, 1, sk.plankDark); } else stoneQuay(y, rr); }
       else if (type === "walk") flagstones(y);
@@ -136,6 +168,18 @@ const CrossingEngine = (() => {
       const p = (((clk == null ? clock : clk) * spd() + (d.phase ? d.phase[d.items.indexOf(i)] || 0 : 0)) % d.period + d.period) % d.period;
       return p < d.period - d.warn - d.under ? "up" : p < d.period - d.under ? "warn" : "under";
     }
+    // tide flats: "dry" | "warn" (water creeping in) | "wet" (covered: SPLASH)
+    function tideState(l, clk) {
+      const d = l && l.tide; if (!d) return "dry";
+      const p = (((clk == null ? clock : clk) * spd() + (d.phase || 0)) % d.period + d.period) % d.period;
+      return p < d.period - d.warn - d.wet ? "dry" : p < d.period - d.wet ? "warn" : "wet";
+    }
+    // big waves: "calm" | "warn" (foam builds) | "sweep" (the whole lane is swept: WHOOSH)
+    function waveState(l, clk) {
+      const d = l && l.wave; if (!d) return "calm";
+      const p = (((clk == null ? clock : clk) * spd() + (d.phase || 0)) % d.period + d.period) % d.period;
+      return p < d.period - d.warn - d.dur ? "calm" : p < d.period - d.dur ? "warn" : "sweep";
+    }
     const isGator = (l, i) => !!(l.gators && l.gators.indexOf(i) >= 0);
     const inHead = (l, ix, x) => l.dir > 0 ? x >= ix + l.len - G.K.gatorHead : x <= ix + G.K.gatorHead;
     function platformAt(rr, x, clk) {
@@ -146,14 +190,17 @@ const CrossingEngine = (() => {
     }
     function hazardAt(rr, x, clk) {
       const l = laneAt(rr); if (!l) return null; const pad = G.K.hazardPad;
-      if (l.type === "dock" || l.type === "road") { const xs = itemsOf(l, null, clk); for (const ix of xs) if (x + 5 - pad > ix && x - 5 + pad < ix + l.len) return ix + l.len / 2; }
+      if (l.wave && waveState(l, clk) === "sweep") return x;
+      if (l.type === "dock" || l.type === "road" || (l.type === "sand" && l.kind)) { const xs = itemsOf(l, null, clk); for (const ix of xs) if (x + 5 - pad > ix && x - 5 + pad < ix + l.len) return ix + l.len / 2; }
       if (l.fins) { const xs = itemsOf(l, l.fins, clk); for (const ix of xs) if (Math.abs(ix + l.fins.len / 2 - x) < 7) return ix + l.fins.len / 2; }
       return null;
     }
     // is this spot solid ground that does not move? (safe rows, full piers, pier spans, the street/dock goal, the ship's flat deck)
-    function groundOk(rr, x) {
+    function groundOk(rr, x, clk) {
       if (rr === 0) { if (goal.type !== "ship") return "ok"; const rise = shipRise(goal.ship, x); return rise == null ? "water" : rise > 0 ? "slip" : "ok"; }
-      const l = laneAt(rr); if (!l || l.type !== "pier" || !l.spans) return "ok";
+      const l = laneAt(rr);
+      if (l && l.type === "tide") return tideState(l, clk) !== "wet" && l.spans.some(s => x >= s[0] + 2 && x <= s[1] - 2) ? "ok" : "water";
+      if (!l || l.type !== "pier" || !l.spans) return "ok";
       return l.spans.some(s => x >= s[0] + 2 && x <= s[1] - 2) ? "ok" : "water";
     }
     function timeLimit() { return (G && G.K.timeLimit != null) ? G.K.timeLimit : DEFAULT_KNOBS.timeLimit; }
@@ -192,6 +239,7 @@ const CrossingEngine = (() => {
       }
       if (!rex.hop) {
         const g = groundOk(rex.row, rex.x);
+        if (g === "water" && laneAt(rex.row) && laneAt(rex.row).type === "tide") return G.die("splash", null, "TIDE'S IN!");
         if (g === "slip") return G.die("splash", null, "SLIP!");
         if (g === "water") return G.die("splash", null);
         if (rex.row === 0) { if (landed) { G.sfx("bonus"); return G.win(); } }
@@ -205,7 +253,12 @@ const CrossingEngine = (() => {
         }
       }
       const hz = hazardAt(rex.hop ? Math.round(rex.hop.fr + (rex.hop.tr - rex.hop.fr) * rex.hop.t / K.hopFrames) : rex.row, rex.x);
-      if (hz != null && rex.inv <= 0) return G.die("hit", hz, laneAt(rex.row) && laneAt(rex.row).fins ? "BUMP!" : "BONK!");
+      if (hz != null && rex.inv <= 0) {
+        const hl = laneAt(rex.hop ? Math.round(rex.hop.fr + (rex.hop.tr - rex.hop.fr) * rex.hop.t / K.hopFrames) : rex.row) || laneAt(rex.row);
+        if (hl && hl.wave && waveState(hl) === "sweep") return G.die("splash", null, "WHOOSH!");
+        if (hl && hl.fins && hl.fins.kind === "jelly") return G.die("splash", null, "BOOP!");
+        return G.die("hit", hz, laneAt(rex.row) && laneAt(rex.row).fins ? "BUMP!" : "BONK!");
+      }
       if (!rex.hop) coins.forEach((c, i) => { if (!c.got && c.row === rex.row && Math.abs(coinPos(c) - rex.x) < 9) { c.got = true; G.coin(rex.x, rex.y - 12, i); } });
     }
     // little draw helper: fill a rect inside an item box, mirrored when the item faces left
@@ -277,8 +330,43 @@ const CrossingEngine = (() => {
         R(0, y + 6, 2, 2, "#d9d2c3"); R(2, y + 7 - flap, 3, 2, "#d9d2c3"); R(3 + leg, y + 11, 1, 3, "#f39c12"); R(5 - leg, y + 11, 1, 3, "#f39c12");
       }
       else if (kind === "rbarrel") spr(b, SP.rbarrel, x + 1, y + 7, ((f >> 3) & 1) === 1);
+      else if (kind === "crates") {   // floating cargo crates from the wreck, bobbing
+        for (let k = 0; k + 12 <= len; k += 16) { const bob = ((f >> 4) + k) & 1; R(k + 1, y + 3 + bob, 13, 10, "#b07a3c"); R(k + 1, y + 3 + bob, 13, 1, "#d9a35a"); R(k + 1, y + 12 + bob, 13, 1, "#5a3b20");
+          R(k + 1, y + 7 + bob, 13, 1, "#7a4a22"); R(k + 1, y + 3 + bob, 1, 10, "#7a4a22"); R(k + 13, y + 3 + bob, 1, 10, "#7a4a22"); R(k + 4, y + 13, 8, 1, "#bfe6ff"); }
+      } else if (kind === "plank") {   // loose deck planks with nail heads and a broken end
+        R(0, y + 5, len, 7, "#9a7046"); R(0, y + 5, len, 1, "#c8a06a"); R(0, y + 8, len, 1, "#6b4a2a"); R(0, y + 11, len, 1, "#5a3b20");
+        b.fillStyle = "#3a2a1a"; for (let k = 4; k < len - 2; k += 12) { R(k, y + 6, 1, 1, "#3a2a1a"); R(k, y + 9, 1, 1, "#3a2a1a"); }
+        R(len - 2, y + 5, 2, 2, "#3b8fc4"); R(len - 1, y + 9, 1, 3, "#3b8fc4"); R(2, y + 12, len - 4, 1, "#bfe6ff");
+      } else if (kind === "wreck") {   // a broken piece of hull: tilts and bubbles (warning), then sinks (GLUG)
+        const st = diveState(l, i), tilt = st === "warn" ? 1 + ((f >> 3) & 1) : 0;
+        if (st === "under") { R(4, y + 9, len - 8, 1, "#bfe6ff"); if ((f >> 3) & 1) { R(len / 2 - 2, y + 6, 1, 1, "#e8f6ff"); R(len / 2 + 3, y + 4, 1, 1, "#e8f6ff"); } }
+        else {
+          for (let k = 0; k < len; k++) { const dip = Math.round(((k - len / 2) * (k - len / 2)) / (len * len / 16)) ; const yy = y + 4 + dip + (k < len / 2 ? tilt : 0) + (st === "warn" ? 1 : 0);
+            R(k, yy, 1, 9 - dip - (st === "warn" ? 1 : 0), (k >> 2) & 1 ? "#7a4a22" : "#8a5a2b"); R(k, yy, 1, 1, "#c8904f"); }
+          for (let k = 6; k < len - 4; k += 10) R(k, y + 3, 2, 3, "#5a3b20");   // ribs sticking up
+          if (st === "warn") { R(3, y + 2 - ((f >> 2) & 1), 1, 1, "#e8f6ff"); R(len - 5, y + 1 + ((f >> 2) & 1), 1, 1, "#e8f6ff"); R(len / 2, y, 1, 1, "#e8f6ff"); }
+        }
+      } else if (kind === "seaturtle") {   // a big friendly sea turtle Rex can ride, paddling
+        const pad = (f >> 3) & 1;
+        R(len - 7, y + 6, 6, 5, "#8fcf6a"); R(len - 3, y + 7, 1, 1, "#1a1a1a"); R(len - 5, y + 10, 3, 1, "#5a8f3a");     // head
+        R(len - 13, y + 2 + pad, 5, 3, "#8fcf6a"); R(len - 13, y + 11 - pad, 5, 3, "#8fcf6a"); R(2, y + 3 + pad, 4, 2, "#8fcf6a"); R(2, y + 11 - pad, 4, 2, "#8fcf6a");   // flippers
+        R(3, y + 4, len - 10, 9, "#2e7d32"); R(5, y + 3, len - 14, 1, "#2e7d32"); R(5, y + 4, len - 14, 1, "#66bb6a");
+        for (let k = 6; k < len - 10; k += 6) { R(k, y + 6, 4, 2, "#a5d66a"); R(k + 2, y + 9, 3, 2, "#1b5e20"); }
+        R(0, y + 8, 3, 2, "#8fcf6a"); R(3, y + 13, len - 8, 1, "#bfe6ff");
+      } else if (kind === "crab") {   // a red crab scuttling sideways, claws up
+        const leg = (f >> 2) & 1, clw = (f >> 4) & 1;
+        R(2, y + 7, 9, 5, "#e2533a"); R(3, y + 6, 7, 1, "#f07a5a"); R(4, y + 4, 1, 2, "#e2533a"); R(8, y + 4, 1, 2, "#e2533a"); R(4, y + 3, 1, 1, "#1a1a1a"); R(8, y + 3, 1, 1, "#1a1a1a");
+        R(0, y + 5 - clw, 2, 3, "#e2533a"); R(11, y + 5 - clw, 2, 3, "#e2533a"); R(0, y + 4 - clw, 1, 1, "#f07a5a"); R(12, y + 4 - clw, 1, 1, "#f07a5a");
+        for (let k = 0; k < 3; k++) { R(2 + k * 2 + leg, y + 12, 1, 2, "#b03a24"); R(7 + k * 2 - leg, y + 12, 1, 2, "#b03a24"); }
+      } else if (kind === "jelly") {   // a drifting pink jellyfish: soft dome, wiggly tentacles
+        const bob = (f >> 4) & 1, w = (f >> 2) & 1;
+        b.fillStyle = "rgba(255,170,220,0.85)"; b.fillRect(x + 1, y + 3 + bob, 8, 5); b.fillRect(x + 2, y + 2 + bob, 6, 1);
+        b.fillStyle = "#ffe3f3"; b.fillRect(x + 3, y + 3 + bob, 2, 1); b.fillStyle = "#c2569a"; b.fillRect(x + 1, y + 7 + bob, 8, 1);
+        b.fillStyle = "#e79ac9"; for (let k = 0; k < 4; k++) b.fillRect(x + 2 + k * 2 + ((k + w) & 1), y + 8 + bob, 1, 3 + (k & 1));
+        b.fillStyle = "#1a1a1a"; b.fillRect(x + 3, y + 5 + bob, 1, 1); b.fillRect(x + 6, y + 5 + bob, 1, 1);
+      }
     }
-    let bg;
+    let bg, winT = 0;
     const hooks = {
       knobs: DEFAULT_KNOBS, rex,
       coinTotal: () => coins.length,
@@ -291,13 +379,27 @@ const CrossingEngine = (() => {
         const f = G.S.frame;
         layout.lanes.forEach(l => {
           const y = rowTop(l.row);
+          if (l.type === "tide") {   // sandbars that the tide covers: dry sand, wet sand with creeping foam (warning), then under water
+            const st = tideState(l), sk = layout.skin;
+            l.spans.forEach(s => { const w = s[1] - s[0];
+              if (st === "wet") { b.fillStyle = sk.sandWet; b.globalAlpha = 0.35; b.fillRect(s[0] + 3, y + 6, w - 6, 5); b.globalAlpha = 1; b.fillStyle = sk.foam; for (let x = s[0] + 4 + ((f >> 3) & 3); x < s[1] - 4; x += 9) b.fillRect(x, y + 8, 3, 1); return; }
+              b.fillStyle = st === "warn" ? sk.sandWet : sk.sand; b.fillRect(s[0], y + 1, w, T - 2); b.fillStyle = sk.sandDark; for (let x = s[0] + 3; x < s[1] - 2; x += 7) b.fillRect(x, y + 5 + (x % 3) * 2, 2, 1);
+              b.fillStyle = sk.foam; b.fillRect(s[0], y + 1, w, 1); b.fillRect(s[0], y + T - 2, w, 1);
+              if (st === "warn") { const k = (f >> 2) & 3; b.fillRect(s[0], y + 2, 2 + k, T - 4); b.fillRect(s[1] - 2 - k, y + 2, 2 + k, T - 4); for (let x = s[0] + 6; x < s[1] - 6; x += 11) b.fillRect(x + ((f >> 3) & 1), y + 7, 2, 1); } });
+          }
           if (l.type === "water") { b.fillStyle = layout.skin.foam; for (let x = ((f * l.dir * 0.3) % 24 + 24) % 24 - 24; x < W; x += 24) b.fillRect(Math.round(x), y + 13, 6, 1); }
           if (l.kind) itemsOf(l).forEach((x, i) => drawItem(b, l, l.kind, Math.round(x), y, l.len, i));
-          if (l.fins) itemsOf(l, l.fins).forEach(x => drawItem(b, l, "fin", Math.round(x), y, l.fins.len));
+          if (l.fins) itemsOf(l, l.fins).forEach(x => drawItem(b, l, l.fins.kind || "fin", Math.round(x), y, l.fins.len));
         });
+        // big waves: foam builds along the lane (warning), then a white wall of surf sweeps the whole lane
+        layout.lanes.forEach(l => { if (!l.wave) return; const st = waveState(l), y = rowTop(l.row);
+          if (st === "warn") { b.fillStyle = "#e8f6ff"; const k = (f >> 2) & 1; for (let x = (f % 12) - 12; x < W; x += 12) b.fillRect(x, y - 1 + k, 7, 2); b.fillStyle = "#ffd23f"; if ((f >> 3) & 1) { b.fillRect(2, y + 3, 2, 6); b.fillRect(2, y + 11, 2, 2); b.fillRect(W - 4, y + 3, 2, 6); b.fillRect(W - 4, y + 11, 2, 2); } }
+          else if (st === "sweep") { b.fillStyle = "rgba(232,246,255,0.88)"; b.fillRect(0, y, W, T); b.fillStyle = "#9fd3ff"; for (let x = ((f * 3) % 16) - 16; x < W; x += 16) { b.fillRect(x, y + 4, 9, 2); b.fillRect(x + 4, y + 10, 8, 2); } b.fillStyle = "#fff"; for (let x = ((f * 3) % 16) - 16; x < W; x += 16) b.fillRect(x + 6, y + 1, 5, 2); } });
+        // boot prints in the sand (Pete went this way)
+        if (layout.bootPrints && G.S.mode === "win") { b.fillStyle = layout.skin.sandDark; const t = winT; for (let k = 0; k < 9; k++) { if (t < 70 + k * 10) break; const px = layout.captain.x + 8 + k * 11, py = rowTop(0) + 6 + (k & 1) * 4; b.fillRect(px, py, 4, 2); b.fillRect(px + 1, py + 2, 2, 1); } }
         coins.forEach(c => { if (!c.got) G.drawCoin(coinPos(c), rowTop(c.row) + 7); });
         // Pete at the goal, taunting (runs off in the win scene)
-        if (G.S.mode !== "win") G.drawCaptain(layout.captain.x, rowTop(0) + (layout.captain.dy || 0), (f >> 5) & 1 ? "run" : "stand", true);
+        if (G.S.mode !== "win" && !layout.noCaptain) G.drawCaptain(layout.captain.x, rowTop(0) + (layout.captain.dy || 0), (f >> 5) & 1 ? "run" : "stand", true);
       },
       hud(b) {
         if (!G.K.timeLimit) return;
@@ -311,7 +413,14 @@ const CrossingEngine = (() => {
         const st = rex.hop ? "jump" : rex.face === "up" ? "climb" : "stand";
         G.drawRex(st, rex.x, rex.y, rex.face === "left", rex.anim);
       },
+      drawFront(b) {
+        const S = G.S, K = G.K;
+        if (layout.intro && S.mode === "ready" && !S.deaths && K.introFrames && S.t > 15) G.bubble(Math.min(176, Math.max(48, rex.x)), rex.y - 22, layout.intro);
+      },
       drawWin(b, t) {
+        winT = t;
+        if (layout.noCaptain) { if (layout.rexWinLine && t > 20 && t < 200) G.bubble(Math.min(176, Math.max(48, rex.x)), rex.y - 22, layout.rexWinLine); return; }
+        if (layout.rexWinLine && t > 120 && t < 230) G.bubble(Math.min(176, Math.max(48, rex.x)), rex.y - 22, layout.rexWinLine);
         const cx = layout.captain.x + Math.max(0, t - 70) * 1.6, cy = rowTop(0) + (layout.captain.dy || 0);
         if (cx < W + 20) G.drawCaptain(cx, cy, (t >> 3) & 1 ? "run" : "stand", t < 70);
         if (t > 10 && t < 110) G.bubble(Math.min(170, cx), cy - 24, layout.capLine || "BLAST! A STOWAWAY!");
@@ -323,7 +432,7 @@ const CrossingEngine = (() => {
         teleportX(x, row) { rex.hop = null; rex.row = row; rex.x = x; rex.y = feet(row); },
         holdTraffic(v) { traffic = !v; },
         setTime(s) { time = s * 60; }, timeLeft: () => time / 60, clock: () => clock, setClock(v) { clock = v; },
-        platformAt, hazardAt, groundOk, carry, diveState: (rr, i, clk) => diveState(laneAt(rr), i, clk), shipRise: x => goal.ship ? shipRise(goal.ship, x) : null,
+        platformAt, hazardAt, groundOk, carry, tideState: (rr, clk) => tideState(laneAt(rr), clk), waveState: (rr, clk) => waveState(laneAt(rr), clk), diveState: (rr, i, clk) => diveState(laneAt(rr), i, clk), shipRise: x => goal.ship ? shipRise(goal.ship, x) : null,
         coinPos: i => coinPos(coins[i]), coinList: coins, laneAt, items: (rr, clk) => { const l = laneAt(rr); return l ? itemsOf(l, null, clk) : []; },
         rowOfFeet: () => rex.row, T, rowTop, goal
       })
@@ -453,4 +562,90 @@ const CROSSING_LAYOUTS = {
 // the four Crossing levels in order (level 1..4 of every Crossing landmark); older keys kept as aliases
 const CROSSING_BY_LEVEL = ["portStreet", "harborDocks", "fishWharf", "pirateShip"];
 CROSSING_LAYOUTS.harborCrossing = Object.assign({}, CROSSING_LAYOUTS.harborDocks, { title: "Harbor Crossing" });
+// ---- Landmark 5: Shipwreck Reef. The Black Factor hit a reef: from the tilted wreck, hop across floating wreckage and waves to Skull Island's beach ----
+const CROSSING_SKIN_REEF = Object.assign({}, CROSSING_SKIN_HARBOR, { sky: "#9fdcf2", skyLow: "#c6ecf6", water: "#1fa3b5", water2: "#1b97aa", waterHi: "#5fd0d8", foam: "#e8fbff",
+  coral: ["#ff7f6b", "#ff9ec7", "#ffcf5a", "#b98cff"], sand: "#f1d79a", sandDark: "#c9a868", sandWet: "#cdb27a", shell: "#fff2e0",
+  hill: "#3f9b4a", hillDark: "#2c7a38", rock: "#b9b4a8", rockDark: "#5f5a52", trunk: "#a07040", trunkDark: "#7a5230", leaf: "#2f9e44", coconut: "#6b4220",
+  plank: "#8a6a4a", plankDark: "#5a4030", plankTop: "#a8865e", wall: "#2a6f7a" });
+const REEF_BASE = { skin: CROSSING_SKIN_REEF, goal: { type: "beach" }, ground: "sand", startDeck: "wreck", top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 186, dy: 12 } };
+Object.assign(CROSSING_LAYOUTS, {
+  // L1: off the wreck. Floating crates and loose planks, then sandbars where crabs scuttle across.
+  reefWreckage: Object.assign({}, REEF_BASE, {
+    title: "Floating Wreckage", hint: "HOP THE CRATES! DODGE THE CRABS!", winLine: "ONTO THE SANDBAR!", noCaptain: true, seed: 41,
+    intro: "WE HIT A REEF!\nHOP TO THE BEACH!",
+    lanes: [
+      { row: 1, type: "sand", kind: "crab", dir: -1, speed: 0.36, len: 13, count: 3, spacing: 80, offset: 10 },
+      { row: 2, type: "water", kind: "plank", dir: 1, speed: 0.3, len: 60, count: 3, spacing: 104, offset: 30 },
+      { row: 3, type: "water", kind: "crates", dir: -1, speed: 0.36, len: 32, count: 4, spacing: 72, offset: 10 },
+      { row: 4, type: "water", kind: "plank", dir: 1, speed: 0.28, len: 64, count: 3, spacing: 112, offset: 60 },
+      { row: 5, type: "sand" },
+      { row: 6, type: "sand", kind: "crab", dir: 1, speed: 0.42, len: 13, count: 3, spacing: 90, offset: 40 },
+      { row: 7, type: "sand", kind: "crab", dir: -1, speed: 0.38, len: 13, count: 2, spacing: 120, offset: 70 },
+      { row: 8, type: "sand" },
+      { row: 9, type: "water", kind: "crates", dir: 1, speed: 0.34, len: 32, count: 4, spacing: 72, offset: 20 },
+      { row: 10, type: "water", kind: "plank", dir: -1, speed: 0.3, len: 60, count: 3, spacing: 104, offset: 50 },
+      { row: 11, type: "water", kind: "crates", dir: 1, speed: 0.3, len: 32, count: 4, spacing: 72, offset: 0 }
+    ],
+    coins: [{ row: 8, x: 40 }, { row: 5, x: 184 }, { row: 10, lane: true, item: 1 }, { row: 1, x: 120 }],
+    knobs: { speedMul: 1.0, timeLimit: 30, introFrames: 200 }
+  }),
+  // L2: tide flats. Sandbars rise out of the water and the tide covers them again: watch for the creeping foam.
+  reefTideFlats: Object.assign({}, REEF_BASE, {
+    title: "Tide Flats", hint: "FOAM MEANS THE TIDE IS COMING!", winLine: "ACROSS THE FLATS!", noCaptain: true, seed: 43,
+    lanes: [
+      { row: 1, type: "water", kind: "plank", dir: -1, speed: 0.32, len: 60, count: 3, spacing: 104, offset: 20 },
+      { row: 2, type: "tide", spans: [[8, 80], [112, 168], [184, 216]], tide: { period: 300, warn: 60, wet: 80, phase: 40 } },
+      { row: 3, type: "water", kind: "crates", dir: 1, speed: 0.38, len: 32, count: 4, spacing: 72, offset: 30 },
+      { row: 4, type: "tide", spans: [[0, 64], [96, 176]], tide: { period: 320, warn: 60, wet: 90, phase: 190 } },
+      { row: 5, type: "sand", kind: "crab", dir: -1, speed: 0.45, len: 13, count: 3, spacing: 84, offset: 20 },
+      { row: 6, type: "tide", spans: [[24, 104], [136, 224]], tide: { period: 280, warn: 55, wet: 80, phase: 110 } },
+      { row: 7, type: "water", kind: "plank", dir: 1, speed: 0.32, len: 60, count: 3, spacing: 104, offset: 10 },
+      { row: 8, type: "tide", spans: [[0, 72], [104, 200]], tide: { period: 300, warn: 60, wet: 85, phase: 0 } },
+      { row: 9, type: "water", kind: "crates", dir: -1, speed: 0.36, len: 32, count: 4, spacing: 72, offset: 40 },
+      { row: 10, type: "sand" },
+      { row: 11, type: "water", kind: "plank", dir: 1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 40 }
+    ],
+    coins: [{ row: 10, x: 40 }, { row: 6, x: 184 }, { row: 2, x: 40 }, { row: 7, lane: true, item: 0 }],
+    knobs: { speedMul: 1.1, timeLimit: 30 }
+  }),
+  // L3: the wreckage field. Broken hull pieces tilt and bubble, then sink; pink jellyfish drift through the water.
+  reefWreckField: Object.assign({}, REEF_BASE, {
+    title: "Wreckage Field", hint: "BUBBLES = IT'S SINKING! MIND THE JELLYFISH!", winLine: "THROUGH THE WRECKAGE!", noCaptain: true, seed: 47,
+    lanes: [
+      { row: 1, type: "sand" },
+      { row: 2, type: "water", kind: "crates", dir: -1, speed: 0.4, len: 32, count: 4, spacing: 72, offset: 10 },
+      { row: 3, type: "water", kind: "wreck", dir: 1, speed: 0.34, len: 48, count: 3, spacing: 104, offset: 20, dive: { items: [0, 2], period: 340, warn: 70, under: 80, phase: [0, 170] } },
+      { row: 4, type: "water", kind: "plank", dir: -1, speed: 0.32, len: 60, count: 3, spacing: 104, offset: 40, fins: { kind: "jelly", dir: 1, speed: 0.25, len: 10, count: 1, spacing: 260, offset: 60 } },
+      { row: 5, type: "sand", kind: "crab", dir: 1, speed: 0.48, len: 13, count: 3, spacing: 84, offset: 30 },
+      { row: 6, type: "water", kind: "wreck", dir: -1, speed: 0.34, len: 48, count: 3, spacing: 104, offset: 60, dive: { items: [1], period: 320, warn: 70, under: 80, phase: [100] } },
+      { row: 7, type: "water", kind: "crates", dir: 1, speed: 0.42, len: 32, count: 4, spacing: 72, offset: 50, fins: { kind: "jelly", dir: -1, speed: 0.22, len: 10, count: 1, spacing: 280, offset: 150 } },
+      { row: 8, type: "water", kind: "wreck", dir: 1, speed: 0.3, len: 48, count: 3, spacing: 104, offset: 0, dive: { items: [0, 2], period: 300, warn: 60, under: 80, phase: [80, 230] } },
+      { row: 9, type: "sand" },
+      { row: 10, type: "water", kind: "plank", dir: -1, speed: 0.34, len: 60, count: 3, spacing: 104, offset: 20, fins: { kind: "jelly", dir: 1, speed: 0.2, len: 10, count: 1, spacing: 260, offset: 10 } },
+      { row: 11, type: "water", kind: "wreck", dir: 1, speed: 0.3, len: 48, count: 3, spacing: 104, offset: 30, dive: { items: [1], period: 360, warn: 70, under: 80, phase: [0] } }
+    ],
+    coins: [{ row: 9, x: 40 }, { row: 1, x: 184 }, { row: 5, x: 24 }, { row: 6, lane: true, item: 0 }],
+    knobs: { speedMul: 1.2, timeLimit: 30 }
+  }),
+  // L4: the surf zone. Big waves foam up, then sweep a whole lane; ride the sea turtles in to Skull Island's beach.
+  reefSurf: Object.assign({}, REEF_BASE, {
+    title: "The Surf Zone", hint: "FOAM = A BIG WAVE! RIDE THE SEA TURTLES!", winLine: "SKULL ISLAND!", capLine: "SEE YE IN THE JUNGLE!", rexWinLine: "PIRATE BOOT PRINTS!", bootPrints: true, seed: 53, captain: { x: 112, dy: 12 },
+    lanes: [
+      { row: 1, type: "sand", wave: { period: 330, warn: 80, dur: 36, phase: 250 } },
+      { row: 2, type: "water", kind: "seaturtle", dir: -1, speed: 0.34, len: 34, count: 3, spacing: 88, offset: 20 },
+      { row: 3, type: "water", kind: "plank", dir: 1, speed: 0.36, len: 60, count: 3, spacing: 104, offset: 40, wave: { period: 360, warn: 80, dur: 36, phase: 60 } },
+      { row: 4, type: "sand", kind: "crab", dir: -1, speed: 0.5, len: 13, count: 3, spacing: 84, offset: 10 },
+      { row: 5, type: "water", kind: "seaturtle", dir: 1, speed: 0.32, len: 34, count: 3, spacing: 88, offset: 30 },
+      { row: 6, type: "sand", wave: { period: 300, warn: 75, dur: 36, phase: 150 } },
+      { row: 7, type: "water", kind: "crates", dir: -1, speed: 0.4, len: 32, count: 4, spacing: 72, offset: 20, wave: { period: 380, warn: 80, dur: 36, phase: 300 } },
+      { row: 8, type: "water", kind: "seaturtle", dir: 1, speed: 0.34, len: 34, count: 3, spacing: 88, offset: 60 },
+      { row: 9, type: "sand" },
+      { row: 10, type: "water", kind: "plank", dir: -1, speed: 0.34, len: 60, count: 3, spacing: 104, offset: 30, wave: { period: 340, warn: 80, dur: 36, phase: 0 } },
+      { row: 11, type: "water", kind: "seaturtle", dir: 1, speed: 0.3, len: 34, count: 3, spacing: 88, offset: 10 }
+    ],
+    coins: [{ row: 9, x: 184 }, { row: 6, x: 40 }, { row: 1, x: 120 }, { row: 8, lane: true, item: 1 }],
+    knobs: { speedMul: 1.25, timeLimit: 30 }
+  })
+});
+const REEF_BY_LEVEL = ["reefWreckage", "reefTideFlats", "reefWreckField", "reefSurf"];
 /*CROSSING-END*/
