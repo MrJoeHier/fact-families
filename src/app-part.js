@@ -300,7 +300,7 @@ function renderTimer() {
   el.classList.toggle("paused", holds.has("pause") || holds.has("hidden"));
   el.setAttribute("aria-label", "Time left " + Math.ceil(t) + " seconds");
 }
-function renderHeader(drain) {
+function renderHeader(drain) { syncScene();
   const R = G.R;
   $("#h-lvname").textContent = G.st ? "Pirate Island · Landmark " + G.stop + " · " + stopName(0, G.stop) : "Fact Families";
   $("#h-level").textContent = G.st ? ({ add: "Add", sub: "Sub", mul: "Mult", div: "Div", mixed: "Mixed" })[G.op] + " · Landmark " + G.stop : "";
@@ -348,9 +348,12 @@ function overlay(html, type) {
   if (!html) { root.innerHTML = ""; G.overlay = null; return; }
   root.innerHTML = '<div class="overlay"><div class="card' + (type === 'arctest' ? ' card-arc' : '') + '">' + html + "</div></div>"; G.overlay = type || "card";
 }
+// the math-minute backdrop for the landmark Rex is at (11 = the Rowboat Duel)
+function sceneStop() { const J = Progress.cur ? Progress.J : null; return J && J.stop === E.END_STOP ? E.END_STOP : Math.max(1, Math.min(E.STOPS, G.stop || 1)); }
+function syncScene() { if (typeof Scenes !== "undefined") Scenes.sync(sceneStop()); }
 function cine(html, type) {
   const c = $("#cine"); Voice.stop(); introStop();
-  if (!html) { c.hidden = true; c.innerHTML = ""; G.screen = "play"; return; }
+  if (!html) { c.hidden = true; c.innerHTML = ""; G.screen = "play"; syncScene(); return; }
   c.innerHTML = html; c.hidden = false; G.screen = type;
   if (typeof BGM !== "undefined") BGM.stop(0);
 }
@@ -1398,7 +1401,7 @@ setInterval(() => {
   if (timeLeft() <= 0 && !G.busy) endRound(false, "time");
 }, 100);
 document.addEventListener("visibilitychange", () => { if (document.hidden && ARC) arcPause(true); if (document.hidden) { hold("hidden", true); if (G.R && !G.R.over && !G.overlay) pauseMenu(); if (G.D && !G.overlay) duelPause(); } else hold("hidden", false); });
-window.addEventListener("resize", () => { clearTimeout(fitEq.t); fitEq.t = setTimeout(() => { fitEq(); if (G.screen === "map" && !G.overlay) { const w = innerWidth >= innerHeight; if (w !== G.mapWide) mapScreen(); } }, 80); });
+window.addEventListener("resize", () => { clearTimeout(fitEq.t); fitEq.t = setTimeout(() => { fitEq(); syncScene(); if (G.screen === "map" && !G.overlay) { const w = innerWidth >= innerHeight; if (w !== G.mapWide) mapScreen(); } }, 80); });
 
 /* ================= input ================= */
 function press(el) { if (!el) return; el.classList.add("pressed"); setTimeout(() => el.classList.remove("pressed"), 90); }
@@ -1492,7 +1495,7 @@ window.__FF = {
   duelFinish() { let n = 0; while (G.D && G.D.anim && n++ < 2000) duelStep(); if (G.D) duelDraw(); },
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); const it = ARC_TEST_LIST.find(x => x[0] === eng) || ARC_TEST_LIST[0]; return arcScreen(it[0], key || it[1], true); },
   arcTestMenu, ARCADE_LAYOUTS,
-  voice: Voice, bgm: BGM, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
+  voice: Voice, bgm: BGM, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: ENGINE_AT_STOP.indexOf("climb") + 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,

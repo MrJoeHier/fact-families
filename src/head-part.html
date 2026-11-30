@@ -67,6 +67,12 @@ header { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 
 #work { flex:1 1 auto; min-height:0; position:relative; display:flex; flex-direction:column; margin:8px 12px 6px; border-radius:6px 14px 10px 6px; overflow:hidden;
   background:radial-gradient(ellipse at 50% 35%, #f8ecd0 0%, #efdcb0 55%, #dcc08a 100%);
   box-shadow:inset 0 0 50px rgba(120,75,20,.42), inset 0 0 6px rgba(80,50,15,.55), 0 0 0 3px #1f140b, 0 0 0 6px #7a5530, 0 6px 18px rgba(0,0,0,.5); }
+/* landmark backdrop (Scenes): pixel scene behind the board; dots, message and counter sit on solid parchment pills */
+#scenecv { position:absolute; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; image-rendering:pixelated; image-rendering:crisp-edges; }
+#work::after { content:''; position:absolute; inset:0; z-index:1; pointer-events:none; border-radius:inherit; box-shadow:inset 0 0 60px rgba(0,0,0,.42), inset 0 0 6px rgba(0,0,0,.5); }
+#stage { position:relative; z-index:2; }
+#pips, #msg:not(:empty), .conq:not(:empty) { background:rgba(251,243,222,.96); border-radius:999px; box-shadow:0 2px 0 rgba(31,20,11,.35), 0 0 0 2px rgba(59,42,26,.55); }
+#pips { padding:6px 12px; } #msg:not(:empty), .conq:not(:empty) { padding:4px 16px; }
 #stage { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(8px, 2vh, 22px); padding:clamp(8px, 2.4vh, 28px) clamp(10px, 3vw, 36px); }
 /* Rowboat Duel: the fight scene sits above the fact; the timer ring counts down the 3 seconds to strike */
 #duelcv { display:block; height:clamp(120px, 34vh, 400px); width:auto; max-width:100%; image-rendering:pixelated; image-rendering:crisp-edges; border-radius:12px; box-shadow:0 3px 0 rgba(0,0,0,.25); flex:0 1 auto; }
@@ -99,7 +105,7 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 #tag { position:absolute; top:10px; left:14px; font-weight:800; font-size:clamp(.8rem, 1.8vh, 1.05rem); color:#cfe3c9; letter-spacing:.04em; }
 #tag b { color:var(--f1); } #tag .t2 { color:var(--f2); }
 #msg { min-height:1.5em; font-family:Georgia, "Times New Roman", serif; font-weight:700; font-size:clamp(1rem, 2.4vh, 1.4rem); color:#3b2a1a; text-align:center; }
-#msg.good { color:#2f6b2a; } #msg.bad { color:var(--bad); } #msg.quick { color:#b4541f; }
+#msg.good { color:#2f6b2a; } #msg.bad { color:var(--bad); } #msg.quick { color:#a2481a; }
 .conq { font-weight:800; color:#3b2a1a; font-size:clamp(.9rem, 2vh, 1.15rem); }
 .conq b { color:#2f6b2a; }
 
