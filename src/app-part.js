@@ -1774,7 +1774,7 @@ document.addEventListener("click", e => {
   if (a === "ac-close") { overlay(null); return; }
   if (a === "play-acct") { titleStarted = true; return afterSignIn(); }
   if (a === "signout") return signOut();
-  if (a === "board") { return showBoard(); }
+  if (a === "board") { const fromTP = G.overlay === "teacher"; if (fromTP) overlay(null); return showBoard().then(() => { if (fromTP) teacherPanel(); }); }   // from teacher tools: hide the panel, bring it back after
   if (a === "tveil") return titleStart();
   if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) { Voice.stop(); BGM.stop(150); } else audio(); $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); if (settings.sound && ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); return; }
   if (a === "intro-replay") return replayIntro();
