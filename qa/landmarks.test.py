@@ -11,6 +11,7 @@ fails = []
 def check(cond, msg):
     print(("  ok  " if cond else "  FAIL ") + msg)
     if not cond: fails.append(msg)
+MAPLEG = ["Sneak across the harbor", "Board the Black Factor", "Creep below deck", "Climb to the crow's nest", "Swim to the wreck", "Follow the island trail", "Scale Skull Rock", "Dig through the crystal caves", "Race down Danger Mountain", "Hop across the lagoon"]
 NAMES = ["Port Town Chase", "Aboard the Black Factor", "The Treasure Hold", "Crow's Nest Climb", "Shipwreck Reef", "Skull Island", "Cliffs of Insanity", "Crystal Caves", "Danger Mountain", "Shark Lagoon"]
 ENGINES = ["crossing", "runner", "cave", "climb", "crossing", "runner", "climb", "cave", "runner", "crossing"]
 OPS = ["add", "sub", "mul", "div", "mixed", "add", "sub", "mul", "div", "mixed"]
@@ -43,7 +44,7 @@ with sync_playwright() as p:
     check(rec.get("map") == 2 and rec["coins"] == {} and [j["stop"], j["level"], j["phase"], j["lives"]] == [3, 2, "arcade", 4] and rec["treasure"] == 7 and rec["pools"]["add"]["done"].get("add:A:3,4"),
           "old save migrated: stop 3 level 2 arcade, 4 lives, 7 treasure and mastered facts kept, old coin lists cleared, map=2")
     t = page.inner_text("#cine")
-    check("The Treasure Hold" in t and "Continue to the arcade" in t, "map: Landmark 3 · The Treasure Hold, arcade waiting")
+    check("Creep below deck" in t and "Continue to the arcade" in t, "map: Landmark 3 · Creep below deck, arcade waiting")
     ev("__FF.reset(); __FF.guest(); __FF.mapScreen()"); page.wait_for_timeout(300)
 
     # ---- 2. campaign order + map ----
@@ -51,14 +52,14 @@ with sync_playwright() as p:
     got = ev("""(() => { const out = []; for (let s = 1; s <= 10; s++) { const b = __FF.arcLevel(s, 1); out.push([b.engine, __FF.E.opAtStop(s)]); } return out; })()""")
     check(got == [[e, o] for e, o in zip(ENGINES, OPS)], "games + math per landmark: %s" % got)
     svg = ev("document.querySelector('.mapsvg').textContent")
-    check(all(n in svg for n in NAMES) and "Rowboat Duel" in svg and page.locator(".mapsvg .stop").count() == 11, "map labels: 10 landmarks + Rowboat Duel end point")
+    check(all(all(w in svg for w in n.replace("'", "'").split()) for n in MAPLEG) and "Rowboat" not in svg and "RoboDuel" not in svg and page.locator(".mapsvg .stop").count() == 11, "map labels: the 10 voyage legs, no duel name, 11 stops")
     page.wait_for_timeout(6500)
     check("Black Factor" in page.inner_text("#mstext") and "Port Town" in page.inner_text("#mstext"), "stop 1 story banner: Pete snatches the map in Port Town, the Black Factor")
     page.screenshot(path=OUT + "map-landmark-1.png")
     # the Rowboat Duel (stop 11): banner; jumped there with no lives, so a math minute comes first
     ev("__FF.jump(0, 11)"); page.wait_for_timeout(3500)
     t = page.inner_text("#cine")
-    check("Rowboat Duel" in t and "duel for the ruby treasure" in page.inner_text("#mstext") and page.locator('[data-act="stop"]').count() == 1, "stop 11 banner: Rowboat Duel (no lives yet -> math round button)")
+    check("Face Pete" in t and "Rowboat" not in t and "duel for the ruby treasure" in page.inner_text("#mstext") and page.locator('[data-act="stop"]').count() == 1, "stop 11 banner: Face Pete (no lives yet -> math round button)")
     page.screenshot(path=OUT + "map-rowboat-duel.png")
     ev("__FF.reset(); __FF.guest(); __FF.mapScreen()"); page.wait_for_timeout(200)
     # teacher tools: 11 buttons (10 landmarks + duel)

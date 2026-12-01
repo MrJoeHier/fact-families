@@ -268,8 +268,6 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .minfo b { color:#f3c65a; }
 .mconq { display:block; font-size:.85em; color:#cdb88f; margin-top:2px; }
 .mbar .big { margin-top:0; min-height:64px; font-size:1.25rem; padding:0 30px; border:2px solid #f3c65a; background:linear-gradient(#70482a, #3e2612); color:#fff3d0; font-family:"Cinzel MVM", Georgia, serif; font-weight:900; box-shadow:0 6px 0 #1f1208, 0 14px 32px rgba(0,0,0,.5); }
-.carry { color:#7ee081; font-weight:900; }
-.card .carry, .lives .carry span { color:#2f6b2a; }
 .big-carry { margin:6px auto; padding:6px 12px; border-radius:999px; background:rgba(47,107,58,.14); border:2px solid #3d8b3a; display:inline-block; }
 @media (min-aspect-ratio: 1/1) { .mapsvg { max-height:100%; } }
 @media (max-width: 600px) { .optabs { order:3; width:100%; margin-left:0; justify-content:center; } .mhome, .mdbg { margin-left:auto; } .mdbg + .mhome { margin-left:0; } .optab { font-size:.7rem; padding:3px 7px; } .mbar .big { min-height:56px; font-size:1.05rem; } .mtop { gap:6px; padding-left:10px; padding-right:10px; } }
@@ -336,8 +334,7 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .mstory::before, .mstory::after { content:""; position:absolute; top:-5px; bottom:-5px; width:14px; border-radius:7px; background:linear-gradient(90deg, #8a5a2b, #c8904f, #8a5a2b); box-shadow:0 3px 6px rgba(0,0,0,.4); }
 .mstory::before { left:-8px; } .mstory::after { right:-8px; }
 .msk { font-family:"Cinzel MVM", Georgia, serif; font-weight:900; font-size:clamp(.95rem, 2vw, 1.2rem); color:#8a2f12; letter-spacing:.04em; }
-.msk .carry { color:#2f7a2a; font-family:system-ui, sans-serif; font-size:.75em; margin-left:8px; }
-.mcq { float:right; font-family:system-ui, sans-serif; font-weight:700; font-size:.7em; color:#6b4a2a; margin-top:.3em; }
+.msk .mcq { float:right; font-family:system-ui, sans-serif; font-weight:700; font-size:.7em; color:#6b4a2a; margin-top:.3em; }
 .mst { margin:4px 0 0; font-family:Georgia, serif; font-style:italic; font-size:clamp(.92rem, 1.9vw, 1.15rem); line-height:1.4; min-height:2.8em; }
 .mst::after { content:"✒"; margin-left:4px; opacity:.6; }
 .mstory.typed .mst::after { content:""; }
@@ -458,6 +455,34 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .sbfoot { display:flex; gap:10px; justify-content:center; padding:10px; border-top:2px solid #c9a76a; background:#ead6a8; }
 .sbfoot .big { min-width:200px; }
 @media (max-width: 600px) { .sbt th.sbfx, .sbt td.sbfx small { font-size:.75em; } .sbsub { font-size:.75rem; } }
+
+/* ---- 8-bit map screen ---- */
+.cscreen.map { background:#0e1630 repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 2px, transparent 2px 4px); }
+.cscreen.map .mtitle { font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.8rem, 2.1vw, 1.25rem); letter-spacing:0; color:#f8c83a; text-shadow:3px 3px 0 #14101c; line-height:1.4; }
+.cscreen.map .mtitle small { font-family:"Arcade MVM", monospace; font-weight:400; font-size:.5em; letter-spacing:0; text-transform:none; opacity:1; color:#c4fbe8; margin-top:6px; }
+.mapsvg { filter:none !important; image-rendering:pixelated; }
+.mapsvg.zoom { transform:none !important; }
+.mapsvg .snum, .mapsvg .sq, .mapsvg .slbl { font-family:"Arcade MVM", monospace; font-weight:400; letter-spacing:0; paint-order:normal; stroke:none; text-rendering:optimizeSpeed; }
+.mapsvg .slbl { font-size:16px; fill:#1a1030; } .mapsvg .slbl.done { fill:#2a6a34; } .mapsvg .sq { font-size:16px; fill:#fff; }
+.mapsvg .stop { cursor:pointer; }
+.mapsvg .stop.cur .ring { animation:pxBlink 1s steps(2, jump-none) infinite; transform-box:fill-box; transform-origin:center; }
+@keyframes pxBlink { 0% { opacity:.75; } 100% { opacity:.1; } }
+.mapsvg .rexbob { animation:pxBob .8s steps(2, jump-none) infinite; } @keyframes pxBob { 0% { translate:0 0; } 100% { translate:0 -8px; } }
+.cscreen.map .mwrap { padding:4px 12px; }
+.cscreen.map .mpts, .cscreen.map .marc { border-radius:0; font-family:"Arcade MVM", monospace; font-weight:400; font-size:.62rem; border:3px solid #f8c83a; background:#1d2b53; color:#f8ecc8; box-shadow:4px 4px 0 #14101c; }
+.cscreen.map .mpts .lbl { color:#c4fbe8; font-weight:400; }
+.cscreen.map .mstory { background:#1d2b53; color:#f8ecc8; border-radius:0; box-shadow:0 0 0 4px #14101c, 0 0 0 8px #f8c83a, 6px 6px 0 8px #14101c; animation:none; padding:12px 18px 14px; }
+.cscreen.map .mstory::before, .cscreen.map .mstory::after { display:none; }
+.cscreen.map .msk { font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.6rem, 1.3vw, .8rem); color:#f8c83a; letter-spacing:0; line-height:1.5; }
+.cscreen.map .msk { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; }
+.cscreen.map .mcq { float:none; white-space:nowrap; font-family:"Arcade MVM", monospace; font-weight:400; font-size:.8em; color:#c4fbe8; margin-top:0; }
+.cscreen.map .mst { font-family:"Arcade MVM", monospace; font-style:normal; font-size:clamp(.55rem, 1.15vw, .72rem); line-height:1.7; color:#f8ecc8; }
+.cscreen.map .mst::after { content:"▮"; opacity:.9; } .cscreen.map .mstory.typed .mst::after { content:""; }
+.cscreen.map .minfo { font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.6rem, 1.3vw, .8rem); line-height:1.6; color:#f8ecc8; } .cscreen.map .minfo b { color:#f8c83a; }
+.cscreen.map .mbar .big { border-radius:0; font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.7rem, 1.5vw, .95rem); border:4px solid #14101c; outline:4px solid #f8c83a; background:#3fb04c; color:#fff; box-shadow:6px 6px 0 4px #14101c; text-shadow:2px 2px 0 #14101c; padding:0 22px; }
+.mrules { flex:0 0 auto; margin:2px 12px 0; text-align:center; font-family:"Arcade MVM", monospace; font-size:clamp(.5rem, 1.15vw, .7rem); line-height:1.8; color:#c4fbe8; text-shadow:2px 2px 0 #14101c; }
+.pxrule { font-family:"Arcade MVM", monospace; font-size:.74rem; line-height:1.9; color:#3b2a1a; margin:10px 0 6px; }
+@media (max-width: 600px) { .cscreen.map .mtitle { font-size:.8rem; } }
 </style>
 </head>
 <body>
@@ -902,7 +927,14 @@ const ArcadeKit = (() => {
     if (emblem) { const q = Math.max(1, Math.floor(Math.min(w / 15, h / 15) * 0.7)), ex = x + Math.round((w - 15 * q) / 2), ey = y + Math.round((h - 15 * q) / 2) + 1;
       for (let row = 0; row < 15; row++) for (let col = 0; col < 15; col++) if (JOLLY[row][col] === "W") { c.fillStyle = pal.emblem; c.fillRect(ex + col * q, ey + row * q, q, q); } }
   }
-  return { W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
+  // Countdown ticks (Joe 2026-12-01): from 10 s left down to 6 s one tick per second (at 10, 9, 8, 7, 6), then from 5 s down to 0.5 s
+  // two ticks per second (5, 4.5, ... 0.5): 5 + 10 ticks, none at 0. Returns an id for the beat the remaining time t (seconds) is in; a
+  // new id means "tick now". Every countdown asks with its REAL remaining time (never a frame count), so it stays steady on any device.
+  function countdownBeat(t) {
+    if (t > 10 || t <= 0) return null;
+    return t > 5 ? "s" + Math.ceil(t) : "h" + (Math.ceil(t * 2) / 2);
+  }
+  return { countdownBeat, W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
 })();
 /*KIT-END*/
 /*CLIMB-START*/
@@ -1751,6 +1783,7 @@ const CrossingEngine = (() => {
       }
       for (let x = Math.max(sh.x0 + sh.lip + 4, nameEnd + 4); x < sh.x1 - sh.lip - 4; x += 20) fr(x, feet + 2, 4, 3, sk.port);
       fr(sh.x0 + sh.lip, feet - 4, sh.x1 - sh.x0 - 2 * sh.lip, 1, sk.trim);   // rail along the flat deck
+      if (sh.hatch != null) { const hx = sh.hatch; fr(hx - 7, feet - 3, 14, 3, "#1b1208"); fr(hx - 6, feet - 3, 12, 2, sk.hullDark); fr(hx - 6, feet - 3, 12, 1, sk.deck); for (let k = 0; k < 4; k++) fr(hx - 5 + k * 3, feet - 2, 1, 1, sk.port); }   // the closed hatch down to the hold
     }
     return cv;
   }
@@ -1758,7 +1791,7 @@ const CrossingEngine = (() => {
     const top = layout.top || 40, rows = layout.rows, rowTop = rr => top + rr * T, feet = rr => rowTop(rr) + 14;
     const goal = layout.goal || { type: "dock" };
     const rex = { x: 0, y: 0, row: 0, hop: null, face: "up", anim: 0, inv: 0 };
-    let G, held = { left: 0, right: 0, up: 0, down: 0 }, clock = 0, traffic = true, bestRow = rows, time = 0;
+    let G, held = { left: 0, right: 0, up: 0, down: 0 }, clock = 0, traffic = true, bestRow = rows, time = 0, lastBeat = null, ticks = 0;
     const coins = layout.coins.map(c => Object.assign({ got: false }, c));
     const laneAt = rr => layout.lanes.find(l => l.row === rr);
     const period = l => l.count * l.spacing;
@@ -1836,9 +1869,10 @@ const CrossingEngine = (() => {
     function update() {
       const K = G.K, inp = G.input;
       if (K.timeLimit) {
-        const prev = Math.ceil(time / 60);
         if (--time <= 0) { G.sfx("squawk"); return G.die("splash", null, "TIME!"); }
-        if (Math.ceil(time / 60) <= 5 && Math.ceil(time / 60) < prev) G.sfx("tock");
+        const left = time / 60, beat = ArcadeKit.countdownBeat(left);   // ticks follow the real remaining time: 1/s from 10 s to 6 s, 2/s from 5 s to 0.5 s
+        if (beat != null && beat !== lastBeat) { lastBeat = beat; ticks++; G.sfx(left <= 5 ? "tock2" : "tock"); }
+        if (left > 10) lastBeat = null;
       }
       // edge-detected hops (plus slow auto-repeat while held); JUMP = hop forward
       const dirs = [["up", 0, -1], ["down", 0, 1], ["left", -1, 0], ["right", 1, 0]];
@@ -1924,14 +1958,22 @@ const CrossingEngine = (() => {
           if (st === "warn") { R(tx + 4, y + 2 - bob, 1, 1, "#e8f6ff"); R(tx + 9, y + 1 + bob, 1, 1, "#e8f6ff"); }
         }
       }
-      else if (kind === "net") {   // a cargo net full of sacks and a crate, hanging on a rope from a boom high above
-        const cx = x + len / 2, pv = l.swing.pivot || 30, py = y - pv, n = 24;
+      else if (kind === "net") {   // a cargo net on a rope from the boom: a light rope mesh (diamonds) over dark gaps, sacks and a crate peeking out the top
+        const cx = x + len / 2, pv = l.swing.pivot || 30, py = y - pv, n = 28;
         const ax = (l.offset || 0) + i * l.spacing + len / 2;   // pivot right above the net's resting spot
-        b.fillStyle = "#d8b27a"; for (let k = 0; k <= n; k++) b.fillRect(Math.round(ax + (cx - ax) * k / n), Math.round(py + (y + 3 - py) * k / n), 1, 1);
-        b.fillStyle = "#5a3b20"; b.fillRect(Math.round(ax) - 4, py - 2, 9, 2);
-        R(1, y + 3, len - 2, 10, "#8a6a3a"); R(3, y + 4, 8, 6, "#c8a46a"); R(12, y + 3, 9, 8, "#b07a3c"); R(12, y + 3, 9, 1, "#6b4220"); R(len - 11, y + 4, 8, 7, "#d9c08a");
-        b.fillStyle = "#4a2a10"; for (let k = 2; k < len - 1; k += 4) b.fillRect(x + k, y + 3, 1, 10); for (let k = 0; k < 10; k += 3) b.fillRect(x + 1, y + 3 + k, len - 2, 1);
-        R(len / 2 - 1, y + 1, 2, 3, "#3a2412");
+        for (let k = 0; k <= n; k++) { const rx = Math.round(ax + (cx - ax) * k / n), ry = Math.round(py + (y + 2 - py) * k / n); b.fillStyle = "#1b1208"; b.fillRect(rx + 2, ry, 1, 1); b.fillStyle = "#f6e2a8"; b.fillRect(rx, ry, 2, 1); }   // the rope: 2 px, light, with a dark edge
+        b.fillStyle = "#1b1208"; b.fillRect(Math.round(ax) - 6, py - 3, 13, 4); b.fillStyle = "#8a5a2b"; b.fillRect(Math.round(ax) - 5, py - 2, 11, 2); b.fillStyle = "#d8a868"; b.fillRect(Math.round(ax) - 5, py - 2, 11, 1); b.fillStyle = "#f6e2a8"; b.fillRect(Math.round(ax) - 1, py + 1, 3, 2);   // the boom and its pulley
+        R(len / 2 - 2, y, 4, 4, "#1b1208"); R(len / 2 - 1, y + 1, 2, 2, "#f3c65a");   // the iron ring
+        R(2, y + 1, 7, 3, "#1b1208"); R(3, y + 1, 5, 3, "#e6c27a"); R(4, y + 1, 3, 1, "#fff0c0");   // a sack top
+        R(11, y, 9, 4, "#1b1208"); R(12, y, 7, 4, "#e0702a"); R(12, y, 7, 1, "#ffb060"); R(15, y, 1, 4, "#7a3410");   // the crate
+        R(21, y + 1, 7, 3, "#1b1208"); R(22, y + 1, 5, 3, "#e6c27a"); R(23, y + 1, 3, 1, "#fff0c0");   // another sack
+        R(0, y + 3, len, 12, "#1b1208");   // dark outline and gaps
+        for (let dy = 0; dy < 10; dy++) for (let dx = 0; dx < len - 2; dx++) {
+          const rope = dy === 0 || dy === 9 || dx === 0 || dx === len - 3 || (dx + dy) % 6 === 0 || (dx - dy + 60) % 6 === 0;
+          const knot = rope && (dx + dy) % 6 === 0 && (dx - dy + 60) % 6 === 0;
+          R(1 + dx, y + 4 + dy, 1, 1, knot ? "#ffffff" : rope ? "#f6e2a8" : "#4a2c14");
+        }
+        R(1, y + 14, len - 2, 1, "#12385a");
       }
       else if (kind === "rock") {   // a still, mossy rock sticking out of the lagoon
         R(1, y + 5, len - 2, 9, "#7d7a72"); R(3, y + 3, len - 6, 3, "#9c988e"); R(4, y + 3, 4, 1, "#c2beb2"); R(1, y + 12, len - 2, 2, "#5a5750");
@@ -1948,7 +1990,16 @@ const CrossingEngine = (() => {
         R(0, yy + 6 - tail, 3, 2, "#4a7aa0"); R(0, yy + 10 + tail, 3, 2, "#4a7aa0"); R(2, yy + 8, 2, 2, "#4a7aa0");   // tail flukes
         if (h === 0) R(1, y + 13, len - 2, 1, "#e8fbff");
       }
-      else if (kind === "fin" || kind === "shark") { spr(b, SP.fin, x + 2, y + 6, l.fins.dir < 0); b.fillStyle = "#e8f6ff"; b.fillRect(l.fins.dir < 0 ? x + 9 : x - 2, y + 11, 4, 1); }
+      else if (kind === "fin" || kind === "shark") {   // a big pale shark fin with a dark outline and a white wake (about twice the old sprite)
+        const dir = l.fins.dir < 0 ? -1 : 1, PROF = [2, 2, 3, 3, 4, 5, 7, 8, 9, 6, 3, 1], yb = y + 12, left = x - 1, W12 = 12;
+        const px = c => left + (dir > 0 ? c : W12 - 1 - c);
+        b.fillStyle = "#0b1a2a"; for (let c = -1; c <= W12; c++) { const h = c < 0 || c >= W12 ? 0 : PROF[c], h2 = Math.max(h, c > 0 && c < W12 - 1 ? Math.max(PROF[c - 1], PROF[c + 1]) - 1 : 0); b.fillRect(px(c), yb - h2 - 1, 1, h2 + 2); }
+        for (let c = 0; c < W12; c++) { const h = PROF[c]; b.fillStyle = "#a9c3d6"; b.fillRect(px(c), yb - h + 1, 1, h);
+          b.fillStyle = "#e9f4fa"; b.fillRect(px(c), yb - h + 1, 1, Math.min(2, h)); b.fillStyle = "#6f8ea6"; b.fillRect(px(c), yb - Math.min(3, h - 1), 1, Math.min(3, h - 1)); }
+        const wk = (f >> 3) & 1; b.fillStyle = "#ffffff";
+        for (let k = 0; k < 3; k++) { const wx = dir > 0 ? left - 3 - k * 4 - wk : left + W12 + 2 + k * 4 + wk; b.fillRect(wx, yb + 1 + (k & 1), 3 - (k >> 1), 1); }
+        b.fillRect(dir > 0 ? left + W12 - 1 : left, yb + 1, 2, 1); b.fillStyle = "#cfe8f6"; b.fillRect(left + 2, yb + 1, W12 - 4, 1);
+      }
       else if (kind === "wagon") {   // horse pulling a hay wagon
         horse(R, len - 14, y, f, "#8a5a2b"); R(len - 17, y + 7, 4, 1, "#4a2a10");
         R(0, y + 4, 20, 7, "#a8703a"); R(0, y + 4, 20, 1, "#c8904f"); R(0, y + 10, 20, 1, "#4a2a10"); R(1, y + 1, 18, 3, "#e6c25a"); R(3, y, 12, 1, "#f3d77a");
@@ -2078,7 +2129,24 @@ const CrossingEngine = (() => {
         }
         if (layout.noCaptain) { if (layout.rexWinLine && t > 20 && t < 200) G.bubble(Math.min(176, Math.max(48, rex.x)), rex.y - 22, layout.rexWinLine); return; }
         if (layout.rexWinLine && t > 120 && t < 230) G.bubble(Math.min(176, Math.max(48, rex.x)), rex.y - 22, layout.rexWinLine);
-        const cx = layout.captain.x + Math.max(0, t - 70) * 1.6, cy = rowTop(0) + (layout.captain.dy || 0);
+        const cy = rowTop(0) + (layout.captain.dy || 0);
+        if (goal.type === "ship" && goal.ship.hatch != null) {   // Pete taunts, walks to the hatch on the deck, opens it and climbs down the ladder into the hold
+          const hx = goal.ship.hatch, T0 = 62, T1 = 90, T2 = 100, T3 = 165, px = layout.captain.x + (hx - layout.captain.x) * Math.min(1, Math.max(0, (t - T0) / (T1 - T0))), deckY = rowTop(0) + 12;
+          if (t >= T1 - 4 && t < T3 + 8) {   // the hatch is open: a dark hole and the lid propped up
+            b.fillStyle = "#1b1208"; b.fillRect(hx - 7, deckY - 2, 14, 4); b.fillStyle = "#07040a"; b.fillRect(hx - 6, deckY - 1, 12, 3);
+            b.fillStyle = "#c8904f"; for (let r = 0; r < 3; r++) b.fillRect(hx - 5, deckY + r, 1, 1);   // top ladder rungs
+            b.fillStyle = "#1b1208"; b.fillRect(hx + 6, deckY - 9, 4, 9); b.fillStyle = "#a8703a"; b.fillRect(hx + 7, deckY - 8, 2, 8);
+          }
+          const sink = t < T2 ? 0 : Math.min(24, (t - T2) * 0.4);
+          if (sink < 24) { b.save(); b.beginPath(); b.rect(0, 0, W, deckY); b.clip();
+            const walking = t >= T0 && t < T1, stepping = t >= T2 && sink < 24;
+            G.drawCaptain(px, cy + sink, walking || (stepping && ((t >> 3) & 1)) ? "run" : "stand", true); b.restore(); }
+          if (t > T3 - 6 && t < T3 + 6) { b.fillStyle = "#e8f6ff"; for (let k = 0; k < 4; k++) b.fillRect(hx - 6 + k * 4, deckY - 4 - ((t - T3 + 6) >> 1), 2, 1); }   // a little puff of dust as the hatch shuts
+          if (t > 10 && t < 70) G.bubble(Math.min(170, px), cy - 24, layout.capLine || "BLAST! A STOWAWAY!");
+          if (t > 110 && t < 160) G.bubble(Math.min(170, hx), cy - 30, "SEE YE BELOW!");
+          return;
+        }
+        const cx = layout.captain.x + Math.max(0, t - 70) * 1.6;
         if (cx < W + 20) G.drawCaptain(cx, cy, (t >> 3) & 1 ? "run" : "stand", t < 70);
         if (t > 10 && t < 110) G.bubble(Math.min(170, cx), cy - 24, layout.capLine || "BLAST! A STOWAWAY!");
       },
@@ -2088,7 +2156,7 @@ const CrossingEngine = (() => {
         teleport(col, row) { rex.hop = null; rex.row = row; rex.x = col * T + 8; rex.y = feet(row); },
         teleportX(x, row) { rex.hop = null; rex.row = row; rex.x = x; rex.y = feet(row); },
         holdTraffic(v) { traffic = !v; },
-        setTime(s) { time = s * 60; }, timeLeft: () => time / 60, clock: () => clock, setClock(v) { clock = v; },
+        setTime(s) { time = s * 60; }, ticks: () => ticks, resetTicks() { ticks = 0; lastBeat = null; }, timeLeft: () => time / 60, clock: () => clock, setClock(v) { clock = v; },
         platformAt, hazardAt, groundOk, carry, boatX, leapH: (rr, i, clk) => leapH(laneAt(rr), i, clk), tideState: (rr, clk) => tideState(laneAt(rr), clk), waveState: (rr, clk) => waveState(laneAt(rr), clk), diveState: (rr, i, clk) => diveState(laneAt(rr), i, clk), shipRise: x => goal.ship ? shipRise(goal.ship, x) : null,
         coinPos: i => coinPos(coins[i]), coinList: coins, laneAt, items: (rr, clk) => { const l = laneAt(rr); return l ? itemsOf(l, null, clk) : []; },
         rowOfFeet: () => rex.row, T, rowTop, goal
@@ -2178,7 +2246,7 @@ const CROSSING_LAYOUTS = {
   // The goal is a curved ship: land on the flat deck; the curved bow and stern ends are too steep and Rex slips into the water.
   pirateShip: {
     title: "The Black Factor", hint: "RIDE THE SWINGING NETS! AIM MID-SHIP", winLine: "ABOARD THE BLACK FACTOR!", capLine: "BLAST! HOIST THE SAILS!",
-    skin: CROSSING_SKIN_SHIP, goal: { type: "ship", ship: { x0: 20, x1: 196, lip: 30, mast1: 78, mast2: 142, name: "BLACK FACTOR" } }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 156, dy: 12 }, seed: 31,
+    skin: CROSSING_SKIN_SHIP, goal: { type: "ship", ship: { x0: 20, x1: 196, lip: 30, mast1: 78, mast2: 142, name: "BLACK FACTOR", hatch: 148 } }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 156, dy: 12 }, seed: 31,
     lanes: [
       { row: 1, type: "water", kind: "net", dir: 1, len: 30, count: 3, spacing: 70, offset: 27, swing: { amp: 22, period: 230, stagger: 2.1, pivot: 26 } },
       { row: 2, type: "water", kind: "boat", dir: 1, speed: 0.4, len: 44, count: 3, spacing: 96, offset: 30, fins: { dir: -1, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 150 } },
@@ -3780,6 +3848,286 @@ const Scenes = (() => {
   }
   return { NAMES, paint, sync };
 })();
+/* ================= journey map: 8-bit pixel art =================
+   The whole map is painted once on a low-res canvas (1 art pixel = 4 map units) with a small retro palette, dithered water,
+   hill-shaded topography, torn-free pixel frame, sprites for the town, the Black Factor, the wreck, Skull Rock, the caves, the
+   mountains and a real lagoon (an inlet closed off by a sandbar and a coral reef). It is scaled up 4x with nearest-neighbour and
+   shown as an SVG <image> with image-rendering: pixelated. The stops, labels, trail and Rex marker are crisp SVG on a 4-unit grid. */
+const MAP_U = 4;
+const mpE = FFEngine, mpEsc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const MAP_RULES = ["Get the same fact three times quickly.", "Mastered facts will eventually explode."];
+// one story, one voyage: the direction line for each leg of the trip (stop 11, the final showdown, has no label on the map)
+const MAP_LEG = ["Sneak across the harbor", "Board the Black Factor", "Creep below deck", "Climb to the crow's nest", "Swim to the wreck",
+  "Follow the island trail", "Scale Skull Rock", "Dig through the crystal caves", "Race down Danger Mountain", "Hop across the lagoon"];
+const MC = { ink: "#14101c", gold: "#f8c83a", cream: "#f8ecc8", navy: "#1d2b53",
+  deep: "#1c4fa0", sea: "#2160b8", sea2: "#2f8fd8", shal: "#59c5ec", foam: "#d8f8f8", wave: "#3f7fd8",
+  lag0: "#2fb8aa", lag1: "#62e0cc", lag2: "#c4fbe8" };
+const MAP_RAMP = [   // [shadow, base, light] for sand, beach grass, grass, forest, hill, rock, snow
+  ["#c08a46", "#f0d890", "#fff0b8"], ["#3a9a3c", "#62c04c", "#92e064"], ["#2f8a3c", "#4aae48", "#76d058"], ["#17582c", "#25803a", "#3a9e48"],
+  ["#7a6a2c", "#a8943c", "#d0bc5a"], ["#585872", "#8a8aa4", "#b8b8d0"], ["#a8b8d8", "#eef2ff", "#ffffff"]];
+const MAP_BANDS = [0.075, 0.2, 0.34, 0.48, 0.62, 0.8];
+// layouts as fractions of the art grid: wide = 400x225 (1600x900 map), tall = 225x350 (900x1400 map)
+const MAP_LAYOUT = {
+  wide: { w: 400, h: 225,
+    // the route runs left to right: harbor, ship (stern, hold, crow's nest), wreck, beach, Skull Rock, caves, mountain, lagoon
+    stops: [[.12, .80], [.22, .68], [.29, .735], [.36, .51], [.47, .69], [.555, .66], [.645, .50], [.72, .53], [.79, .31], [.86, .60], [.925, .745]],
+    pref: ["bt", "tl", "bl", "tr", "bt", "bl", "bt", "bl", "rl", "tl"],
+    island: [[.53, .72], [.525, .66], [.545, .60], [.575, .565], [.55, .53], [.52, .49], [.53, .43], [.56, .37], [.60, .30], [.63, .22], [.69, .15], [.76, .115], [.82, .16], [.88, .12], [.95, .15], [.985, .24], [.975, .34], [.99, .44], [.985, .56], [.99, .68], [.975, .78], [.93, .85], [.88, .865], [.80, .85], [.75, .885], [.69, .84], [.65, .89], [.60, .83], [.565, .79]],
+    mainland: [[-.03, .60], [.05, .585], [.09, .60], [.115, .64], [.135, .70], [.115, .75], [.075, .775], [.06, .80], [.085, .84], [.12, .87], [.15, .92], [.17, 1.02], [-.03, 1.02]],
+    lagoon: [[.835, .90], [.835, .84], [.79, .80], [.76, .73], [.765, .63], [.80, .56], [.86, .52], [.92, .55], [.955, .62], [.96, .71], [.93, .79], [.895, .84], [.895, .90]],
+    bars: [[[.70, .925], [.76, .905], [.815, .915], [.83, .945], [.77, .95], [.71, .95]], [[.90, .92], [.95, .905], [.995, .87], [1.02, .93], [.95, .955], [.905, .95]]],
+    pier: [.075, .80, .205], hills: [[.79, .28, 24, .72], [.89, .33, 14, .55], [.72, .34, 14, .6], [.645, .43, 14, .5], [.60, .55, 16, .26], [.93, .55, 12, .26]],
+    mount: [[.79, .36, 44, 42], [.89, .40, 30, 28], [.715, .40, 30, 28]], rock: [.645, .385], cave: [.745, .625], wreck: [.475, .83], compass: [.075, .17], serpent: [.45, .24],
+    houses: [[.012, .66], [.043, .68], [.075, .66], [.02, .73], [.05, .75], [.03, .82], [.045, .90], [.09, .92], [.07, .72]], boat: [.895, .76] },
+  tall: { w: 225, h: 350,
+    stops: [[.15, .92], [.33, .865], [.46, .85], [.58, .76], [.42, .68], [.28, .595], [.46, .515], [.62, .44], [.76, .345], [.64, .215], [.40, .13]],
+    pref: ["tr", "tl", "br", "lt", "lt", "bt", "rl", "rb", "rb", "bl"],
+    island: [[.18, .62], [.14, .55], [.075, .50], [.06, .42], [.09, .34], [.07, .27], [.10, .18], [.16, .11], [.22, .06], [.34, .045], [.46, .06], [.58, .04], [.72, .05], [.84, .09], [.89, .16], [.91, .30], [.88, .36], [.92, .44], [.87, .53], [.80, .60], [.72, .62], [.66, .66], [.60, .62], [.52, .65], [.46, .60], [.38, .64], [.30, .62], [.24, .65]],
+    mainland: [[-.03, .86], [.05, .86], [.09, .875], [.10, .90], [.065, .92], [.07, .945], [.10, .975], [.13, 1.02], [-.03, 1.02]],
+    lagoon: [[.86, .15], [.74, .11], [.60, .085], [.46, .09], [.34, .12], [.30, .17], [.36, .23], [.50, .27], [.64, .28], [.78, .27], [.88, .255], [.915, .235], [.93, .21], [.915, .18]],
+    bars: [[[.90, .075], [.945, .10], [.97, .15], [.945, .165], [.92, .125]], [[.935, .27], [.97, .295], [.975, .36], [.94, .34]]],
+    pier: [.065, .92, .30], hills: [[.76, .33, 22, .72], [.60, .50, 13, .5], [.38, .47, 13, .5], [.20, .30, 16, .36], [.80, .50, 12, .3]],
+    mount: [[.77, .385, 44, 42], [.62, .41, 30, 26], [.86, .445, 28, 26]], rock: [.31, .445], cave: [.70, .52], wreck: [.27, .705], compass: [.86, .935], serpent: [.74, .79],
+    houses: [[.012, .885], [.045, .90], [.02, .945], [.05, .975], [.095, .985]], boat: [.52, .125] }
+};
+const MAP_ART = {};
+function mpHash(x, y, s) { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function mpNoise(x, y, s) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = mpHash(xi, yi, s), b = mpHash(xi + 1, yi, s), c = mpHash(xi, yi + 1, s), d = mpHash(xi + 1, yi + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+const mpFbm = (x, y, s) => mpNoise(x, y, s) * 0.55 + mpNoise(x * 2.1, y * 2.1, s + 7) * 0.3 + mpNoise(x * 4.3, y * 4.3, s + 13) * 0.15;
+const MP_BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const mpRgbC = {}; function mpRgb(h) { return mpRgbC[h] || (mpRgbC[h] = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]); }
+// a closed Catmull-Rom outline through fractional points, wobbled with noise so every coast is irregular
+function mpOutline(fr, w, h, seed, amp) {
+  const n = fr.length, pts = fr.map(p => [p[0] * w, p[1] * h]), out = [];
+  for (let i = 0; i < n; i++) { const p0 = pts[(i + n - 1) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    for (let t = 0; t < 1; t += 0.1) { const t2 = t * t, t3 = t2 * t, f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      const x = f(p0[0], p1[0], p2[0], p3[0]), y = f(p0[1], p1[1], p2[1], p3[1]);
+      out.push([x + (mpFbm(x * 0.13, y * 0.13, seed) - 0.5) * 2 * amp, y + (mpFbm(x * 0.13 + 50, y * 0.13 + 50, seed + 3) - 0.5) * 2 * amp]); } }
+  return out;
+}
+function mpMask(w, h, draw) { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const c = cv.getContext("2d"); draw(c); const d = c.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 127 ? 1 : 0; return m; }
+function mpPoly(c, pts) { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill(); }
+function mpDist(src, w, h) {
+  const d = new Float32Array(w * h).fill(1e9), D = 1.414; for (let i = 0; i < d.length; i++) if (src[i]) d[i] = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let v = d[i]; if (!v) continue;
+    if (x > 0) v = Math.min(v, d[i - 1] + 1); if (y > 0) { v = Math.min(v, d[i - w] + 1); if (x > 0) v = Math.min(v, d[i - w - 1] + D); if (x < w - 1) v = Math.min(v, d[i - w + 1] + D); } d[i] = v; }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; let v = d[i]; if (!v) continue;
+    if (x < w - 1) v = Math.min(v, d[i + 1] + 1); if (y < h - 1) { v = Math.min(v, d[i + w] + 1); if (x < w - 1) v = Math.min(v, d[i + w + 1] + D); if (x > 0) v = Math.min(v, d[i + w - 1] + D); } d[i] = v; }
+  return d;
+}
+// stop centers in art pixels (the Black Factor is built around stops 2-4, so those are nudged onto its deck, hold and crow's nest)
+function mapLayout(wide) {
+  const L = MAP_LAYOUT[wide ? "wide" : "tall"], w = L.w, h = L.h, px = L.stops.map(p => [Math.round(p[0] * w), Math.round(p[1] * h)]);
+  const nestX = px[3][0], deckY = px[1][1] + 4, ship = { left: nestX - 62, len: 88, deckY, m1: nestX - 30, m2: nestX, nestY: deckY - 42 };
+  px[1] = [px[1][0], deckY - 4]; px[2] = [ship.left + 50, deckY + 10]; px[3] = [nestX, ship.nestY];
+  return { L, w, h, px, ship };
+}
+const MP_SPR = {
+  palm: ["...GGGGG...", ".GGGGGGGGG.", "GGG.GGG.GGG", "G...GBG...G", ".....B.....", ".....B.....", "....BB.....", "....B......"],
+  tree: [".GGG.", "GgGGG", "GGGGG", "GGGGg", ".GBG.", "..B.."],
+  house: ["....R....", "...RRR...", "..RRRRR..", ".RRRRRRR.", "rrrrrrrrr", ".WWWWWWW.", ".WYWWWYW.", ".WWWDWWW.", ".WWWDWWW."]
+};
+const MP_PAL = { G: "#25803a", g: "#4aae48", B: "#8a5a2b", R: "#d8483a", r: "#8a2a24", W: "#f8ecc8", Y: "#f8c83a", D: "#6a3e1e" };
+function mpText5(c, str, x, y, col) { const G5 = ArcadeKit.GLYPH5; c.fillStyle = col; for (let i = 0; i < str.length; i++) { const g = G5[str[i]]; if (g === undefined) continue; for (let k = 0; k < 25; k++) if (g & (1 << k)) c.fillRect(x + i * 6 + (k % 5), y + Math.floor(k / 5), 1, 1); } }
+function mpLine(c, x0, y0, x1, y1, col, t) { c.fillStyle = col; const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= n; i++) c.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), t || 1, t || 1); }
+function mpMountain(c, cx, base, hgt, hw, seed) {
+  for (let y = 0; y <= hgt; y++) { const q = y / hgt, half = Math.round(hw * q + (mpHash(y, seed, 5) - 0.5) * 2), top = base - hgt + y;
+    for (let x = -half; x <= half; x++) { const edge = x === -half || x === half, lit = x < Math.round(hw * q * 0.12 - 1), snow = q < 0.3 + (mpHash(x, seed, 9) - 0.5) * 0.16 && !edge;
+      c.fillStyle = edge ? MC.ink : snow ? (lit ? "#ffffff" : "#b8c8e8") : lit ? "#a8a8c4" : "#6a6a88"; if (!edge && !snow && mpHash(x + 40, y, seed) < 0.1) c.fillStyle = lit ? "#8a8aa8" : "#585872"; c.fillRect(cx + x, top, 1, 1); } }
+  c.fillStyle = MC.ink; c.fillRect(cx - hw, base, hw * 2 + 1, 1);
+}
+function mpBand(v) { let b = 0; for (let k = 0; k < MAP_BANDS.length; k++) if (v > MAP_BANDS[k]) b = k + 1; return b; }
+function mapPixelArt(wide) {
+  const key = wide ? "w" : "t"; if (MAP_ART[key]) return MAP_ART[key];
+  const Ly = mapLayout(wide), L = Ly.L, w = Ly.w, h = Ly.h, K = ArcadeKit, rnd = K.seeded(wide ? 1234 : 4321), sd = wide ? 3 : 8;
+  const cvs = document.createElement("canvas"); cvs.width = w; cvs.height = h; const c = cvs.getContext("2d");
+  // ---- masks: land, sandbars, lagoon, then distances to coast and to land ----
+  const landOut = mpOutline(L.island, w, h, sd, 2.2), mainOut = mpOutline(L.mainland, w, h, sd + 1, 1.6), lagOut = mpOutline(L.lagoon, w, h, sd + 2, 1.4);
+  const land = mpMask(w, h, g => { g.fillStyle = "#fff"; mpPoly(g, landOut); mpPoly(g, mainOut); g.globalCompositeOperation = "destination-out"; mpPoly(g, lagOut); });
+  const bar = mpMask(w, h, g => { g.fillStyle = "#fff"; L.bars.forEach((b, i) => mpPoly(g, mpOutline(b, w, h, sd + 9 + i, 0.7))); });
+  const lagM = mpMask(w, h, g => { g.fillStyle = "#fff"; mpPoly(g, lagOut); });
+  const any = new Uint8Array(w * h), isWater = new Uint8Array(w * h); for (let i = 0; i < any.length; i++) { any[i] = land[i] | bar[i]; isWater[i] = any[i] ? 0 : 1; }
+  const dLand = mpDist(any, w, h), dWater = mpDist(isWater, w, h), dBar = mpDist(bar, w, h);
+  // ---- elevation: distance from the coast plus hills, with noise ----
+  const hills = L.hills.map(q => [q[0] * w, q[1] * h, q[2], q[3]]), e = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!land[i]) continue;
+    let v = Math.min(dWater[i] / 14, 1) * 0.3 + (mpFbm(x * 0.09, y * 0.09, sd + 20) - 0.5) * 0.16;
+    for (const q of hills) { const dx = x - q[0], dy = y - q[1]; v += q[3] * Math.exp(-(dx * dx + dy * dy) / (q[2] * q[2])); }
+    if (L.mainland && x < w * 0.2 && y > h * 0.55) v = Math.min(v, 0.3);   // the mainland stays flat for the town
+    e[i] = v; }
+  const bandOf = new Uint8Array(w * h); for (let i = 0; i < bandOf.length; i++) bandOf[i] = land[i] ? mpBand(e[i]) : 0;
+  // ---- paint every pixel ----
+  const img = c.createImageData(w, h), px = img.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, bay = MP_BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.5; let col;
+    if (bar[i]) { col = dBar[i] === 0 && dLand[i] < 1.5 ? MAP_RAMP[0][1] : MAP_RAMP[0][1]; if (dWater[i] <= 1.5) col = MAP_RAMP[0][0]; else if (mpHash(x, y, 4) < 0.08) col = MAP_RAMP[0][0]; else if (bay > 0.3) col = MAP_RAMP[0][2]; }
+    else if (land[i]) {
+      let b = bandOf[i], v = e[i] + bay * 0.03; b = mpBand(v); const nw = (x > 0 && y > 0) ? e[i - w - 1] : e[i], s = nw - e[i];
+      let tone = s < -0.03 ? 2 : s > 0.03 ? 0 : 1; if (b === 0) tone = dWater[i] <= 1.5 ? 0 : 1;
+      col = MAP_RAMP[b][tone];
+      const up = bandOf[i], r = x < w - 1 ? bandOf[i + 1] : up, dn = y < h - 1 ? bandOf[i + w] : up; if (up > r || up > dn) col = MAP_RAMP[Math.min(6, up)][0];   // contour lines between the elevation bands
+    } else if (lagM[i]) { const v = dLand[i] + bay * 1.6; col = v < 1.6 ? MC.lag2 : v < 4.5 ? MC.lag1 : MC.lag0; if (v >= 4.5 && mpHash(x, y, 11) < 0.04) col = MC.lag1; }
+    else { const v = dLand[i] + bay * 1.6; col = v < 1.4 ? MC.foam : v < 3.8 ? MC.shal : v < 8.5 ? MC.sea2 : (dLand[i] > 14 && mpFbm(x * 0.06, y * 0.06, sd + 40) > 0.6 ? MC.deep : MC.sea); }
+    const r = mpRgb(col); px[i * 4] = r[0]; px[i * 4 + 1] = r[1]; px[i * 4 + 2] = r[2]; px[i * 4 + 3] = 255; }
+  c.putImageData(img, 0, 0);
+  const S = (name, x, y, flip) => K.spr(c, MP_SPR[name], Math.round(x), Math.round(y), flip, MP_PAL);
+  const Pp = Ly.px, nearStop = (x, y, r) => Pp.some(p => Math.hypot(p[0] - x, p[1] - y) < r);
+  // waves in the open sea
+  for (let n = 0; n < 90; n++) { const x = Math.floor(rnd() * (w - 8)), y = Math.floor(rnd() * (h - 4)), i = y * w + x; if (!isWater[i] || lagM[i] || dLand[i] < 12 || nearStop(x, y, 14)) continue;
+    c.fillStyle = MC.wave; c.fillRect(x + 2, y, 2, 1); c.fillRect(x, y + 1, 2, 1); c.fillRect(x + 4, y + 1, 2, 1); }
+  // coral reef: pink and orange coral along the sandbars (ringing the lagoon mouth) and around the wreck
+  const coral = ["#f06ac8", "#ff8a3a", "#e8505a", "#ffd23f"];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (isWater[i] && dBar[i] > 0 && dBar[i] < 3.4 && mpHash(x, y, 21) < 0.34) { c.fillStyle = coral[Math.floor(mpHash(x, y, 22) * 4)]; c.fillRect(x, y, 1, 1); if (mpHash(x, y, 23) < 0.4) c.fillRect(x, y - 1, 1, 1); } }
+  const wk = [L.wreck[0] * w, L.wreck[1] * h]; for (let n = 0; n < 26; n++) { const a = rnd() * 6.283, r = 10 + rnd() * 22, x = Math.round(wk[0] + Math.cos(a) * r * 1.3), y = Math.round(wk[1] + Math.sin(a) * r * 0.8);
+    if (x < 3 || y < 3 || x >= w - 3 || y >= h - 3 || !isWater[y * w + x] || nearStop(x, y, 9)) continue; c.fillStyle = n % 3 ? "#8a8aa4" : coral[n % 4]; c.fillRect(x, y, 2, 1); c.fillRect(x, y - 1, 1, 1); }
+  // mountains (Danger Mountain), Skull Rock with its waterfall, the crystal caves
+  L.mount.forEach((m, i) => mpMountain(c, Math.round(m[0] * w), Math.round(m[1] * h), m[3], m[2] / 2 + 6, 30 + i));
+  { const rx = Math.round(L.rock[0] * w), ry = Math.round(L.rock[1] * h), sc = 1.5;
+    const inside = (X, Y) => { const a = X / sc, b = Y / sc; return ((a * a) / 144 + ((b + 2) * (b + 2)) / 100 <= 1 && b <= 4) || (b > 3 && b <= 11 && Math.abs(a) <= 7); };
+    for (let y = -19; y <= 18; y++) for (let x = -19; x <= 19; x++) { if (!inside(x, y)) continue; const edge = !inside(x + 1, y) || !inside(x - 1, y) || !inside(x, y + 1) || !inside(x, y - 1);
+      c.fillStyle = edge ? MC.ink : (x + y < -7 ? "#c4c4d8" : x + y > 9 ? "#7a7a94" : "#a0a0b8"); c.fillRect(rx + x, ry + y, 1, 1); if (!edge && mpHash(x, y, 31) < 0.07) { c.fillStyle = "#8a8aa4"; c.fillRect(rx + x, ry + y, 1, 1); } }
+    c.fillStyle = MC.ink; [[-10, -6], [9, -6]].forEach(([ex, ey]) => { c.fillRect(rx + ex - 3, ry + ey - 3, 7, 8); c.fillRect(rx + ex - 2, ry + ey - 4, 5, 10); });
+    c.fillStyle = "#f8c83a"; c.fillRect(rx - 9, ry - 6, 1, 1); c.fillRect(rx + 10, ry - 6, 1, 1);   // a friendly gleam in each eye
+    c.fillStyle = MC.ink; c.fillRect(rx - 2, ry + 3, 5, 4); c.fillRect(rx - 1, ry + 2, 3, 1);
+    c.fillStyle = MC.ink; c.fillRect(rx - 10, ry + 8, 21, 1); c.fillRect(rx - 10, ry + 16, 21, 1);
+    for (let t = -8; t <= 8; t += 3) { c.fillStyle = "#f8f0dc"; c.fillRect(rx + t, ry + 9, 2, 7); c.fillStyle = MC.ink; c.fillRect(rx + t + 2, ry + 9, 1, 7); }
+    // the waterfall pouring from the skull's brow down the hillside
+    for (let y = 0; y < 30; y++) { const x = rx - 23 + Math.round(Math.sin(y * 0.4)); c.fillStyle = y % 4 === 0 ? "#ffffff" : "#59c5ec"; c.fillRect(x, ry - 8 + y, 3, 1); c.fillStyle = "#2f8fd8"; c.fillRect(x + 3, ry - 8 + y, 1, 1); }
+    c.fillStyle = "#d8f8f8"; c.fillRect(rx - 27, ry + 22, 11, 1); c.fillRect(rx - 25, ry + 23, 7, 1); }
+  { const cx = Math.round(L.cave[0] * w), cy = Math.round(L.cave[1] * h);
+    for (let y = -7; y <= 4; y++) for (let x = -12; x <= 12; x++) { if ((x * x) / 144 + (y * y) / 49 > 1 || y > 3) continue; const edge = (x * x) / 144 + (y * y) / 49 > 0.78; c.fillStyle = edge ? MC.ink : (x + y < -3 ? "#a0a0b8" : "#7a7a94"); c.fillRect(cx + x, cy + y, 1, 1); }
+    c.fillStyle = "#1a1030"; c.fillRect(cx - 4, cy - 2, 8, 6); c.fillRect(cx - 3, cy - 3, 6, 1);
+    [[-9, 2, "#f06ac8", 5], [-6, 3, "#58f0f0", 4], [6, 3, "#58f0f0", 5], [9, 2, "#f06ac8", 4], [0, -5, "#c8a0ff", 3]].forEach(([dx, dy, col, hh]) => { for (let k = 0; k < hh; k++) { c.fillStyle = col; c.fillRect(cx + dx, cy + dy - k, k < hh - 2 ? 2 : 1, 1); } c.fillStyle = "#ffffff"; c.fillRect(cx + dx, cy + dy - hh + 1, 1, 1); }); }
+  // trees and palms (kept clear of the stops and the sprites)
+  const clear = (x, y, r) => !nearStop(x, y, r) && Math.hypot(x - L.rock[0] * w, y - L.rock[1] * h) > 22 && Math.hypot(x - L.cave[0] * w, y - L.cave[1] * h) > 18 && !L.mount.some(m => Math.hypot(x - m[0] * w, (y - m[1] * h) * 0.6) < m[2] * 0.7);
+  for (let n = 0, put = 0; n < 4000 && put < 90; n++) { const x = 3 + Math.floor(rnd() * (w - 12)), y = 8 + Math.floor(rnd() * (h - 20)), i = y * w + x; if (!land[i]) continue;
+    const b = bandOf[i], d = dWater[i];
+    if (b === 0 && d > 2 && d < 6 && !nearStop(x, y, 18) && clear(x, y, 18) && x > w * 0.2 && rnd() < 0.5) { S("palm", x - 5, y - 7); put++; }
+    else if ((b === 2 || b === 3) && d > 5 && clear(x, y, 17) && rnd() < 0.8) { S("tree", x - 2, y - 5); put++; } }
+  // Port Town on the mainland
+  L.houses.forEach(([fx, fy]) => { const x = Math.round(fx * w), y = Math.round(fy * h); if (land[Math.min(w - 1, x + 4) + y * w]) { S("house", x - 4, y - 8); } });
+  // the dock across the harbor: wooden planks on posts
+  { const x0 = Math.round(L.pier[0] * w), x1 = Math.round(L.pier[2] * w), py = Math.round(L.pier[1] * h);
+    for (let x = x0; x <= x1; x++) { c.fillStyle = MC.ink; c.fillRect(x, py - 4, 1, 1); c.fillRect(x, py + 3, 1, 1); for (let r = -3; r <= 2; r++) { c.fillStyle = r === -3 ? "#c08850" : (x % 5 === 0 ? "#6a3e1e" : (r % 2 ? "#a86a32" : "#8a5a2b")); c.fillRect(x, py + r, 1, 1); } }
+    for (let x = x0 + 4; x <= x1; x += 12) { c.fillStyle = "#4a2c14"; c.fillRect(x, py + 3, 2, 4); c.fillRect(x, py - 6, 2, 2); } }
+  // the Black Factor: dark hull with BLACK FACTOR on it, two masts with big dark sails and Jolly Rogers
+  { const sh = Ly.ship, lx = sh.left, dy = sh.deckY;
+    [sh.m1, sh.m2].forEach((m, i) => { c.fillStyle = "#4a2c14"; c.fillRect(m - 1, sh.nestY - 12, 3, dy - sh.nestY + 14); c.fillStyle = "#7a4a24"; c.fillRect(m - 1, sh.nestY - 12, 1, dy - sh.nestY + 14);
+      c.fillStyle = "#4a2c14"; c.fillRect(m - 17, sh.nestY - 5, 35, 2); K.pirateSail(c, m - 16, sh.nestY - 3, 33, 14, 2, null, false);
+      c.fillStyle = "#4a2c14"; c.fillRect(m - 23, sh.nestY + 12, 47, 2); K.pirateSail(c, m - 22, sh.nestY + 14, 45, 21, 3, null, i === 1);
+      c.fillStyle = "#6a3e1e"; c.fillRect(m - 5, sh.nestY - 9, 11, 3); c.fillStyle = MC.ink; c.fillRect(m - 5, sh.nestY - 9, 11, 1);
+      K.jollyRoger(c, m + 2, sh.nestY - 22, 1, null, true); });
+    const H = 19;
+    for (let r = 0; r < H; r++) { const xl = lx + Math.round(Math.pow(r / (H - 1), 2) * 9), xr = lx + sh.len - Math.round(Math.pow(r / (H - 1), 1.7) * 16);
+      for (let x = xl; x <= xr; x++) { let col = r === 2 ? MC.gold : (r >= 4 && r <= 16 ? "#2a1a0e" : (r % 4 === 3 ? "#6a3e1e" : "#8a5a2b")); if (x === xl || x === xr || r === H - 1 || r === 0) col = MC.ink; c.fillStyle = col; c.fillRect(x, dy + r, 1, 1); } }
+    c.fillStyle = "#8a5a2b"; c.fillRect(lx, dy - 7, 20, 7); c.fillStyle = MC.ink; c.fillRect(lx - 1, dy - 8, 22, 1); c.fillRect(lx - 1, dy - 7, 1, 7); c.fillRect(lx + 20, dy - 7, 1, 7);
+    c.fillStyle = "#f8c83a"; c.fillRect(lx + 4, dy - 5, 3, 3); c.fillRect(lx + 12, dy - 5, 3, 3); c.fillStyle = MC.ink; c.fillRect(lx + 5, dy - 4, 1, 1); c.fillRect(lx + 13, dy - 4, 1, 1);
+    mpText5(c, "BLACK", lx + 5, dy + 5, MC.gold); mpText5(c, "FACTOR", lx + 5, dy + 11, MC.gold);
+    mpLine(c, lx + sh.len - 2, dy - 1, lx + sh.len + 12, dy - 9, MC.ink, 2);   // bowsprit
+    mpLine(c, lx + 18, dy - 8, sh.m1 - 8, sh.nestY + 20, "#2a1a0e", 1); mpLine(c, sh.m2 + 18, sh.nestY + 34, lx + sh.len + 10, dy - 9, "#2a1a0e", 1);
+    for (let x = lx - 2; x < lx + sh.len + 6; x += 4) { c.fillStyle = MC.foam; c.fillRect(x, dy + H, 3, 1); c.fillStyle = MC.shal; c.fillRect(x + 2, dy + H + 1, 2, 1); } }
+  // the wreck (the Black Factor's broken stern on the reef) with a torn sail
+  { const wx = Math.round(L.wreck[0] * w), wy = Math.round(L.wreck[1] * h);
+    for (let r = 0; r < 9; r++) for (let x = 0; x < 30 - r; x++) { const X = wx - 15 + x + Math.round(r * 0.6), Y = wy + r - Math.round(x * 0.22); c.fillStyle = (x === 0 || x === 29 - r || r === 8 || r === 0) ? MC.ink : (r === 2 ? "#c08850" : (r % 3 === 0 ? "#6a3e1e" : "#8a5a2b")); c.fillRect(X, Y, 1, 1); }
+    mpLine(c, wx - 4, wy - 2, wx + 3, wy - 19, MC.ink, 4); mpLine(c, wx - 4, wy - 2, wx + 3, wy - 19, "#e0b070", 2);
+    for (let y = 0; y < 11; y++) { c.fillStyle = MC.ink; c.fillRect(wx + 4, wy - 18 + y, Math.max(2, 9 - (y >> 1)) + (y % 2) + 2, 1); c.fillStyle = y % 3 === 2 ? "#b8b0a0" : "#ece4cc"; c.fillRect(wx + 5, wy - 18 + y, Math.max(2, 9 - (y >> 1)) + (y % 2), 1); }
+    mpLine(c, wx + 3, wy - 19, wx + 3, wy - 29, "#e0b070", 1); K.jollyRoger(c, wx + 4, wy - 32, 1, null, true);
+    for (let x = -18; x < 20; x += 3) { c.fillStyle = MC.foam; c.fillRect(wx + x, wy + 10 - Math.round(x * 0.22), 2, 1); } }
+  // Pete's rowboat waiting in the lagoon, with the ruby chest
+  { const bx = Math.round(L.boat[0] * w), by = Math.round(L.boat[1] * h);
+    for (let x = -8; x <= 8; x++) { const d = Math.round(Math.abs(x) * 0.2); for (let r = d; r < 4; r++) { c.fillStyle = (r === d || r === 3 || Math.abs(x) === 8) ? MC.ink : "#a86a32"; c.fillRect(bx + x, by + r, 1, 1); } }
+    c.fillStyle = MC.gold; c.fillRect(bx + 3, by - 3, 4, 3); c.fillStyle = "#e0245e"; c.fillRect(bx + 4, by - 2, 2, 1); c.fillStyle = MC.ink; c.fillRect(bx + 3, by - 4, 4, 1);
+    mpLine(c, bx - 4, by + 1, bx - 9, by - 5, MC.ink, 1); mpLine(c, bx + 1, by + 1, bx - 3, by - 6, MC.ink, 1); }
+  // a friendly sea serpent (big smile) and the compass rose
+  { const sx = Math.round(L.serpent[0] * w), sy = Math.round(L.serpent[1] * h);
+    for (let k = 0; k < 3; k++) for (let a = 0; a <= 12; a++) { const x = sx + k * 12 + a - 6, yy = Math.round(Math.sin(a / 12 * Math.PI) * 6); for (let t = 0; t < 3; t++) { c.fillStyle = t === 0 ? MC.ink : t === 1 ? "#3fb08a" : "#7ae0a8"; c.fillRect(x, sy - yy + t, 1, 1); } }
+    c.fillStyle = MC.ink; c.fillRect(sx + 34, sy - 10, 9, 8); c.fillStyle = "#3fb08a"; c.fillRect(sx + 35, sy - 9, 7, 6); c.fillStyle = MC.ink; c.fillRect(sx + 39, sy - 8, 1, 2); c.fillRect(sx + 36, sy - 5, 5, 1); c.fillRect(sx + 41, sy - 6, 1, 1);
+    c.fillStyle = MC.ink; c.fillRect(sx + 30, sy - 6, 5, 2); c.fillStyle = "#3fb08a"; c.fillRect(sx + 31, sy - 6, 4, 1);
+    for (let x = -6; x < 46; x += 4) { c.fillStyle = MC.foam; c.fillRect(sx + x, sy + 4, 2, 1); } }
+  { const cx = Math.round(L.compass[0] * w), cy = Math.round(L.compass[1] * h), R = 11;
+    for (let y = -R - 1; y <= R + 1; y++) for (let x = -R - 1; x <= R + 1; x++) { const d = Math.hypot(x, y); if (d <= R + 0.5) { c.fillStyle = d > R - 1 ? MC.ink : d > R - 2 ? MC.gold : MC.cream; c.fillRect(cx + x, cy + y, 1, 1); } }
+    for (let i = 1; i <= R - 3; i++) { const wd = Math.round((R - 3 - i) * 0.42); for (let t = -wd; t <= wd; t++) { c.fillStyle = "#d8483a"; c.fillRect(cx + t, cy - i, 1, 1); c.fillStyle = MC.ink; c.fillRect(cx + t, cy + i, 1, 1); c.fillRect(cx - i, cy + t, 1, 1); c.fillRect(cx + i, cy + t, 1, 1); } }
+    c.fillStyle = MC.gold; c.fillRect(cx - 1, cy - 1, 3, 3);
+    mpText5(c, "N", cx - 2, cy - R - 8, MC.cream); mpText5(c, "S", cx - 2, cy + R + 3, MC.cream); mpText5(c, "W", cx - R - 8, cy - 2, MC.cream); mpText5(c, "E", cx + R + 4, cy - 2, MC.cream); }
+  // the arcade bezel
+  c.fillStyle = MC.ink; c.fillRect(0, 0, w, 2); c.fillRect(0, h - 2, w, 2); c.fillRect(0, 0, 2, h); c.fillRect(w - 2, 0, 2, h);
+  c.fillStyle = MC.gold; c.fillRect(2, 2, w - 4, 1); c.fillRect(2, h - 3, w - 4, 1); c.fillRect(2, 2, 1, h - 4); c.fillRect(w - 3, 2, 1, h - 4);
+  c.fillStyle = MC.ink; c.fillRect(3, 3, w - 6, 1); c.fillRect(3, h - 4, w - 6, 1); c.fillRect(3, 3, 1, h - 6); c.fillRect(w - 4, 3, 1, h - 6);
+  [[0, 0], [w - 3, 0], [0, h - 3], [w - 3, h - 3]].forEach(([x, y]) => { c.clearRect(x, y, 1, 1); });
+  // nearest-neighbour upscale, so the map is crisp wherever it is shown
+  const big = document.createElement("canvas"); big.width = w * MAP_U; big.height = h * MAP_U; const bc = big.getContext("2d"); bc.imageSmoothingEnabled = false; bc.drawImage(cvs, 0, 0, w * MAP_U, h * MAP_U);
+  return (MAP_ART[key] = big.toDataURL("image/png"));
+}
+let MAP_REX = null;
+function mapRexSprite() {   // a small 8-bit pixel Rex, the player marker
+  if (MAP_REX) return MAP_REX; const K = ArcadeKit, cv = document.createElement("canvas"); cv.width = 16; cv.height = 22; const c = cv.getContext("2d");
+  K.paintRex(c, K.SPR.stand, 3, 5, false); const d = c.getImageData(0, 0, 16, 22).data; let x0 = 16, x1 = 0, y0 = 22, y1 = 0;
+  for (let y = 0; y < 22; y++) for (let x = 0; x < 16; x++) if (d[(y * 16 + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, big = document.createElement("canvas"); big.width = bw * 5; big.height = bh * 5; const b = big.getContext("2d"); b.imageSmoothingEnabled = false; b.drawImage(cv, x0, y0, bw, bh, 0, 0, bw * 5, bh * 5);
+  return (MAP_REX = { url: big.toDataURL("image/png"), w: bw * 5, h: bh * 5 });
+}
+const mpDiscC = {};
+function mpDisc(r) {   // a pixel disc of radius r art pixels, as one path on the 4-unit grid
+  if (mpDiscC[r]) return mpDiscC[r]; const u = MAP_U; let d = "";
+  for (let dy = -r; dy < r; dy++) { const hw = Math.round(Math.sqrt(r * r - (dy + 0.5) * (dy + 0.5))); d += "M" + (-hw * u) + " " + (dy * u) + "h" + (2 * hw * u) + "v" + u + "h" + (-2 * hw * u) + "z"; }
+  return (mpDiscC[r] = d);
+}
+function mpTrail(P) {   // points along the smooth route, snapped to the 4-unit grid, with the leg each belongs to
+  const out = []; let acc = 1e9;
+  for (let i = 0; i < P.length - 1; i++) { const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2;
+    let prev = p1; for (let t = 0.02; t <= 1.0001; t += 0.02) { const t2 = t * t, t3 = t2 * t, f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      const q = [f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]; acc += Math.hypot(q[0] - prev[0], q[1] - prev[1]); prev = q;
+      if (acc >= 44) { acc = 0; out.push([Math.round(q[0] / 4) * 4, Math.round(q[1] / 4) * 4, i + 1]); } } }
+  return out;
+}
+function mapSvg(opIdx, stopNow, rexFrom) {
+  const wide = innerWidth >= innerHeight, Ly = mapLayout(wide), W = Ly.w * MAP_U, H = Ly.h * MAP_U, P = Ly.px.map(p => [p[0] * MAP_U, p[1] * MAP_U]), u = MAP_U, R = 8 * u;
+  let s = '<svg class="mapsvg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" aria-label="Journey map">' +
+    '<image href="' + mapPixelArt(wide) + '" width="' + W + '" height="' + H + '" style="image-rendering:pixelated"/>';
+  // the route: pixel dots from stop to stop (gold once walked)
+  mpTrail(P).forEach(([x, y, leg]) => { const done = leg < stopNow; s += '<rect x="' + (x - 8) + '" y="' + (y - 8) + '" width="16" height="16" fill="' + MC.ink + '"/><rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" fill="' + (done ? MC.gold : "#fcfcfc") + '"/>'; });
+  // labels: place each plaque beside its stop where it doesn't collide with a badge, another plaque or the map edge
+  const wrap = t => { const words = t.split(" "), lines = []; let cur = ""; words.forEach(wd => { if ((cur + " " + wd).trim().length > 14 && cur) { lines.push(cur); cur = wd; } else cur = (cur + " " + wd).trim(); }); lines.push(cur); return lines; };
+  const FS = 16, LH = 24, placed = [], marker = Math.min(stopNow, mpE.END_STOP), rexBox = (() => { const q = P[marker - 1], rs = mapRexSprite(); return [q[0] - rs.w / 2 - 8, q[1] - R - rs.h - 36, q[0] + rs.w / 2 + 8, q[1] - R + 4]; })();
+  const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const badges = P.map(q => [q[0] - R - 6, q[1] - R - 6, q[0] + R + 6, q[1] + R + 6]);
+  const L2 = {}; MAP_LEG.forEach((t, i) => {
+    const n = i + 1, q = P[i], lines = wrap(t), tw = Math.max(...lines.map(l => l.length)) * FS + 24, th = lines.length * LH + 8, pref = (wide ? MAP_LAYOUT.wide : MAP_LAYOUT.tall).pref[i];
+    const spot = ch => { const g = 10; return ch === "b" ? [q[0] - tw / 2, q[1] + R + g] : ch === "t" ? [q[0] - tw / 2, q[1] - R - g - th] : ch === "r" ? [q[0] + R + g, q[1] - th / 2] : [q[0] - R - g - tw, q[1] - th / 2]; };
+    const tries = []; for (const ch of pref + "btrl") tries.push(spot(ch));
+    for (const rr of [24, 64, 110]) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, cs = Math.cos(a), sn = Math.sin(a); tries.push([q[0] + cs * (R + rr + tw / 2 * Math.abs(cs)) - tw / 2, q[1] + sn * (R + rr * 0.6 + th / 2 * Math.abs(sn)) - th / 2]); }
+    let best = null; for (const [tx, ty] of tries) { const x = Math.round(tx / u) * u, y = Math.round(ty / u) * u, box = [x, y, x + tw, y + th];
+      if (box[0] < 14 || box[1] < 14 || box[2] > W - 14 || box[3] > H - 14) continue; if (badges.some((b, k) => k !== i && hit(box, b)) || hit(box, badges[i]) || placed.some(b => hit(box, b)) || hit(box, rexBox)) continue;
+      best = { x, y, box }; break; }
+    if (!best) { const [x, y] = spot(pref[0]); best = { x: Math.max(14, Math.min(W - 14 - tw, Math.round(x / u) * u)), y: Math.max(14, Math.min(H - 14 - th, Math.round(y / u) * u)) }; best.box = [best.x, best.y, best.x + tw, best.y + th]; }
+    placed.push(best.box); L2[n] = { x: best.x, y: best.y, tw, th, lines };
+  });
+  // stops
+  P.forEach((p, i) => {
+    const n = i + 1, end = n === mpE.END_STOP, passed = n < stopNow, cur = n === stopNow, fill = passed ? "#3fb04c" : cur || end ? MC.gold : "#f0e8d0";
+    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" transform="translate(' + p[0] + " " + p[1] + ')">';
+    if (cur) s += '<path class="ring" d="' + mpDisc(10) + '" fill="' + MC.gold + '" opacity=".55"/>';
+    s += '<path d="' + mpDisc(8) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(6) + '" fill="' + fill + '"/><rect x="-16" y="-20" width="8" height="4" fill="#fff" opacity=".7"/><rect x="-20" y="-16" width="4" height="8" fill="#fff" opacity=".7"/>';
+    if (end) {
+      s += '<g fill="#cfd6dd" stroke="' + MC.ink + '" stroke-width="2">' + [[-12, -12], [-8, -8], [-4, -4], [0, 0], [4, 4], [8, 8]].map(([x, y]) => '<rect x="' + x + '" y="' + y + '" width="8" height="8"/><rect x="' + (-x - 8) + '" y="' + y + '" width="8" height="8"/>').join("") + "</g>" +
+        '<rect x="-16" y="8" width="8" height="4" fill="#8a5a2b"/><rect x="8" y="8" width="8" height="4" fill="#8a5a2b"/>';
+    } else if (passed) s += '<g fill="#fff" transform="translate(0 -4)">' + [[-12, 0], [-8, 4], [-4, 8], [0, 4], [4, 0], [8, -4], [12, -8]].map(([x, y]) => '<rect x="' + x + '" y="' + y + '" width="8" height="8"/>').join("") + "</g>";
+    else s += '<text y="' + (n > 9 ? 8 : 12) + '" text-anchor="middle" class="snum" fill="' + MC.ink + '" style="font-size:' + (n > 9 ? 16 : 24) + 'px">' + n + "</text>";
+    if (n >= mpE.FORM_B_FROM && !end) s += '<g transform="translate(24 -24)"><path d="' + mpDisc(4) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" fill="#e0782a"/><text y="6" text-anchor="middle" class="sq">?</text></g>';
+    const lb = L2[n];
+    if (lb) { const x0 = lb.x - p[0], y0 = lb.y - p[1], w0 = lb.tw, h0 = lb.th, bg = cur ? MC.gold : MC.cream;
+      s += '<g class="slp"><rect x="' + (x0 + 4) + '" y="' + y0 + '" width="' + (w0 - 8) + '" height="' + h0 + '" fill="' + MC.ink + '"/><rect x="' + x0 + '" y="' + (y0 + 4) + '" width="' + w0 + '" height="' + (h0 - 8) + '" fill="' + MC.ink + '"/>' +
+        '<rect x="' + (x0 + 8) + '" y="' + (y0 + 4) + '" width="' + (w0 - 16) + '" height="' + (h0 - 8) + '" fill="' + bg + '"/><rect x="' + (x0 + 4) + '" y="' + (y0 + 8) + '" width="' + (w0 - 8) + '" height="' + (h0 - 16) + '" fill="' + bg + '"/></g>' +
+        '<text class="slbl' + (passed ? " done" : "") + '" x="' + (x0 + w0 / 2) + '" y="' + (y0 + 8 + 16 + 0) + '" text-anchor="middle">' + lb.lines.map((l, k) => '<tspan x="' + (x0 + w0 / 2) + '" dy="' + (k ? LH : 0) + '">' + mpEsc(l) + "</tspan>").join("") + "</text>"; }
+    s += "</g>";
+  });
+  // Rex marker: a small pixel Rex hopping along the route (never a photo)
+  const at = P[Math.min(stopNow, mpE.END_STOP) - 1], from = rexFrom ? P[rexFrom - 1] : at, rs = mapRexSprite();
+  s += '<g id="rexm" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.w / 2) + " " + (-R - rs.h - 24) + ')">' +
+    '<image href="' + rs.url + '" width="' + rs.w + '" height="' + rs.h + '" style="image-rendering:pixelated"/></g>' +
+    '<g transform="translate(0 ' + (-R - 20) + ')" fill="' + MC.gold + '" stroke="' + MC.ink + '" stroke-width="4" paint-order="stroke"><rect x="-12" y="-4" width="24" height="4"/><rect x="-8" y="0" width="16" height="4"/><rect x="-4" y="4" width="8" height="4"/></g></g>';
+  return s + "</svg>";
+}
 /*CLOUD-START*/
 /* ================= FFCloud: accounts + scoreboard (same Firebase project and student accounts as Surviving Long Division) =================
    TEACHER PREVIEW (2026-12-01): the rules are Joe's to publish; until students get access the live site is guest-only for everyone except a
@@ -4080,9 +4428,9 @@ const SFX = {
   splash() { noise(0, 0.35, 0.12, 900); tone(300, 0, 0.25, "sine", 0.08, 90); },
   squawk() { tone(880, 0, 0.07, "square", 0.07, 1320); tone(1568, 0.08, 0.06, "square", 0.06, 980); tone(1174, 0.14, 0.1, "square", 0.05, 700); },  // Pete's parrot, playful
   tock() { tone(880, 0, 0.04, "square", 0.05); tone(1320, 0.03, 0.05, "sine", 0.04); },  // last-seconds clock tick (Crossing)
-  clockTick(urgent) { // last-10s math countdown: punchy click (~2.2x the old gain; last 5s a bit louder) that cuts through answer tones on iPad without going harsh
-    if (urgent) { noise(0, 0.016, 0.16, 2800); tone(1320, 0, 0.03, "square", 0.15); }
-    else { noise(0, 0.014, 0.12, 2400); tone(1100, 0, 0.026, "square", 0.10); }
+  clockTick(urgent) { // the countdown tick (math minute + arcade timers): a punchy click, ~2.2x louder than before (Joe 2026-12-01; earlier 0.12/0.10, last 5 s 0.16/0.15); master gain .55 so it never clips
+    if (urgent) { noise(0, 0.016, 0.34, 2800); tone(1320, 0, 0.03, "square", 0.32); }
+    else { noise(0, 0.014, 0.26, 2400); tone(1100, 0, 0.026, "square", 0.22); }
   },
 
   grab() { tone(392, 0, 0.06, "triangle", 0.1); tone(523, 0.05, 0.08, "triangle", 0.1); },
@@ -4186,7 +4534,8 @@ const canVibrate = typeof navigator !== "undefined" && !!navigator.vibrate;
 function haptic(p) { if (settings.haptics && canVibrate) { try { navigator.vibrate(p); } catch (e) {} } }
 
 /* ================= game clock (pausable) ================= */
-// Everything timed uses gnow(): it stops while any "hold" is on (pause menu, app hidden, feedback/explosion animations).
+// Per-question timing (answer speed, duel clash) uses gnow(): it stops while any "hold" is on (pause menu, app hidden, feedback/explosion animations).
+// The math-minute clock uses cnow() below instead: it only stops for a true pause (pause menu, tab hidden, menus).
 let pausedAt = null, pausedTotal = 0, skew = 0, lastClockBeat = null, mathClockTicks = 0; const holds = new Set();
 const rawNow = () => performance.now() + skew;
 const gnow = () => (pausedAt != null ? pausedAt : rawNow()) - pausedTotal;
@@ -4194,7 +4543,12 @@ function hold(r, on) {
   if (on) holds.add(r); else holds.delete(r);
   if (holds.size && pausedAt == null) pausedAt = rawNow();
   else if (!holds.size && pausedAt != null) { pausedTotal += rawNow() - pausedAt; pausedAt = null; }
+  // the math-minute clock (cnow) ignores the "fx" hold (answer feedback, fact-explode animation, Rex reactions): only a real pause stops it
+  const stop = [...holds].some(h => h !== "fx");
+  if (stop && cPausedAt == null) cPausedAt = rawNow(); else if (!stop && cPausedAt != null) { cPausedTotal += rawNow() - cPausedAt; cPausedAt = null; }
 }
+let cPausedAt = null, cPausedTotal = 0;
+const cnow = () => (cPausedAt != null ? cPausedAt : rawNow()) - cPausedTotal;
 
 /* ================= progress: guest (this device) now; cloud later =================
    Same shape as the long-division game's Progress module (local / guest / cloud modes). Only "guest" exists in
@@ -4299,7 +4653,7 @@ const EPISODES = [
     // story banners on the map before each stop (story[0] = stop 1 ...), endStory at the end point (the Rowboat Duel)
     story: [
       "Pirate Pete snatched the treasure map right here in Port Town! Dodge the wagons, cross the docks, and leap aboard his ship, the Black Factor, before it sets sail!",
-      "Rex made it aboard the Black Factor! Pete is running from the stern to the bow with the map. Chase him the whole length of the ship!",
+      "Catch Pete and dodge everything he throws at you!",
       "Below deck, sleepy deckhands guard Pete's gold. Grab the gold, then find Pirate Pete!",
       "Pete climbed the mast to the crow's nest, and a storm is coming! Climb the rigging, dodge the barrels he rolls down, and grab a mop to swish them away!",
       "Crash! The Black Factor hit a reef! From the tilted wreck, hop across the floating wreckage and waves to the beach of Skull Island.",
@@ -4317,23 +4671,18 @@ const ARC_BASE = { climb: "harborHeist", crossing: "harborCrossing", runner: "de
 const stopName = (ep, stop) => (EPISODES[0].stops[stop - 1]) || (ENGINE_INFO[ENGINE_AT_STOP[stop - 1]].name + " " + stop);
 const endName = ep => EPISODES[ep].end || "Treasure";
 const opName = op => E.OP_NAMES[op];
-const formText = stop => stop >= E.FORM_B_FROM ? "Mix: answer after = plus missing first or second number" : "Answer after the equal sign";
 function setStop(op, stop) {
   G.op = op; G.stop = stop; G.st = Progress.opState(op); G.pool = E.poolFor(op, stop); G.poolKey = E.poolKey(op, stop);
 }
 function syncFromJourney() { const J = Progress.J; setStop(E.opAtStop(J.stop), Math.min(J.stop, E.STOPS)); }
 
-function timeLeft() { const R = G.R; if (!R) return E.ROUND_SECS; if (R.over) return R.leftAtEnd; return Math.max(0, E.ROUND_SECS - (gnow() - R.t0) / 1000); }
-// Math-round countdown ticks, locked to timeLeft()/gnow() so they freeze during pause and the mastery-color flash.
+function timeLeft() { const R = G.R; if (!R) return E.ROUND_SECS; if (R.over) return R.leftAtEnd; return Math.max(0, E.ROUND_SECS - (cnow() - R.t0) / 1000); }   // one constant-rate clock from one start timestamp; question changes and feedback never pause it
+// Math-round countdown ticks, locked to timeLeft() (the continuous cnow() clock): only the pause menu / a hidden tab stops them.
 // 10–6 s: one beat per second (5 ticks). 5–0 s: two beats per second (10 ticks). No tick at 0 (the round is over).
-function mathClockBeat(t) {
-  if (t > 10 || t <= 0) return null;
-  if (t > 5) return "s" + Math.ceil(t);
-  return "h" + (Math.ceil(t * 2) / 2);
-}
+const mathClockBeat = t => ArcadeKit.countdownBeat(t);
 function syncMathClock() {
   const R = G.R;
-  if (!R || R.over || holds.size) { if (!R || R.over) lastClockBeat = null; return; }
+  if (!R || R.over || cPausedAt != null) { if (!R || R.over) lastClockBeat = null; return; }   // only a true pause stops the ticks (feedback / explode holds don't)
   const t = timeLeft(), beat = mathClockBeat(t);
   if (beat != null && beat !== lastClockBeat) { lastClockBeat = beat; mathClockTicks++; SFX.clockTick(t <= 5); }
   if (t > 10) lastClockBeat = null;
@@ -4817,204 +5166,7 @@ function introScreen(kind) {
   draw(); I.raf = requestAnimationFrame(frame);
 }
 
-/* ================= journey map ================= */
-// Stop positions (0-1) for a wide map and a tall map; index 0..9 = stops 1..10, index 10 = end point (11).
-const MAP_W = [[.11,.79],[.25,.66],[.34,.76],[.385,.47],[.44,.27],[.555,.53],[.62,.245],[.72,.45],[.84,.30],[.775,.665],[.895,.765]];
-const MAP_T = [[.19,.925],[.40,.79],[.59,.845],[.69,.66],[.28,.585],[.22,.455],[.44,.40],[.73,.43],[.80,.27],[.50,.215],[.33,.13]];
-function smoothPath(pts) {
-  let d = "M" + pts[0][0].toFixed(1) + " " + pts[0][1].toFixed(1);
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += " C" + c1.map(v => v.toFixed(1)).join(" ") + " " + c2.map(v => v.toFixed(1)).join(" ") + " " + p2.map(v => v.toFixed(1)).join(" ");
-  }
-  return d;
-}
-function mapSvg(opIdx, stopNow, rexFrom) {
-  const wide = innerWidth >= innerHeight, W = wide ? 1600 : 900, H = wide ? 900 : 1400, P = (wide ? MAP_W : MAP_T).map(p => [p[0] * W, p[1] * H]);
-  const sc = wide ? 1 : 0.95, R = 34 * sc;
-  let s = '<svg class="mapsvg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" aria-label="Journey map">' +
-    '<defs><radialGradient id="pg" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#f6e7c4"/><stop offset=".7" stop-color="#e5cc98"/><stop offset="1" stop-color="#c9a76a"/></radialGradient>' +
-    '<clipPath id="rexclip"><circle r="' + (R * 1.25) + '"/></clipPath><filter id="sh"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-opacity=".45"/></filter>' +
-    '<clipPath id="parch"><path d="' + mapTorn(W, H) + '"/></clipPath></defs>' +
-    '<path d="' + mapTorn(W, H) + '" fill="url(#pg)" stroke="#4a2c10" stroke-width="3"/><g clip-path="url(#parch)">';
-  // the story's world: Port Town on the mainland, the Black Factor at sea (stops 2-4 are on the ship), the reef, and Skull Island
-  // (jungle, Skull Rock cliffs and caves, Danger Mountain, Shark Lagoon with Pete's rowboat)
-  s += mapArt(wide, W, H, P);
-  // trail
-  const d = smoothPath(P);
-  s += '<path d="' + d + '" fill="none" stroke="#7a5530" stroke-width="' + (16 * sc) + '" stroke-linecap="round" opacity=".35"/>' +
-    '<path d="' + d + '" fill="none" stroke="#5a3b20" stroke-width="' + (6 * sc) + '" stroke-dasharray="4 18" stroke-linecap="round"/>';
-  s += mapAged(wide, W, H, mapTorn(W, H)) + "</g>";
-  // stops
-  P.forEach((p, i) => {
-    const n = i + 1, end = n === E.END_STOP, passed = n < stopNow, cur = n === stopNow;
-    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" transform="translate(' + p[0].toFixed(1) + " " + p[1].toFixed(1) + ')">';
-    if (end) {
-      s += '<circle r="' + (R * 1.15) + '" fill="' + (passed || cur ? "#f3c65a" : "#efe3c4") + '" stroke="#3b2a1a" stroke-width="5" filter="url(#sh)"/>' +
-        '<g transform="scale(' + sc + ')"><path d="M-12 -24 L12 4 M12 -24 L-12 4" stroke="#cfd6dd" stroke-width="5" stroke-linecap="round"/><path d="M-12 -24 L12 4 M12 -24 L-12 4" stroke="#3b2a1a" stroke-width="1.5" stroke-linecap="round" opacity=".6"/>' +
-        '<path d="M-7 -1 L-1 -7 M7 -1 L1 -7" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/>' +
-        '<path d="M-28 4 L28 4 Q22 22 0 22 Q-22 22 -28 4Z" fill="#8a5a2b" stroke="#3b2a1a" stroke-width="3"/><rect x="-24" y="6" width="48" height="3" fill="#f3c65a"/>' +
-        '<circle cx="-8" cy="14" r="3" fill="#e0245e"/><circle cx="0" cy="12" r="3.5" fill="#ff3b6b"/><circle cx="8" cy="14" r="3" fill="#c2185b"/></g>' +
-        '<text y="' + (R * 1.15 + 34) + '" text-anchor="middle" class="slbl">' + esc(endName(opIdx)) + '</text>';
-    } else {
-      s += (cur ? '<circle class="ring" r="' + (R + 12) + '" fill="none" stroke="#f3c65a" stroke-width="6"/>' : "") +
-        '<circle r="' + R + '" fill="' + (passed ? "#3d8b3a" : cur ? "#f3c65a" : "#efe3c4") + '" stroke="#3b2a1a" stroke-width="5" filter="url(#sh)"/>' +
-        '<text y="' + (11 * sc) + '" text-anchor="middle" class="snum" fill="' + (passed ? "#fff" : "#3b2a1a") + '">' + (passed ? "✓" : n) + "</text>" +
-        (n >= E.FORM_B_FROM ? '<g transform="translate(' + (R * .78) + " " + (-R * .78) + ')"><circle r="' + (13 * sc) + '" fill="#8a4f2a" stroke="#3b2a1a" stroke-width="2"/><text y="' + (6 * sc) + '" text-anchor="middle" class="sq">?</text></g>' : "") +
-        '<text y="' + (R + 30) + '" text-anchor="middle" class="slbl small">' + esc(stopName(opIdx, n)) + "</text>";
-    }
-    s += "</g>";
-  });
-  // Rex marker
-  const at = P[Math.min(stopNow, E.END_STOP) - 1], from = rexFrom ? P[rexFrom - 1] : at, rr = R * 1.25;
-  s += '<g id="rexm" style="transform:translate(' + from[0].toFixed(1) + "px," + from[1].toFixed(1) + 'px)" data-to="' + at[0].toFixed(1) + "," + at[1].toFixed(1) + '">' +
-    '<g transform="translate(0 ' + (-rr - R - 6) + ')"><circle r="' + (rr + 5) + '" fill="#f3c65a" stroke="#3b2a1a" stroke-width="4" filter="url(#sh)"/>' +
-    '<image href="' + ASSETS.rex + '" x="' + (-rr) + '" y="' + (-rr) + '" width="' + (rr * 2) + '" height="' + (rr * 2) + '" clip-path="url(#rexclip)" preserveAspectRatio="xMidYMid slice"/>' +
-    '<path d="M-12 ' + (rr + 3) + ' L12 ' + (rr + 3) + ' L0 ' + (rr + 22) + 'Z" fill="#3b2a1a"/></g></g>';
-  return s + "</svg>";
-}
-// ---- the treasure map: aged parchment with torn, scorched edges, stains, folds, rhumb lines, an ornate compass rose and inked landmarks ----
-const MAP_INK = "#3a2412", MAP_SEA = "#8fbdb2", MAP_SEA_D = "#41706b", MAP_LAND = "#ead39f", MAP_COAST = MAP_INK;
-function mapRand(seed) { let x = seed >>> 0; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); }
-// a torn edge all the way round: small ragged bites everywhere and a few deeper tears
-function mapTorn(W, H) {
-  const r = mapRand(W * 7 + H), m = 16, pts = [], step = 26;
-  const side = (x0, y0, x1, y1, nx, ny) => { const len = Math.hypot(x1 - x0, y1 - y0), n = Math.round(len / step);
-    for (let i = 0; i < n; i++) { const q = i / n, tear = r() < 0.06 ? 16 + r() * 16 : 0, d = r() * 10 + tear;
-      pts.push([x0 + (x1 - x0) * q + nx * d + (r() - 0.5) * 8 * Math.abs(ny), y0 + (y1 - y0) * q + ny * d + (r() - 0.5) * 8 * Math.abs(nx)]); } };
-  side(m + 10, m, W - m - 10, m, 0, 1); side(W - m, m + 10, W - m, H - m - 10, -1, 0); side(W - m - 10, H - m, m + 10, H - m, 0, -1); side(m, H - m - 10, m, m + 10, 1, 0);
-  return "M" + pts.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L") + "Z";
-}
-// a Jolly Roger in SVG: black flag, friendly skull, crossed bones (x, y = top of the pole side, w = flag width, dir 1 = flies right)
-function mapJolly(x, y, w, dir) {
-  const h = w * 0.68, f = v => (x + dir * v).toFixed(1), cx = w * 0.5, cy = h * 0.42, s = w / 40;
-  return '<g class="mjolly"><path d="M' + f(0) + " " + y + " Q" + f(w * 0.5) + " " + (y - h * 0.12) + " " + f(w) + " " + (y + h * 0.04) + " L" + f(w * 0.94) + " " + (y + h * 0.5) + " L" + f(w) + " " + (y + h) + " Q" + f(w * 0.5) + " " + (y + h * 0.88) + " " + f(0) + " " + (y + h) + 'Z" fill="#151515" stroke="' + MAP_INK + '" stroke-width="2"/>' +
-    '<path d="M' + f(cx - 9 * s) + " " + (y + cy + 9 * s) + " L" + f(cx + 9 * s) + " " + (y + cy + 15 * s) + " M" + f(cx + 9 * s) + " " + (y + cy + 9 * s) + " L" + f(cx - 9 * s) + " " + (y + cy + 15 * s) + '" stroke="#f2ecdc" stroke-width="' + (3 * s).toFixed(1) + '" stroke-linecap="round"/>' +
-    '<circle cx="' + f(cx) + '" cy="' + (y + cy) + '" r="' + (7 * s).toFixed(1) + '" fill="#f2ecdc"/><rect x="' + (+f(cx) - 4 * s).toFixed(1) + '" y="' + (y + cy + 4 * s).toFixed(1) + '" width="' + (8 * s).toFixed(1) + '" height="' + (5 * s).toFixed(1) + '" rx="1" fill="#f2ecdc"/>' +
-    '<circle cx="' + (+f(cx) - 2.8 * s).toFixed(1) + '" cy="' + (y + cy - 0.5 * s).toFixed(1) + '" r="' + (1.9 * s).toFixed(1) + '" fill="#151515"/><circle cx="' + (+f(cx) + 2.8 * s).toFixed(1) + '" cy="' + (y + cy - 0.5 * s).toFixed(1) + '" r="' + (1.9 * s).toFixed(1) + '" fill="#151515"/></g>';
-}
-// ornate compass rose: rhumb ring, 16 points (half light, half dark ink), N E S W
-function mapCompass(cx, cy, r) {
-  let s = '<g class="mcompass" transform="translate(' + cx + " " + cy + ')">' + '<circle r="' + (r * 1.08) + '" fill="#f3e2b8" opacity=".55" stroke="' + MAP_INK + '" stroke-width="2.5"/><circle r="' + (r * 0.96) + '" fill="none" stroke="' + MAP_INK + '" stroke-width="1.2"/>';
-  for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2, l = i % 8 ? r * 0.9 : r * 0.84; s += '<path d="M' + (Math.sin(a) * r * 0.96).toFixed(1) + " " + (-Math.cos(a) * r * 0.96).toFixed(1) + " L" + (Math.sin(a) * l).toFixed(1) + " " + (-Math.cos(a) * l).toFixed(1) + '" stroke="' + MAP_INK + '" stroke-width="1.2"/>'; }
-  const pt = (a, len, wd, light, dark) => { const sx = Math.sin(a), cy2 = -Math.cos(a), px = Math.cos(a) * wd, py = Math.sin(a) * wd;
-    return '<path d="M0 0 L' + (sx * len).toFixed(1) + " " + (cy2 * len).toFixed(1) + " L" + px.toFixed(1) + " " + py.toFixed(1) + 'Z" fill="' + light + '" stroke="' + MAP_INK + '" stroke-width="1.2"/>' +
-      '<path d="M0 0 L' + (sx * len).toFixed(1) + " " + (cy2 * len).toFixed(1) + " L" + (-px).toFixed(1) + " " + (-py).toFixed(1) + 'Z" fill="' + dark + '" stroke="' + MAP_INK + '" stroke-width="1.2"/>'; };
-  for (let i = 0; i < 16; i++) if (i % 4 === 2 || i % 2) s += pt(i / 16 * Math.PI * 2, i % 2 ? r * 0.5 : r * 0.7, r * 0.07, "#e9d6a6", "#8a6a3a");
-  for (let i = 0; i < 4; i++) s += pt(i / 4 * Math.PI * 2, r * 0.92, r * 0.13, i ? "#f6ead0" : "#c23b2a", i ? "#3a2412" : "#7a1e14");
-  s += '<circle r="' + (r * 0.1) + '" fill="#f3c65a" stroke="' + MAP_INK + '" stroke-width="2"/>';
-  [["N", 0, -1], ["E", 1, 0], ["S", 0, 1], ["W", -1, 0]].forEach(([t, x, y]) => { s += '<text x="' + (x * r * 1.28) + '" y="' + (y * r * 1.28 + r * 0.14) + '" text-anchor="middle" font-family="Cinzel MVM, Georgia, serif" font-weight="900" font-size="' + (r * 0.4).toFixed(0) + '" fill="' + MAP_INK + '">' + t + "</text>"; });
-  return s + "</g>";
-}
-function mapArt(wide, W, H, P) {
-  const X = (f, g) => wide ? f : g;   // pick the wide or the tall value
-  const r = mapRand(wide ? 91 : 37), I = MAP_INK;
-  let s = '<rect width="' + W + '" height="' + H + '" fill="' + MAP_SEA + '" opacity=".42"/>';
-  // rhumb lines fanning out from the compass, like an old sea chart
-  const cp = X([150, 150], [770, 1262]);
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; s += '<path d="M' + cp[0] + " " + cp[1] + " l" + (Math.cos(a) * 2400).toFixed(0) + " " + (Math.sin(a) * 2400).toFixed(0) + '" stroke="' + I + '" stroke-width="' + (i % 4 ? 1 : 1.8) + '" opacity="' + (i % 4 ? 0.12 : 0.2) + '"/>'; }
-  // inked waves
-  const wv = wide ? [[300, 120], [520, 90], [700, 560], [260, 420], [120, 300], [760, 830], [620, 840], [480, 360], [1560, 880], [560, 200], [380, 520], [820, 120]] : [[100, 1000], [780, 1300], [820, 760], [80, 470], [600, 1320], [760, 120], [140, 60], [460, 980], [840, 1050], [60, 880]];
-  wv.forEach(([x, y]) => { s += '<path d="M' + x + " " + y + " q10 -12 20 0 q10 -12 20 0 q10 -12 20 0 M" + (x + 14) + " " + (y + 14) + ' q8 -9 16 0 q8 -9 16 0" fill="none" stroke="' + MAP_SEA_D + '" stroke-width="3" stroke-linecap="round" opacity=".8"/>'; });
-  // land: coastal ripples drawn in ink, a soft wash, a hand-inked coastline and hatching on the shore
-  const land = d => '<path d="' + d + '" fill="none" stroke="' + MAP_SEA_D + '" stroke-width="52" opacity=".14" stroke-linejoin="round"/><path d="' + d + '" fill="none" stroke="' + MAP_SEA_D + '" stroke-width="30" opacity=".2" stroke-dasharray="2 9" stroke-linejoin="round"/>' +
-    '<path d="' + d + '" fill="' + MAP_LAND + '" stroke="' + I + '" stroke-width="4" stroke-linejoin="round"/><path d="' + d + '" fill="none" stroke="#b8935a" stroke-width="14" opacity=".35" stroke-dasharray="1 7" stroke-linejoin="round"/>';
-  // mainland with Port Town (stop 1)
-  s += land(X("M10 520 C140 500 250 560 320 640 S420 820 460 890 L10 890Z", "M10 1150 C190 1120 300 1190 350 1300 S380 1390 390 1390 L10 1390Z"));
-  const houses = X([[40, 820], [82, 808], [124, 826], [166, 812], [208, 828], [250, 815]], [[26, 1240], [62, 1226], [98, 1244], [36, 1300], [76, 1290]]);
-  houses.forEach(([x, y], i) => { const c = ["#f1e1b8", "#e4bb94", "#d6e0e6", "#efd59a", "#e7cfa8", "#dfe6cc"][i % 6];
-    s += '<g transform="translate(' + x + " " + y + ')"><rect x="0" y="0" width="34" height="30" fill="' + c + '" stroke="' + I + '" stroke-width="2.5"/><path d="M-4 2 L17 -18 L38 2Z" fill="#b8432f" stroke="' + I + '" stroke-width="2.5" fill-opacity=".85"/>' +
-      '<path d="M4 -2 l26 0 M8 -7 l18 0" stroke="' + I + '" stroke-width="1" opacity=".5"/><rect x="13" y="14" width="9" height="16" fill="#6b4a2a" stroke="' + I + '" stroke-width="1.5"/><rect x="5" y="6" width="6" height="6" fill="#ffe08a" stroke="' + I + '" stroke-width="1"/><rect x="24" y="6" width="6" height="6" fill="#ffe08a" stroke="' + I + '" stroke-width="1"/></g>'; });
-  s += X('<path d="M300 650 L380 640" stroke="#6b4220" stroke-width="10" stroke-linecap="round"/><path d="M318 652 v22 M344 648 v22 M370 644 v22" stroke="' + I + '" stroke-width="4"/>', '<path d="M330 1220 L400 1200" stroke="#6b4220" stroke-width="10" stroke-linecap="round"/><path d="M345 1218 v20 M375 1210 v20" stroke="' + I + '" stroke-width="4"/>');
-  // the Black Factor (stop 2 on deck, stop 3 in the hold, stop 4 up the mast): inked hull, big dark sails, Jolly Rogers flying
-  const sh = X({ x: 330, w: 420, y: 620, m1: 470, m2: 616, top: 360 }, { x: 290, w: 440, y: 1135, m1: 450, m2: 620, top: 860 });
-  s += '<g class="mship">' +
-    '<path d="M' + (sh.x - 30) + " " + (sh.y + 124) + " q30 -16 60 0 q30 -16 60 0 q30 -16 60 0 q30 -16 60 0 q30 -16 60 0 q30 -16 60 0 q30 -16 60 0 q30 -16 60 0" + '" fill="none" stroke="' + MAP_SEA_D + '" stroke-width="4" stroke-linecap="round"/>' +
-    '<path d="M' + (sh.x - 26) + " " + (sh.y - 26) + " L" + (sh.x + 30) + " " + (sh.y - 4) + " L" + (sh.x + sh.w + 20) + " " + (sh.y - 14) + " L" + (sh.x + sh.w + 30) + " " + (sh.y - 40) + " L" + (sh.x + sh.w + 4) + " " + (sh.y + 40) + " Q" + (sh.x + sh.w - 40) + " " + (sh.y + 112) + " " + (sh.x + sh.w - 70) + " " + (sh.y + 112) +
-      " L" + (sh.x + 50) + " " + (sh.y + 112) + " Q" + (sh.x + 10) + " " + (sh.y + 90) + " " + (sh.x - 6) + " " + (sh.y + 30) + 'Z" fill="#6b4524" stroke="' + I + '" stroke-width="5" stroke-linejoin="round"/>' +
-    [44, 64, 86].map(dy => '<path d="M' + (sh.x + 10) + " " + (sh.y + dy) + " Q" + (sh.x + sh.w / 2) + " " + (sh.y + dy + 6) + " " + (sh.x + sh.w - 6) + " " + (sh.y + dy - 4) + '" stroke="' + I + '" stroke-width="1.6" fill="none" opacity=".6"/>').join("") +
-    '<path d="M' + (sh.x + 4) + " " + (sh.y + 14) + " Q" + (sh.x + sh.w / 2) + " " + (sh.y + 20) + " " + (sh.x + sh.w + 6) + " " + (sh.y + 4) + '" stroke="#f3c65a" stroke-width="5" fill="none"/>' +
-    '<text x="' + (sh.x + sh.w - 18) + '" y="' + (sh.y + 44) + '" text-anchor="end" font-family="Cinzel MVM, Georgia, serif" font-weight="900" font-size="14" fill="#f3c65a" stroke="' + I + '" stroke-width="1" letter-spacing="1" paint-order="stroke">BLACK FACTOR</text>' +
-    [0, 1, 2, 3, 4].map(k => '<circle cx="' + (sh.x + 84 + k * 62) + '" cy="' + (sh.y + 62) + '" r="7" fill="#1a1008" stroke="#f3c65a" stroke-width="1.5"/>').join("") +
-    '<path d="M' + (sh.x + sh.w + 20) + " " + (sh.y - 20) + " L" + (sh.x + sh.w + 110) + " " + (sh.y - 66) + '" stroke="' + I + '" stroke-width="5" stroke-linecap="round"/>' +
-    [sh.m1, sh.m2].map((m, k) => { const t = sh.top + k * 14, hb = sh.y - t;
-      const sail = (y0, hw, hh) => '<path d="M' + (m - hw) + " " + y0 + " Q" + m + " " + (y0 - 14) + " " + (m + hw) + " " + y0 + " L" + (m + hw - 8) + " " + (y0 + hh) + " Q" + m + " " + (y0 + hh + 22) + " " + (m - hw + 8) + " " + (y0 + hh) + 'Z" fill="#3a332e" stroke="' + I + '" stroke-width="3"/>' +
-        [-0.5, 0, 0.5].map(q => '<path d="M' + (m + q * hw) + " " + (y0 - 6) + " Q" + (m + q * hw * 1.05) + " " + (y0 + hh / 2) + " " + (m + q * (hw - 8)) + " " + (y0 + hh + (q ? 14 : 20)) + '" stroke="#211c18" stroke-width="2" fill="none"/>').join("") +
-        '<path d="M' + (m - hw - 6) + " " + (y0 - 4) + " L" + (m + hw + 6) + " " + (y0 - 4) + '" stroke="' + I + '" stroke-width="5" stroke-linecap="round"/>';
-      return '<rect x="' + (m - 6) + '" y="' + t + '" width="12" height="' + hb + '" fill="#5a3418" stroke="' + I + '" stroke-width="3"/>' +
-        sail(t + hb * 0.12, 66, hb * 0.27) + sail(t + hb * 0.5, 86, hb * 0.34) + mapJolly(m + 6, t - 30, 46, 1) +
-        '<path d="M' + m + " " + (t + 4) + " L" + (k ? sh.x + sh.w + 100 : sh.x - 18) + " " + (k ? sh.y - 60 : sh.y - 22) + '" stroke="' + I + '" stroke-width="1.5" opacity=".7"/>'; }).join("") +
-    // a faded skull and crossbones on the big main sail
-    (() => { const m = sh.m2, t = sh.top + 14, hb = sh.y - t, cy = t + hb * 0.5 + hb * 0.17 + 4;
-      return '<g opacity=".75"><path d="M' + (m - 22) + " " + (cy + 4) + " L" + (m + 22) + " " + (cy + 26) + " M" + (m + 22) + " " + (cy + 4) + " L" + (m - 22) + " " + (cy + 26) + '" stroke="#c9b893" stroke-width="7" stroke-linecap="round"/><circle cx="' + m + '" cy="' + (cy - 8) + '" r="16" fill="#c9b893"/><rect x="' + (m - 9) + '" y="' + (cy + 2) + '" width="18" height="10" rx="2" fill="#c9b893"/>' +
-        '<circle cx="' + (m - 6) + '" cy="' + (cy - 9) + '" r="4.5" fill="#3a332e"/><circle cx="' + (m + 6) + '" cy="' + (cy - 9) + '" r="4.5" fill="#3a332e"/></g>'; })() + "</g>";
-  // Shipwreck Reef: inked rocks with surf and a broken wreck around stop 5
-  const rf = P[4], rocks = X([[-90, -60], [96, -10], [-110, 40], [70, 60], [-40, -90]], [[-120, -50], [110, -30], [-100, 60], [130, 50]]);
-  rocks.forEach(([dx, dy]) => { const x = rf[0] + dx, y = rf[1] + dy; s += '<path d="M' + (x - 22) + " " + (y + 10) + " q8 -26 22 -24 q18 -4 24 24Z" + '" fill="#9a94a0" stroke="' + I + '" stroke-width="2.5"/><path d="M' + (x - 8) + " " + (y - 6) + " l4 14 M" + (x + 6) + " " + (y - 8) + ' l3 16" stroke="' + I + '" stroke-width="1.2" opacity=".6"/><path d="M' + (x - 30) + " " + (y + 14) + " q15 -8 30 0 q15 -8 30 0" + '" fill="none" stroke="#fbf6ea" stroke-width="3"/>'; });
-  s += '<g transform="translate(' + (rf[0] + X(-150, 150)) + " " + (rf[1] + X(-10, -90)) + ') rotate(-18)"><path d="M-40 0 L40 0 L30 18 L-30 18Z" fill="#6b4220" stroke="' + I + '" stroke-width="2.5"/><path d="M-30 9 h56" stroke="' + I + '" stroke-width="1" opacity=".6"/><rect x="-4" y="-46" width="6" height="46" fill="#5a3418" stroke="' + I + '" stroke-width="1.5"/><path d="M2 -42 L26 -30 L8 -26 L2 -20Z" fill="#a8916a" stroke="' + I + '" stroke-width="1.5"/></g>';
-  // Skull Island
-  s += land(X("M860 430 C850 270 930 120 1070 90 S1390 40 1510 110 S1590 330 1565 500 S1530 820 1380 855 S1010 860 925 745 S868 560 860 430Z",
-    "M70 690 C50 500 120 140 380 80 S830 50 860 250 S880 640 780 740 S330 800 70 690Z"));
-  // little inked grass tufts across the island
-  for (let i = 0; i < 26; i++) { const x = X(900 + r() * 640, 110 + r() * 720), y = X(140 + r() * 680, 130 + r() * 600); if (P.some(p => Math.hypot(p[0] - x, p[1] - y) < 90)) continue;
-    s += '<path d="M' + x.toFixed(0) + " " + y.toFixed(0) + " l-4 -9 M" + x.toFixed(0) + " " + y.toFixed(0) + " l0 -11 M" + x.toFixed(0) + " " + y.toFixed(0) + ' l4 -9" stroke="#6a7a3a" stroke-width="1.6" opacity=".6"/>'; }
-  // jungle around stop 6: inked palms with a green wash
-  const jg = P[5], palms = X([[-70, -70], [-40, 80], [60, 90], [-90, 30], [80, -60], [20, -110]], [[-80, -70], [90, -60], [-60, 80], [100, 70], [0, -120]]);
-  palms.forEach(([dx, dy]) => { const x = jg[0] + dx, y = jg[1] + dy; s += '<g transform="translate(' + x + " " + y + ')"><path d="M0 22 Q4 6 2 -10" stroke="' + I + '" stroke-width="7" fill="none"/><path d="M0 22 Q4 6 2 -10" stroke="#8a5a2b" stroke-width="3.5" fill="none"/>' +
-    '<path d="M2 -10 q-22 -6 -30 8 M2 -10 q22 -6 30 8 M2 -10 q-14 -18 -26 -14 M2 -10 q14 -18 26 -14" stroke="' + I + '" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M2 -10 q-22 -6 -30 8 M2 -10 q22 -6 30 8 M2 -10 q-14 -18 -26 -14 M2 -10 q14 -18 26 -14" stroke="#5f9a46" stroke-width="4.5" fill="none" stroke-linecap="round"/></g>'; });
-  // Skull Rock (the cliffs, stop 7) with the crystal caves under it (stop 8) and its waterfall
-  const sk = X({ x: 1140, y: 150, w: 150, h: 140 }, { x: 600, y: 420, w: 150, h: 130 });
-  s += '<g class="mskull"><path d="M' + (sk.x - sk.w / 2) + " " + (sk.y + sk.h) + " L" + (sk.x - sk.w * 0.45) + " " + (sk.y + sk.h * 0.3) + " Q" + sk.x + " " + (sk.y - sk.h * 0.25) + " " + (sk.x + sk.w * 0.45) + " " + (sk.y + sk.h * 0.3) + " L" + (sk.x + sk.w / 2) + " " + (sk.y + sk.h) + 'Z" fill="#aaa6ae" stroke="' + I + '" stroke-width="4"/>' +
-    [0.2, 0.32, 0.44].map(q => '<path d="M' + (sk.x + sk.w * q) + " " + (sk.y + sk.h * 0.2) + " l" + (sk.w * 0.06) + " " + (sk.h * 0.7) + '" stroke="' + I + '" stroke-width="1.4" opacity=".55"/>').join("") +
-    '<ellipse cx="' + (sk.x - sk.w * 0.2) + '" cy="' + (sk.y + sk.h * 0.42) + '" rx="' + (sk.w * 0.12) + '" ry="' + (sk.h * 0.12) + '" fill="#2e2c36"/><ellipse cx="' + (sk.x + sk.w * 0.2) + '" cy="' + (sk.y + sk.h * 0.42) + '" rx="' + (sk.w * 0.12) + '" ry="' + (sk.h * 0.12) + '" fill="#2e2c36"/>' +
-    '<path d="M' + (sk.x - 8) + " " + (sk.y + sk.h * 0.62) + " l8 -14 l8 14Z" + '" fill="#2e2c36"/>' +
-    '<path d="M' + (sk.x - sk.w * 0.24) + " " + (sk.y + sk.h) + " Q" + sk.x + " " + (sk.y + sk.h * 0.66) + " " + (sk.x + sk.w * 0.24) + " " + (sk.y + sk.h) + 'Z" fill="#2a2048" stroke="' + I + '" stroke-width="2"/>' +
-    '<path d="M' + (sk.x - 14) + " " + (sk.y + sk.h) + " l6 -20 l6 20Z M" + (sk.x + 4) + " " + (sk.y + sk.h) + " l5 -14 l5 14Z" + '" fill="#3fe0ff" stroke="' + I + '" stroke-width="1"/><path d="M' + (sk.x + 16) + " " + (sk.y + sk.h) + " l5 -16 l5 16Z" + '" fill="#ff4fa8" stroke="' + I + '" stroke-width="1"/>' +
-    '<path d="M' + (sk.x - sk.w * 0.47) + " " + (sk.y + sk.h * 0.35) + " q-10 40 -2 " + (sk.h * 0.62) + '" stroke="#cfefff" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M' + (sk.x - sk.w * 0.47 - 3) + " " + (sk.y + sk.h * 0.4) + " q-8 36 -1 " + (sk.h * 0.5) + '" stroke="#6fa8c8" stroke-width="1.5" fill="none"/></g>';
-  // Danger Mountain (stop 9): inked peaks with snow caps and hatching
-  const mt = P[8];
-  s += mountains(X([[mt[0] - 80, mt[1] - 110], [mt[0] + 20, mt[1] - 150], [mt[0] + 130, mt[1] - 100]], [[mt[0] - 150, mt[1] - 90], [mt[0] - 40, mt[1] - 130], [mt[0] + 60, mt[1] - 80]]), wide ? 0.8 : 0.7);
-  s += [[-60, 50], [70, 40]].map(([dx, dy]) => '<circle cx="' + (mt[0] + dx) + '" cy="' + (mt[1] + dy) + '" r="11" fill="#8a7a68" stroke="' + I + '" stroke-width="2.5"/>').join("");
-  // Shark Lagoon (stop 10): a turquoise wash, an inked shark fin, lily pads, mangroves; Pete's rowboat waits at the duel (stop 11)
-  const lg = X({ x: 1360, y: 690, rx: 170, ry: 105 }, { x: 410, y: 200, rx: 230, ry: 100 });
-  s += '<ellipse cx="' + lg.x + '" cy="' + lg.y + '" rx="' + (lg.rx + 14) + '" ry="' + (lg.ry + 14) + '" fill="none" stroke="' + MAP_SEA_D + '" stroke-width="3" opacity=".35" stroke-dasharray="3 8"/>' +
-    '<ellipse cx="' + lg.x + '" cy="' + lg.y + '" rx="' + lg.rx + '" ry="' + lg.ry + '" fill="#86c9c0" stroke="' + I + '" stroke-width="4"/>' +
-    [0.55, 0.8].map(q => '<ellipse cx="' + lg.x + '" cy="' + lg.y + '" rx="' + (lg.rx * q) + '" ry="' + (lg.ry * q) + '" fill="none" stroke="#5fa59c" stroke-width="2" stroke-dasharray="14 12" opacity=".7"/>').join("") +
-    '<path d="M' + (lg.x - lg.rx * 0.55) + " " + (lg.y + 30) + " l14 -26 l10 26Z" + '" fill="#6b7a86" stroke="' + I + '" stroke-width="2.5"/><path d="M' + (lg.x - lg.rx * 0.55 - 14) + " " + (lg.y + 32) + ' q20 -8 40 0" stroke="#fbf6ea" stroke-width="3" fill="none"/>' +
-    [[-0.2, -0.45], [0.1, 0.5], [-0.75, -0.2]].map(([fx, fy]) => '<ellipse cx="' + (lg.x + lg.rx * fx) + '" cy="' + (lg.y + lg.ry * fy) + '" rx="13" ry="7" fill="#5f9a46" stroke="' + I + '" stroke-width="1.5"/>').join("");
-  X([[lg.x - lg.rx - 10, lg.y - 30], [lg.x + lg.rx + 6, lg.y - 50], [lg.x - lg.rx + 40, lg.y + lg.ry]], [[lg.x - lg.rx - 6, lg.y + 30], [lg.x + lg.rx + 6, lg.y + 10]]).forEach(([x, y]) => {
-    s += '<g transform="translate(' + x + " " + y + ')"><path d="M-14 16 Q0 -2 14 16 M-6 16 Q0 4 6 16" stroke="' + I + '" stroke-width="3.5" fill="none"/><circle cy="-8" r="18" fill="#4f7f3a" stroke="' + I + '" stroke-width="2.5"/><path d="M-8 -12 q4 -4 8 0 M2 -4 q4 -4 8 0" stroke="' + I + '" stroke-width="1.2" fill="none" opacity=".6"/></g>'; });
-  // a friendly sea serpent in the open water (kid-friendly: big smile, no teeth)
-  const sp = X([330, 240], [800, 800]);
-  s += '<g class="mserpent" transform="translate(' + sp[0] + " " + sp[1] + ') scale(' + X(1, 0.8) + ')">' + [[-60, 0], [-20, 0]].map(([x]) => '<path d="M' + (x - 16) + ' 6 q16 -36 32 0" fill="#5f9a7a" stroke="' + I + '" stroke-width="3"/>').join("") +
-    '<path d="M22 6 q2 -40 22 -44 q20 -2 22 14 q-6 8 -22 6 q-6 6 -6 24" fill="#5f9a7a" stroke="' + I + '" stroke-width="3"/><circle cx="50" cy="-30" r="3.5" fill="' + I + '"/><path d="M52 -22 q8 4 14 -2" stroke="' + I + '" stroke-width="2" fill="none"/>' +
-    '<path d="M-90 8 q15 -8 30 0 q15 -8 30 0 q15 -8 30 0 q15 -8 30 0 q15 -8 30 0" fill="none" stroke="' + MAP_SEA_D + '" stroke-width="3" stroke-linecap="round"/></g>';
-  // a dotted "X" for the treasure near the duel, the way old maps mark it
-  const xe = P[E.END_STOP - 1], xo = X([-102, -48], [100, -50]);
-  s += '<path d="M' + (xe[0] + xo[0] - 12) + " " + (xe[1] + xo[1] - 12) + " l24 24 M" + (xe[0] + xo[0] + 12) + " " + (xe[1] + xo[1] - 12) + ' l-24 24" stroke="#b02a1e" stroke-width="6" stroke-linecap="round" opacity=".85"/>';
-  return s;
-}
-// the finishing touches over the art: folds, coffee-ring stains, spots, a scorched rim, the compass rose
-function mapAged(wide, W, H, torn) {
-  const r = mapRand(wide ? 5 : 8);
-  let s = "";
-  [[W / 3, 0, W / 3, H], [W * 2 / 3, 0, W * 2 / 3, H], [0, H / 2, W, H / 2]].forEach(([x0, y0, x1, y1]) => { s += '<path d="M' + x0 + " " + y0 + " L" + x1 + " " + y1 + '" stroke="#7a5a2e" stroke-width="2.5" opacity=".22"/><path d="M' + (x0 + 3) + " " + (y0 + 3) + " L" + (x1 + 3) + " " + (y1 + 3) + '" stroke="#fff6dc" stroke-width="2" opacity=".35"/>'; });
-  const stains = wide ? [[560, 760, 64], [1450, 230, 52], [760, 60, 40]] : [[760, 560, 60], [160, 920, 50], [520, 1360, 40]];
-  stains.forEach(([x, y, rr]) => { s += '<circle cx="' + x + '" cy="' + y + '" r="' + rr + '" fill="#8a5a24" opacity=".06"/><circle cx="' + x + '" cy="' + y + '" r="' + rr + '" fill="none" stroke="#7a4a1a" stroke-width="5" opacity=".14"/><circle cx="' + (x + 6) + '" cy="' + (y - 4) + '" r="' + (rr - 6) + '" fill="none" stroke="#7a4a1a" stroke-width="2" opacity=".1" stroke-dasharray="40 20"/>'; });
-  for (let i = 0; i < 22; i++) s += '<circle cx="' + (r() * W).toFixed(0) + '" cy="' + (r() * H).toFixed(0) + '" r="' + (2 + r() * 9).toFixed(1) + '" fill="#6b4a1e" opacity="' + (0.05 + r() * 0.08).toFixed(2) + '"/>';
-  s += '<path d="' + torn + '" fill="none" stroke="#6b3e14" stroke-width="60" opacity=".22"/><path d="' + torn + '" fill="none" stroke="#5a3210" stroke-width="20" opacity=".35"/>';
-  s += mapCompass(wide ? 150 : 770, wide ? 150 : 1262, wide ? 70 : 58);
-  return s;
-}
-function mountains(list, k) {
-  return list.map(([x, y]) => '<path d="M' + (x - 120 * k) + " " + (y + 110 * k) + " L" + x + " " + (y - 60 * k) + " L" + (x + 120 * k) + " " + (y + 110 * k) + 'Z" fill="#9a8466" stroke="' + MAP_INK + '" stroke-width="3.5"/>' +
-    '<path d="M' + (x - 42 * k) + " " + (y + 2 * k) + " L" + x + " " + (y - 60 * k) + " L" + (x + 42 * k) + " " + (y + 2 * k) + " L" + (x + 14 * k) + " " + (y - 10 * k) + " L" + (x - 8 * k) + " " + (y + 6 * k) + 'Z" fill="#fbf6ea"/>' +
-    [0.25, 0.45, 0.65, 0.85].map(q => '<path d="M' + (x + 12 * k + q * 90 * k) + " " + (y - 40 * k + q * 150 * k) + " l" + (-26 * k) + " " + (16 * k) + '" stroke="' + MAP_INK + '" stroke-width="1.6" opacity=".5"/>').join("")).join("");
-}
-function trees(list) {
-  return list.map(([x, y]) => '<g transform="translate(' + x + " " + y + ')"><rect x="-4" y="6" width="8" height="22" fill="#5a3b20"/><circle r="26" fill="#4f7a34" stroke="#2f4f1c" stroke-width="3"/><circle cx="-10" cy="-8" r="10" fill="#6fa04a" opacity=".7"/></g>').join("");
-}
+/* ================= journey map: see map-part.js (8-bit pixel art) ================= */
 function mapScreen(rexFrom) {
   duelStop(); arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null; clearTimeout(loseScreen.t);
   const J = Progress.J; syncFromJourney();
@@ -5023,17 +5175,17 @@ function mapScreen(rexFrom) {
   const tabs = "", unusedTabs = EPISODES.map((ep, i) => '<span class="optab' + (i === J.op && !J.done ? " on" : "") + (i < J.op || (J.done && !ep.soon) ? " done" : "") + (ep.soon ? " soon" : "") + '">' + (i < J.op || (J.done && !ep.soon) ? "✓ " : "") + esc(ep.tab || ep.name) + (ep.soon ? " · soon" : "") + "</span>").join("");
   let info, btn;
   if (J.done) { info = "<b>Quest complete!</b> Rex brought the map and the Ruby Treasure home."; btn = '<button class="big primary" data-act="ending-replay">Watch the ending ▶</button>'; }
-  else if (J.stop === E.END_STOP) { const ready = J.phase === "arcade" && J.lives > 0; info = "<b>Landmark " + E.END_STOP + " · Rowboat Duel</b> · Mixed · " + (ready ? J.lives + " " + (J.lives === 1 ? "life" : "lives") + " for the duel" : "a math minute earns lives for the duel");
-    btn = ready ? '<button class="big primary" data-act="duel">The Rowboat Duel ▶</button>' : '<button class="big primary" data-act="stop">Math round for the duel ▶</button>'; }
-  else if (J.phase === "arcade") { info = "<b>Landmark " + J.stop + " · " + esc(stopName(J.op, J.stop)) + "</b> arcade level " + (J.level || 1) + " of " + E.LEVELS + " · " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " waiting"; btn = '<button class="big primary" data-act="arcade">Continue to the arcade ▶</button>'; }
-  else { info = "<b>Landmark " + J.stop + " · " + esc(stopName(J.op, J.stop)) + "</b> · " + opName(G.op) + ((J.level || 1) > 1 ? " · arcade level " + J.level + " waiting" : "") + " · " + formText(J.stop); btn = '<button class="big primary" data-act="stop">Go to Landmark ' + J.stop + " ▶</button>"; }
+  else if (J.stop === E.END_STOP) { const ready = J.phase === "arcade" && J.lives > 0; info = "<b>Landmark " + E.END_STOP + " · Face Pete</b> · Mixed · " + (ready ? J.lives + " " + (J.lives === 1 ? "life" : "lives") + " to face Pete" : "a math minute earns lives to face Pete");
+    btn = ready ? '<button class="big primary" data-act="duel">Face Pete ▶</button>' : '<button class="big primary" data-act="stop">Math round to face Pete ▶</button>'; }
+  else if (J.phase === "arcade") { info = "<b>Landmark " + J.stop + " · " + esc(MAP_LEG[J.stop - 1]) + "</b> arcade level " + (J.level || 1) + " of " + E.LEVELS + " · " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " waiting"; btn = '<button class="big primary" data-act="arcade">Continue to the arcade ▶</button>'; }
+  else { info = "<b>Landmark " + J.stop + " · " + esc(MAP_LEG[J.stop - 1]) + "</b> · " + opName(G.op) + ((J.level || 1) > 1 ? " · arcade level " + J.level + " waiting" : ""); btn = '<button class="big primary" data-act="stop">Go to Landmark ' + J.stop + " ▶</button>"; }
   const conq = J.done ? "" : '<span class="mconq">Facts conquered ' + E.conquered(G.st, G.pool) + "/" + G.pool.length + "</span>";
   G.mapWide = innerWidth >= innerHeight;
   const story = storyFor(J);
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk">' + esc(story.head) + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
-  cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, E.END_STOP) + " · " + (J.stop > 10 ? endName(J.op) : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
+  cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, E.END_STOP) + " · " + (J.stop > 10 ? "Face Pete" : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
     (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + (FFCloud.boardVisible() ? '<button class="marc mtrophy" data-act="board" aria-label="Scoreboard">🏆</button>' : "") + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
-    '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div><div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
+    '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div>' + (J.done ? "" : '<p class="mrules">' + MAP_RULES.map(esc).join("<br>") + "</p>") + '<div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
     // gentle zoom toward Rex's stop
@@ -5069,17 +5221,16 @@ function goStop() {
 }
 function roundStartCard() {
   duelStop(); hold("menu", true); cine(null); G.R = null; G.cur = null; renderEq(); renderPips(); renderConq(); renderHeader(); setMsg("");
-  const J = Progress.J, h = OP_HINT[G.op];
-  overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + G.stop + "</div><h1>" + (G.stop >= E.FORM_B_FROM ? "Missing Numbers" : "Fact Run") + "</h1>" +
-    "<p>" + E.PROBLEMS_PER_ROUND + " facts in 1 minute. Get all 20 to reach the <b>" + esc(Progress.J.stop === E.END_STOP ? "Rowboat Duel" : stopName(Progress.J.op, G.stop)) + "</b>" + (Progress.J.stop === E.END_STOP ? "" : " arcade") + ".</p>" +
-    "<p style='font-size:.9rem'>" + formText(G.stop) + " · e.g. <b>" + esc(G.stop >= E.FORM_B_FROM ? h[0] + "  ·  " + h[1] : h[0]) + "</b><br>Fast answers light up: white → <b style='color:#d98a00'>yellow-orange</b> → <b style='color:#e04a12'>red-orange</b> → 💥. Wrong answers cost 10% strength.</p>" +
+  // the landmark, the two short rule lines (MAP_RULES), the facts counter and the buttons: no "Fact Run" title, goal line, answer-format example or fast-answer/explode explainer
+  overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + G.stop + "</div>" +
+    '<p class="pxrule">' + MAP_RULES.map(esc).join("<br>") + "</p>" +
     '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
     '<div class="btnrow"><button class="big primary" data-act="go">Go!</button><button class="big secondary" data-act="map">Map</button></div>', "start");
 }
 function startRound() {
   overlay(null); cine(null); hold("menu", false); hold("pause", false); hold("fx", false);
   lastClockBeat = null; mathClockTicks = 0;
-  G.R = { t0: gnow(), solved: 0, strength: E.STRENGTH_START, mistakes: 0, quick: 0, conquered: 0, over: false, streak: 0, pts: { answers: 0, explode: 0, time: 0, perfect: 0 } };
+  G.R = { t0: cnow(), solved: 0, strength: E.STRENGTH_START, mistakes: 0, quick: 0, conquered: 0, over: false, streak: 0, pts: { answers: 0, explode: 0, time: 0, perfect: 0 } };
   setMsg(""); renderPips(); renderConq(); renderHeader(); nextProblem();
 }
 function nextProblem() {
@@ -5142,7 +5293,7 @@ function submit() {
 function endRound(win, reason) {
   const R = G.R; if (!R || R.over) return;
   lastClockBeat = null;
-  R.leftAtEnd = win ? Math.max(0, E.ROUND_SECS - (gnow() - R.t0) / 1000) : (reason === "time" ? 0 : timeLeft());
+  R.leftAtEnd = win ? Math.max(0, E.ROUND_SECS - (cnow() - R.t0) / 1000) : (reason === "time" ? 0 : timeLeft());
   R.over = true; R.win = win; G.busy = false; hold("fx", false);
   const earned = E.livesFor(win, R.leftAtEnd, R.strength); R.lives = earned;
   G.st.rounds = (G.st.rounds || 0) + 1; if (win) G.st.wins = (G.st.wins || 0) + 1;
@@ -5215,9 +5366,9 @@ function afterBeat(from) { mapScreen(from); }
 // story banner on the journey map: parchment strip at the bottom, text typed letter by letter
 function storyFor(J) {
   const ep = EPISODES[J.op]; if (J.done) return null;
-  if (J.stop === E.END_STOP) return ep.endStory ? { head: "Landmark " + E.END_STOP + " · " + endName(J.op) + " · Mixed", text: ep.endStory } : null;
+  if (J.stop === E.END_STOP) return ep.endStory ? { head: "Landmark " + E.END_STOP + " · Face Pete · Mixed", text: ep.endStory } : null;
   if (J.phase !== "math" || !ep.story || !ep.story[J.stop - 1]) return null;
-  return { head: "Landmark " + J.stop + " · " + stopName(J.op, J.stop) + " · " + opName(E.opAtStop(J.stop)) + ((J.level || 1) > 1 ? " · level " + J.level : ""), text: ep.story[J.stop - 1] };
+  return { head: "Landmark " + J.stop + " · " + MAP_LEG[J.stop - 1] + " · " + opName(E.opAtStop(J.stop)) + ((J.level || 1) > 1 ? " · level " + J.level : ""), text: ep.story[J.stop - 1] };
 }
 function typeStory(el, text, delay) {
   let i = 0; clearInterval(typeStory.t); el.textContent = "";
@@ -5253,7 +5404,7 @@ const ARC_TEST_LIST = [
   ["cave", "shipsHold", "The Treasure Hold", "Treasure Cave · like Lode Runner", "Grab all the gold, dig holes to trap the deckhands and rats, take the exit ladder."]
 ];
 function arcSfx(n) {
-  const f = { jump: SFX.jump, bonus: SFX.bonus, coin: SFX.coin, hit: SFX.hit, throw: SFX.throw, win: SFX.level, hop: SFX.hop, splash: SFX.splash, squawk: SFX.squawk, tock: SFX.tock, grab: SFX.grab, dig: SFX.dig, trap: SFX.trap, exit: SFX.exit, bump: SFX.bump, step: SFX.step, clomp: SFX.clomp, whack: SFX.whack, crash: SFX.crash }[n];
+  const f = { jump: SFX.jump, bonus: SFX.bonus, coin: SFX.coin, hit: SFX.hit, throw: SFX.throw, win: SFX.level, hop: SFX.hop, splash: SFX.splash, squawk: SFX.squawk, tock: () => SFX.clockTick(false), tock2: () => SFX.clockTick(true), grab: SFX.grab, dig: SFX.dig, trap: SFX.trap, exit: SFX.exit, bump: SFX.bump, step: SFX.step, clomp: SFX.clomp, whack: SFX.whack, crash: SFX.crash }[n];
   if (f) f(); if (n === "hit" || n === "splash") haptic([40, 30, 40]);
 }
 function arcScreen(eng, key, test) {
@@ -5304,7 +5455,6 @@ function arcWinCard(eng, layout, st, from, lvPts) {
     "<p>" + (sameStop ? "Pete is still ahead! On to level " + J.level + " of " + esc(stopName(0, from)) + "." : esc(layout.cardText || ARC_CARD[eng])) + "</p>" +
     '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span>" + (Progress.noPoints ? "<span><b>" + st.score + "</b>score</span>" : "") + "<span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
     (Progress.noPoints ? "" : '<div class="ptsum">' + (lvPts ? "<span>Level " + lvl + " passed <b>+" + fmtPts(lvPts) + "</b></span>" : "<span>Level " + lvl + " already paid</span>") + '<span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
-    '<div class="lives"><div class="carry"><span>Lives left<small>' + (sameStop ? "you keep them for the next level" : "the next landmark starts at 0: its math minute earns new ones") + "</small></span><span>" + st.lives + "</span></div></div>" +
     '<div class="btnrow">' + (sameStop ? '<button class="big primary" data-act="arc-nextlevel">Level ' + J.level + " ▶</button>" + '<button class="big secondary" data-act="map">Map</button>'
       : '<button class="big primary" data-act="arc-next" data-from="' + from + '">' + (last ? "To the Rowboat Duel ▶" : "Follow the map ▶") + "</button>") + "</div>", "arcwin");
   if (lvPts) ptsPop(lvPts, "#overlay-root .ptsum", "level " + lvl);
@@ -5382,7 +5532,7 @@ function arcTestEnd(won, st) {
   hold("menu", true); if (won) confetti(innerWidth / 2, innerHeight / 3, 60); else SFX.lose();
   overlay('<div class="rexav"></div><div class="kick">Arcade Test · ' + esc(layout.title) + "</div><h1>" + (won ? esc(layout.title) + " cleared!" : "Out of lives") + "</h1>" +
     "<p>" + (won ? esc(layout.cardText || ARC_CARD[t.eng]) : "In the real game this sends Rex back to the math round for this landmark.") + "</p>" +
-    '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (t.eng === "cave" ? "gold" : "coins") + "</span><span><b>" + st.score + "</b>score</span><span><b>" + st.lives + "</b>lives left</span></div>" +
+    '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (t.eng === "cave" ? "gold" : "coins") + "</span><span><b>" + st.score + "</b>score</span></div>" +
     '<div class="btnrow"><button class="big primary" data-act="arctest-play" data-eng="' + t.eng + '" data-key="' + t.key + '">Play again</button><button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button><button class="big secondary" data-act="title">Title</button></div>', "arctestend");
 }
 function arcCleanup() {
@@ -5849,7 +5999,7 @@ document.addEventListener("dblclick", e => e.preventDefault(), { passive: false 
 
 /* ================= debug hook for tests ================= */
 window.__FF = {
-  E, G, Progress, settings, holds, hold, gnow, timeLeft,
+  E, G, Progress, settings, holds, hold, gnow, cnow, timeLeft, cnow,
   setAnim(v) { ANIM = v; }, setRng(fn) { G.rng = fn; },
   advance(ms) { skew += ms; },               // jump the clock forward (timer tests)
   cur() { const c = G.cur; return c && { id: c.f.id, op: c.f.op, x: c.f.x, y: c.f.y, z: c.f.z, pos: c.pos, step: c.step, review: c.review, answer: E.answerOf(c.f, c.pos), entry: c.entry }; },

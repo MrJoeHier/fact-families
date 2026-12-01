@@ -158,6 +158,7 @@ const CrossingEngine = (() => {
       }
       for (let x = Math.max(sh.x0 + sh.lip + 4, nameEnd + 4); x < sh.x1 - sh.lip - 4; x += 20) fr(x, feet + 2, 4, 3, sk.port);
       fr(sh.x0 + sh.lip, feet - 4, sh.x1 - sh.x0 - 2 * sh.lip, 1, sk.trim);   // rail along the flat deck
+      if (sh.hatch != null) { const hx = sh.hatch; fr(hx - 7, feet - 3, 14, 3, "#1b1208"); fr(hx - 6, feet - 3, 12, 2, sk.hullDark); fr(hx - 6, feet - 3, 12, 1, sk.deck); for (let k = 0; k < 4; k++) fr(hx - 5 + k * 3, feet - 2, 1, 1, sk.port); }   // the closed hatch down to the hold
     }
     return cv;
   }
@@ -165,7 +166,7 @@ const CrossingEngine = (() => {
     const top = layout.top || 40, rows = layout.rows, rowTop = rr => top + rr * T, feet = rr => rowTop(rr) + 14;
     const goal = layout.goal || { type: "dock" };
     const rex = { x: 0, y: 0, row: 0, hop: null, face: "up", anim: 0, inv: 0 };
-    let G, held = { left: 0, right: 0, up: 0, down: 0 }, clock = 0, traffic = true, bestRow = rows, time = 0;
+    let G, held = { left: 0, right: 0, up: 0, down: 0 }, clock = 0, traffic = true, bestRow = rows, time = 0, lastBeat = null, ticks = 0;
     const coins = layout.coins.map(c => Object.assign({ got: false }, c));
     const laneAt = rr => layout.lanes.find(l => l.row === rr);
     const period = l => l.count * l.spacing;
@@ -243,9 +244,10 @@ const CrossingEngine = (() => {
     function update() {
       const K = G.K, inp = G.input;
       if (K.timeLimit) {
-        const prev = Math.ceil(time / 60);
         if (--time <= 0) { G.sfx("squawk"); return G.die("splash", null, "TIME!"); }
-        if (Math.ceil(time / 60) <= 5 && Math.ceil(time / 60) < prev) G.sfx("tock");
+        const left = time / 60, beat = ArcadeKit.countdownBeat(left);   // ticks follow the real remaining time: 1/s from 10 s to 6 s, 2/s from 5 s to 0.5 s
+        if (beat != null && beat !== lastBeat) { lastBeat = beat; ticks++; G.sfx(left <= 5 ? "tock2" : "tock"); }
+        if (left > 10) lastBeat = null;
       }
       // edge-detected hops (plus slow auto-repeat while held); JUMP = hop forward
       const dirs = [["up", 0, -1], ["down", 0, 1], ["left", -1, 0], ["right", 1, 0]];
@@ -331,14 +333,22 @@ const CrossingEngine = (() => {
           if (st === "warn") { R(tx + 4, y + 2 - bob, 1, 1, "#e8f6ff"); R(tx + 9, y + 1 + bob, 1, 1, "#e8f6ff"); }
         }
       }
-      else if (kind === "net") {   // a cargo net full of sacks and a crate, hanging on a rope from a boom high above
-        const cx = x + len / 2, pv = l.swing.pivot || 30, py = y - pv, n = 24;
+      else if (kind === "net") {   // a cargo net on a rope from the boom: a light rope mesh (diamonds) over dark gaps, sacks and a crate peeking out the top
+        const cx = x + len / 2, pv = l.swing.pivot || 30, py = y - pv, n = 28;
         const ax = (l.offset || 0) + i * l.spacing + len / 2;   // pivot right above the net's resting spot
-        b.fillStyle = "#d8b27a"; for (let k = 0; k <= n; k++) b.fillRect(Math.round(ax + (cx - ax) * k / n), Math.round(py + (y + 3 - py) * k / n), 1, 1);
-        b.fillStyle = "#5a3b20"; b.fillRect(Math.round(ax) - 4, py - 2, 9, 2);
-        R(1, y + 3, len - 2, 10, "#8a6a3a"); R(3, y + 4, 8, 6, "#c8a46a"); R(12, y + 3, 9, 8, "#b07a3c"); R(12, y + 3, 9, 1, "#6b4220"); R(len - 11, y + 4, 8, 7, "#d9c08a");
-        b.fillStyle = "#4a2a10"; for (let k = 2; k < len - 1; k += 4) b.fillRect(x + k, y + 3, 1, 10); for (let k = 0; k < 10; k += 3) b.fillRect(x + 1, y + 3 + k, len - 2, 1);
-        R(len / 2 - 1, y + 1, 2, 3, "#3a2412");
+        for (let k = 0; k <= n; k++) { const rx = Math.round(ax + (cx - ax) * k / n), ry = Math.round(py + (y + 2 - py) * k / n); b.fillStyle = "#1b1208"; b.fillRect(rx + 2, ry, 1, 1); b.fillStyle = "#f6e2a8"; b.fillRect(rx, ry, 2, 1); }   // the rope: 2 px, light, with a dark edge
+        b.fillStyle = "#1b1208"; b.fillRect(Math.round(ax) - 6, py - 3, 13, 4); b.fillStyle = "#8a5a2b"; b.fillRect(Math.round(ax) - 5, py - 2, 11, 2); b.fillStyle = "#d8a868"; b.fillRect(Math.round(ax) - 5, py - 2, 11, 1); b.fillStyle = "#f6e2a8"; b.fillRect(Math.round(ax) - 1, py + 1, 3, 2);   // the boom and its pulley
+        R(len / 2 - 2, y, 4, 4, "#1b1208"); R(len / 2 - 1, y + 1, 2, 2, "#f3c65a");   // the iron ring
+        R(2, y + 1, 7, 3, "#1b1208"); R(3, y + 1, 5, 3, "#e6c27a"); R(4, y + 1, 3, 1, "#fff0c0");   // a sack top
+        R(11, y, 9, 4, "#1b1208"); R(12, y, 7, 4, "#e0702a"); R(12, y, 7, 1, "#ffb060"); R(15, y, 1, 4, "#7a3410");   // the crate
+        R(21, y + 1, 7, 3, "#1b1208"); R(22, y + 1, 5, 3, "#e6c27a"); R(23, y + 1, 3, 1, "#fff0c0");   // another sack
+        R(0, y + 3, len, 12, "#1b1208");   // dark outline and gaps
+        for (let dy = 0; dy < 10; dy++) for (let dx = 0; dx < len - 2; dx++) {
+          const rope = dy === 0 || dy === 9 || dx === 0 || dx === len - 3 || (dx + dy) % 6 === 0 || (dx - dy + 60) % 6 === 0;
+          const knot = rope && (dx + dy) % 6 === 0 && (dx - dy + 60) % 6 === 0;
+          R(1 + dx, y + 4 + dy, 1, 1, knot ? "#ffffff" : rope ? "#f6e2a8" : "#4a2c14");
+        }
+        R(1, y + 14, len - 2, 1, "#12385a");
       }
       else if (kind === "rock") {   // a still, mossy rock sticking out of the lagoon
         R(1, y + 5, len - 2, 9, "#7d7a72"); R(3, y + 3, len - 6, 3, "#9c988e"); R(4, y + 3, 4, 1, "#c2beb2"); R(1, y + 12, len - 2, 2, "#5a5750");
@@ -355,7 +365,16 @@ const CrossingEngine = (() => {
         R(0, yy + 6 - tail, 3, 2, "#4a7aa0"); R(0, yy + 10 + tail, 3, 2, "#4a7aa0"); R(2, yy + 8, 2, 2, "#4a7aa0");   // tail flukes
         if (h === 0) R(1, y + 13, len - 2, 1, "#e8fbff");
       }
-      else if (kind === "fin" || kind === "shark") { spr(b, SP.fin, x + 2, y + 6, l.fins.dir < 0); b.fillStyle = "#e8f6ff"; b.fillRect(l.fins.dir < 0 ? x + 9 : x - 2, y + 11, 4, 1); }
+      else if (kind === "fin" || kind === "shark") {   // a big pale shark fin with a dark outline and a white wake (about twice the old sprite)
+        const dir = l.fins.dir < 0 ? -1 : 1, PROF = [2, 2, 3, 3, 4, 5, 7, 8, 9, 6, 3, 1], yb = y + 12, left = x - 1, W12 = 12;
+        const px = c => left + (dir > 0 ? c : W12 - 1 - c);
+        b.fillStyle = "#0b1a2a"; for (let c = -1; c <= W12; c++) { const h = c < 0 || c >= W12 ? 0 : PROF[c], h2 = Math.max(h, c > 0 && c < W12 - 1 ? Math.max(PROF[c - 1], PROF[c + 1]) - 1 : 0); b.fillRect(px(c), yb - h2 - 1, 1, h2 + 2); }
+        for (let c = 0; c < W12; c++) { const h = PROF[c]; b.fillStyle = "#a9c3d6"; b.fillRect(px(c), yb - h + 1, 1, h);
+          b.fillStyle = "#e9f4fa"; b.fillRect(px(c), yb - h + 1, 1, Math.min(2, h)); b.fillStyle = "#6f8ea6"; b.fillRect(px(c), yb - Math.min(3, h - 1), 1, Math.min(3, h - 1)); }
+        const wk = (f >> 3) & 1; b.fillStyle = "#ffffff";
+        for (let k = 0; k < 3; k++) { const wx = dir > 0 ? left - 3 - k * 4 - wk : left + W12 + 2 + k * 4 + wk; b.fillRect(wx, yb + 1 + (k & 1), 3 - (k >> 1), 1); }
+        b.fillRect(dir > 0 ? left + W12 - 1 : left, yb + 1, 2, 1); b.fillStyle = "#cfe8f6"; b.fillRect(left + 2, yb + 1, W12 - 4, 1);
+      }
       else if (kind === "wagon") {   // horse pulling a hay wagon
         horse(R, len - 14, y, f, "#8a5a2b"); R(len - 17, y + 7, 4, 1, "#4a2a10");
         R(0, y + 4, 20, 7, "#a8703a"); R(0, y + 4, 20, 1, "#c8904f"); R(0, y + 10, 20, 1, "#4a2a10"); R(1, y + 1, 18, 3, "#e6c25a"); R(3, y, 12, 1, "#f3d77a");
@@ -485,7 +504,24 @@ const CrossingEngine = (() => {
         }
         if (layout.noCaptain) { if (layout.rexWinLine && t > 20 && t < 200) G.bubble(Math.min(176, Math.max(48, rex.x)), rex.y - 22, layout.rexWinLine); return; }
         if (layout.rexWinLine && t > 120 && t < 230) G.bubble(Math.min(176, Math.max(48, rex.x)), rex.y - 22, layout.rexWinLine);
-        const cx = layout.captain.x + Math.max(0, t - 70) * 1.6, cy = rowTop(0) + (layout.captain.dy || 0);
+        const cy = rowTop(0) + (layout.captain.dy || 0);
+        if (goal.type === "ship" && goal.ship.hatch != null) {   // Pete taunts, walks to the hatch on the deck, opens it and climbs down the ladder into the hold
+          const hx = goal.ship.hatch, T0 = 62, T1 = 90, T2 = 100, T3 = 165, px = layout.captain.x + (hx - layout.captain.x) * Math.min(1, Math.max(0, (t - T0) / (T1 - T0))), deckY = rowTop(0) + 12;
+          if (t >= T1 - 4 && t < T3 + 8) {   // the hatch is open: a dark hole and the lid propped up
+            b.fillStyle = "#1b1208"; b.fillRect(hx - 7, deckY - 2, 14, 4); b.fillStyle = "#07040a"; b.fillRect(hx - 6, deckY - 1, 12, 3);
+            b.fillStyle = "#c8904f"; for (let r = 0; r < 3; r++) b.fillRect(hx - 5, deckY + r, 1, 1);   // top ladder rungs
+            b.fillStyle = "#1b1208"; b.fillRect(hx + 6, deckY - 9, 4, 9); b.fillStyle = "#a8703a"; b.fillRect(hx + 7, deckY - 8, 2, 8);
+          }
+          const sink = t < T2 ? 0 : Math.min(24, (t - T2) * 0.4);
+          if (sink < 24) { b.save(); b.beginPath(); b.rect(0, 0, W, deckY); b.clip();
+            const walking = t >= T0 && t < T1, stepping = t >= T2 && sink < 24;
+            G.drawCaptain(px, cy + sink, walking || (stepping && ((t >> 3) & 1)) ? "run" : "stand", true); b.restore(); }
+          if (t > T3 - 6 && t < T3 + 6) { b.fillStyle = "#e8f6ff"; for (let k = 0; k < 4; k++) b.fillRect(hx - 6 + k * 4, deckY - 4 - ((t - T3 + 6) >> 1), 2, 1); }   // a little puff of dust as the hatch shuts
+          if (t > 10 && t < 70) G.bubble(Math.min(170, px), cy - 24, layout.capLine || "BLAST! A STOWAWAY!");
+          if (t > 110 && t < 160) G.bubble(Math.min(170, hx), cy - 30, "SEE YE BELOW!");
+          return;
+        }
+        const cx = layout.captain.x + Math.max(0, t - 70) * 1.6;
         if (cx < W + 20) G.drawCaptain(cx, cy, (t >> 3) & 1 ? "run" : "stand", t < 70);
         if (t > 10 && t < 110) G.bubble(Math.min(170, cx), cy - 24, layout.capLine || "BLAST! A STOWAWAY!");
       },
@@ -495,7 +531,7 @@ const CrossingEngine = (() => {
         teleport(col, row) { rex.hop = null; rex.row = row; rex.x = col * T + 8; rex.y = feet(row); },
         teleportX(x, row) { rex.hop = null; rex.row = row; rex.x = x; rex.y = feet(row); },
         holdTraffic(v) { traffic = !v; },
-        setTime(s) { time = s * 60; }, timeLeft: () => time / 60, clock: () => clock, setClock(v) { clock = v; },
+        setTime(s) { time = s * 60; }, ticks: () => ticks, resetTicks() { ticks = 0; lastBeat = null; }, timeLeft: () => time / 60, clock: () => clock, setClock(v) { clock = v; },
         platformAt, hazardAt, groundOk, carry, boatX, leapH: (rr, i, clk) => leapH(laneAt(rr), i, clk), tideState: (rr, clk) => tideState(laneAt(rr), clk), waveState: (rr, clk) => waveState(laneAt(rr), clk), diveState: (rr, i, clk) => diveState(laneAt(rr), i, clk), shipRise: x => goal.ship ? shipRise(goal.ship, x) : null,
         coinPos: i => coinPos(coins[i]), coinList: coins, laneAt, items: (rr, clk) => { const l = laneAt(rr); return l ? itemsOf(l, null, clk) : []; },
         rowOfFeet: () => rex.row, T, rowTop, goal
@@ -585,7 +621,7 @@ const CROSSING_LAYOUTS = {
   // The goal is a curved ship: land on the flat deck; the curved bow and stern ends are too steep and Rex slips into the water.
   pirateShip: {
     title: "The Black Factor", hint: "RIDE THE SWINGING NETS! AIM MID-SHIP", winLine: "ABOARD THE BLACK FACTOR!", capLine: "BLAST! HOIST THE SAILS!",
-    skin: CROSSING_SKIN_SHIP, goal: { type: "ship", ship: { x0: 20, x1: 196, lip: 30, mast1: 78, mast2: 142, name: "BLACK FACTOR" } }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 156, dy: 12 }, seed: 31,
+    skin: CROSSING_SKIN_SHIP, goal: { type: "ship", ship: { x0: 20, x1: 196, lip: 30, mast1: 78, mast2: 142, name: "BLACK FACTOR", hatch: 148 } }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 156, dy: 12 }, seed: 31,
     lanes: [
       { row: 1, type: "water", kind: "net", dir: 1, len: 30, count: 3, spacing: 70, offset: 27, swing: { amp: 22, period: 230, stagger: 2.1, pivot: 26 } },
       { row: 2, type: "water", kind: "boat", dir: 1, speed: 0.4, len: 44, count: 3, spacing: 96, offset: 30, fins: { dir: -1, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 150 } },

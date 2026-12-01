@@ -268,8 +268,6 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .minfo b { color:#f3c65a; }
 .mconq { display:block; font-size:.85em; color:#cdb88f; margin-top:2px; }
 .mbar .big { margin-top:0; min-height:64px; font-size:1.25rem; padding:0 30px; border:2px solid #f3c65a; background:linear-gradient(#70482a, #3e2612); color:#fff3d0; font-family:"Cinzel MVM", Georgia, serif; font-weight:900; box-shadow:0 6px 0 #1f1208, 0 14px 32px rgba(0,0,0,.5); }
-.carry { color:#7ee081; font-weight:900; }
-.card .carry, .lives .carry span { color:#2f6b2a; }
 .big-carry { margin:6px auto; padding:6px 12px; border-radius:999px; background:rgba(47,107,58,.14); border:2px solid #3d8b3a; display:inline-block; }
 @media (min-aspect-ratio: 1/1) { .mapsvg { max-height:100%; } }
 @media (max-width: 600px) { .optabs { order:3; width:100%; margin-left:0; justify-content:center; } .mhome, .mdbg { margin-left:auto; } .mdbg + .mhome { margin-left:0; } .optab { font-size:.7rem; padding:3px 7px; } .mbar .big { min-height:56px; font-size:1.05rem; } .mtop { gap:6px; padding-left:10px; padding-right:10px; } }
@@ -336,8 +334,7 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .mstory::before, .mstory::after { content:""; position:absolute; top:-5px; bottom:-5px; width:14px; border-radius:7px; background:linear-gradient(90deg, #8a5a2b, #c8904f, #8a5a2b); box-shadow:0 3px 6px rgba(0,0,0,.4); }
 .mstory::before { left:-8px; } .mstory::after { right:-8px; }
 .msk { font-family:"Cinzel MVM", Georgia, serif; font-weight:900; font-size:clamp(.95rem, 2vw, 1.2rem); color:#8a2f12; letter-spacing:.04em; }
-.msk .carry { color:#2f7a2a; font-family:system-ui, sans-serif; font-size:.75em; margin-left:8px; }
-.mcq { float:right; font-family:system-ui, sans-serif; font-weight:700; font-size:.7em; color:#6b4a2a; margin-top:.3em; }
+.msk .mcq { float:right; font-family:system-ui, sans-serif; font-weight:700; font-size:.7em; color:#6b4a2a; margin-top:.3em; }
 .mst { margin:4px 0 0; font-family:Georgia, serif; font-style:italic; font-size:clamp(.92rem, 1.9vw, 1.15rem); line-height:1.4; min-height:2.8em; }
 .mst::after { content:"✒"; margin-left:4px; opacity:.6; }
 .mstory.typed .mst::after { content:""; }
@@ -458,6 +455,34 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .sbfoot { display:flex; gap:10px; justify-content:center; padding:10px; border-top:2px solid #c9a76a; background:#ead6a8; }
 .sbfoot .big { min-width:200px; }
 @media (max-width: 600px) { .sbt th.sbfx, .sbt td.sbfx small { font-size:.75em; } .sbsub { font-size:.75rem; } }
+
+/* ---- 8-bit map screen ---- */
+.cscreen.map { background:#0e1630 repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 2px, transparent 2px 4px); }
+.cscreen.map .mtitle { font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.8rem, 2.1vw, 1.25rem); letter-spacing:0; color:#f8c83a; text-shadow:3px 3px 0 #14101c; line-height:1.4; }
+.cscreen.map .mtitle small { font-family:"Arcade MVM", monospace; font-weight:400; font-size:.5em; letter-spacing:0; text-transform:none; opacity:1; color:#c4fbe8; margin-top:6px; }
+.mapsvg { filter:none !important; image-rendering:pixelated; }
+.mapsvg.zoom { transform:none !important; }
+.mapsvg .snum, .mapsvg .sq, .mapsvg .slbl { font-family:"Arcade MVM", monospace; font-weight:400; letter-spacing:0; paint-order:normal; stroke:none; text-rendering:optimizeSpeed; }
+.mapsvg .slbl { font-size:16px; fill:#1a1030; } .mapsvg .slbl.done { fill:#2a6a34; } .mapsvg .sq { font-size:16px; fill:#fff; }
+.mapsvg .stop { cursor:pointer; }
+.mapsvg .stop.cur .ring { animation:pxBlink 1s steps(2, jump-none) infinite; transform-box:fill-box; transform-origin:center; }
+@keyframes pxBlink { 0% { opacity:.75; } 100% { opacity:.1; } }
+.mapsvg .rexbob { animation:pxBob .8s steps(2, jump-none) infinite; } @keyframes pxBob { 0% { translate:0 0; } 100% { translate:0 -8px; } }
+.cscreen.map .mwrap { padding:4px 12px; }
+.cscreen.map .mpts, .cscreen.map .marc { border-radius:0; font-family:"Arcade MVM", monospace; font-weight:400; font-size:.62rem; border:3px solid #f8c83a; background:#1d2b53; color:#f8ecc8; box-shadow:4px 4px 0 #14101c; }
+.cscreen.map .mpts .lbl { color:#c4fbe8; font-weight:400; }
+.cscreen.map .mstory { background:#1d2b53; color:#f8ecc8; border-radius:0; box-shadow:0 0 0 4px #14101c, 0 0 0 8px #f8c83a, 6px 6px 0 8px #14101c; animation:none; padding:12px 18px 14px; }
+.cscreen.map .mstory::before, .cscreen.map .mstory::after { display:none; }
+.cscreen.map .msk { font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.6rem, 1.3vw, .8rem); color:#f8c83a; letter-spacing:0; line-height:1.5; }
+.cscreen.map .msk { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; }
+.cscreen.map .mcq { float:none; white-space:nowrap; font-family:"Arcade MVM", monospace; font-weight:400; font-size:.8em; color:#c4fbe8; margin-top:0; }
+.cscreen.map .mst { font-family:"Arcade MVM", monospace; font-style:normal; font-size:clamp(.55rem, 1.15vw, .72rem); line-height:1.7; color:#f8ecc8; }
+.cscreen.map .mst::after { content:"▮"; opacity:.9; } .cscreen.map .mstory.typed .mst::after { content:""; }
+.cscreen.map .minfo { font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.6rem, 1.3vw, .8rem); line-height:1.6; color:#f8ecc8; } .cscreen.map .minfo b { color:#f8c83a; }
+.cscreen.map .mbar .big { border-radius:0; font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.7rem, 1.5vw, .95rem); border:4px solid #14101c; outline:4px solid #f8c83a; background:#3fb04c; color:#fff; box-shadow:6px 6px 0 4px #14101c; text-shadow:2px 2px 0 #14101c; padding:0 22px; }
+.mrules { flex:0 0 auto; margin:2px 12px 0; text-align:center; font-family:"Arcade MVM", monospace; font-size:clamp(.5rem, 1.15vw, .7rem); line-height:1.8; color:#c4fbe8; text-shadow:2px 2px 0 #14101c; }
+.pxrule { font-family:"Arcade MVM", monospace; font-size:.74rem; line-height:1.9; color:#3b2a1a; margin:10px 0 6px; }
+@media (max-width: 600px) { .cscreen.map .mtitle { font-size:.8rem; } }
 </style>
 </head>
 <body>

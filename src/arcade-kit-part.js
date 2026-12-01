@@ -219,6 +219,13 @@ const ArcadeKit = (() => {
     if (emblem) { const q = Math.max(1, Math.floor(Math.min(w / 15, h / 15) * 0.7)), ex = x + Math.round((w - 15 * q) / 2), ey = y + Math.round((h - 15 * q) / 2) + 1;
       for (let row = 0; row < 15; row++) for (let col = 0; col < 15; col++) if (JOLLY[row][col] === "W") { c.fillStyle = pal.emblem; c.fillRect(ex + col * q, ey + row * q, q, q); } }
   }
-  return { W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
+  // Countdown ticks (Joe 2026-12-01): from 10 s left down to 6 s one tick per second (at 10, 9, 8, 7, 6), then from 5 s down to 0.5 s
+  // two ticks per second (5, 4.5, ... 0.5): 5 + 10 ticks, none at 0. Returns an id for the beat the remaining time t (seconds) is in; a
+  // new id means "tick now". Every countdown asks with its REAL remaining time (never a frame count), so it stays steady on any device.
+  function countdownBeat(t) {
+    if (t > 10 || t <= 0) return null;
+    return t > 5 ? "s" + Math.ceil(t) : "h" + (Math.ceil(t * 2) / 2);
+  }
+  return { countdownBeat, W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
 })();
 /*KIT-END*/
