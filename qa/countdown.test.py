@@ -28,7 +28,7 @@ with sync_playwright() as p:
     tk = ev("window.__tk"); gaps = [round((tk[i + 1] - tk[i]) / 1000, 2) for i in range(len(tk) - 1)]
     check(len(tk) == 15, "math minute plays exactly 15 ticks (%d)" % len(tk))
     tl = ev("window.__tl2"); want = [10, 9, 8, 7, 6, 5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5]
-    check(len(tl) == 15 and all(0 <= a - e < 0.08 for a, e in zip(tl, want)), "each tick lands within 80 ms of its beat (time left at each tick: %s)" % tl)
+    check(len(tl) == 15 and all(abs(a - e) < 0.06 for a, e in zip(tl, want)), "each tick lands within 60 ms of its beat (time left at each tick: %s)" % tl)
     check(all(0.8 <= g <= 1.2 for g in gaps[1:4]) and all(0.4 <= g <= 0.62 for g in gaps[5:]), "spacing: ~1 s between the single ticks, ~0.5 s between the last ten (%s)" % gaps)
     ev("clearInterval(window.__iv)")
 

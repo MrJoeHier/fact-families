@@ -1551,9 +1551,9 @@ setInterval(() => {
   if (G.D) { duelTimer(); const c = G.cur; if (c && !c.fixed && !G.busy && !G.overlay && G.D.phase === "fight" && (gnow() - c.t0) / 1000 >= DUEL.CLASH_SECS) duelTimeout(); return; }
   const R = G.R; if (!R || R.over) { lastClockBeat = null; return; }
   renderTimer();
-  syncMathClock();
   if (timeLeft() <= 0 && !G.busy) endRound(false, "time");
 }, 100);
+setInterval(syncMathClock, 20);   // the countdown tick is checked every 20 ms against the real remaining time, so it lands within a frame of each beat even if the 100 ms UI timer is throttled
 document.addEventListener("visibilitychange", () => { if (document.hidden && ARC) arcPause(true); if (document.hidden) { hold("hidden", true); if (G.R && !G.R.over && !G.overlay) pauseMenu(); if (G.D && !G.overlay) duelPause(); } else hold("hidden", false); });
 window.addEventListener("resize", () => { clearTimeout(fitEq.t); fitEq.t = setTimeout(() => { fitEq(); syncScene(); if (G.screen === "map" && !G.overlay) { const w = innerWidth >= innerHeight; if (w !== G.mapWide) mapScreen(); } }, 80); });
 
