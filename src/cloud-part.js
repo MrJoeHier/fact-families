@@ -1,6 +1,9 @@
 /*CLOUD-START*/
 /* ================= FFCloud: accounts + scoreboard (same Firebase project and student accounts as Surviving Long Division) =================
-   OFF on the live site until Joe publishes the ff_ rules: FF_CLOUD_LIVE = false keeps the game guest-only (Firebase is never loaded).
+   TEACHER PREVIEW (2026-12-01): the rules are Joe's to publish; until students get access the live site is guest-only for everyone except a
+   teacher who opens the site once with ?preview=1 (remembered on that device until ?preview=0). Without that switch no Firebase code is loaded
+   and no account/board UI is drawn. With it, only the Sign-in button is shown; an account that isn't in admins/ is signed straight back out, and the
+   board stays hidden. To open it to students later: FF_PUBLIC = true (nothing else changes).
    ?emu=1 on localhost talks to the Firebase emulators instead (tests; never the live project).
    Collections (only ff_*; Long Division's users/leaderboard/events are never written):
      ff_users/{uid}  private: { username, name, data (JSON string of the save record), ts, created }
@@ -8,12 +11,17 @@
    Reads (never written): users/{uid}.name (the kid's Long Division name) and admins/{uid} (teacher check).
    Quota care (shared free plan): saves go to the cloud only at milestones, and the board is only listened to while it's open. */
 const FFCloud = (() => {
-  const FF_CLOUD_LIVE = false;   // flip to true (and merge) only after the ff_ rules are published in the Firebase console
+  const FF_CLOUD_LIVE = true;    // the ff_ rules are published in the Firebase console (Joe, 2026-12-01)
+  const FF_PUBLIC = false;       // false = teacher preview only (see the top note); true = every student sees sign-in and the scoreboard
   const CONFIG = { apiKey: "AIzaSyDcZ1XqvYAf1EBHN8qkW3SD9UWFftmbja4", authDomain: "man-vs-math.firebaseapp.com", projectId: "man-vs-math", appId: "1:482940249931:web:5e5cf17987ddf9b8fd2ace" };
   const FB_VER = "11.10.0", MAIL_DOMAIN = "mvm.local", FACTS_MAX = 2243, END_STOP = 11;
   const qs = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(""); } })();
   const EMU = !!qs.get("emu") && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const enabled = () => EMU || FF_CLOUD_LIVE;
+  // ?preview=1 turns the teacher preview on for this device, ?preview=0 off again
+  let PREVIEW = false;
+  try { if (qs.has("preview")) { if (qs.get("preview") === "1") localStorage.setItem("ff.preview.v1", "1"); else localStorage.removeItem("ff.preview.v1"); } PREVIEW = localStorage.getItem("ff.preview.v1") === "1"; } catch (e) {}
+  const GATED = !FF_PUBLIC && !(EMU && qs.get("public") === "1");   // teacher-only until FF_PUBLIC (tests on the emulator can pass &public=1)
+  const enabled = () => EMU || (FF_CLOUD_LIVE && (FF_PUBLIC || PREVIEW));
 
   /* ---- names (copied from Long Division so the same name signs in to the same account) ---- */
   const normUser = s => String(s || "").trim().toLowerCase();
@@ -67,6 +75,8 @@ const FFCloud = (() => {
     if (/weak-password/.test(c)) return "Passwords need at least 6 characters.";
     if (/too-many-requests/.test(c)) return "Too many tries. Wait a minute and try again.";
     if (/network-request-failed|unavailable/.test(c)) return "Can't reach the internet. Check the connection, or play as a guest.";
+    if (/ff\/not-teacher/.test(c)) return "The scoreboard isn't open to students yet. Ask your teacher.";
+    if (/ff\/preview/.test(c)) return "New accounts can't be made here yet.";
     if (/user-disabled/.test(c)) return "This account is turned off. Ask your teacher.";
     return "Something went wrong (" + (c || (e && e.message) || e) + ").";
   }
@@ -121,8 +131,10 @@ const FFCloud = (() => {
   /* ---- Firebase (lazy-loaded from gstatic, only when enabled) ---- */
   let A, S, auth, db, initP = null, boardUnsub = null, last = { points: 0, facts: 0 };
   const listeners = new Set();
+  const rawUser = () => auth && auth.currentUser;
+  const allowedUser = () => { const u = rawUser(); return u && (!GATED || C.teacher) ? u : null; };   // in the teacher preview a non-teacher session counts as signed out
   const C = {
-    enabled, EMU, get live() { return FF_CLOUD_LIVE; }, ready: false, down: false, teacher: false, name: "", board: {},
+    enabled, EMU, get live() { return FF_CLOUD_LIVE; }, get gated() { return GATED; }, get preview() { return PREVIEW; }, boardVisible() { return enabled() && (!GATED || (C.ready && C.teacher && !!allowedUser())); }, ready: false, down: false, teacher: false, name: "", board: {},
     normUser, userEmail, cleanNick, badWords, accountUser, accountUserCandidates, prettyAccountName, nameFromUser, checkAccountName, authErr, okBoardName,
     factsOf, pointsOf, posOf, rowOf, cmpRows, rankRows, mergeRecs, touchReach, hasProgress, FACTS_MAX,
     onChange(cb) { listeners.add(cb); return () => listeners.delete(cb); },
@@ -146,29 +158,32 @@ const FFCloud = (() => {
       })().catch(e => { initP = null; C.down = true; C.emit(); throw e; });
       return initP;
     },
-    get user() { return auth && auth.currentUser; },
-    get uid() { return auth && auth.currentUser ? auth.currentUser.uid : null; },
-    get username() { const u = auth && auth.currentUser; return u && u.email ? u.email.split("@")[0] : ""; },
+    get user() { return allowedUser(); },
+    get uid() { const u = allowedUser(); return u ? u.uid : null; },
+    get username() { const u = allowedUser(); return u && u.email ? u.email.split("@")[0] : ""; },
     async signIn(raw, password) {
       const cands = accountUserCandidates(raw); if (!cands.length) { const e = new Error("name"); e.code = "invalid-email"; throw e; }
       const bad = e => /invalid-credential|wrong-password|user-not-found|invalid-login|invalid-email/.test((e && e.code) || "");
       let lastE = null;
       for (let i = 0; i < cands.length; i++) {
-        try { await A.signInWithEmailAndPassword(auth, userEmail(cands[i]), password); C.teacher = await C.checkTeacher(); C.emit(); return; }
+        try { await A.signInWithEmailAndPassword(auth, userEmail(cands[i]), password); C.teacher = await C.checkTeacher();
+          if (GATED && !C.teacher) { try { await A.signOut(auth); } catch (x) {} C.emit(); const ne = new Error("not a teacher"); ne.code = "ff/not-teacher"; throw ne; }   // preview: teachers only
+          C.emit(); return; }
         catch (e) { lastE = e; if (i < cands.length - 1 && bad(e)) continue; throw e; }
       }
       throw lastE;
     },
     // new account (sign-up stays open, Joe 2026-12-01): only the Auth user + this game's ff_ docs are created
     async signUp(name, password) {
+      if (GATED) { const e = new Error("preview"); e.code = "ff/preview"; throw e; }
       const nm = prettyAccountName(name), cred = await A.createUserWithEmailAndPassword(auth, userEmail(accountUser(nm)), password);
       C.name = nm; C.teacher = false; C.emit(); return cred.user.uid;
     },
     async signOut() { C.teacher = false; C.name = ""; C.stopBoard(); try { await A.signOut(auth); } catch (e) {} C.emit(); },
-    async checkTeacher() { const u = auth && auth.currentUser; if (!u) return false; try { return (await S.getDoc(S.doc(db, "admins", u.uid))).exists(); } catch (e) { return false; } },
+    async checkTeacher() { const u = rawUser(); if (!u) return false; try { return (await S.getDoc(S.doc(db, "admins", u.uid))).exists(); } catch (e) { return false; } },
     // the account's save record (or null) and its scoreboard name; an offline save newer than the server copy wins
     async loadMine() {
-      const u = auth.currentUser; if (!u) return null;
+      const u = allowedUser(); if (!u) return null;
       let s = null; try { s = await S.getDoc(S.doc(db, "ff_users", u.uid)); } catch (e) { s = null; }
       let rec = null, name = "";
       if (s && s.exists()) { const d = s.data(); name = d.name || ""; try { rec = JSON.parse(d.data); } catch (e) { rec = null; } }
@@ -179,10 +194,10 @@ const FFCloud = (() => {
       C.name = name.slice(0, 16); return { rec, name: C.name };
     },
     cacheGet() { try { return JSON.parse(localStorage.getItem("ff.acct.v1") || "null"); } catch (e) { return null; } },
-    cacheSet(rec) { const u = auth && auth.currentUser; if (!u) return; try { localStorage.setItem("ff.acct.v1", JSON.stringify({ uid: u.uid, rec })); } catch (e) {} },
+    cacheSet(rec) { const u = allowedUser(); if (!u) return; try { localStorage.setItem("ff.acct.v1", JSON.stringify({ uid: u.uid, rec })); } catch (e) {} },
     // Milestone save: private record + public row. Saves made offline are kept in ff.acct.v1 and sent when the connection is back.
     async saveMine(rec, opts) {
-      const u = auth && auth.currentUser; if (!u) throw new Error("not signed in");
+      const u = allowedUser(); if (!u) throw new Error("not signed in");
       C.cacheSet(rec);
       const now = Date.now(), created = rec.created || now; rec.created = created;
       const w1 = S.setDoc(S.doc(db, "ff_users", u.uid), { username: C.username, name: C.name, data: JSON.stringify(rec), ts: Math.round(rec.ts || now), created: Math.round(created) });

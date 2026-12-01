@@ -472,12 +472,14 @@ function titleScreen() {
     '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">Fact Families Treasure Hunt</div>' +
     '<div class="tbtns">' + titleMain() + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>all 40 levels, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div></div>' +
-    '<div class="tnote">' + (FFCloud.enabled() ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span></div></div></div>', "title");
+    '<div class="tnote">' + (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span></div></div></div>', "title");
 }
 // title buttons: guest-only while the cloud is off; with accounts: sign in / play as me, guest, scoreboard
 function titleMain() {
   if (!FFCloud.enabled()) return '<button class="tstart" data-act="guest">' + titlePlayLabel() + "</button>";
   const u = FFCloud.user;
+  // teacher preview (not open to students yet): the normal guest button, plus one small sign-in button; no scoreboard until a teacher signs in
+  if (FFCloud.gated && !u) return '<button class="tstart" data-act="guest">' + titlePlayLabel() + '</button><div class="trow tacct"><button class="tarc tsmall" data-act="signin">🔑 Teacher preview · sign in' + (FFCloud.down ? " (can't reach it · try again)" : "") + "</button></div>";
   const main = u ? '<button class="tstart" data-act="play-acct">▶ Play as ' + esc(FFCloud.name || FFCloud.nameFromUser(FFCloud.username)) + "</button>"
     : '<button class="tstart" data-act="signin">' + (FFCloud.ready ? "Sign in to save your scores" : FFCloud.down ? "Can't reach the scoreboard · Try again" : "Connecting to the scoreboard…") + "</button>";
   return main + '<div class="trow tacct">' + (u ? '<button class="tarc tsmall" data-act="signout">Sign out</button>' : '<button class="tarc tsmall" data-act="guest">' + titlePlayLabel() + "</button>") +
@@ -511,8 +513,8 @@ function accountScreen(tab) {
   const field = (id, label, attrs) => '<label class="acfield" for="' + id + '"><span>' + label + '</span><input id="' + id + '" class="acin" ' + attrs + "></label>";
   const nameAttrs = 'name="username" autocomplete="username" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="' + (tab === "in" ? 20 : 16) + '" placeholder="e.g. Sam T."';
   const guestHas = FFCloud.hasProgress(lget(LK.guest, null));
-  overlay('<div class="kick">Man vs. Math account</div><h2>' + (tab === "in" ? "Sign in" : "Create account") + "</h2>" +
-    '<div class="actabs" role="tablist"><button role="tab" data-act="ac-in" class="' + (tab === "in" ? "sel" : "") + '">Sign in</button><button role="tab" data-act="ac-up" class="' + (tab === "up" ? "sel" : "") + '">Create account</button></div>' +
+  overlay('<div class="kick">Man vs. Math account</div><h2>' + (tab === "in" ? (FFCloud.gated ? "Teacher sign-in (preview)" : "Sign in") : "Create account") + "</h2>" +
+    '<div class="actabs" role="tablist"><button role="tab" data-act="ac-in" class="' + (tab === "in" ? "sel" : "") + '">Sign in</button>' + (FFCloud.gated ? "" : '<button role="tab" data-act="ac-up" class="' + (tab === "up" ? "sel" : "") + '">Create account</button>') + '</div>' +
     '<form id="acform" class="acform" autocomplete="on">' + field("acname", "First name and last initial", nameAttrs) +
     field("acpass", tab === "in" ? "Password" : "Make a password <small>(6+ characters)</small>", 'type="password" name="password" autocomplete="' + (tab === "in" ? "current" : "new") + '-password" maxlength="64" placeholder="' + (tab === "in" ? "Your password" : "At least 6 characters") + '"') +
     '<div class="achint">' + (tab === "in" ? "Use the same name and password as <b>Surviving Long Division</b>." : "This is the name everyone sees on the scoreboard, like <b>Sam T.</b> Write your name and password down somewhere safe. It works in Surviving Long Division too.") + "</div>" +
@@ -546,7 +548,7 @@ function accountScreen(tab) {
    Ranks: beat Pete first, then landmark, then arcade level, then points, then most recent. Facts mastered is shown, not ranked.
    Man vs. Math standard: opens scrolled to the TOP (scrollTop 0 after render and again on the next frame), never scrolls to my
    row (it stays highlighted with a YOU tag), and a live refresh keeps the current scroll position. */
-const boardOn = () => FFCloud.enabled() && FFCloud.ready;
+const boardOn = () => FFCloud.boardVisible();
 let SB = null;
 function boardRows() {
   let rows = Object.values(FFCloud.board || {}).map(v => Object.assign({}, v));
@@ -1017,7 +1019,7 @@ function mapScreen(rexFrom) {
   const story = storyFor(J);
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk">' + esc(story.head) + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
   cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, E.END_STOP) + " · " + (J.stop > 10 ? endName(J.op) : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
-    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + (FFCloud.enabled() ? '<button class="marc mtrophy" data-act="board" aria-label="Scoreboard">🏆</button>' : "") + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
+    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + (FFCloud.boardVisible() ? '<button class="marc mtrophy" data-act="board" aria-label="Scoreboard">🏆</button>' : "") + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
     '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div><div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
@@ -1040,7 +1042,7 @@ function teacherPanel() {
       '<button data-tpstop="' + E.END_STOP + '" class="' + (G.tp.stop === E.END_STOP ? "sel" : "") + '">' + E.END_STOP + "<small> duel</small></button></div>" +
     '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-tplevel="' + l + '" class="' + (G.tp.level === l ? "sel" : "") + '">Level ' + l + "</button>").join("") + "</div>" +
     '<p style="font-size:.85rem;margin:6px 0 0">' + (G.tp.stop === E.END_STOP ? "Landmark " + E.END_STOP + ": " + esc(endName(0)) + " · Mixed · a sword fight powered by unmastered facts (its math minute earns the lives), then the ending" : "Landmark " + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level) + "</p>" +
-    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🎬 Play ending</button>' + (FFCloud.enabled() ? '<button class="big secondary" data-act="board">🏆 Scoreboard' + (FFCloud.teacher ? " (manage)" : "") + "</button>" : "") + '<button class="big secondary" data-act="tp-close">Close</button></div>' +
+    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🎬 Play ending</button>' + (FFCloud.boardVisible() ? '<button class="big secondary" data-act="board">🏆 Scoreboard' + (FFCloud.teacher ? " (manage)" : "") + "</button>" : "") + '<button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives start at 0. A jump turns points off on this device until Reset.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
@@ -1639,6 +1641,7 @@ function duelWin() {   // Pete tumbles into the lagoon; Rex rows home with the r
   Progress.earn(E.PTS.DUEL_WIN, "duel", "#duelcv", "Pete's in the drink!");
   duelAnim("win", 320, () => {
     D.phase = "done"; hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 60);
+    { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) E.nextJourney(J); Progress.save(); Progress.sync(); }   // Pete is beaten: save it (and the scoreboard) now, not only after the ending
     const s = D.stats;
     overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + E.END_STOP + "</div><h1>Rowboat Duel won!</h1>" +
       "<p>Pete tumbled into the lagoon with a splash, and Rex rows home with the ruby treasure!</p>" +

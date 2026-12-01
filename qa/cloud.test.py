@@ -4,10 +4,11 @@
 # Sign in with an existing Long Division account, guest merge, ranking, the open-at-the-top scroll rule, refresh keeps the
 # scroll, the board after a level pass / from the map / title / teacher tools / after the ending, offline saving, sign-up
 # (only ff_ docs), sign-out, wrong password, teacher hide / rename / remove, and desktop + iPad screenshots.
-import sys, os, json, time, functools, urllib.request
+import sys, os, re, json, time, functools, urllib.request
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
-BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18731/").rstrip("/") + "/?emu=1"
+ROOT = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18731/").rstrip("/") + "/"
+BASE = ROOT + "?emu=1&public=1"      # the open-to-students behaviour (what FF_PUBLIC = true gives); the teacher-only gate is tested below with ?emu=1 alone
 OUT = os.environ.get("OUT", "/tmp/ffqa/"); os.makedirs(OUT, exist_ok=True)
 AUTH = "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key"
 FS = "http://127.0.0.1:8080/v1/projects/demo-mvm/databases/(default)/documents"
@@ -74,17 +75,30 @@ with sync_playwright() as p:
     def boot(pg):
         pg.goto(BASE); wait(pg, "!!window.__FF && __FF.FFCloud.ready", 20000)
         pg.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove()); __FF.setAnim(0)")
-    print("== flag off (the normal URL): no Firebase at all, the original title")
+    print("== what students see (the normal URL, no preview switch): no Firebase at all, the original title")
     c0, p0 = newpage(1440, 900); reqs = []; p0.on("request", lambda r: reqs.append(r.url))
-    p0.goto(BASE.replace("?emu=1", "")); wait(p0, "!!window.__FF", 10000); p0.wait_for_timeout(1500)
-    check(not p0.evaluate("__FF.FFCloud.enabled()") and not any("firebase" in u or "googleapis" in u for u in reqs), "no Firebase requests with the flag off")
-    check(p0.locator("[data-act=guest]").count() == 1 and p0.locator("[data-act=signin], [data-act=board], .tacct").count() == 0 and "Prototype" in p0.inner_text(".tnote"), "title is the original (guest button only)")
+    p0.goto(ROOT); wait(p0, "!!window.__FF", 10000); p0.wait_for_timeout(2500)
+    check(p0.evaluate("__FF.FFCloud.live") and not p0.evaluate("__FF.FFCloud.enabled()") and not any("gstatic" in u or "firebase" in u or "googleapis" in u or "firestore" in u for u in reqs), "live flag on, but no switch -> no Firebase request of any kind (%d requests, all local)" % len(reqs))
+    check(p0.locator("[data-act=guest]").count() == 1 and p0.locator("[data-act=signin], [data-act=board], .tacct").count() == 0 and "Prototype" in p0.inner_text(".tnote"), "title is the original (guest button only, no sign-in, no scoreboard, no account text)")
+    check(p0.evaluate("localStorage.getItem('ff.preview.v1')") is None and "Sign" not in p0.inner_text(".cscreen.title") and "Teacher" not in p0.inner_text(".cscreen.title"), "no 'Sign in' / 'Teacher' text on the student title")
+    p0.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); p0.wait_for_timeout(1500); p0.screenshot(path=OUT + "student-title-desktop.png")
     p0.evaluate("__FF.guest(); __FF.mapScreen()"); check(p0.locator(".mtrophy").count() == 0, "no trophy on the map")
     c0.close()
+    print("== the preview switch (?preview=1 / ?preview=0), with every Firebase request blocked so nothing leaves the machine")
+    c1, p1 = newpage(1440, 900); blocked = []
+    p1.route(re.compile(r"(gstatic\.com|googleapis\.com|firebaseio|firebaseapp|firestore)"), lambda r: (blocked.append(r.request.url), r.abort()))
+    p1.goto(ROOT + "?preview=1"); wait(p1, "!!window.__FF", 10000); p1.wait_for_timeout(2500)
+    check(p1.evaluate("localStorage.getItem('ff.preview.v1')") == "1" and p1.evaluate("__FF.FFCloud.enabled() && __FF.FFCloud.gated"), "?preview=1 switches the teacher preview on (and it is teacher-gated)")
+    check(any("firebase-app.js" in u for u in blocked), "...and only then does the game ask for the Firebase code")
+    check(p1.locator("[data-act=guest]").count() == 1 and p1.locator("[data-act=signin]").count() == 1 and p1.locator("[data-act=board]").count() == 0 and "Teacher preview" in p1.inner_text("[data-act=signin]"), "preview title: normal guest button + one 'Teacher preview · sign in' button, no scoreboard button")
+    p1.goto(ROOT); wait(p1, "!!window.__FF", 10000); check(p1.evaluate("__FF.FFCloud.enabled()"), "the switch is remembered on this device (no ?preview needed next time)")
+    p1.goto(ROOT + "?preview=0"); wait(p1, "!!window.__FF", 10000); n = len(blocked); p1.wait_for_timeout(1500)
+    check(not p1.evaluate("__FF.FFCloud.enabled()") and p1.evaluate("localStorage.getItem('ff.preview.v1')") is None and len(blocked) == n and p1.locator("[data-act=signin]").count() == 0, "?preview=0 switches it off again: back to the student view")
+    c1.close()
     ctx, page = newpage(1440, 900)
     boot(page)
     print("== the flag and the title")
-    check(page.evaluate("__FF.FFCloud.enabled() && __FF.FFCloud.EMU && !__FF.FFCloud.live"), "cloud is on only because of ?emu=1 on localhost (live flag is off)")
+    check(page.evaluate("__FF.FFCloud.enabled() && __FF.FFCloud.EMU && !__FF.FFCloud.gated"), "cloud is on because of ?emu=1&public=1 on localhost (talks to the emulator)")
     page.evaluate("__FF.titleScreen()")
     check(page.locator("[data-act=signin]").count() == 1 and page.locator(".tacct [data-act=board]").count() == 1 and page.locator(".tacct [data-act=guest]").count() == 1, "title: Sign in, Play as guest and Scoreboard")
     page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.wait_for_timeout(1500); page.screenshot(path=OUT + "cloud-desktop-title.png")
@@ -228,6 +242,45 @@ with sync_playwright() as p:
     page.click("[data-act=tp-close]"); page.evaluate("__FF.signOut()"); wait(page, "!__FF.FFCloud.user", 5000)
     check(not page.errs, "no page errors (desktop) %s" % page.errs[:3])
     ctx.close()
+
+    print("== Pete beaten in the duel: saved right then")
+    ctx3, pg3 = newpage(1440, 900); boot(pg3)
+    pg3.evaluate("""() => { __FF.FFCloud.signIn('test a', 'pass-alpha').then(() => __FF.afterSignIn()); }""")
+    wait(pg3, "__FF.Progress.mode === 'cloud' && __FF.G.screen === 'map'", 15000)
+    put("ff_board/" + uidA, {"name": "Test A.", "stop": 10, "level": 1, "done": False, "points": 100, "facts": 3, "reach": now, "ts": now, "hidden": False, "modName": None})
+    pg3.evaluate("""() => { const J = __FF.J; Object.assign(J, { op: 0, stop: 11, level: 1, phase: 'arcade', lives: 2, done: false, tp: 0 }); __FF.Progress.save(); }""")
+    pg3.evaluate("__FF.duelScreen(); __FF.duelManual(true); __FF.duelFinish(); __FF.duel.p = 4; __FF.solve(1500); __FF.duelFinish(); 0")
+    wait(pg3, "!!document.querySelector('[data-act=duel-home]')", 8000)
+    check(until(lambda: (get("ff_board/" + uidA) or {}).get("done") is True), "the moment Pete tumbles into the lagoon the cloud row says 'beat Pete' (before the ending plays)")
+    ctx3.close()
+
+    print("== the teacher-only gate (?emu=1 without &public=1): students can't use it even if they find the switch")
+    uidK = account("test_k", "pass-kid")
+    ctx4, pg4 = newpage(1440, 900); pg4.goto(ROOT + "?emu=1"); wait(pg4, "!!window.__FF && __FF.FFCloud.ready", 20000)
+    pg4.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove()); __FF.setAnim(0); __FF.titleScreen()")
+    check(pg4.evaluate("__FF.FFCloud.gated"), "gated by default")
+    check(pg4.locator("[data-act=board]").count() == 0 and pg4.locator("[data-act=signin]").count() == 1 and pg4.locator("[data-act=guest]").count() == 1, "title: no scoreboard button before a teacher signs in")
+    pg4.click("[data-act=signin]"); pg4.wait_for_selector("#acform")
+    check(pg4.locator("[data-act=ac-up]").count() == 0 and "Teacher" in pg4.inner_text("#overlay-root"), "sign-in card says teacher preview and has no 'Create account'")
+    pg4.fill("#acname", "test k"); pg4.fill("#acpass", "pass-kid"); pg4.click("#acform button[type=submit]")
+    wait(pg4, "/open to students/.test(document.querySelector('#acmsg').textContent)", 10000)
+    check("isn't open to students" in pg4.inner_text("#acmsg"), "a non-teacher account is refused: 'The scoreboard isn't open to students yet.'")
+    check(pg4.evaluate("!__FF.FFCloud.user && !__FF.FFCloud.teacher && !__FF.FFCloud.boardVisible()"), "...is signed back out, and the board stays hidden")
+    pg4.evaluate("__FF.FFCloud.watchBoard(() => {}); 0"); pg4.wait_for_timeout(300)
+    pg4.click("[data-act=ac-close]"); pg4.wait_for_timeout(300)
+    check(pg4.evaluate("__FF.Progress.mode") != "cloud" and get("ff_users/" + uidK) is None and get("ff_board/" + uidK) is None, "nothing was saved for that account")
+    check(pg4.evaluate("__FF.FFCloud.signUp('Test Z', 'abcdefg').then(() => 'made', e => e.code)") == "ff/preview" and True, "sign-up is blocked in the preview")
+    pg4.click("[data-act=signin]"); pg4.fill("#acname", "test t"); pg4.fill("#acpass", "pass-teach"); pg4.click("#acform button[type=submit]")
+    wait(pg4, "__FF.Progress.mode === 'cloud' && __FF.G.screen === 'map'", 15000)
+    check(pg4.evaluate("__FF.FFCloud.teacher && __FF.FFCloud.boardVisible()") and pg4.locator(".mtrophy").count() == 1, "a teacher account signs in and gets the trophy / scoreboard")
+    pg4.evaluate("__FF.titleScreen()"); check(pg4.locator("[data-act=board]").count() == 1 and pg4.locator("[data-act=signout]").count() == 1, "teacher title: Play as me, Sign out, Scoreboard")
+    pg4.click("[data-act=board]"); wait(pg4, "document.querySelectorAll('.sb .sbr').length > 5", 8000); check(True, "the scoreboard opens for the teacher")
+    pg4.click("[data-sbt=go]")
+    pg4.evaluate("__FF.signOut()"); wait(pg4, "!__FF.FFCloud.user", 5000)
+    # a kid's existing Long Division session counts as signed out in the preview (and is not signed out of Long Division by merely visiting)
+    pg4.evaluate("""() => { __FF.FFCloud._raw && 0; }""")
+    check(not pg4.errs, "no page errors %s" % pg4.errs[:3])
+    ctx4.close()
 
     print("== iPad portrait + landscape: the board opens at the top")
     for name, w, h in (("ipad-portrait", 820, 1180), ("ipad-landscape", 1180, 820)):

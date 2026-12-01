@@ -3782,7 +3782,10 @@ const Scenes = (() => {
 })();
 /*CLOUD-START*/
 /* ================= FFCloud: accounts + scoreboard (same Firebase project and student accounts as Surviving Long Division) =================
-   OFF on the live site until Joe publishes the ff_ rules: FF_CLOUD_LIVE = false keeps the game guest-only (Firebase is never loaded).
+   TEACHER PREVIEW (2026-12-01): the rules are Joe's to publish; until students get access the live site is guest-only for everyone except a
+   teacher who opens the site once with ?preview=1 (remembered on that device until ?preview=0). Without that switch no Firebase code is loaded
+   and no account/board UI is drawn. With it, only the Sign-in button is shown; an account that isn't in admins/ is signed straight back out, and the
+   board stays hidden. To open it to students later: FF_PUBLIC = true (nothing else changes).
    ?emu=1 on localhost talks to the Firebase emulators instead (tests; never the live project).
    Collections (only ff_*; Long Division's users/leaderboard/events are never written):
      ff_users/{uid}  private: { username, name, data (JSON string of the save record), ts, created }
@@ -3790,12 +3793,17 @@ const Scenes = (() => {
    Reads (never written): users/{uid}.name (the kid's Long Division name) and admins/{uid} (teacher check).
    Quota care (shared free plan): saves go to the cloud only at milestones, and the board is only listened to while it's open. */
 const FFCloud = (() => {
-  const FF_CLOUD_LIVE = false;   // flip to true (and merge) only after the ff_ rules are published in the Firebase console
+  const FF_CLOUD_LIVE = true;    // the ff_ rules are published in the Firebase console (Joe, 2026-12-01)
+  const FF_PUBLIC = false;       // false = teacher preview only (see the top note); true = every student sees sign-in and the scoreboard
   const CONFIG = { apiKey: "AIzaSyDcZ1XqvYAf1EBHN8qkW3SD9UWFftmbja4", authDomain: "man-vs-math.firebaseapp.com", projectId: "man-vs-math", appId: "1:482940249931:web:5e5cf17987ddf9b8fd2ace" };
   const FB_VER = "11.10.0", MAIL_DOMAIN = "mvm.local", FACTS_MAX = 2243, END_STOP = 11;
   const qs = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(""); } })();
   const EMU = !!qs.get("emu") && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const enabled = () => EMU || FF_CLOUD_LIVE;
+  // ?preview=1 turns the teacher preview on for this device, ?preview=0 off again
+  let PREVIEW = false;
+  try { if (qs.has("preview")) { if (qs.get("preview") === "1") localStorage.setItem("ff.preview.v1", "1"); else localStorage.removeItem("ff.preview.v1"); } PREVIEW = localStorage.getItem("ff.preview.v1") === "1"; } catch (e) {}
+  const GATED = !FF_PUBLIC && !(EMU && qs.get("public") === "1");   // teacher-only until FF_PUBLIC (tests on the emulator can pass &public=1)
+  const enabled = () => EMU || (FF_CLOUD_LIVE && (FF_PUBLIC || PREVIEW));
 
   /* ---- names (copied from Long Division so the same name signs in to the same account) ---- */
   const normUser = s => String(s || "").trim().toLowerCase();
@@ -3849,6 +3857,8 @@ const FFCloud = (() => {
     if (/weak-password/.test(c)) return "Passwords need at least 6 characters.";
     if (/too-many-requests/.test(c)) return "Too many tries. Wait a minute and try again.";
     if (/network-request-failed|unavailable/.test(c)) return "Can't reach the internet. Check the connection, or play as a guest.";
+    if (/ff\/not-teacher/.test(c)) return "The scoreboard isn't open to students yet. Ask your teacher.";
+    if (/ff\/preview/.test(c)) return "New accounts can't be made here yet.";
     if (/user-disabled/.test(c)) return "This account is turned off. Ask your teacher.";
     return "Something went wrong (" + (c || (e && e.message) || e) + ").";
   }
@@ -3903,8 +3913,10 @@ const FFCloud = (() => {
   /* ---- Firebase (lazy-loaded from gstatic, only when enabled) ---- */
   let A, S, auth, db, initP = null, boardUnsub = null, last = { points: 0, facts: 0 };
   const listeners = new Set();
+  const rawUser = () => auth && auth.currentUser;
+  const allowedUser = () => { const u = rawUser(); return u && (!GATED || C.teacher) ? u : null; };   // in the teacher preview a non-teacher session counts as signed out
   const C = {
-    enabled, EMU, get live() { return FF_CLOUD_LIVE; }, ready: false, down: false, teacher: false, name: "", board: {},
+    enabled, EMU, get live() { return FF_CLOUD_LIVE; }, get gated() { return GATED; }, get preview() { return PREVIEW; }, boardVisible() { return enabled() && (!GATED || (C.ready && C.teacher && !!allowedUser())); }, ready: false, down: false, teacher: false, name: "", board: {},
     normUser, userEmail, cleanNick, badWords, accountUser, accountUserCandidates, prettyAccountName, nameFromUser, checkAccountName, authErr, okBoardName,
     factsOf, pointsOf, posOf, rowOf, cmpRows, rankRows, mergeRecs, touchReach, hasProgress, FACTS_MAX,
     onChange(cb) { listeners.add(cb); return () => listeners.delete(cb); },
@@ -3928,29 +3940,32 @@ const FFCloud = (() => {
       })().catch(e => { initP = null; C.down = true; C.emit(); throw e; });
       return initP;
     },
-    get user() { return auth && auth.currentUser; },
-    get uid() { return auth && auth.currentUser ? auth.currentUser.uid : null; },
-    get username() { const u = auth && auth.currentUser; return u && u.email ? u.email.split("@")[0] : ""; },
+    get user() { return allowedUser(); },
+    get uid() { const u = allowedUser(); return u ? u.uid : null; },
+    get username() { const u = allowedUser(); return u && u.email ? u.email.split("@")[0] : ""; },
     async signIn(raw, password) {
       const cands = accountUserCandidates(raw); if (!cands.length) { const e = new Error("name"); e.code = "invalid-email"; throw e; }
       const bad = e => /invalid-credential|wrong-password|user-not-found|invalid-login|invalid-email/.test((e && e.code) || "");
       let lastE = null;
       for (let i = 0; i < cands.length; i++) {
-        try { await A.signInWithEmailAndPassword(auth, userEmail(cands[i]), password); C.teacher = await C.checkTeacher(); C.emit(); return; }
+        try { await A.signInWithEmailAndPassword(auth, userEmail(cands[i]), password); C.teacher = await C.checkTeacher();
+          if (GATED && !C.teacher) { try { await A.signOut(auth); } catch (x) {} C.emit(); const ne = new Error("not a teacher"); ne.code = "ff/not-teacher"; throw ne; }   // preview: teachers only
+          C.emit(); return; }
         catch (e) { lastE = e; if (i < cands.length - 1 && bad(e)) continue; throw e; }
       }
       throw lastE;
     },
     // new account (sign-up stays open, Joe 2026-12-01): only the Auth user + this game's ff_ docs are created
     async signUp(name, password) {
+      if (GATED) { const e = new Error("preview"); e.code = "ff/preview"; throw e; }
       const nm = prettyAccountName(name), cred = await A.createUserWithEmailAndPassword(auth, userEmail(accountUser(nm)), password);
       C.name = nm; C.teacher = false; C.emit(); return cred.user.uid;
     },
     async signOut() { C.teacher = false; C.name = ""; C.stopBoard(); try { await A.signOut(auth); } catch (e) {} C.emit(); },
-    async checkTeacher() { const u = auth && auth.currentUser; if (!u) return false; try { return (await S.getDoc(S.doc(db, "admins", u.uid))).exists(); } catch (e) { return false; } },
+    async checkTeacher() { const u = rawUser(); if (!u) return false; try { return (await S.getDoc(S.doc(db, "admins", u.uid))).exists(); } catch (e) { return false; } },
     // the account's save record (or null) and its scoreboard name; an offline save newer than the server copy wins
     async loadMine() {
-      const u = auth.currentUser; if (!u) return null;
+      const u = allowedUser(); if (!u) return null;
       let s = null; try { s = await S.getDoc(S.doc(db, "ff_users", u.uid)); } catch (e) { s = null; }
       let rec = null, name = "";
       if (s && s.exists()) { const d = s.data(); name = d.name || ""; try { rec = JSON.parse(d.data); } catch (e) { rec = null; } }
@@ -3961,10 +3976,10 @@ const FFCloud = (() => {
       C.name = name.slice(0, 16); return { rec, name: C.name };
     },
     cacheGet() { try { return JSON.parse(localStorage.getItem("ff.acct.v1") || "null"); } catch (e) { return null; } },
-    cacheSet(rec) { const u = auth && auth.currentUser; if (!u) return; try { localStorage.setItem("ff.acct.v1", JSON.stringify({ uid: u.uid, rec })); } catch (e) {} },
+    cacheSet(rec) { const u = allowedUser(); if (!u) return; try { localStorage.setItem("ff.acct.v1", JSON.stringify({ uid: u.uid, rec })); } catch (e) {} },
     // Milestone save: private record + public row. Saves made offline are kept in ff.acct.v1 and sent when the connection is back.
     async saveMine(rec, opts) {
-      const u = auth && auth.currentUser; if (!u) throw new Error("not signed in");
+      const u = allowedUser(); if (!u) throw new Error("not signed in");
       C.cacheSet(rec);
       const now = Date.now(), created = rec.created || now; rec.created = created;
       const w1 = S.setDoc(S.doc(db, "ff_users", u.uid), { username: C.username, name: C.name, data: JSON.stringify(rec), ts: Math.round(rec.ts || now), created: Math.round(created) });
@@ -4470,12 +4485,14 @@ function titleScreen() {
     '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">Fact Families Treasure Hunt</div>' +
     '<div class="tbtns">' + titleMain() + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>all 40 levels, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div></div>' +
-    '<div class="tnote">' + (FFCloud.enabled() ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span></div></div></div>', "title");
+    '<div class="tnote">' + (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span></div></div></div>', "title");
 }
 // title buttons: guest-only while the cloud is off; with accounts: sign in / play as me, guest, scoreboard
 function titleMain() {
   if (!FFCloud.enabled()) return '<button class="tstart" data-act="guest">' + titlePlayLabel() + "</button>";
   const u = FFCloud.user;
+  // teacher preview (not open to students yet): the normal guest button, plus one small sign-in button; no scoreboard until a teacher signs in
+  if (FFCloud.gated && !u) return '<button class="tstart" data-act="guest">' + titlePlayLabel() + '</button><div class="trow tacct"><button class="tarc tsmall" data-act="signin">🔑 Teacher preview · sign in' + (FFCloud.down ? " (can't reach it · try again)" : "") + "</button></div>";
   const main = u ? '<button class="tstart" data-act="play-acct">▶ Play as ' + esc(FFCloud.name || FFCloud.nameFromUser(FFCloud.username)) + "</button>"
     : '<button class="tstart" data-act="signin">' + (FFCloud.ready ? "Sign in to save your scores" : FFCloud.down ? "Can't reach the scoreboard · Try again" : "Connecting to the scoreboard…") + "</button>";
   return main + '<div class="trow tacct">' + (u ? '<button class="tarc tsmall" data-act="signout">Sign out</button>' : '<button class="tarc tsmall" data-act="guest">' + titlePlayLabel() + "</button>") +
@@ -4509,8 +4526,8 @@ function accountScreen(tab) {
   const field = (id, label, attrs) => '<label class="acfield" for="' + id + '"><span>' + label + '</span><input id="' + id + '" class="acin" ' + attrs + "></label>";
   const nameAttrs = 'name="username" autocomplete="username" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="' + (tab === "in" ? 20 : 16) + '" placeholder="e.g. Sam T."';
   const guestHas = FFCloud.hasProgress(lget(LK.guest, null));
-  overlay('<div class="kick">Man vs. Math account</div><h2>' + (tab === "in" ? "Sign in" : "Create account") + "</h2>" +
-    '<div class="actabs" role="tablist"><button role="tab" data-act="ac-in" class="' + (tab === "in" ? "sel" : "") + '">Sign in</button><button role="tab" data-act="ac-up" class="' + (tab === "up" ? "sel" : "") + '">Create account</button></div>' +
+  overlay('<div class="kick">Man vs. Math account</div><h2>' + (tab === "in" ? (FFCloud.gated ? "Teacher sign-in (preview)" : "Sign in") : "Create account") + "</h2>" +
+    '<div class="actabs" role="tablist"><button role="tab" data-act="ac-in" class="' + (tab === "in" ? "sel" : "") + '">Sign in</button>' + (FFCloud.gated ? "" : '<button role="tab" data-act="ac-up" class="' + (tab === "up" ? "sel" : "") + '">Create account</button>') + '</div>' +
     '<form id="acform" class="acform" autocomplete="on">' + field("acname", "First name and last initial", nameAttrs) +
     field("acpass", tab === "in" ? "Password" : "Make a password <small>(6+ characters)</small>", 'type="password" name="password" autocomplete="' + (tab === "in" ? "current" : "new") + '-password" maxlength="64" placeholder="' + (tab === "in" ? "Your password" : "At least 6 characters") + '"') +
     '<div class="achint">' + (tab === "in" ? "Use the same name and password as <b>Surviving Long Division</b>." : "This is the name everyone sees on the scoreboard, like <b>Sam T.</b> Write your name and password down somewhere safe. It works in Surviving Long Division too.") + "</div>" +
@@ -4544,7 +4561,7 @@ function accountScreen(tab) {
    Ranks: beat Pete first, then landmark, then arcade level, then points, then most recent. Facts mastered is shown, not ranked.
    Man vs. Math standard: opens scrolled to the TOP (scrollTop 0 after render and again on the next frame), never scrolls to my
    row (it stays highlighted with a YOU tag), and a live refresh keeps the current scroll position. */
-const boardOn = () => FFCloud.enabled() && FFCloud.ready;
+const boardOn = () => FFCloud.boardVisible();
 let SB = null;
 function boardRows() {
   let rows = Object.values(FFCloud.board || {}).map(v => Object.assign({}, v));
@@ -5015,7 +5032,7 @@ function mapScreen(rexFrom) {
   const story = storyFor(J);
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk">' + esc(story.head) + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
   cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, E.END_STOP) + " · " + (J.stop > 10 ? endName(J.op) : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
-    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + (FFCloud.enabled() ? '<button class="marc mtrophy" data-act="board" aria-label="Scoreboard">🏆</button>' : "") + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
+    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + (FFCloud.boardVisible() ? '<button class="marc mtrophy" data-act="board" aria-label="Scoreboard">🏆</button>' : "") + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
     '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div><div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
@@ -5038,7 +5055,7 @@ function teacherPanel() {
       '<button data-tpstop="' + E.END_STOP + '" class="' + (G.tp.stop === E.END_STOP ? "sel" : "") + '">' + E.END_STOP + "<small> duel</small></button></div>" +
     '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-tplevel="' + l + '" class="' + (G.tp.level === l ? "sel" : "") + '">Level ' + l + "</button>").join("") + "</div>" +
     '<p style="font-size:.85rem;margin:6px 0 0">' + (G.tp.stop === E.END_STOP ? "Landmark " + E.END_STOP + ": " + esc(endName(0)) + " · Mixed · a sword fight powered by unmastered facts (its math minute earns the lives), then the ending" : "Landmark " + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level) + "</p>" +
-    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🎬 Play ending</button>' + (FFCloud.enabled() ? '<button class="big secondary" data-act="board">🏆 Scoreboard' + (FFCloud.teacher ? " (manage)" : "") + "</button>" : "") + '<button class="big secondary" data-act="tp-close">Close</button></div>' +
+    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🎬 Play ending</button>' + (FFCloud.boardVisible() ? '<button class="big secondary" data-act="board">🏆 Scoreboard' + (FFCloud.teacher ? " (manage)" : "") + "</button>" : "") + '<button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives start at 0. A jump turns points off on this device until Reset.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
@@ -5637,6 +5654,7 @@ function duelWin() {   // Pete tumbles into the lagoon; Rex rows home with the r
   Progress.earn(E.PTS.DUEL_WIN, "duel", "#duelcv", "Pete's in the drink!");
   duelAnim("win", 320, () => {
     D.phase = "done"; hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 60);
+    { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) E.nextJourney(J); Progress.save(); Progress.sync(); }   // Pete is beaten: save it (and the scoreboard) now, not only after the ending
     const s = D.stats;
     overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + E.END_STOP + "</div><h1>Rowboat Duel won!</h1>" +
       "<p>Pete tumbled into the lagoon with a splash, and Rex rows home with the ruby treasure!</p>" +
