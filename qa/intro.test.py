@@ -35,7 +35,7 @@ with sync_playwright() as p:
         page.on("response", lambda r: errs.append("HTTP %d %s" % (r.status, r.url)) if r.status >= 400 else None)
         page.goto(BASE); page.wait_for_timeout(1800)
         # --- title
-        check("title-young-rex" in ev(page, "document.querySelector('.cscreen.title img.hero').currentSrc") and ev(page, "document.querySelector('.cscreen.title img.hero').naturalWidth") > 0, "new young-Rex title art loaded")
+        check("title-pirate-ship" in ev(page, "document.querySelector('.cscreen.title img.hero').currentSrc") and ev(page, "document.querySelector('.cscreen.title img.hero').naturalWidth") > 0, "new young-Rex title art loaded")
         check(onscreen(page, ".tlogo") and onscreen(page, ".tstart") and onscreen(page, ".tmute"), "logo, Play button and sound button on screen")
         check(page.locator(".tveil").is_visible(), "'Tap to start' shown (audio waits for the first tap)")
         check(ev(page, "__FF.voice.playing") is None, "no audio before the first tap")

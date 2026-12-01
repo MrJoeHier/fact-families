@@ -103,6 +103,7 @@ const ClimbEngine = (() => {
         c.fillStyle = sk.sail; c.fillRect(x, top, 1, bot - top); c.fillStyle = sk.sailShade; c.fillRect(x, bot - 2, 1, 2); if ((x - x1) % 22 === 0) c.fillRect(x, top, 1, bot - top); }
     });
     c.fillStyle = sk.mast; c.fillRect(mx - 6, 0, 12, 246); c.fillStyle = sk.mastLight; c.fillRect(mx - 4, 0, 2, 246); c.fillStyle = sk.mastDark; c.fillRect(mx + 4, 0, 2, 246);
+    if (sk.flag !== false) ArcadeKit.jollyRoger(c, mx + 6, 15, 1, null, true);   // the Black Factor's Jolly Roger at the very top
     for (let y = 30; y < 240; y += 44) { c.fillStyle = sk.mastDark; c.fillRect(mx - 7, y, 14, 3); c.fillStyle = sk.mastLight; c.fillRect(mx - 7, y, 14, 1); }
   }
   // Skull Rock at sunset: the mossy grey skull face, a waterfall pouring down one side into a pool, jungle far below
@@ -405,7 +406,7 @@ const ClimbEngine = (() => {
       (layout.sails || []).forEach(sl => {   // loose sail: tied to the yardarm above Rex, flaps out in gusts
         const fl = floors[sl.floor], on = sailOn(sl), y0 = Math.round(Math.min(fl.y(sl.x1), fl.y(sl.x2))) - 34, bil = on ? 7 : 2 + Math.sin(f0 / 9);
         for (let x = sl.x1; x <= sl.x2; x++) { const q = (x - sl.x1) / (sl.x2 - sl.x1), h = 12 + Math.sin(q * Math.PI) * 3, dx = sl.dir * bil * q;
-          b.fillStyle = sk.loose || "#e8e0c8"; b.fillRect(Math.round(x + dx), y0, 1, Math.round(h)); b.fillStyle = sk.sailShade || "#b8ae94"; b.fillRect(Math.round(x + dx), y0 + Math.round(h) - 1, 1, 1); }
+          b.fillStyle = sk.loose || "#e8e0c8"; b.fillRect(Math.round(x + dx), y0, 1, Math.round(h)); b.fillStyle = sk.looseShade || sk.sailShade || "#b8ae94"; b.fillRect(Math.round(x + dx), y0 + Math.round(h) - 1, 1, 1); }
         b.fillStyle = "#d8b27a"; b.fillRect(sl.x1, y0 - 8, 1, 8); b.fillRect(sl.x2, y0 - 8, 1, 8);
         if (on) { b.fillStyle = "rgba(230,240,255,.75)"; for (let i = 0; i < 4; i++) { const wx = sl.x1 + ((f0 * 3 * sl.dir + i * 23) % (sl.x2 - sl.x1) + (sl.x2 - sl.x1)) % (sl.x2 - sl.x1), wy = Math.round(fl.y(clamp(wx, fl.x1, fl.x2))) - 6 - (i % 3) * 4; b.fillRect(wx, wy, 7, 1); } }
       });
@@ -579,7 +580,7 @@ const CLIMB_BY_LEVEL = ["harborHeist", "brokenLadders", "gapBeams", "bounceDeck"
 /* ---- Crow's Nest Climb (landmark 4): the Black Factor's main mast as a Donkey Kong tower in a building storm.
    Yardarms are the girders, rope ladders join them, Pete rolls barrels and cannonballs down from above. ---- */
 const CLIMB_SKIN_MAST = { scene: "mast", ropeLadders: true, sky: ["#4a5868", "#56657a", "#64748a", "#7a8898", "#8e9aa6"], cloud: "#3a4452", cloud2: "#46505e",
-  shroud: "rgba(30,20,12,.6)", sail: "rgba(236,230,210,.42)", sailShade: "rgba(150,140,118,.55)", loose: "#efe8d2", mast: "#6b4422", mastLight: "#916433", mastDark: "#3f2610",
+  shroud: "rgba(30,20,12,.6)", sail: "rgba(48,40,34,.62)", sailShade: "rgba(24,20,16,.7)", loose: "#a08866", looseShade: "#6e5a40", mast: "#6b4422", mastLight: "#916433", mastDark: "#3f2610",
   yard: "#7a4a22", yardTop: "#b8824a", yardDark: "#3a2410", band: "#2c2c34", plank: "#8a5a2b", plankTop: "#c8904f", plankDark: "#4a2e14", nail: "#e0c080",
   ladder: "#cdb48a", rung: "#ead7ae", sea: "#2a5470", foam: "#a8d0e6", rain: 0, lightning: 0 };
 const mastSkin = (o) => Object.assign({}, CLIMB_SKIN_MAST, o);

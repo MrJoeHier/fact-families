@@ -118,14 +118,18 @@ const RunnerEngine = (() => {
     const masts = scene === "mast" ? [[100 + (idx % 2) * 24, 1.5]] : scene === "stern" ? (idx === 0 ? [[190, 0.7]] : [[60 + idx * 50, 0.8]]) : scene === "bow" ? [[50 + idx * 30, 0.9]] : [[40 + idx * 37 % 60, 1], [150 + idx * 23 % 50, 0.8]];
     if (scene === "mast") {   // the big main mast: a thick trunk, two huge sails, a yard, and rope shrouds fanning down to the rail
       const mx = masts[0][0]; fr(mx - 3, 13, 10, DECK - 13, sk.mast); fr(mx - 3, 13, 2, DECK - 13, sk.mastDark || "#3d2714");
-      fr(mx - 56, 22, 118, 4, sk.mast); fr(mx - 50, 26, 106, 46, sk.sail); fr(mx - 50, 70, 106, 3, sk.sailShade);
-      fr(mx - 44, 82, 94, 4, sk.mast); fr(mx - 40, 86, 86, 38, sk.sail); fr(mx - 40, 122, 86, 3, sk.sailShade);
+      fr(mx - 60, 22, 126, 4, sk.mast); ArcadeKit.pirateSail(c, mx - 56, 26, 118, 50, 5, null, true);
+      fr(mx - 50, 84, 106, 4, sk.mast); ArcadeKit.pirateSail(c, mx - 46, 88, 98, 38, 4);
       fr(mx - 8, 14, 22, 6, sk.mastDark || "#3d2714");   // fighting top up high
+      ArcadeKit.jollyRoger(c, mx + 7, 14, 1, null, true);   // the Jolly Roger flying from the main mast
       c.fillStyle = sk.rope; for (let k = -3; k <= 3; k++) { if (!k) continue; const fx = mx + 2 + k * 26; for (let i = 0; i <= 40; i++) { const t = i / 40; c.fillRect(Math.round(mx + 2 + (fx - mx - 2) * t), Math.round(20 + (174 - 20) * t), 1, 1); } }
       for (let y = 60; y < 176; y += 12) { const t = (y - 20) / 154; c.fillRect(Math.round(mx + 2 - 78 * t), y, Math.round(156 * t), 1); }   // ratlines across the shrouds
     } else masts.forEach(([mx, s]) => {
       c.fillStyle = sk.mast; c.fillRect(mx, 13, 4, DECK - 13);
-      c.fillStyle = sk.sail; c.fillRect(mx - 30 * s, 30, 64 * s, 36 * s); c.fillStyle = sk.sailShade; c.fillRect(mx - 30 * s, 30 + 34 * s, 64 * s, 3);
+      // big dark pirate sails: a topsail and a huge main sail with the faded skull, the Jolly Roger at the top
+      fr(mx - 34 * s, 30, 72 * s, 3, sk.mast); ArcadeKit.pirateSail(c, mx - 32 * s, 33, 68 * s, 26 * s, 3);
+      fr(mx - 44 * s, 36 + 28 * s, 92 * s, 3, sk.mast); ArcadeKit.pirateSail(c, mx - 42 * s, 39 + 28 * s, 88 * s, 48 * s, 5, null, true);
+      ArcadeKit.jollyRoger(c, mx + 4, 15, 1, null, true);
       c.fillStyle = sk.rope; for (let i = 0; i < 9; i++) { c.fillRect(mx - 18 + i * 2, 60 + i * 15, 1, 1); c.fillRect(mx + 22 - i * 2, 60 + i * 15, 1, 1); }
     });
     if (scene === "stern" && idx === 0) {   // the captain's cabin (windows + door + lantern) and the big ship's wheel
@@ -149,7 +153,7 @@ const RunnerEngine = (() => {
     }
     if (scene === "bow") {
       if (lastScr) {   // the very front: bowsprit poking out over the sea, a jib sail and a figurehead
-        fr(170, 150, 54, 4, sk.mast); c.fillStyle = sk.sail; for (let i = 0; i < 40; i++) c.fillRect(190 - Math.floor(i * 0.9), 60 + i * 2, Math.floor(i * 0.9) + 2, 2);
+        fr(170, 150, 54, 4, sk.mast); c.fillStyle = sk.sail; for (let i = 0; i < 40; i++) c.fillRect(190 - Math.floor(i * 0.9), 60 + i * 2, Math.floor(i * 0.9) + 2, 2); c.fillStyle = sk.sailShade; for (let i = 0; i < 40; i += 6) c.fillRect(190 - Math.floor(i * 0.9), 60 + i * 2, Math.floor(i * 0.9) + 2, 1);
         c.fillStyle = sk.rope; for (let i = 0; i <= 30; i++) c.fillRect(Math.round(222 - i * 1.1), Math.round(150 - i * 3), 1, 1);
         fr(214, 172, 8, 6, "#f3c65a"); fr(216, 166, 5, 6, "#f3c65a"); fr(217, 167, 2, 2, "#3a2412");   // little golden figurehead
       } else { fr(30 + idx * 40, 166, 18, 10, sk.railDark); fr(33 + idx * 40, 160, 12, 6, sk.mast); fr(37 + idx * 40, 156, 4, 4, sk.railDark); }   // capstan
@@ -472,14 +476,14 @@ const RunnerEngine = (() => {
   return { W, H, DEFAULT_KNOBS, create, DECK };
 })();
 
-const RUNNER_SKIN_SHIP = { sky: ["#3a2f6b", "#5a3f7a", "#8a4f78", "#c26a6a", "#e8955a"], sea: "#2a4f7a", seaLight: "#7fb0d8", mast: "#5a3b20", sail: "#efe6d0",
-  sailShade: "#cfc2a4", rope: "#d8b27a", ropeLine: "#d8b27a", ropeKnot: "#8a5a2b", rail: "#8a5a2b", railDark: "#4a2a10", plank: "#a8703a", plankTop: "#d29a5a",
+const RUNNER_SKIN_SHIP = { sky: ["#3a2f6b", "#5a3f7a", "#8a4f78", "#c26a6a", "#e8955a"], sea: "#2a4f7a", seaLight: "#7fb0d8", mast: "#5a3b20", sail: "#3f3732",
+  sailShade: "#24201c", rope: "#d8b27a", ropeLine: "#d8b27a", ropeKnot: "#8a5a2b", rail: "#8a5a2b", railDark: "#4a2a10", plank: "#a8703a", plankTop: "#d29a5a",
   plankDark: "#6b3e1f", hull: "#5a3216", hullDark: "#43240f", port: "#20140a", portRim: "#c8904f", hold: "#120a04", holdCrate: "#3a2410", crate: "#b07a3c", crateDark: "#6b4220" };
 // Aboard the Black Factor: each level is one section of Pete's ship, stern (back) to bow (front), with its own sky and backdrop
 const RUNNER_SKIN_STERN = Object.assign({}, RUNNER_SKIN_SHIP, { scene: "stern", gulls: true, sky: ["#4f86c6", "#6f9fd6", "#97badf", "#c9d6d2", "#efdcae"], sea: "#2d6a9f", seaLight: "#9fd0ee", cabin: "#7a4a22", cabinWin: "#ffd56a", wheel: "#d29a5a" });
 const RUNNER_SKIN_MAST = Object.assign({}, RUNNER_SKIN_SHIP, { scene: "mast", gulls: true, sky: ["#45679f", "#6f84b4", "#b39aa4", "#e2aa7c", "#f4c47c"], sea: "#2a5d8f", seaLight: "#8fc0e0", mastDark: "#3d2714" });
 const RUNNER_SKIN_CARGO = Object.assign({}, RUNNER_SKIN_SHIP, { scene: "cargo", cargoBack: "#7a5530" });
-const RUNNER_SKIN_BOW = Object.assign({}, RUNNER_SKIN_SHIP, { scene: "bow", sky: ["#1d2148", "#2c2c60", "#4a3470", "#7a4470", "#b8586a"], sea: "#22416a", seaLight: "#6f98c8", sail: "#e2d8c0", sailShade: "#b9ad92" });
+const RUNNER_SKIN_BOW = Object.assign({}, RUNNER_SKIN_SHIP, { scene: "bow", sky: ["#1d2148", "#2c2c60", "#4a3470", "#7a4470", "#b8586a"], sea: "#22416a", seaLight: "#6f98c8", sail: "#4a4038", sailShade: "#2a241f" });
 const RUNNER_LAYOUTS = {
   // L1 The Stern (easy): the captain's cabin and the big wheel. Pete runs off with the map. One slow barrel at a time, one small hole.
   sternDeck: {

@@ -125,7 +125,7 @@ with sync_playwright() as p:
         check(ev(page, "__FF.arc.S.lives") == l0 - 1 and ev(page, "__FF.J.lives") == l0 - 1, "one life lost (%d -> %d)" % (l0, l0 - 1))
         check(wait_for(page, "__FF.arc.S.mode === 'play' || __FF.arc.S.mode === 'ready'", 4000) and abs(ev(page, "__FF.arc.rex.x") - 14) < 1 and ev(page, "__FF.arc.rex.floor") == 0, "respawn at the start")
         wait_for(page, "__FF.arc.S.mode === 'play'"); calm(page)
-        # --- win: reach the top -> Pete grabs the map and swings off -> card -> map, lives carry over
+        # --- win: reach the top -> Pete grabs the map and swings off -> card -> map; the next landmark starts at 0 lives
         ev(page, "__FF.J.level = 4; __FF.arc.teleport(132, 4); __FF.arc.input.up = true"); 
         check(wait_for(page, "__FF.arc.S.mode === 'win'", 3000), "reaching Pete's beam wins")
         ev(page, "__FF.arc.input.up = false")
@@ -136,9 +136,9 @@ with sync_playwright() as p:
         check("Crow's Nest Climb cleared" in txt and "treasure total" in txt.lower(), "card shows coins + treasure total")
         page.screenshot(path=OUT + name + "-climb-5-clear.png")
         page.click('[data-act="arc-next"]'); page.wait_for_timeout(400)
-        check(ev(page, "[__FF.J.stop, __FF.J.phase, __FF.J.carry]") == [5, "math", l0 - 1], "map advances to stop 5, %d lives carried over" % (l0 - 1))
+        check(ev(page, "[__FF.J.stop, __FF.J.phase, __FF.J.carry, __FF.J.lives]") == [5, "math", 0, 0], "map advances to stop 5 at 0 lives (%d left over, nothing carries)" % (l0 - 1))
         page.wait_for_timeout(2500)
-        check("Carried over: %d" % (l0 - 1) in page.inner_text("#cine") and "Shipwreck Reef" in page.inner_text("#cine"), "map shows Carried over + stop 5 name")
+        check("Carried over" not in page.inner_text("#cine") and "Shipwreck Reef" in page.inner_text("#cine"), "map: stop 5 name, no carry-over")
         # --- out of lives -> back to math at the same stop
         ev(page, "__FF.climb(1)"); wait_for(page, "__FF.arc.S.mode === 'play'"); calm(page)
         ev(page, "__FF.arc.rex.inv = 0; __FF.arc.spawnBallAt(__FF.arc.rex.x + 8, 0, -1)")

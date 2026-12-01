@@ -137,9 +137,10 @@ const CrossingEngine = (() => {
     // the ship sits on row 0 (drawn last so its hull dips over the top of row 1's water)
     if (goal.type === "ship") {
       const sh = goal.ship, feet = y0 + 14;
-      [[sh.mast1, 16], [sh.mast2, 20]].forEach(([mx, st]) => { fr(mx, st, 3, feet - 6 - st, sk.mast); });
-      [[sh.mast1, 18], [sh.mast2, 22]].forEach(([mx, st]) => { fr(mx - 16, st, 35, 13, sk.sail); fr(mx - 14, st + 13, 31, 2, sk.sail); fr(mx - 16, st + 11, 35, 2, sk.sailShade); fr(mx - 17, st - 1, 37, 1, sk.mast); });
-      fr(sh.mast1, 10, 12, 5, "#1a1a1a"); fr(sh.mast1 + 4, 12, 3, 2, "#f2f2f2");   // little flag
+      // a real pirate ship: tall masts, big dark sails (the main one with a faded skull) and a Jolly Roger flying from each mast top
+      [sh.mast1, sh.mast2].forEach((mx, i) => { fr(mx, 14, 3, feet - 6 - 14, sk.mast);
+        fr(mx - 22, 23, 47, 2, sk.mast); ArcadeKit.pirateSail(c, mx - 21, 25, 45, feet - 33, 3, null, i === 1);
+        ArcadeKit.jollyRoger(c, mx + 3, 14, 1, null, true); });
       fr(sh.x1 - 2, feet - 20, 18, 2, sk.mast);   // bowsprit
       for (let x = sh.x0; x <= sh.x1; x++) {
         const rise = shipRise(sh, x), u = Math.min(1, Math.min(x - sh.x0, sh.x1 - x) / sh.lip);

@@ -1,7 +1,7 @@
 # Landmark backdrops behind the math minute + the story map: python3 qa/scenes.test.py [base_url]   screenshots -> $OUT
 # Each stop 1-10 and the duel (11) gets its own scene; the fact board stays opaque and every text keeps its contrast
 # (board text >= 3:1 for the huge digits, pill text >= 4.5:1); desktop, iPad landscape and portrait (touch).
-# Map: ship, reef, Skull Island, Skull Rock, mountain and lagoon art; 11 stops in story order; labels never overlap each other.
+# Map: old torn parchment with a compass rose; inked ship (Jolly Rogers, BLACK FACTOR), reef, Skull Island, Skull Rock, mountain and lagoon art; 11 stops in story order; labels never overlap each other.
 import sys, os, functools
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
@@ -68,9 +68,15 @@ with sync_playwright() as p:
           for (let i = 0; i < lab.length; i++) for (let j = i + 1; j < lab.length; j++) { const a = lab[i], b = lab[j]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) over.push([i + 1, j + 1]); }
           const stops = [...svg.querySelectorAll('.stop')].map(g => g.getBoundingClientRect()), sv = svg.getBoundingClientRect();
           const inside = stops.every(r => r.left >= sv.left - 1 && r.right <= sv.right + 1 && r.top >= sv.top - 1 && r.bottom <= sv.bottom + 1);
-          return { n: stops.length, over, inside, ship: !!svg.querySelector('.mship'), skull: !!svg.querySelector('.mskull'), lagoon: svg.querySelectorAll('ellipse').length >= 4, houses: svg.innerHTML.split('#b8432f').length - 1, names: svg.textContent }; }""")
+          return { n: stops.length, over, inside, ship: !!svg.querySelector('.mship'), skull: !!svg.querySelector('.mskull'), lagoon: svg.querySelectorAll('ellipse').length >= 4, houses: svg.innerHTML.split('#b8432f').length - 1, names: svg.textContent,
+            torn: !!svg.querySelector('#parch path') && svg.querySelector('#parch path').getAttribute('d').split('L').length > 80, compass: !!svg.querySelector('.mcompass'),
+            jolly: svg.querySelectorAll('.mship .mjolly').length, hull: svg.querySelector('.mship').textContent.includes('BLACK FACTOR'), serpent: !!svg.querySelector('.mserpent'),
+            tap: [...svg.querySelectorAll('.stop')].every(g => { const r = g.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }) }; }""")
         check(m["n"] == 11 and not m["over"] and m["inside"], "%s map: 11 stops inside the map, no two labels overlap (%s)" % (size, m["over"]))
         check(m["ship"] and m["skull"] and m["lagoon"] and m["houses"] >= 5, "%s map art: Port Town houses, the Black Factor, Skull Rock, Shark Lagoon" % size)
+        check(m["torn"] and m["compass"] and m["serpent"], "%s map: torn parchment edge, compass rose, inked sea serpent" % size)
+        check(m["jolly"] >= 2 and m["hull"], "%s map: the Black Factor flies %d Jolly Rogers, BLACK FACTOR on the hull" % (size, m["jolly"]))
+        check(m["tap"], "%s map: every stop is still a big tap target (>= 44 px)" % size)
         page.screenshot(path=OUT + "map-story-%s.png" % size)
         check(not errs, "%s: no page/console errors %s" % (size, errs[:3]))
         ctx.close()

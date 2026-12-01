@@ -70,6 +70,10 @@ const CaveEngine = (() => {
   // the lantern-lit hold: hammocks slung between the ribs, sacks, barrels and stacked crates in the dark (only where the grid is empty)
   function holdDecor(c, sk, layout, r) {
     const free = (col, row) => row >= 0 && row < ROWS && col >= 0 && col < COLS && ".$GQRS".includes(layout.map[row][col]);
+    // the Black Factor's spare Jolly Roger, nailed up on the hold wall in the first open spot near the top
+    flag: for (let row = 0; row < 5; row++) for (let col = 1; col < COLS - 1; col++) if (free(col, row) && free(col, row + 1) && (row * 7 + col * 13) % 11 === 9) {
+      const fx = col * T + Math.round((T - 15) / 2), fy = Y0 + row * T + 4; c.fillStyle = sk.wallLine; c.fillRect(fx - 1, fy - 1, 17, 1); c.fillRect(fx, fy - 2, 1, 2); c.fillRect(fx + 14, fy - 2, 1, 2);
+      ArcadeKit.jollyRoger(c, fx, fy, 1); break flag; }
     const sag = (x1, x2, y, d, col) => { c.fillStyle = col; for (let x = x1; x <= x2; x++) { const q = (x - x1) / (x2 - x1); c.fillRect(x, Math.round(y + Math.sin(q * Math.PI) * d), 1, 2); } };
     for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS - 1; col++) {
       const x = col * T, y = Y0 + row * T, k = (row * 7 + col * 13) % 11;

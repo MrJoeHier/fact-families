@@ -191,6 +191,31 @@ const ArcadeKit = (() => {
     }, hooks.api ? hooks.api(G) : {});
     return G;
   }
-  return { W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5 };
+  // ---- the Black Factor's pirate look, shared by every scene it appears in (crossing, runner, climb, hold, backdrops) ----
+  // Jolly Roger: a friendly white skull over crossed bones on black. Big 15x15 and small 11x9 versions.
+  const JOLLY = ["...............", ".....WWWWW.....", "....WWWWWWW....", "....W..W..W....", "....WWW.WWW....", ".....WWWWW.....", ".....W.W.W.....",
+    ".W...........W.", "..WW.......WW..", "....WW...WW....", "......WWW......", "....WW...WW....", "..WW.......WW..", ".W...........W.", "..............."];
+  const JOLLY_S = ["...........", "....WWW....", "...W.W.W...", "...WWWWW...", "....W.W....", ".WW.....WW.", "...WWWWW...", ".WW.....WW.", "..........."];
+  // flag: top-left at (x, y), pixel size p; t (frames) makes it wave; small = the 11x9 version
+  function jollyRoger(c, x, y, p, t, small) {
+    const G = small ? JOLLY_S : JOLLY; p = p || 1;
+    for (let col = 0; col < G[0].length; col++) {
+      const dy = t == null ? 0 : Math.round(Math.sin(col * 0.7 - t * 0.12) * (col / G[0].length) * 1.5);
+      for (let row = 0; row < G.length; row++) { c.fillStyle = G[row][col] === "W" ? "#f2ecdc" : "#141414"; c.fillRect(x + col * p, y + (row + dy) * p, p, p); }
+    }
+  }
+  const SAIL = { sail: "#3f3732", shade: "#24201c", seam: "#2f2925", patch: "#6e604c", emblem: "#b5a585" };   // weathered charcoal canvas
+  // a big pirate sail: billows down in the middle, panel seams, a patch, optional faded skull-and-bones emblem
+  function pirateSail(c, x, y, w, h, billow, pal, emblem) {
+    pal = pal || SAIL; x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+    const step = Math.max(6, Math.round(w / 6));
+    for (let i = 0; i < w; i++) { const bot = h + Math.round(Math.sin(i / Math.max(1, w - 1) * Math.PI) * (billow || 0));
+      c.fillStyle = pal.sail; c.fillRect(x + i, y, 1, bot); c.fillStyle = pal.shade; c.fillRect(x + i, y + bot - 2, 1, 2); if (i % step === 0 && i) { c.fillStyle = pal.seam; c.fillRect(x + i, y, 1, bot - 2); } }
+    c.fillStyle = pal.seam; c.fillRect(x, y + Math.round(h * 0.45), w, 1);
+    c.fillStyle = pal.patch; c.fillRect(x + Math.round(w * 0.66), y + Math.round(h * 0.18), Math.max(2, Math.round(w * 0.13)), Math.max(2, Math.round(h * 0.16)));
+    if (emblem) { const q = Math.max(1, Math.floor(Math.min(w / 15, h / 15) * 0.7)), ex = x + Math.round((w - 15 * q) / 2), ey = y + Math.round((h - 15 * q) / 2) + 1;
+      for (let row = 0; row < 15; row++) for (let col = 0; col < 15; col++) if (JOLLY[row][col] === "W") { c.fillStyle = pal.emblem; c.fillRect(ex + col * q, ey + row * q, q, q); } }
+  }
+  return { W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
 })();
 /*KIT-END*/

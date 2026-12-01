@@ -19,9 +19,12 @@ const Scenes = (() => {
     const pine = (x, y, s, c) => { R(x - 1, y - 3 * s, 2, 3 * s, "#5a3b20"); for (let i = 0; i < 3; i++) tri(x - (6 - i * 1.5) * s, y - (3 + i * 4) * s, x, y - (10 + i * 4) * s, x + (6 - i * 1.5) * s, y - (3 + i * 4) * s, c); };
     const house = (x, y, w, h, wall, roof) => { R(x, y - h, w, h, wall); tri(x - 2, y - h, x + w / 2, y - h - w * 0.45, x + w + 2, y - h, roof);
       for (let wy = y - h + 4; wy < y - 5; wy += 7) for (let wx = x + 3; wx < x + w - 4; wx += 6) R(wx, wy, 3, 3, r() < 0.6 ? "#ffe08a" : "#5a6b80"); R(x + w / 2 - 2, y - 6, 4, 6, "#6b4a2a"); };
-    const ship = (x, y, s, sail) => { poly([[x - 26 * s, y - 6 * s], [x + 26 * s, y - 6 * s], [x + 20 * s, y + 4 * s], [x - 20 * s, y + 4 * s]], "#5a3418"); R(x - 24 * s, y - 7 * s, 48 * s, 2 * s, "#8a5a2b");
-      [-10, 6].forEach((dx, i) => { R(x + dx * s, y - 40 * s, 2 * s, 34 * s, "#3b2414"); R(x + (dx - 9) * s, y - (36 - i * 3) * s, 20 * s, 12 * s, sail); R(x + (dx - 8) * s, y - (22 - i * 3) * s, 18 * s, 10 * s, sail); });
-      R(x + 6 * s, y - 44 * s, 8 * s, 4 * s, "#1a1a1a"); R(x + 8 * s, y - 43 * s, 2 * s, 2 * s, "#fff"); };
+    // the Black Factor: dark hull with a gold stripe, two masts with big dark sails (faded skull on the main), Jolly Rogers on top
+    const ship = (x, y, s) => { poly([[x - 30 * s, y - 7 * s], [x + 32 * s, y - 9 * s], [x + 22 * s, y + 5 * s], [x - 22 * s, y + 5 * s]], "#4a2a14"); R(x - 28 * s, y - 4 * s, 56 * s, 1.5 * s, "#f3c65a"); R(x - 30 * s, y - 9 * s, 6 * s, 3 * s, "#4a2a14");
+      [-11, 9].forEach((dx, i) => { const mx = Math.round(x + dx * s), top = Math.round(y - 52 * s); R(mx, top, Math.max(1, 1.6 * s), 46 * s, "#2a1a0e");
+        R(mx - 13 * s, top + 9 * s, 27 * s, 1.5 * s, "#2a1a0e"); ArcadeKit.pirateSail(b, mx - 12 * s, top + 10 * s, 25 * s, 13 * s, 2); R(mx - 16 * s, top + 25 * s, 33 * s, 1.5 * s, "#2a1a0e"); ArcadeKit.pirateSail(b, mx - 15 * s, top + 26 * s, 31 * s, 17 * s, 3, null, i === 1);
+        ArcadeKit.jollyRoger(b, mx + 2, top - 1, 1, null, true); });
+      R(x + 30 * s, y - 14 * s, 14 * s, 1.5 * s, "#2a1a0e"); };
     const skull = (x, y, w, h, c, dark) => { poly([[x, y + h], [x + w * 0.05, y + h * 0.3], [x + w * 0.25, y], [x + w * 0.75, y], [x + w * 0.95, y + h * 0.3], [x + w, y + h]], c);
       R(x + w * 0.22, y + h * 0.3, w * 0.18, h * 0.18, dark); R(x + w * 0.6, y + h * 0.3, w * 0.18, h * 0.18, dark); R(x + w * 0.45, y + h * 0.55, w * 0.1, h * 0.1, dark);
       for (let i = 0; i < 5; i++) R(x + w * (0.28 + i * 0.1), y + h * 0.75, w * 0.06, h * 0.08, dark); };
@@ -39,19 +42,21 @@ const Scenes = (() => {
       for (let i = 0; i < 4; i++) { const gx = W * (0.15 + i * 0.2), gy = H * (0.17 + (i % 2) * 0.03); R(gx, gy, 3, 1, "#fff"); R(gx + 4, gy, 3, 1, "#fff"); R(gx + 3, gy + 1, 1, 1, "#fff"); }
       let x = -4; while (x < W * 0.66) { const w = 14 + Math.floor(r() * 9), h = 16 + Math.floor(r() * 14); house(x, H * 0.86, w, h, ["#f1e1b8", "#e8b48a", "#cfe0ef", "#f3d27a", "#e9d8b0"][Math.floor(r() * 5)], ["#b8432f", "#8a3a2a", "#4a6b8a"][Math.floor(r() * 3)]); x += w + 2; }
       R(0, H * 0.86, W, 3, "#9c8a6a"); bands(["#3f8fc0", "#3584b5", "#2c78a8"], H * 0.88, H); waves(H * 0.89, H, "#8fd0ee", W / 4);
-      R(W * 0.6, H * 0.86, W * 0.1, 3, "#8a5a2b"); ship(W * 0.86, H * 0.93, 0.9, "#2a2a2a");
+      R(W * 0.6, H * 0.86, W * 0.1, 3, "#8a5a2b"); ship(W * 0.84, H * 0.93, 1.3);
     } else if (n === "deck") {
       bands(["#5fb2ee", "#72bcef", "#86c6ef", "#9bd0ef", "#b3daee"], 0, H * 0.5); cloud(W * 0.2, H * 0.12, 1.3, "#fff"); cloud(W * 0.65, H * 0.18, 1, "#fff");
       bands(["#2c78a8", "#2a6fa0", "#256593"], H * 0.5, H * 0.62); waves(H * 0.5, H * 0.62, "#8fd0ee", W / 4);
       R(0, H * 0.62, W, 2, "#4a2c14"); for (let px = 0; px < W; px += 12) R(px, H * 0.62, 3, H * 0.12, "#6b4220"); R(0, H * 0.6, W, 3, "#8a5a2b");
       bands(["#a8743e", "#9c6a38", "#a8743e", "#93622f", "#a8743e", "#9c6a38"], H * 0.74, H); for (let y = H * 0.74; y < H; y += H * 0.043) R(0, y, W, 1, "#6b4220");
-      [W * 0.12, W * 0.88].forEach(mx => { R(mx - 3, 0, 6, H * 0.76, "#5a3418"); R(mx + 3, H * 0.0, 12, 8, "#1a1a1a"); R(mx + 7, H * 0.0 + 2, 3, 3, "#fff"); R(mx - 2, 0, 2, H * 0.76, "#7a4a24"); R(mx - 22, H * 0.06, 44, 3, "#5a3418"); R(mx - 20, H * 0.09, 40, H * 0.22, "#f4ead2"); R(mx - 18, H * 0.31, 36, 2, "#d9c9a4"); R(mx - 22, H * 0.35, 44, 3, "#5a3418"); R(mx - 20, H * 0.38, 40, H * 0.18, "#f4ead2");
+      [W * 0.12, W * 0.88].forEach(mx => { R(mx - 3, 0, 6, H * 0.76, "#5a3418"); R(mx - 2, 0, 2, H * 0.76, "#7a4a24"); ArcadeKit.jollyRoger(b, mx + 4, 1, 1, null, true);
+        R(mx - 28, H * 0.07, 56, 3, "#5a3418"); ArcadeKit.pirateSail(b, mx - 26, H * 0.07 + 3, 52, H * 0.22, 3); R(mx - 32, H * 0.33, 64, 3, "#5a3418"); ArcadeKit.pirateSail(b, mx - 30, H * 0.33 + 3, 60, H * 0.24, 4, null, true);
         b.strokeStyle = "#3b2414"; b.lineWidth = 1; for (let i = 0; i < 5; i++) { b.beginPath(); b.moveTo(mx, H * 0.05); b.lineTo(mx + (i - 2) * 14, H * 0.62); b.stroke(); } });
       [[W * 0.25, 1], [W * 0.3, 0.8], [W * 0.72, 1]].forEach(([bx, s]) => { R(bx - 6 * s, H * 0.9 - 14 * s, 12 * s, 14 * s, "#8a5a2b"); R(bx - 6 * s, H * 0.9 - 11 * s, 12 * s, 2, "#3b2414"); R(bx - 6 * s, H * 0.9 - 4 * s, 12 * s, 2, "#3b2414"); });
     } else if (n === "hold") {
       bands(["#2a1a0e", "#352213", "#3f2a17", "#46301a", "#3f2a17"], 0, H); for (let px = 0; px < W; px += 9) R(px, 0, 1, H, "#24160b");
       for (let y = 6; y < H * 0.7; y += 26) { R(0, y, W, 6, "#5a3a1e"); R(0, y + 6, W, 2, "#1a0f07"); }
       [0.2, 0.5, 0.8].forEach(f => { const lx = W * f; R(lx, 12, 1, 14, "#1a0f07"); b.fillStyle = "rgba(255,200,90,.16)"; b.beginPath(); b.arc(lx, 32, 26, 0, 7); b.fill(); b.fillStyle = "rgba(255,210,110,.25)"; b.beginPath(); b.arc(lx, 32, 13, 0, 7); b.fill(); R(lx - 3, 26, 7, 9, "#ffd86b"); R(lx - 4, 25, 9, 2, "#3b2414"); R(lx - 4, 35, 9, 2, "#3b2414"); });
+      R(W * 0.66 - 1, H * 0.36 - 1, 17, 1, "#1a0f07"); ArcadeKit.jollyRoger(b, Math.round(W * 0.66), Math.round(H * 0.36), 1);
       b.strokeStyle = "#c9b48a"; b.lineWidth = 2; b.beginPath(); b.moveTo(W * 0.32, H * 0.42); b.quadraticCurveTo(W * 0.42, H * 0.56, W * 0.52, H * 0.42); b.stroke();
       R(0, H * 0.84, W, H * 0.16, "#2a1a0e");
       const crate = (x, y, s) => { R(x, y - 14 * s, 16 * s, 14 * s, "#9c6a38"); b.strokeStyle = "#5a3418"; b.lineWidth = 1.5; b.strokeRect(x + 0.5, y - 14 * s + 0.5, 16 * s - 1, 14 * s - 1); b.beginPath(); b.moveTo(x, y - 14 * s); b.lineTo(x + 16 * s, y); b.moveTo(x + 16 * s, y - 14 * s); b.lineTo(x, y); b.stroke(); };
@@ -63,7 +68,7 @@ const Scenes = (() => {
       b.strokeStyle = "#fff7c0"; b.lineWidth = 2; b.beginPath(); b.moveTo(W * 0.62, 0); b.lineTo(W * 0.58, H * 0.14); b.lineTo(W * 0.63, H * 0.14); b.lineTo(W * 0.57, H * 0.32); b.stroke();
       b.strokeStyle = "rgba(200,215,235,.35)"; b.lineWidth = 1; for (let i = 0; i < W / 2; i++) { const x = r() * W, y = r() * H; b.beginPath(); b.moveTo(x, y); b.lineTo(x - 3, y + 7); b.stroke(); }
       bands(["#1f3a55", "#1b334c", "#172c42"], H * 0.7, H); for (let i = 0; i < W / 6; i++) { const x = r() * W, y = H * 0.72 + r() * H * 0.26; R(x, y, 5, 1, "#c9dcea"); R(x + 1, y - 1, 3, 1, "#c9dcea"); }
-      [W * 0.08, W * 0.92].forEach(mx => { R(mx - 3, H * 0.12, 6, H * 0.88, "#4a2c14"); R(mx - 13, H * 0.1, 26, 8, "#6b4220"); R(mx - 13, H * 0.1, 26, 2, "#8a5a2b");
+      [W * 0.08, W * 0.92].forEach(mx => { R(mx - 2, 0, 4, H * 0.12, "#4a2c14"); ArcadeKit.jollyRoger(b, mx < W / 2 ? mx + 2 : mx - 13, 1, 1, 3, true); R(mx - 3, H * 0.12, 6, H * 0.88, "#4a2c14"); R(mx - 13, H * 0.1, 26, 8, "#6b4220"); R(mx - 13, H * 0.1, 26, 2, "#8a5a2b");
         b.strokeStyle = "#b89a6a"; b.lineWidth = 1; for (let i = 0; i < 4; i++) { b.beginPath(); b.moveTo(mx, H * 0.18); b.lineTo(mx + (mx < W / 2 ? 1 : -1) * (10 + i * 9), H); b.stroke(); }
         for (let y = H * 0.3; y < H; y += 9) { b.beginPath(); b.moveTo(mx, y); b.lineTo(mx + (mx < W / 2 ? 1 : -1) * (10 + (y - H * 0.18) / (H * 0.82) * 27), y); b.stroke(); } });
     } else if (n === "reef") {
