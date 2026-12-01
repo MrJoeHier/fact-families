@@ -200,6 +200,7 @@ const Progress = {
   loginGuest() {
     const r = this.db.load() || { id: "guest", name: "Guest", v: 2, map: 2, pools: {}, journey: E.newJourney(), stats: {}, ts: 0 };
     r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3;
+    r.points = r.points || { total: 0, paid: {} };
     // map v2 (final story plan, 2026-11-30): same 10 stops and the same math at each stop, but most stops changed game, so the
     // per-level collected-coin lists (indices into the old game's coins) are cleared. Stop, level, lives, treasure and facts all stay.
     if ((r.map || 1) < 2) { r.coins = {}; r.map = 2; this.cur = r; this.save(); }
@@ -222,6 +223,15 @@ const Progress = {
     if (hold) { mx.m = hold.m; mx.w = hold.w; mx.done = hold.done; }
   },
   addTreasure(n) { this.cur.treasure = (this.cur.treasure || 0) + n; this.save(); },
+  // points (separate from coins/treasure; only ever go up). A journey started by the teacher Jump / "Play arcade" tools
+  // (journey.tp) and Arcade Test runs earn nothing.
+  get points() { return (this.cur && this.cur.points && this.cur.points.total) || 0; },
+  get noPoints() { return !this.cur || !!(this.cur.journey && this.cur.journey.tp) || !!ARCT; },
+  earn(n, payKey, at, label) {
+    if (this.noPoints) return 0;
+    const got = E.addPoints(this.cur, n, payKey); if (!got) return 0;
+    this.save(); renderPts(true); if (at !== false) ptsPop(got, at, label); return got;
+  },
   coinKey(stop, level) { return (stop || 0) + "-" + (level || 1); },
   coinsTaken(stop, level) { const bag = (this.cur && this.cur.coins) || {}, a = bag[this.coinKey(stop, level)]; return Array.isArray(a) ? a.slice() : []; },
   markCoin(stop, level, i) {
@@ -309,7 +319,7 @@ function renderHeader(drain) { syncScene();
   m.querySelector(".fillbar").style.width = s + "%"; m.querySelector(".fillbar").style.background = meterColor(s);
   m.querySelector(".pct").textContent = s + "%"; m.setAttribute("aria-label", "Strength " + s + " percent");
   if (drain) { m.classList.remove("drain"); void m.offsetWidth; m.classList.add("drain"); }
-  renderTimer();
+  renderPts(); renderTimer();
 }
 function renderPips() {
   const R = G.R, n = E.PROBLEMS_PER_ROUND; let h = "";
@@ -349,6 +359,29 @@ function fitEq() {
 function setMsg(t, cls) { const m = $("#msg"); m.textContent = t || ""; m.className = cls || ""; }
 function flashPlaque(cls) { const p = $("#plaque"); p.classList.remove("ok", "no", "up1", "up2"); void p.offsetWidth; p.classList.add(cls); clearTimeout(flashPlaque.t); flashPlaque.t = setTimeout(() => p.classList.remove("ok", "no", "up1", "up2"), (cls === "up1" || cls === "up2") ? 700 : 450); }
 function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800); }
+/* ---- points display: the header chip, the map / arcade pills, and "+N" pop-ups ---- */
+const fmtPts = n => (Math.max(0, Math.floor(+n || 0))).toLocaleString("en-US");
+function renderPts(bump) {
+  const v = fmtPts(Progress.points), off = Progress.noPoints;
+  $$(".ptsv").forEach(el => { el.textContent = v; });
+  $$(".ptschip").forEach(el => {
+    el.classList.toggle("off", off); el.setAttribute("aria-label", off ? "Teacher test: no points" : v + " points");
+    if (bump && !off) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
+  });
+}
+// a "+N" that floats up from `at` (an element, or a selector) and fades; label = optional small word under it
+function ptsPop(n, at, label) {
+  const el = typeof at === "string" ? document.querySelector(at) : at;
+  const tgt = el && el.getClientRects().length ? el : document.querySelector("#h-pts");
+  const r = tgt && tgt.getClientRects().length ? tgt.getBoundingClientRect() : { left: innerWidth / 2, width: 0, top: innerHeight / 3, height: 0 };
+  const p = document.createElement("div"); p.className = "ptpop" + (n >= 1000 ? " big" : n >= 300 ? " mid" : "");
+  p.innerHTML = "+" + fmtPts(n) + (label ? "<small>" + esc(label) + "</small>" : "");
+  p.setAttribute("aria-hidden", "true");
+  const stack = (ptsPop.live = (ptsPop.live || 0) + 1) - 1;   // several at once stack upward instead of overlapping
+  p.style.left = Math.round(r.left + r.width / 2) + "px"; p.style.top = Math.round(r.top + Math.min(r.height / 2, 60) - (stack % 3) * 52) + "px";
+  document.body.appendChild(p);
+  setTimeout(() => { p.remove(); ptsPop.live = Math.max(0, (ptsPop.live || 1) - 1); }, 1100);
+}
 
 /* ================= overlays + full screens ================= */
 function overlay(html, type) {
@@ -826,7 +859,7 @@ function mapScreen(rexFrom) {
   const story = storyFor(J);
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk">' + esc(story.head) + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
   cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, E.END_STOP) + " · " + (J.stop > 10 ? endName(J.op) : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
-    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
+    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
     '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div><div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
@@ -834,6 +867,7 @@ function mapScreen(rexFrom) {
     const svg = document.querySelector(".mapsvg"), vb = svg && svg.viewBox.baseVal, rm = document.getElementById("rexm");
     if (vb && rm && vb.width) { const [x, y] = rm.dataset.to.split(",").map(Number); svg.style.transformOrigin = (x / vb.width * 100).toFixed(1) + "% " + (y / vb.height * 100).toFixed(1) + "%"; requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.add("zoom"))); }
   }
+  renderPts();
   const m = document.getElementById("rexm");
   if (m && rexFrom) { const [x, y] = m.dataset.to.split(","); requestAnimationFrame(() => requestAnimationFrame(() => { m.style.transition = "transform " + (1.4 * ANIM) + "s cubic-bezier(.45,.05,.3,1)"; m.style.transform = "translate(" + x + "px," + y + "px)"; })); }
   // long-press the title (1 s) opens teacher tools
@@ -849,7 +883,7 @@ function teacherPanel() {
     '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-tplevel="' + l + '" class="' + (G.tp.level === l ? "sel" : "") + '">Level ' + l + "</button>").join("") + "</div>" +
     '<p style="font-size:.85rem;margin:6px 0 0">' + (G.tp.stop === E.END_STOP ? "Landmark " + E.END_STOP + ": " + esc(endName(0)) + " · Mixed · a sword fight powered by unmastered facts (its math minute earns the lives), then the ending" : "Landmark " + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level) + "</p>" +
     '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🏆 Play ending</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
-    '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives start at 0.</p>' +
+    '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives start at 0. A jump turns points off on this device until Reset.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
 }
@@ -872,7 +906,7 @@ function roundStartCard() {
 function startRound() {
   overlay(null); cine(null); hold("menu", false); hold("pause", false); hold("fx", false);
   lastClockBeat = null; mathClockTicks = 0;
-  G.R = { t0: gnow(), solved: 0, strength: E.STRENGTH_START, mistakes: 0, quick: 0, conquered: 0, over: false, streak: 0 };
+  G.R = { t0: gnow(), solved: 0, strength: E.STRENGTH_START, mistakes: 0, quick: 0, conquered: 0, over: false, streak: 0, pts: { answers: 0, explode: 0, time: 0, perfect: 0 } };
   setMsg(""); renderPips(); renderConq(); renderHeader(); nextProblem();
 }
 function nextProblem() {
@@ -905,8 +939,11 @@ function submit() {
     return;
   }
   R.solved++; R.streak++;
+  const firstTry = !c.graded;
   let g = c.graded ? { kind: "retry" } : E.grade(G.st, c.f.id, true, secs, G.rng);
   c.graded = true; c.result = g; Progress.save();
+  R.pts.answers += Progress.earn(E.answerPoints(true, firstTry, secs), null, "#plaque");
+  if (g.exploded) R.pts.explode += Progress.earn(E.PTS.EXPLODE, null, "#plaque", "explode");
   if (g.kind === "quick") R.quick++;
   // show the new mastery color on THIS problem so the kid sees it level up (white → yellow-orange → red-orange)
   if (!g.review && (g.kind === "quick" || g.kind === "slow")) c.step = Math.min(2, g.step);
@@ -920,7 +957,7 @@ function submit() {
     return;
   }
   const msgs = { quick: g.review ? "⚡ Still got it!" : g.step === 1 ? "⚡ Quick! It's yellow-orange now." : "⚡⚡ Quick! It's red-orange. One more and it explodes!", ok: g.review ? "✓ Still got it" : "✓ Correct",
-    slow: g.back ? "✓ Correct — but slow, so it's back in the mix" : "✓ Correct — but over 5 s, it'll come back more", retry: "✓ Got it! This one will come back." };
+    slow: g.review ? "✓ Still got it (a bit slow)" : "✓ Correct — but over 5 s, it'll come back more", retry: "✓ Got it! This one will come back." };
   setMsg(msgs[g.kind], g.kind === "quick" ? "quick" : "good"); renderConq();
   if (g.kind === "quick") SFX.quick(R.streak); else SFX.tick(R.streak);
   if (!(g.kind === "quick" && !g.review)) flashPlaque("ok");
@@ -937,7 +974,12 @@ function endRound(win, reason) {
   const earned = E.livesFor(win, R.leftAtEnd, R.strength); R.lives = earned;
   G.st.rounds = (G.st.rounds || 0) + 1; if (win) G.st.wins = (G.st.wins || 0) + 1;
   const s = Progress.stopStats(G.op, G.stop); s.rounds++; if (win) s.wins++; else s.losses++;
-  if (win) E.mathPassed(Progress.J, earned);
+  if (win) {
+    const b = E.roundBonus(true, R.mistakes, R.leftAtEnd);
+    R.pts.time = Progress.earn(b.time, null, "#h-pts", "time bonus");
+    if (b.perfect) R.pts.perfect = Progress.earn(b.perfect, null, "#plaque", "perfect round");
+    E.mathPassed(Progress.J, earned);
+  }
   Progress.save(); renderHeader();
   if (win) return winCard(earned);
   loseScreen(reason);
@@ -948,12 +990,18 @@ function livesHtml(l) {   // lives come only from this landmark's math minute (n
     "<div><span>Perfect bonus<small>strength " + G.R.strength + "% · " + (G.R.strength >= 100 ? "perfect round!" : "only at 100%") + "</small></span><span>+" + l.strength + "</span></div>" +
     '<div class="tot"><span>Total lives</span><span>' + l.total + "</span></div></div>";
 }
+function ptsHtml(R) {   // this round's points on the win card
+  if (Progress.noPoints) return '<div class="ptsum off">Teacher test: no points</div>';
+  const P = R.pts, sum = P.answers + P.explode + P.time + P.perfect, row = (a, b) => "<span>" + a + " <b>+" + fmtPts(b) + "</b></span>";
+  return '<div class="ptsum">' + row("Answers", P.answers) + (P.explode ? row("💥 Explodes", P.explode) : "") + row("Time bonus", P.time) + (P.perfect ? row("Perfect round", P.perfect) : "") +
+    '<span class="ptot">Round <b>+' + fmtPts(sum) + '</b> · Total <b class="ptsv">' + fmtPts(Progress.points) + "</b></span></div>";
+}
 function winCard(l) {
   hold("menu", true); SFX.win(); confetti(innerWidth / 2, innerHeight / 3, 60);
   const R = G.R;
   overlay('<div class="rexav"></div><div class="kick">' + opName(G.op) + " · Landmark " + G.stop + "</div><h1>Round passed!</h1>" +
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
-    livesHtml(l) + '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
+    livesHtml(l) + ptsHtml(R) + '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
     '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(Progress.J.stop === E.END_STOP ? "the Rowboat Duel" : stopName(Progress.J.op, G.stop)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>', "win");
 }
 function arcadeScreen() {
@@ -1055,31 +1103,38 @@ function arcScreen(eng, key, test) {
   const cv = document.getElementById("arcv");
   ARC = ARCADE_ENGINES[eng]().create(cv, layout, {
     lives, rng: G.rng, sfx: arcSfx,
-    onCoin: (st, i) => { if (!test && Progress.markCoin(J.stop, J.level || 1, i)) Progress.addTreasure(1); },
+    // journey play: the arcade's top-right score IS the game's Points total, and coins pop "+150"
+    hudScore: test || Progress.noPoints ? undefined : () => Progress.points, coinPts: E.PTS.COIN,
+    onCoin: (st, i) => { if (!test && Progress.markCoin(J.stop, J.level || 1, i)) { Progress.addTreasure(1); Progress.earn(E.PTS.COIN, null, false); } },
     onLifeLost: () => { if (!test) { E.arcadeLoseLife(J); Progress.save(); } },
     onOutOfLives: st => { arcCleanup(); if (test) return arcTestEnd(false, st); arcadeLost(); },
     onWin: st => {
       arcCleanup(); if (test) return arcTestEnd(true, st);
-      const from = J.stop; Progress.stopStats(E.opAtStop(from), from).arcadeWins++; E.arcadeBeat(J); Progress.save(); arcWinCard(eng, layout, st, from);
+      const from = J.stop, lv = J.level || 1; Progress.stopStats(E.opAtStop(from), from).arcadeWins++;
+      const lvPts = Progress.earn(E.levelPoints(lv), "lv:" + from + "-" + lv, false);
+      E.arcadeBeat(J); Progress.save(); arcWinCard(eng, layout, st, from, lvPts);
     }
   });
   ARC.engine = eng; ARC.layoutKey = key;
   if (!test && ARC.applyCollected) ARC.applyCollected(Progress.coinsTaken(J.stop, J.level || 1));
+  renderPts();
   arcBindControls(C); arcFit(); ARC.start();
   const tier = test ? 0 : ((J.stop >= 6 ? 3 : 0) + ((J.level || 1) - 1));
   BGM.start(eng, 1 + 0.05 * tier);
 }
 function climbScreen(layout) { return arcScreen("climb", Object.keys(CLIMB_LAYOUTS).find(k => CLIMB_LAYOUTS[k] === layout) || "harborHeist", false); }
-function arcWinCard(eng, layout, st, from) {
+function arcWinCard(eng, layout, st, from, lvPts) {
   hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 70);
   const J = Progress.J, sameStop = J.stop === from, last = J.stop === E.END_STOP;
   const lvl = sameStop ? J.level - 1 : E.LEVELS;
   overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + from + " · Level " + lvl + " of " + E.LEVELS + "</div><h1>" + (sameStop ? "Level " + lvl + " cleared!" : esc(stopName(0, from)) + " cleared!") + "</h1>" +
     "<p>" + (sameStop ? "Pete is still ahead! On to level " + J.level + " of " + esc(stopName(0, from)) + "." : esc(layout.cardText || ARC_CARD[eng])) + "</p>" +
-    '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span><span><b>" + st.score + "</b>score</span><span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
+    '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span>" + (Progress.noPoints ? "<span><b>" + st.score + "</b>score</span>" : "") + "<span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
+    (Progress.noPoints ? "" : '<div class="ptsum">' + (lvPts ? "<span>Level " + lvl + " passed <b>+" + fmtPts(lvPts) + "</b></span>" : "<span>Level " + lvl + " already paid</span>") + '<span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
     '<div class="lives"><div class="carry"><span>Lives left<small>' + (sameStop ? "you keep them for the next level" : "the next landmark starts at 0: its math minute earns new ones") + "</small></span><span>" + st.lives + "</span></div></div>" +
     '<div class="btnrow">' + (sameStop ? '<button class="big primary" data-act="arc-nextlevel">Level ' + J.level + " ▶</button>" + '<button class="big secondary" data-act="map">Map</button>'
       : '<button class="big primary" data-act="arc-next" data-from="' + from + '">' + (last ? "To the Rowboat Duel ▶" : "Follow the map ▶") + "</button>") + "</div>", "arcwin");
+  if (lvPts) ptsPop(lvPts, "#overlay-root .ptsum", "level " + lvl);
 }
 // ---- 40 arcade screens: stop n uses its engine's hand-made level, made harder with knobs and changed layouts per level ----
 // tier 0..6: stops 1-5 start at tier 0, stops 6-10 at tier 3; +1 per level.
@@ -1342,7 +1397,7 @@ function duelHeader() {
   const D = G.D; if (!D) return;
   $("#h-lvname").textContent = "Pirate Island · Landmark " + E.END_STOP + " · Rowboat Duel";
   $("#h-level").textContent = "Mixed · ♥ " + Progress.J.lives;
-  duelTimer();
+  renderPts(); duelTimer();
 }
 function duelTimer() {
   const el = $("#h-time"), c = G.cur, D = G.D; if (!D) return;
@@ -1382,7 +1437,8 @@ function duelSubmit() {
   setMsg(!ok ? "✗ The answer is " + E.answerOf(c.f, c.pos) + ". Pete strikes!" : move === "flip" ? "🤸 Flip! 3 in a row, fast! Pete steps back. (" + t + ")" : move === "spin" ? "🌀 Spin move! " + t + " · Pete steps back." :
     move === "rex" ? "⚔️ Strike! " + t + " · Pete steps back." : move === "clash" ? "🛡️ Clash! " + t + " · under 2 s pushes Pete back." : "Too slow (" + t + ") · Pete strikes!", ok && move !== "pete" && move !== "clash" ? "quick" : ok ? "good" : "bad");
   if (ok) SFX.quick(D.run.length || 1); else { SFX.buzz(); haptic([30, 40, 30]); }
-  if (g.exploded) { D.stats.conquered++; SFX.boom(); renderConq(); explode(() => {}); }
+  if (g.exploded) { D.stats.conquered++; SFX.boom(); renderConq(); explode(() => {}); Progress.earn(E.PTS.EXPLODE, null, "#plaque", "explode"); }
+  const mp = E.duelPoints(move); if (mp) Progress.earn(mp, null, "#duelcv", DUEL_LABEL[move].replace("!", "").toLowerCase());
   duelMove(move);
 }
 function duelTimeout() {   // no answer in 3 s: Pete strikes; the fact keeps its color and goes back into the bag
@@ -1422,6 +1478,7 @@ function duelOut() {   // out of lives: a math minute earns more, then the duel 
 }
 function duelWin() {   // Pete tumbles into the lagoon; Rex rows home with the ruby treasure
   const D = G.D; D.phase = "win"; G.cur = null; renderEq(); SFX.win(); setMsg("Splash! Pete tumbled into the lagoon!", "quick");
+  Progress.earn(E.PTS.DUEL_WIN, "duel", "#duelcv", "Pete's in the drink!");
   duelAnim("win", 320, () => {
     D.phase = "done"; hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 60);
     const s = D.stats;
@@ -1429,6 +1486,7 @@ function duelWin() {   // Pete tumbles into the lagoon; Rex rows home with the r
       "<p>Pete tumbled into the lagoon with a splash, and Rex rows home with the ruby treasure!</p>" +
       '<div class="stats"><span><b>' + s.right + "/" + s.answers + "</b>right</span><span><b>" + s.quick + "</b>quick</span><span><b>" + s.conquered + "</b>💥 conquered</span><span><b>" + (s.spins + s.flips) + "</b>spins + flips</span></div>" +
       '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
+      (Progress.noPoints ? "" : '<div class="ptsum"><span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
       '<div class="btnrow"><button class="big primary" data-act="duel-home">Row home ▶</button></div>', "duelwin");
   });
 }
@@ -1585,9 +1643,9 @@ document.addEventListener("click", e => {
   if (a === "sound") { settings.sound = !settings.sound; lset(LK.settings, settings); t.classList.toggle("on", settings.sound); t.textContent = settings.sound ? "On" : "Off"; if (!settings.sound) BGM.stop(150); else if (ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); SFX.step(); return; }
   if (a === "teacher") { G.tp = null; G.tpConfirm = false; return teacherPanel(); }
   if (a === "tp-close") { overlay(null); return; }
-  if (a === "tp-arcade" && G.tp && G.tp.stop === E.END_STOP) { Object.assign(J, { op: 0, stop: E.END_STOP, level: 1, phase: "math", lives: 3, carry: 0, lastCarry: 0, done: false }); J.phase = "arcade"; Progress.save(); G.tp = null; overlay(null); return duelScreen(); }
-  if (a === "tp-arcade") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false }); Progress.save(); G.tp = null; overlay(null); return arcadeScreen(); }
-  if (a === "tp-jump") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); G.tp = null; return mapScreen(); }
+  if (a === "tp-arcade" && G.tp && G.tp.stop === E.END_STOP) { Object.assign(J, { op: 0, stop: E.END_STOP, level: 1, phase: "math", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 }); J.phase = "arcade"; Progress.save(); G.tp = null; overlay(null); return duelScreen(); }
+  if (a === "tp-arcade") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); G.tp = null; overlay(null); return arcadeScreen(); }
+  if (a === "tp-jump") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); G.tp = null; return mapScreen(); }
   if (a === "tp-explode") { const op = E.opAtStop(G.tp.stop), st = Progress.opState(op); E.poolFor(op, G.tp.stop).forEach(f => { st.done[f.id] = 1; delete st.m[f.id]; delete st.w[f.id]; }); Progress.save(); toast("All facts at that stop exploded (review mode)"); return; }
   if (a === "tp-reset") { if (!G.tpConfirm) { G.tpConfirm = true; return teacherPanel(); } G.tpConfirm = false; G.tp = null; Progress.resetAll(); toast("Progress erased"); return mapScreen(); }
 });
@@ -1620,6 +1678,7 @@ window.__FF = {
   solve(ms) { const c = G.cur; return c ? this.answer(E.answerOf(c.f, c.pos), ms) : null; },
   wrong(ms) { const c = G.cur; return c ? this.answer(E.answerOf(c.f, c.pos) + 1, ms) : null; },
   get J() { return Progress.J; },
+  get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
   jump(op, stop) { const J = Progress.J; Object.assign(J, { op: 0, stop, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); mapScreen(); },
   get arc() { return ARC; },
   get duel() { const D = G.D; return D && { p: D.p, phase: D.phase, anim: D.anim && D.anim.kind, run: D.run.slice(), stats: Object.assign({}, D.stats), lives: Progress.J.lives }; },

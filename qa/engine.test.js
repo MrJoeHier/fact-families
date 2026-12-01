@@ -72,14 +72,57 @@ t("missed item gets slipped back into the current cycle", () => {
   const st = E.newState("add"), r = rngFrom(8), pool = E.poolFor("add", 1);
   const f = E.pick(st, pool, r, "add:A"); E.grade(st, f.id, false, 1, r); assert(st.bag.includes(f.id));
 });
-t("all exploded: light review of exploded items; a review miss puts it back in play", () => {
+t("all exploded: light review of exploded items; an exploded fact never comes back (facts mastered only goes up)", () => {
   const st = E.newState("div"), r = rngFrom(9), pool = E.poolFor("div", 1); let f, k = 0;
   while ((f = E.pick(st, pool, r, "div:A")) && !f.review && k++ < 10000) E.grade(st, f.id, true, 1, r);
   assert.equal(E.conquered(st, pool), 169);
   f = E.pick(st, pool, r, "div:A"); assert(f.review);
   let g = E.grade(st, f.id, true, 1, r); assert(g.review && st.done[f.id], "review right: stays exploded");
-  g = E.grade(st, f.id, false, 1, r); assert(g.back && !st.done[f.id] && st.w[f.id] === 2, "review miss: back in play");
-  assert.equal(E.pick(st, pool, r, "div:A").id, f.id); assert.equal(E.pick(st, pool, r, "div:A").id, f.id);
+  g = E.grade(st, f.id, false, 1, r); assert(g.review && g.kind === "wrong" && st.done[f.id] && !st.w[f.id], "review miss: still exploded");
+  g = E.grade(st, f.id, true, 9, r); assert(g.review && g.kind === "slow" && st.done[f.id], "review slow: still exploded");
+  assert.equal(E.conquered(st, pool), 169, "conquered count never drops");
+  // a long review session with every kind of answer: the count stays at 169
+  for (let i = 0; i < 300; i++) { const q = E.pick(st, pool, r, "div:A"); E.grade(st, q.id, i % 3 !== 0, i % 7, r); }
+  assert.equal(E.conquered(st, pool), 169);
+});
+t("mastery is monotonic: across random play, facts conquered never goes down", () => {
+  const st = E.newState("mul"), r = rngFrom(31), pool = E.poolFor("mul", 6); let last = 0;
+  for (let i = 0; i < 6000; i++) {
+    const q = E.pick(st, pool, r, "mul:AB"); const roll = r();
+    E.grade(st, q.id, roll > 0.2, roll < 0.5 ? 1 : roll < 0.8 ? 3.5 : 7, r);
+    const c = E.conquered(st, pool); assert(c >= last, "dropped at " + i); last = c;
+  }
+  assert(last > 0);
+});
+t("points: math answers (100 fast / 50 slow / 0), first try only", () => {
+  assert.equal(E.PTS.QUICK, 100); assert.equal(E.PTS.OK, 50);
+  assert.equal(E.answerPoints(true, true, 0.4), 100); assert.equal(E.answerPoints(true, true, E.QUICK_SECS), 100, "2.0 s is still fast (same line as the color change)");
+  assert.equal(E.answerPoints(true, true, 2.01), 50); assert.equal(E.answerPoints(true, true, 5), 50);
+  assert.equal(E.answerPoints(true, true, 5.01), 0); assert.equal(E.answerPoints(false, true, 1), 0);
+  assert.equal(E.answerPoints(true, false, 1), 0, "wrong first, then right = 0");
+});
+t("points: perfect round 1000 and time bonus 1 per 1/30 s (win only)", () => {
+  assert.equal(E.timeBonus(10), 300); assert.equal(E.timeBonus(0.5), 15); assert.equal(E.timeBonus(1 / 30), 1); assert.equal(E.timeBonus(0.02), 0);
+  assert.equal(E.timeBonus(-3), 0); assert.equal(E.timeBonus(60), 1800);
+  assert.deepEqual(E.roundBonus(true, 0, 12.5), { perfect: 1000, time: 375 });
+  assert.deepEqual(E.roundBonus(true, 1, 12.5), { perfect: 0, time: 375 });
+  assert.deepEqual(E.roundBonus(false, 0, 30), { perfect: 0, time: 0 });
+});
+t("points: explode 300, coin 150, levels 200/400/600/800, no landmark bonus, duel moves", () => {
+  assert.equal(E.PTS.EXPLODE, 300); assert.equal(E.PTS.COIN, 150);
+  assert.deepEqual([1, 2, 3, 4].map(E.levelPoints), [200, 400, 600, 800]);
+  assert.deepEqual(["rex", "spin", "flip", "clash", "pete", "timeout"].map(E.duelPoints), [50, 100, 300, 0, 0, 0]);
+  assert.equal(E.PTS.DUEL_WIN, 1000);
+  assert(!("LANDMARK" in E.PTS) && !("STREAK" in E.PTS));
+});
+t("points ledger: pay-once keys, never subtracts, separate from treasure", () => {
+  const rec = { treasure: 7 };
+  assert.equal(E.addPoints(rec, 400, "lv:1-2"), 400); assert.equal(E.addPoints(rec, 400, "lv:1-2"), 0, "a level pass pays once");
+  assert.equal(E.addPoints(rec, 100), 100); assert.equal(E.addPoints(rec, 100), 100, "answers pay every time");
+  assert.equal(E.addPoints(rec, -500), 0); assert.equal(E.addPoints(rec, 0), 0); assert.equal(E.addPoints(rec, "x"), 0);
+  assert.equal(rec.points.total, 600); assert.equal(rec.treasure, 7, "points never touch treasure");
+  assert.equal(E.addPoints(rec, 1000, "duel"), 1000); assert.equal(E.addPoints(rec, 1000, "duel"), 0);
+  assert.equal(E.addPoints(null, 50), 0);
 });
 t("lives (placeholder): base 1 + time bonus (per 15 s) + perfect bonus", () => {
   assert.deepEqual(E.livesFor(true, 47.9, 100), { base: 1, time: 3, strength: 1, total: 5 });

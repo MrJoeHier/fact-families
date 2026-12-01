@@ -401,6 +401,24 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .imute { right:auto; left:12px; }
 .ihint { position:absolute; bottom:calc(10px + env(safe-area-inset-bottom)); left:0; right:0; text-align:center; color:#7f8ab0; font:13px/1.4 system-ui, sans-serif; }
 @media (max-aspect-ratio: 1/1) { .iwrap { width:94vw; } .ibox { min-height:clamp(150px, 24vh, 260px); font-size:clamp(13px, 2.6vw, 22px); } }
+/* points: header chip, map / arcade pills, "+N" pop-ups */
+.ptschip .ptsv { color:#ffd23f; font-variant-numeric:tabular-nums; }
+.ptschip.off .ptsv { color:#9a8a6a; } .ptschip.off .lbl::after { content:" (test)"; }
+.ptschip.bump { animation:ptsBump .45s ease-out; }
+@keyframes ptsBump { 0% { transform:scale(1); } 35% { transform:scale(1.18); box-shadow:0 0 0 3px rgba(255,210,63,.45); } 100% { transform:scale(1); } }
+.mpts { flex:0 0 auto; margin-left:auto; background:rgba(0,0,0,.45); border:1px solid rgba(243,198,90,.5); color:#f6e7c4; border-radius:999px; padding:6px 11px; font-weight:800; font-size:.95rem; white-space:nowrap; }
+.mpts .lbl { color:#cdb88f; font-weight:600; margin-right:5px; }
+.mpts + .marc { margin-left:0; }
+.ptpop { position:fixed; z-index:260; transform:translate(-50%, -50%); pointer-events:none; font:900 clamp(22px, 4.2vh, 40px)/1 "Arcade MVM", monospace; color:#ffd23f; text-shadow:2px 2px 0 #3b1d00, -1px -1px 0 #3b1d00, 1px -1px 0 #3b1d00, -1px 1px 0 #3b1d00; text-align:center; white-space:nowrap; animation:ptPop 1.1s ease-out forwards; }
+.ptpop small { display:block; font-size:.42em; margin-top:4px; color:#fff3c4; letter-spacing:.04em; }
+.ptpop.mid { color:#ffb03a; font-size:clamp(26px, 5vh, 48px); } .ptpop.big { color:#ff7a3a; font-size:clamp(30px, 6vh, 60px); }
+@keyframes ptPop { 0% { opacity:0; transform:translate(-50%, -30%) scale(.6); } 15% { opacity:1; transform:translate(-50%, -60%) scale(1.15); } 30% { transform:translate(-50%, -70%) scale(1); } 100% { opacity:0; transform:translate(-50%, -190%) scale(1); } }
+.ptsum { display:flex; flex-wrap:wrap; gap:6px 14px; justify-content:center; margin:8px auto 4px; padding:8px 12px; border-radius:12px; background:rgba(59,42,26,.08); border:1px dashed rgba(59,42,26,.35); font-size:.92rem; color:#3b2a1a; max-width:520px; }
+.ptsum b { color:#9a4a00; } .ptsum .ptot { flex-basis:100%; text-align:center; font-weight:800; } .ptsum .ptot .ptsv { color:#9a4a00; }
+.ptsum.off { color:#7a6a50; }
+@media (max-width: 600px) { header .ptschip .lbl { display:none; } .mpts .lbl { display:none; } }
+@media (orientation: landscape) and (max-height: 520px) { header .ptschip .lbl { display:none; } }
+@media (prefers-reduced-motion: reduce) { .ptpop { animation-duration:.01s; } .ptschip.bump { animation:none; } }
 </style>
 </head>
 <body>
@@ -411,6 +429,7 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
       <div class="chip"><span id="h-level">L1 · Rd 1</span></div>
       <div class="pie timer" id="h-time" aria-label="Time left"><div class="wedge"></div><span class="tv">1:00</span></div>
       <div class="chip"><span class="lbl">Problem</span><span id="h-prob">1/20</span></div>
+      <div class="chip ptschip" id="h-pts" aria-label="0 points"><span class="lbl">Points</span><span class="ptsv">0</span></div>
       <div class="chip meter" id="h-meter" aria-label="Strength"><span class="lbl">Strength</span><div class="meterbar"><div class="fillbar"></div></div><span class="pct">100%</span></div>
       <button class="icon-btn" id="btn-pause" aria-label="Pause">❚❚</button>
     </div>

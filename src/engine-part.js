@@ -112,13 +112,12 @@ const FFEngine = (() => {
   // Grade one appearance of a fact. kind: "quick" (<=2 s), "ok" (2-5 s, no change), "slow" (>5 s) or "wrong".
   // A miss (wrong or slow) drops one color step and sets weight 2; a copy is also slipped into the current cycle
   // so it comes back soon. A quick-correct adds a step and resets weight to 1; the 3rd step conquers (explodes) it.
-  // REVIEW of an exploded item: a right answer (any speed up to 5 s) changes nothing; a miss puts it back in play
-  // (white, weight 2), so the pool only stays cleared while the student keeps knowing it.
+  // REVIEW of an exploded item (only once a whole pool is exploded): nothing changes, right or wrong. An exploded fact
+  // NEVER comes back into play (Joe 2026-12-01: facts mastered only ever goes up; the list only narrows).
   function grade(st, id, correct, secs, rng) {
     if (st.done[id]) {
-      if (correct && secs <= SLOW_SECS) return { kind: secs <= QUICK_SECS ? "quick" : "ok", step: 0, exploded: false, review: true };
-      delete st.done[id]; st.w[id] = MISS_WEIGHT;
-      return { kind: correct ? "slow" : "wrong", step: 0, exploded: false, review: true, back: true };
+      const kind = !correct ? "wrong" : secs <= QUICK_SECS ? "quick" : secs <= SLOW_SECS ? "ok" : "slow";
+      return { kind, step: 0, exploded: false, review: true };
     }
     const m0 = st.m[id] || 0;
     if (correct && secs <= QUICK_SECS) {
@@ -159,9 +158,30 @@ const FFEngine = (() => {
     return j;
   }
   function nextJourney(j) { if (j.stop === END_STOP) j.done = true; return j; }
+  // ---- POINTS (Joe, 2026-12-01). Points only ever go up and stay separate from coins/treasure. ----
+  // Math answer: right on the first try in <= QUICK_SECS (the same line that changes a fact's color) = 100,
+  // over that up to SLOW_SECS = 50, slower or wrong = 0; wrong first and then right = 0.
+  // Round win: perfect (no mistakes) +1000; time bonus 1 point per 1/30 s left. Fact explode +300 (an exploded fact never
+  // comes back, so once per fact). Coin/gold +150, once per coin. Arcade level pass L1 200 ... L4 800, once per level,
+  // no extra landmark bonus. Duel: strike 50, spin 100, flip 300, Pete into the drink 1000; clash / Pete strikes 0.
+  // Streaks, fact color changes, jumps/hops/traps: 0. Teacher Arcade Test and teacher Jump: 0.
+  const PTS = { QUICK: 100, OK: 50, PERFECT: 1000, PER_SEC: 30, EXPLODE: 300, COIN: 150, LEVEL: [200, 400, 600, 800],
+    DUEL: { rex: 50, spin: 100, flip: 300, clash: 0, pete: 0, timeout: 0 }, DUEL_WIN: 1000 };
+  function answerPoints(correct, firstTry, secs) { if (!correct || !firstTry) return 0; return secs <= QUICK_SECS ? PTS.QUICK : secs <= SLOW_SECS ? PTS.OK : 0; }
+  function timeBonus(secsLeft) { return Math.max(0, Math.floor(Math.max(0, +secsLeft || 0) * PTS.PER_SEC + 1e-6)); }
+  function roundBonus(win, mistakes, secsLeft) { return win ? { perfect: mistakes === 0 ? PTS.PERFECT : 0, time: timeBonus(secsLeft) } : { perfect: 0, time: 0 }; }
+  function levelPoints(level) { return PTS.LEVEL[Math.max(1, Math.min(LEVELS, level | 0 || 1)) - 1]; }
+  function duelPoints(move) { return PTS.DUEL[move] || 0; }
+  // Add n points to a save record. payKey (e.g. "lv:3-2", "duel") pays only the first time. Never subtracts.
+  function addPoints(rec, n, payKey) {
+    n = Math.floor(+n || 0); if (!rec || n <= 0) return 0;
+    const p = rec.points || (rec.points = { total: 0, paid: {} }); p.paid = p.paid || {};
+    if (payKey) { if (p.paid[payKey]) return 0; p.paid[payKey] = 1; }
+    p.total = (p.total || 0) + n; return n;
+  }
   return { QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
     SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, STOP_OPS, LEVELS, opAtStop, mixedState, upgradeJourney, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
     autoCheck, newJourney, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
-    remaining, conquered, livesFor };
+    remaining, conquered, livesFor, PTS, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };
 })();
 /*ENGINE-END*/

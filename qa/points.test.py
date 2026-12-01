@@ -1,0 +1,200 @@
+# Points QA (Joe 2026-12-01): python3 qa/points.test.py [base_url]   screenshots -> $OUT (default /tmp/ffqa/)
+# Math answers 100 / 50 / 0 (first try only), explode 300, perfect round 1000, time bonus 1 per 1/30 s, coins 150 once,
+# level passes 200/400/600/800 once, duel strike 50 / spin 100 / flip 300 / win 1000, clash and Pete's strike 0,
+# teacher Jump and Arcade Test earn 0, points never go down, separate from treasure, saved on the device, and the
+# header chip / map pill / arcade pill / "+N" pop-ups on desktop and iPad.
+import sys, os, functools
+print = functools.partial(print, flush=True)
+from playwright.sync_api import sync_playwright
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18731/"
+OUT = os.environ.get("OUT", "/tmp/ffqa/"); os.makedirs(OUT, exist_ok=True)
+fails = []
+def check(cond, msg):
+    print(("  ok  " if cond else "  FAIL ") + msg)
+    if not cond: fails.append(msg)
+seen = []
+def pts(page):
+    v = page.evaluate("__FF.points"); seen.append(v); return v
+def wait_for(page, js, ms=6000):
+    for _ in range(ms // 50):
+        if page.evaluate(js): return True
+        page.wait_for_timeout(50)
+    return False
+def boot(page):
+    page.add_init_script("localStorage.setItem('ff.intro.v1', '1')")
+    page.goto(BASE); page.wait_for_timeout(900)
+    page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove()); __FF.setAnim(0); __FF.reset(); __FF.guest();")
+def fresh_round(page, stop=1):
+    page.evaluate("""(s) => { const J = __FF.J; Object.assign(J, { op: 0, stop: s, level: 1, phase: 'math', lives: 0, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.mapScreen(); __FF.goStop(); __FF.startRound(); }""", stop)
+    wait_for(page, "__FF.G.screen === 'play' && !!__FF.cur()", 3000)
+def next_ready(page):
+    wait_for(page, "!__FF.G.busy && !!__FF.cur() && !__FF.cur().entry", 3000)
+
+with sync_playwright() as p:
+    br = p.chromium.launch(channel="chrome", args=["--no-sandbox"])
+    ctx = br.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page(); errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    boot(page)
+
+    print("== math answers")
+    fresh_round(page, 1)
+    check(pts(page) == 0 and page.locator("#h-pts").is_visible() and page.inner_text("#h-pts .ptsv") == "0", "header shows Points 0 at the start")
+    page.evaluate("__FF.G.st.m[__FF.cur().id] = 0"); page.evaluate("__FF.solve(600)"); next_ready(page)
+    check(pts(page) == 100, "right in 0.6 s = 100 (%d)" % seen[-1])
+    page.evaluate("__FF.solve(2000)"); next_ready(page)
+    check(pts(page) == 200, "right in exactly 2.0 s = 100 (same line as the color change) (%d)" % seen[-1])
+    page.evaluate("__FF.solve(3500)"); next_ready(page)
+    check(pts(page) == 250, "right in 3.5 s = 50 (%d)" % seen[-1])
+    page.evaluate("__FF.solve(5000)"); next_ready(page)
+    check(pts(page) == 300, "right in 5.0 s = 50 (%d)" % seen[-1])
+    page.evaluate("__FF.solve(6200)"); next_ready(page)
+    check(pts(page) == 300, "right in 6.2 s = 0 (%d)" % seen[-1])
+    page.evaluate("__FF.wrong(500)"); check(pts(page) == 300, "a wrong answer = 0")
+    page.evaluate("__FF.solve(500)"); next_ready(page)
+    check(pts(page) == 300, "wrong first, then right (fast) = 0 (%d)" % seen[-1])
+    print("== fact explode")
+    page.evaluate("__FF.G.st.m[__FF.cur().id] = 2"); page.evaluate("__FF.setAnim(1)")
+    r = page.evaluate("__FF.solve(700)")
+    check(r and r.get("exploded") and pts(page) == 700, "3rd quick answer explodes the fact: 100 + 300 = 400 (%d)" % seen[-1])
+    pops = page.evaluate("[...document.querySelectorAll('.ptpop')].map(e => e.textContent)")
+    check("+100" in pops and any(x.startswith("+300") for x in pops), "pop-ups +100 and +300 explode (%s)" % pops)
+    page.wait_for_timeout(180); page.screenshot(path=OUT + "points-desktop-math-popup.png")
+    check(page.evaluate("document.querySelector('#h-pts').classList.contains('bump')") and page.inner_text("#h-pts .ptsv") == "700", "header chip bumps and shows 700")
+    page.wait_for_timeout(1300); page.evaluate("__FF.setAnim(0)"); next_ready(page)
+    check(page.evaluate("document.querySelectorAll('.ptpop').length") == 0, "pop-ups clean themselves up")
+
+    print("== perfect round + time bonus")
+    fresh_round(page, 1)
+    before = pts(page)
+    for i in range(20):
+        next_ready(page)
+        if not page.evaluate("__FF.G.R && !__FF.G.R.over"): break
+        page.evaluate("__FF.G.st.m[__FF.cur().id] = 0; __FF.solve(400)")
+    wait_for(page, "__FF.G.overlay === 'win'", 4000)
+    rp = page.evaluate("__FF.roundPts"); left = page.evaluate("__FF.G.R.leftAtEnd")
+    expect_time = page.evaluate("(s) => __FF.E.timeBonus(s)", left)
+    check(rp["answers"] == 2000 and rp["perfect"] == 1000, "20 fast answers = 2000, perfect round = 1000 (%s)" % rp)
+    check(rp["time"] == expect_time and 1500 <= rp["time"] <= 1800, "time bonus = 1 per 1/30 s left (%.2f s left -> %d)" % (left, rp["time"]))
+    check(pts(page) - before == rp["answers"] + rp["explode"] + rp["time"] + rp["perfect"], "the total grew by exactly the round's points")
+    txt = page.inner_text("#overlay-root")
+    check("Time bonus" in txt and "Perfect round" in txt and "+1,000" in txt, "the win card lists answers, time bonus and perfect round")
+    page.screenshot(path=OUT + "points-desktop-wincard.png")
+    print("== not perfect: no 1000; lost round: no time bonus")
+    fresh_round(page, 2)
+    next_ready(page); page.evaluate("__FF.wrong(500)"); page.evaluate("__FF.solve(500)")
+    for i in range(25):
+        next_ready(page)
+        if not page.evaluate("__FF.G.R && !__FF.G.R.over"): break
+        page.evaluate("__FF.solve(400)")
+    wait_for(page, "__FF.G.overlay === 'win'", 4000)
+    check(page.evaluate("__FF.roundPts.perfect") == 0 and page.evaluate("__FF.roundPts.time") > 0, "one mistake: no perfect bonus, time bonus still paid")
+    fresh_round(page, 2); b0 = pts(page)
+    for i in range(9):
+        next_ready(page); page.evaluate("__FF.wrong(300)")
+    wait_for(page, "__FF.G.R.over", 3000)
+    check(pts(page) == b0 and page.evaluate("__FF.roundPts.time") == 0, "out of strength: no time bonus, points don't drop")
+
+    print("== coins (150 once) and level passes (once)")
+    t0 = page.evaluate("__FF.Progress.cur.treasure || 0")
+    page.evaluate("""() => { Object.assign(__FF.J, { op: 0, stop: 4, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); }""")
+    wait_for(page, "__FF.arc && __FF.arc.engine === 'climb'", 4000)
+    page.evaluate("(() => { const a = __FF.arc; let n = 0; while (a.S.mode === 'ready' && n < 400) { a.steps(1); n++; } })()")
+    c0 = pts(page); page.evaluate("__FF.setAnim(1)")
+    page.evaluate("__FF.arc.holdThrows(true); __FF.arc.clearBalls(); __FF.arc.teleport(216, 1); __FF.arc.steps(2)")
+    check(pts(page) == c0 + 150, "collecting a coin = 150 (%d -> %d)" % (c0, seen[-1]))
+    check(page.evaluate("__FF.arc.S.fx.some(f => f.type === 'text' && f.text === '+150')"), "the coin pops '+150' in the game")
+    check(page.evaluate("__FF.Progress.cur.treasure") == t0 + 1, "treasure still counts coins separately (+1)")
+    page.wait_for_timeout(120); page.screenshot(path=OUT + "points-desktop-arcade-coin.png")
+    page.evaluate("__FF.setAnim(0)")
+    page.evaluate("__FF.arc.teleport(14, 0); __FF.arc.steps(1); __FF.arc.teleport(216, 1); __FF.arc.steps(2)")
+    check(pts(page) == c0 + 150, "the same coin again pays nothing")
+    l0 = pts(page)
+    page.evaluate("__FF.arc.teleport(132, 4); __FF.arc.input.up = true")
+    won = wait_for(page, "__FF.arc && __FF.arc.S.mode === 'win'", 3000); page.evaluate("if (__FF.arc) __FF.arc.input.up = false")
+    wait_for(page, "__FF.G.overlay === 'arcwin'", 8000)
+    check(won and pts(page) == l0 + 200, "passing landmark 4 level 1 = 200 (%d)" % (seen[-1] - l0))
+    check("Level 1 passed" in page.inner_text("#overlay-root") and "+200" in page.inner_text("#overlay-root"), "the stage-clear card shows +200")
+    page.evaluate("""() => { Object.assign(__FF.J, { stop: 4, level: 1, phase: 'arcade', lives: 3 }); __FF.Progress.save(); __FF.arcadeScreen(); }""")
+    wait_for(page, "__FF.arc && __FF.arc.engine === 'climb'", 4000)
+    page.evaluate("(() => { const a = __FF.arc; let n = 0; while (a.S.mode === 'ready' && n < 400) { a.steps(1); n++; } a.holdThrows(true); a.clearBalls(); a.teleport(132, 4); a.input.up = true; })()")
+    wait_for(page, "__FF.arc && __FF.arc.S.mode === 'win'", 3000); page.evaluate("if (__FF.arc) __FF.arc.input.up = false")
+    wait_for(page, "__FF.G.overlay === 'arcwin'", 8000)
+    check(pts(page) == l0 + 200 and "already paid" in page.inner_text("#overlay-root"), "replaying a passed level pays nothing again")
+    lvp = page.evaluate("() => { const r = { treasure: 0 }; return [1,2,3,4].map(l => __FF.E.addPoints(r, __FF.E.levelPoints(l), 'lv:9-' + l)); }")
+    check(lvp == [200, 400, 600, 800], "levels pay 200 / 400 / 600 / 800 %s" % lvp)
+
+    print("== map pill + saved on the device")
+    page.evaluate("__FF.mapScreen()"); page.wait_for_timeout(300)
+    check(page.inner_text(".mpts .ptsv") == "{:,}".format(pts(page)), "the map shows the total (%s)" % page.inner_text(".mpts .ptsv"))
+    page.screenshot(path=OUT + "points-desktop-map.png")
+    saved = pts(page)
+    page.reload(); page.wait_for_timeout(900); page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove()); __FF.setAnim(0); if (!__FF.Progress.cur) __FF.guest();")
+    check(page.evaluate("__FF.points") == saved, "points survive a reload (%d)" % saved)
+
+    print("== Rowboat Duel")
+    page.evaluate("""() => { Object.assign(__FF.J, { op: 0, stop: 11, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.duelScreen(); __FF.duelManual(true); __FF.duelFinish(); }""")
+    def duel(ms, wrong=False):
+        page.evaluate("__FF.G.st.m[__FF.cur().id] = 0")
+        page.evaluate("__FF.wrong(%d)" % ms if wrong else "__FF.solve(%d)" % ms); page.evaluate("__FF.duelFinish()")
+    d0 = pts(page); duel(500)
+    check(pts(page) - d0 == 100, "spin (under 1 s) = 100 (%d)" % (seen[-1] - d0))
+    d0 = pts(page); duel(1500); check(pts(page) - d0 == 50, "strike (1-2 s) = 50 (%d)" % (seen[-1] - d0))
+    page.evaluate("__FF.G.D.run = []"); d0 = pts(page); duel(2500); check(pts(page) - d0 == 0, "clash (2-3 s) = 0")
+    d0 = pts(page); duel(500, True); check(pts(page) - d0 == 0, "Pete strikes (wrong) = 0")
+    page.evaluate("__FF.G.D.p = 0"); d0 = pts(page)
+    duel(1500); duel(1500); duel(1200)
+    check(pts(page) - d0 == 50 + 50 + 300, "3 right in a row under 5 s: strike, strike, flip = 50 + 50 + 300 (%d)" % (seen[-1] - d0))
+    page.evaluate("__FF.G.D.p = 4; __FF.G.D.run = []"); d0 = pts(page); page.evaluate("__FF.setAnim(1)")
+    page.evaluate("__FF.G.st.m[__FF.cur().id] = 0; __FF.solve(1500)"); page.evaluate("__FF.duelStep(2)")
+    page.wait_for_timeout(150); page.screenshot(path=OUT + "points-desktop-duel-popup.png")
+    page.evaluate("__FF.duelFinish()"); page.evaluate("__FF.setAnim(0)")
+    check(page.evaluate("__FF.G.overlay") == "duelwin" and pts(page) - d0 == 50 + 1000, "the winning strike + Pete into the drink = 50 + 1000 (%d)" % (seen[-1] - d0))
+    k = page.evaluate("() => { const r = __FF.Progress.cur; return __FF.E.addPoints(r, 1000, 'duel'); }")
+    check(k == 0, "the duel win pays once")
+
+    print("== teacher Jump and Arcade Test earn 0")
+    page.evaluate("__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(200)
+    page.click("[data-act=tp-jump]"); page.wait_for_timeout(300)
+    check(page.evaluate("__FF.noPoints") and page.evaluate("document.querySelector('.mpts').classList.contains('off')"), "after a teacher Jump points are off (map pill says test)")
+    tj = pts(page); page.evaluate("__FF.goStop(); __FF.startRound()"); next_ready(page)
+    page.evaluate("__FF.G.st.m[__FF.cur().id] = 2; __FF.solve(400)"); next_ready(page)
+    check(pts(page) == tj, "teacher-jump play earns 0, even an explode")
+    page.evaluate("__FF.reset(); __FF.guest()"); check(pts(page) == 0 and not page.evaluate("__FF.noPoints"), "teacher Reset: points back to 0 and on again")
+    page.evaluate("__FF.arcTest('climb')"); wait_for(page, "!!__FF.arc", 3000)
+    page.evaluate("(() => { const a = __FF.arc; let n = 0; while (a.S.mode === 'ready' && n < 400) { a.steps(1); n++; } a.holdThrows(true); a.clearBalls(); a.teleport(216, 1); a.steps(2); })()")
+    check(page.evaluate("__FF.arc.S.coins") >= 1 and pts(page) == 0, "Arcade Test: coins collect but earn 0")
+    check(page.evaluate("__FF.arc.S.fx.some(f => f.type === 'text' && f.text === '+' + __FF.arc.K.coinPoints && f.text !== '+150')"), "Arcade Test keeps the arcade's own coin score text, not Points")
+    page.evaluate("__FF.arcCleanup(); __FF.mapScreen()")
+
+    drops = [(a, b) for a, b in zip(seen, seen[1:]) if b < a and b != 0]
+    check(not drops, "points never went down during play (only a teacher Reset sets 0) %s" % drops[:3])
+
+    print("== iPad portrait + landscape: header chip, pop-up, arcade pill")
+    for name, w, h in (("ipad-portrait", 820, 1180), ("ipad-landscape", 1180, 820)):
+        c2 = br.new_context(viewport={"width": w, "height": h}, has_touch=True, device_scale_factor=2); pg = c2.new_page(); boot(pg)
+        pg.evaluate("__FF.Progress.earn(12350)")
+        fresh_round(pg, 6)
+        chip = pg.evaluate("(() => { const r = document.querySelector('#h-pts').getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom, innerWidth]; })()")
+        check(chip[0] >= 0 and chip[1] <= chip[4] and chip[3] > chip[2], "%s: Points chip fits in the header %s" % (name, [round(x) for x in chip]))
+        pg.evaluate("__FF.setAnim(1); __FF.G.st.m[__FF.cur().id] = 0")
+        ans = str(pg.evaluate("__FF.cur().answer")); pg.evaluate("__FF.cur() && (__FF.G.cur.t0 = __FF.gnow() - 500)")
+        for d in ans: pg.locator('.key[data-key="%s"]' % d).tap()
+        pg.wait_for_timeout(200)
+        check(pg.evaluate("__FF.points") == 12450 and pg.locator(".ptpop").count() >= 1, "%s: tapping the right answer on the keypad = +100 with a pop-up" % name)
+        pg.screenshot(path=OUT + "points-%s-math-popup.png" % name)
+        pg.wait_for_timeout(1300)
+        pg.evaluate("""() => { Object.assign(__FF.J, { op: 0, stop: 4, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); }""")
+        wait_for(pg, "__FF.arc && __FF.arc.engine === 'climb'", 4000)
+        pg.evaluate("(() => { const a = __FF.arc; let n = 0; while (a.S.mode === 'ready' && n < 400) { a.steps(1); n++; } a.holdThrows(true); a.clearBalls(); a.teleport(216, 1); a.steps(2); a.pause(); })()")
+        pg.wait_for_timeout(150)
+        check(pg.evaluate("__FF.points") == 12600 and pg.evaluate("__FF.arc.S.fx.some(f => f.text === '+150')"), "%s: arcade coin +150, the HUD score shows the Points total" % name)
+        pg.screenshot(path=OUT + "points-%s-arcade-coin.png" % name)
+        pg.evaluate("__FF.arcCleanup(); __FF.mapScreen()"); pg.wait_for_timeout(300)
+        pg.screenshot(path=OUT + "points-%s-map.png" % name)
+        c2.close()
+
+    check(not errs, "no page errors %s" % errs[:3])
+    br.close()
+print("\n%d failure(s)" % len(fails)); sys.exit(1 if fails else 0)

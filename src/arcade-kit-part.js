@@ -74,8 +74,11 @@ const ArcadeKit = (() => {
     G.setMode = m => { S.mode = m; S.t = 0; };
     G.fx = (type, x, y, text) => S.fx.push({ type, x, y, text, t: 0 });
     G.stats = () => ({ lives: S.lives, coins: S.coins, coinsTotal: hooks.coinTotal(), score: S.score, jumps: S.jumps, deaths: S.deaths });
-    G.coin = (x, y, i) => { S.coins++; S.score += K.coinPoints; G.fx("text", x, y - 6, "+" + K.coinPoints); G.fx("spark", x, y); sfx("coin"); opts.onCoin && opts.onCoin(G.stats(), i); };
-    G.bonus = (pts, x, y) => { S.score += pts; G.fx("text", x, y, "+" + pts); sfx("bonus"); };
+    // opts.hudScore (journey play): the HUD shows the game's real Points and coins pop "+opts.coinPts"; the arcade's own
+    // jump/trap bonuses are worth 0 real points, so their "+N" text is left off (Joe 2026-12-01). Arcade Test keeps the arcade score.
+    const RP = typeof opts.hudScore === "function";
+    G.coin = (x, y, i) => { S.coins++; S.score += K.coinPoints; G.fx("text", x, y - 6, "+" + (RP && opts.coinPts != null ? opts.coinPts : K.coinPoints)); G.fx("spark", x, y); sfx("coin"); opts.onCoin && opts.onCoin(G.stats(), i); };
+    G.bonus = (pts, x, y) => { S.score += pts; if (!RP) G.fx("text", x, y, "+" + pts); sfx("bonus"); };
     // kind: "hit" (knock-back with stars), "splash" (fell in the water), "fall" (dropped through a hole), "time"
     G.die = (kind, fromX, text) => {
       if (S.mode !== "play") return;
@@ -165,7 +168,7 @@ const ArcadeKit = (() => {
       spr(b, SPR.heart, 3, 3, false); b.fillStyle = "#fff"; b.fillText("x" + S.lives, 12, 10);
       spr(b, SPR.coin, 52, 3, false); b.fillStyle = "#fff"; b.fillText(S.coins + "/" + hooks.coinTotal(), 62, 10);
       if (hooks.hud) hooks.hud(b);
-      const sc = String(S.score).padStart(6, "0"); b.font = font; b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
+      const sc = String(RP ? opts.hudScore() : S.score).padStart(6, "0"); b.font = font; b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
       if (S.mode === "ready" && !(K.introFrames && !S.deaths && S.t < K.introFrames - 75)) { G.centerText(layout.title.toUpperCase(), 120, "#ffd23f"); G.centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) G.centerText(layout.hint, 148, "#9fd3ff", "s"); }
       if (S.mode === "over") G.centerText("PETE GOT AWAY!", 128, "#ffd23f");
       if (S.mode === "win" && S.t > K.winFrames - 110) { G.centerText("STAGE CLEAR!", 128, "#ffd23f"); G.centerText(layout.winLine || "WELL DONE, REX!", 142, "#fff", "s"); }

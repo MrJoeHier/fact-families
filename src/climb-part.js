@@ -204,6 +204,7 @@ const ClimbEngine = (() => {
     const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
     function ladderAt(x, floor, end) { return layout.ladders.find(L => !L.broken && !gone(L.a) && !gone(L.b) && (end === "bottom" ? L.a === floor : L.b === floor) && Math.abs(L.x - x) <= K.ladderGrab); }
     function fx(type, x, y, text) { S.fx.push({ type, x, y, text, t: 0 }); }
+    const RP = typeof opts.hudScore === "function";   // journey play: HUD shows real Points (see ArcadeKit)
     function stats() { return { lives: S.lives, coins: S.coins, coinsTotal: S.coinList.length, score: S.score, jumps: S.jumps, deaths: S.deaths }; }
 
     function updateRex() {
@@ -288,7 +289,7 @@ const ClimbEngine = (() => {
       if (m && !S.mopGot && rex.state !== "climb" && rex.floor === m.floor && Math.abs(rex.x - m.x) < 7) { S.mopGot = true; S.mopT = K.mopFrames; fx("text", m.x, floors[m.floor].y(m.x) - 22, "MOP!"); sfx("bonus"); }
       if (S.mopT <= 0) return; S.mopT--;
       const near = (x, y) => Math.abs(x - (rex.x + rex.face * 4)) < K.mopReach && y > rex.y - 20 && y < rex.y + 4;
-      S.balls = S.balls.filter(bl => { if (!near(bl.x, bl.y)) return true; S.score += K.mopPoints; fx("text", bl.x, bl.y - 8, "SWISH! +" + K.mopPoints); fx("spark", bl.x, bl.y); sfx("whack"); return false; });
+      S.balls = S.balls.filter(bl => { if (!near(bl.x, bl.y)) return true; S.score += K.mopPoints; fx("text", bl.x, bl.y - 8, RP ? "SWISH!" : "SWISH! +" + K.mopPoints); fx("spark", bl.x, bl.y); sfx("whack"); return false; });
       S.gulls = S.gulls.filter(g => { if (!near(g.x, g.y)) return true; fx("text", g.x, g.y - 8, "SHOO!"); sfx("squawk"); return false; });
     }
     function updateCrumble() {
@@ -307,7 +308,7 @@ const ClimbEngine = (() => {
       S.coinList.forEach((c, i) => {
         if (c.got) return; const cy = floors[c.floor].y(c.x) - c.h;
         if (Math.abs(c.x - rex.x) < 6 && cy > rex.y - 18 && cy < rex.y + 3) {
-          c.got = true; S.coins++; S.score += K.coinPoints; fx("text", c.x, cy - 8, "+" + K.coinPoints); fx("spark", c.x, cy); sfx("coin"); opts.onCoin && opts.onCoin(stats(), i);
+          c.got = true; S.coins++; S.score += K.coinPoints; fx("text", c.x, cy - 8, "+" + (RP && opts.coinPts != null ? opts.coinPts : K.coinPoints)); fx("spark", c.x, cy); sfx("coin"); opts.onCoin && opts.onCoin(stats(), i);
         }
       });
     }
@@ -339,7 +340,7 @@ const ClimbEngine = (() => {
       const hit = hitTest(); if (hit) { rex.cleared = []; return die(hit); }
       if (rex.landedT > 0 && --rex.landedT === 0 && rex.cleared && rex.cleared.length) {   // landed safely: jump bonus
         const n = rex.cleared.length, pts = K.jumpPoints * n; rex.cleared = [];
-        S.score += pts; S.jumps += n; fx("text", rex.x, rex.y - 18, "+" + pts); sfx("bonus");
+        S.score += pts; S.jumps += n; if (!RP) fx("text", rex.x, rex.y - 18, "+" + pts); sfx("bonus");
       }
       if (rex.state === "ground" && rex.floor === layout.goalFloor) { S.balls = []; S.gulls = []; S.mopT = 0; setMode("win"); }
     }
@@ -459,7 +460,7 @@ const ClimbEngine = (() => {
       b.fillStyle = "rgba(0,0,0,.72)"; b.fillRect(0, 0, W, 13); b.font = font;
       spr(b, SPR.heart, 3, 3, false); b.fillStyle = "#fff"; b.fillText("x" + S.lives, 12, 10);
       spr(b, SPR.coin, 52, 3, false); b.fillText(S.coins + "/" + S.coinList.length, 62, 10);
-      const sc = String(S.score).padStart(6, "0"); b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
+      const sc = String(RP ? opts.hudScore() : S.score).padStart(6, "0"); b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
       const introOn = S.mode === "ready" && layout.intro && K.introFrames && !S.deaths;
       if (introOn && S.t > 15) bubbleRex(layout.intro);
       if (S.mode === "win" && layout.rexLine && layout.capExit !== "crowsNest" && S.t > 100 && S.t < K.winFrames - 112) bubbleRex(layout.rexLine);
