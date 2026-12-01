@@ -419,6 +419,45 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 @media (max-width: 600px) { header .ptschip .lbl { display:none; } .mpts .lbl { display:none; } }
 @media (orientation: landscape) and (max-height: 520px) { header .ptschip .lbl { display:none; } }
 @media (prefers-reduced-motion: reduce) { .ptpop { animation-duration:.01s; } .ptschip.bump { animation:none; } }
+/* accounts (only when the cloud is on) */
+.trow.tacct { margin-top:8px; } .tarc.tsmall { font-size:.72rem; }
+.actabs { display:flex; gap:6px; justify-content:center; margin:6px 0 10px; }
+.actabs button { flex:1; max-width:200px; min-height:44px; border-radius:12px; border:2px solid #b08a4a; background:#f3e3bf; color:#3b2a1a; font-weight:800; font-size:1rem; cursor:pointer; }
+.actabs button.sel { background:#3b2a1a; color:#ffe9a8; border-color:#3b2a1a; }
+.acform { display:flex; flex-direction:column; gap:10px; text-align:left; }
+.acfield { display:flex; flex-direction:column; gap:4px; font-weight:700; color:#3b2a1a; font-size:.95rem; }
+.acfield small { font-weight:500; opacity:.8; }
+.acin { min-height:48px; border-radius:12px; border:2px solid #b08a4a; background:#fffaf0; padding:0 12px; font-size:1.1rem; color:#2a1d10; }
+.acin:focus { outline:3px solid #f3c65a; outline-offset:1px; }
+.achint { font-size:.85rem; color:#5a4630; margin:4px 0; text-align:center; }
+.acmsg { min-height:1.3em; margin:8px 0 2px; font-weight:700; font-size:.95rem; } .acmsg.bad { color:#b3261e; } .acmsg.ok { color:#2e6b2e; }
+.mtrophy { font-size:1.05rem; padding:0 10px; }
+/* the scoreboard: full screen, parchment rows, opens at the top */
+.sb { position:fixed; inset:0; z-index:300; display:flex; align-items:center; justify-content:center; padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 50% 30%, rgba(40,26,12,.88), rgba(10,6,2,.96)); animation:fadeIn .2s; }
+.sbwrap { width:min(980px, 100%); max-height:100%; display:flex; flex-direction:column; background:#f3e3bf; border:3px solid #7a5a2a; border-radius:18px; box-shadow:0 18px 50px rgba(0,0,0,.5); overflow:hidden; }
+.sbhead { padding:14px 16px 8px; text-align:center; background:linear-gradient(#e9d3a3, #f3e3bf); border-bottom:2px solid #c9a76a; }
+.sbtitle { font-family:"Cinzel MVM", Georgia, serif; font-weight:900; font-size:clamp(1.3rem, 3.4vw, 2rem); color:#3b2a1a; }
+.sbsub { font-size:.85rem; color:#6a5236; margin-top:2px; }
+.sbcue { display:inline-block; margin-top:8px; padding:5px 14px; border-radius:999px; background:#3b2a1a; color:#ffd23f; font-weight:800; }
+.sbscroll { flex:1 1 auto; overflow:auto; -webkit-overflow-scrolling:touch; min-height:120px; }
+.sbt { width:100%; border-collapse:separate; border-spacing:0; font-size:clamp(.9rem, 1.9vw, 1.1rem); color:#2a1d10; }
+.sbt thead th { position:sticky; top:0; z-index:1; background:#3b2a1a; color:#ffe9a8; font-weight:800; padding:9px 8px; text-align:left; font-size:.85em; white-space:nowrap; }
+.sbt td { padding:9px 8px; border-bottom:1px solid rgba(122,90,42,.25); vertical-align:middle; }
+.sbr.a td { background:#fbf1d8; } .sbr.b td { background:#efdcb0; }
+.sbr.me td { background:#fff2b0; box-shadow:inset 0 3px 0 #e0a800, inset 0 -3px 0 #e0a800; } .sbr.me td:first-child { box-shadow:inset 3px 3px 0 #e0a800, inset 0 -3px 0 #e0a800; } .sbr.me td:last-child { box-shadow:inset -3px 3px 0 #e0a800, inset 0 -3px 0 #e0a800; }
+.sbr.hid td { opacity:.55; }
+.sbrk { width:3em; text-align:center !important; font-weight:900; color:#7a5a2a; }
+.sbnm .nm { font-weight:800; } .sbnm em { margin-left:8px; font-style:normal; font-size:.72em; font-weight:900; background:#e0a800; color:#2a1d10; padding:2px 7px; border-radius:999px; vertical-align:2px; }
+.sbhid { color:#7a6a50; font-size:.75em; }
+.sbwh .lm { font-weight:700; } .sbwh small { display:block; font-size:.78em; color:#6a5236; }
+.sbpt { text-align:right !important; font-weight:900; color:#9a4a00; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.sbfx { text-align:right !important; white-space:nowrap; font-variant-numeric:tabular-nums; } .sbfx small { color:#7a6a50; font-size:.75em; }
+.sbtc { white-space:nowrap; } .sbtc button { margin:2px; min-height:34px; padding:0 9px; border-radius:8px; border:1px solid #7a5a2a; background:#fffaf0; font-weight:700; cursor:pointer; } .sbtc button.danger { color:#b3261e; }
+.sbempty { padding:28px 10px; text-align:center; color:#6a5236; font-weight:700; }
+.sbfoot { display:flex; gap:10px; justify-content:center; padding:10px; border-top:2px solid #c9a76a; background:#ead6a8; }
+.sbfoot .big { min-width:200px; }
+@media (max-width: 600px) { .sbt th.sbfx, .sbt td.sbfx small { font-size:.75em; } .sbsub { font-size:.75rem; } }
 </style>
 </head>
 <body>

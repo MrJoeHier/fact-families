@@ -1,0 +1,47 @@
+--- firestore.rules (live, from division-dash 60713da)
++++ firestore.rules (with Fact Families ff_ blocks)
+@@ -75,5 +75,44 @@
+     match /admins/{uid} {
+       allow get: if isMe(uid);
+     }
++
++    // ---- Fact Families (MrJoeHier/fact-families). Added 2026-12-01; nothing above this line changed. ----
++    //   ff_users/{uid}  private Fact Families progress: only that student (and a teacher) can read; only that student can write
++    //   ff_board/{uid}  public Fact Families scoreboard: anyone can read rows that aren't hidden; points and facts never go down
++    function ffUserKeys() { return ['username', 'name', 'data', 'ts', 'created']; }
++    function okFFUser(d) {
++      return d.keys().hasAll(ffUserKeys()) && d.keys().hasOnly(ffUserKeys())
++        && d.username is string && d.username.matches('[a-z0-9][a-z0-9_.-]{2,19}')
++        && request.auth.token.email == d.username + '@mvm.local'
++        && okName(d.name) && d.data is string && d.data.size() <= 700000 && d.ts is int && d.created is int;
++    }
++    function ffRowKeys() { return ['name', 'stop', 'level', 'done', 'points', 'facts', 'reach', 'ts', 'hidden', 'modName']; }
++    function okFFRow(d) {
++      return d.keys().hasAll(ffRowKeys()) && d.keys().hasOnly(ffRowKeys())
++        && okName(d.name) && okInt(d.stop, 1, 11) && okInt(d.level, 1, 4) && d.done is bool
++        && okInt(d.points, 0, 100000000) && okInt(d.facts, 0, 2243) && d.reach is int && d.ts is int
++        && d.hidden is bool && (d.modName == null || okName(d.modName));
++    }
++
++    match /ff_users/{uid} {
++      allow get: if isMe(uid) || isTeacher();
++      allow list: if isTeacher();
++      allow create: if isMe(uid) && okFFUser(request.resource.data);
++      allow update: if isMe(uid) && okFFUser(request.resource.data)
++        && request.resource.data.username == resource.data.username && request.resource.data.created == resource.data.created;
++      allow delete: if isTeacher();
++    }
++
++    match /ff_board/{uid} {
++      allow get: if isMe(uid) || isTeacher() || resource.data.hidden == false;
++      allow list: if isTeacher() || resource.data.hidden == false;
++      allow create: if isMe(uid) && okFFRow(request.resource.data)
++        && request.resource.data.hidden == false && request.resource.data.modName == null;
++      allow update: if okFFRow(request.resource.data) && (
++        (isMe(uid) && request.resource.data.hidden == resource.data.hidden && request.resource.data.modName == resource.data.modName
++          && request.resource.data.points >= resource.data.points && request.resource.data.facts >= resource.data.facts)
++        || (isTeacher() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden', 'modName'])));
++      allow delete: if isTeacher();
++    }
+   }
+ }

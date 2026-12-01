@@ -1,0 +1,241 @@
+# Accounts + scoreboard QA against the Firebase EMULATORS (never the live project). Fake names only.
+#   cd firebase/tests && npx firebase emulators:exec --only auth,firestore --project demo-mvm --config ../firebase.json \
+#     "python3 ../../qa/cloud.test.py http://127.0.0.1:PORT/"        screenshots -> $OUT (default /tmp/ffqa/)
+# Sign in with an existing Long Division account, guest merge, ranking, the open-at-the-top scroll rule, refresh keeps the
+# scroll, the board after a level pass / from the map / title / teacher tools / after the ending, offline saving, sign-up
+# (only ff_ docs), sign-out, wrong password, teacher hide / rename / remove, and desktop + iPad screenshots.
+import sys, os, json, time, functools, urllib.request
+print = functools.partial(print, flush=True)
+from playwright.sync_api import sync_playwright
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18731/").rstrip("/") + "/?emu=1"
+OUT = os.environ.get("OUT", "/tmp/ffqa/"); os.makedirs(OUT, exist_ok=True)
+AUTH = "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key"
+FS = "http://127.0.0.1:8080/v1/projects/demo-mvm/databases/(default)/documents"
+fails = []
+def check(cond, msg):
+    print(("  ok  " if cond else "  FAIL ") + msg)
+    if not cond: fails.append(msg)
+def http(method, url, body=None, owner=True):
+    req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None, headers={"Content-Type": "application/json", **({"Authorization": "Bearer owner"} if owner else {})})
+    try:
+        with urllib.request.urlopen(req) as r: return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return {"error": e.code, "body": e.read().decode()[:200]}
+def fsval(v):
+    if isinstance(v, bool): return {"booleanValue": v}
+    if isinstance(v, int): return {"integerValue": str(v)}
+    if v is None: return {"nullValue": None}
+    return {"stringValue": str(v)}
+def put(path, fields): return http("PATCH", FS + "/" + path, {"fields": {k: fsval(v) for k, v in fields.items()}})
+def get(path):
+    d = http("GET", FS + "/" + path)
+    if "fields" not in d: return None
+    out = {}
+    for k, v in d["fields"].items():
+        out[k] = int(v["integerValue"]) if "integerValue" in v else v.get("booleanValue", v.get("stringValue", None)) if "nullValue" not in v else None
+    return out
+def until(fn, secs=10):
+    for _ in range(int(secs * 4)):
+        v = fn()
+        if v: return v
+        time.sleep(0.25)
+    return fn()
+def account(user, pw):
+    r = http("POST", AUTH, {"email": user + "@mvm.local", "password": pw, "returnSecureToken": True}, owner=False); return r["localId"]
+
+try: urllib.request.urlopen("http://127.0.0.1:8080/", timeout=2)
+except urllib.error.HTTPError: pass
+except Exception:
+    print("SKIP: the Firestore emulator isn't running (see the run line at the top)"); sys.exit(0)
+# ---- seed (fake names only): 40 board rows, a Long Division-only account, a teacher
+http("DELETE", "http://127.0.0.1:8080/emulator/v1/projects/demo-mvm/databases/(default)/documents")
+http("DELETE", "http://127.0.0.1:9099/emulator/v1/projects/demo-mvm/accounts")
+now = int(time.time() * 1000)
+for i in range(40):
+    done = i == 0
+    put("ff_board/seed%02d" % i, {"name": "Test %s%d." % (chr(65 + i % 26), i), "stop": 11 if done else max(1, 10 - i // 4), "level": 4 if done else 1 + i % 4, "done": done,
+        "points": 90000 - i * 1500, "facts": max(0, 900 - i * 20), "reach": now - i * 1000, "ts": now - i * 1000, "hidden": False, "modName": None})
+put("ff_board/seedhid", {"name": "Test Hidden.", "stop": 10, "level": 4, "done": False, "points": 99999, "facts": 5, "reach": now, "ts": now, "hidden": True, "modName": None})
+uidA = account("test_a", "pass-alpha"); put("users/" + uidA, {"username": "test_a", "name": "Test A."})   # a Long Division account (name only, for the test)
+uidT = account("test_t", "pass-teach"); put("admins/" + uidT, {"note": "teacher"})
+
+with sync_playwright() as p:
+    br = p.chromium.launch(channel="chrome", args=["--no-sandbox"])
+    def newpage(w, h, touch=False):
+        ctx = br.new_context(viewport={"width": w, "height": h}, has_touch=touch, device_scale_factor=2 if touch else 1)
+        pg = ctx.new_page(); pg.add_init_script("localStorage.setItem('ff.intro.v1', '1')")
+        errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.errs = errs
+        return ctx, pg
+    def wait(pg, js, ms=10000):
+        for _ in range(ms // 50):
+            if pg.evaluate(js): return True
+            pg.wait_for_timeout(50)
+        return False
+    def boot(pg):
+        pg.goto(BASE); wait(pg, "!!window.__FF && __FF.FFCloud.ready", 20000)
+        pg.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove()); __FF.setAnim(0)")
+    print("== flag off (the normal URL): no Firebase at all, the original title")
+    c0, p0 = newpage(1440, 900); reqs = []; p0.on("request", lambda r: reqs.append(r.url))
+    p0.goto(BASE.replace("?emu=1", "")); wait(p0, "!!window.__FF", 10000); p0.wait_for_timeout(1500)
+    check(not p0.evaluate("__FF.FFCloud.enabled()") and not any("firebase" in u or "googleapis" in u for u in reqs), "no Firebase requests with the flag off")
+    check(p0.locator("[data-act=guest]").count() == 1 and p0.locator("[data-act=signin], [data-act=board], .tacct").count() == 0 and "Prototype" in p0.inner_text(".tnote"), "title is the original (guest button only)")
+    p0.evaluate("__FF.guest(); __FF.mapScreen()"); check(p0.locator(".mtrophy").count() == 0, "no trophy on the map")
+    c0.close()
+    ctx, page = newpage(1440, 900)
+    boot(page)
+    print("== the flag and the title")
+    check(page.evaluate("__FF.FFCloud.enabled() && __FF.FFCloud.EMU && !__FF.FFCloud.live"), "cloud is on only because of ?emu=1 on localhost (live flag is off)")
+    page.evaluate("__FF.titleScreen()")
+    check(page.locator("[data-act=signin]").count() == 1 and page.locator(".tacct [data-act=board]").count() == 1 and page.locator(".tacct [data-act=guest]").count() == 1, "title: Sign in, Play as guest and Scoreboard")
+    page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.wait_for_timeout(1500); page.screenshot(path=OUT + "cloud-desktop-title.png")
+
+    print("== board from the title (guest, no progress): ranking + opens at the top")
+    page.click(".tacct [data-act=board]"); wait(page, "document.querySelectorAll('.sb .sbr').length >= 40")
+    names = page.evaluate("[...document.querySelectorAll('.sb .sbr .nm')].map(e => e.textContent)")
+    check(len(names) == 40 and names[0] == "Test A0." and "Test Hidden." not in names, "40 visible rows, the Pete-beater first, hidden rows not shown (%d)" % len(names))
+    order = page.evaluate("""(() => { const rows = __FF.boardRows(); for (let i = 1; i < rows.length; i++) if (__FF.FFCloud.cmpRows(rows[i-1], rows[i]) > 0) return false; return rows.length; })()""")
+    check(order == 40, "rows ordered: beat Pete, landmark, level, points, most recent")
+    r = page.evaluate("__FF.FFCloud.rankRows([{name:'a',stop:5,level:2,points:10,reach:1,done:false},{name:'b',stop:5,level:3,points:1,reach:1,done:false},{name:'c',stop:5,level:3,points:1,reach:9,done:false},{name:'d',stop:2,level:1,points:99999,reach:1,done:false},{name:'e',stop:11,level:4,points:0,reach:0,done:true}]).map(x => x.name).join('')")
+    check(r == "ecbad", "rank rule: beat Pete > landmark > level > points > most recent (%s)" % r)
+    check(page.evaluate("document.querySelector('.sb .sbscroll').scrollTop") == 0, "opens at the top")
+    page.click("[data-sbt=go]"); check(page.locator(".sb").count() == 0, "Continue closes it")
+
+    print("== guest plays, then signs in with a Long Division account: guest progress merges")
+    page.evaluate("""() => { __FF.guest(); const P = __FF.Progress; Object.assign(P.J, { stop: 3, level: 2, phase: 'math' }); P.cur.points = { total: 5200, paid: { 'lv:1-1': 1 } }; P.cur.treasure = 4;
+      const st = P.opState('add'); ['add:A:1,2', 'add:A:3,4', 'add:A:5,5'].forEach(id => { st.done[id] = 1; }); P.save(); __FF.titleScreen(); }""")
+    page.click("[data-act=signin]"); page.wait_for_selector("#acform")
+    check("Surviving Long Division" in page.inner_text("#overlay-root") and "guest progress" in page.inner_text("#overlay-root"), "sign-in card: same Long Division name and password; guest progress will be added")
+    page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.wait_for_timeout(400); page.screenshot(path=OUT + "cloud-desktop-signin.png")
+    page.fill("#acname", "test a"); page.fill("#acpass", "wrong-pass"); page.click("#acform button[type=submit]")
+    wait(page, "/isn't right/.test(document.querySelector('#acmsg').textContent)", 8000)
+    check("isn't right" in page.inner_text("#acmsg"), "wrong password: \"That name or password isn't right.\"")
+    page.fill("#acpass", "pass-alpha"); page.click("#acform button[type=submit]")
+    wait(page, "__FF.Progress.mode === 'cloud' && __FF.G.screen === 'map'", 15000)
+    check(page.evaluate("__FF.Progress.name") == "Test A.", "signed in as \"test a\" -> the Long Division name Test A.")
+    check(page.evaluate("localStorage.getItem('ff.guest.v2')") is None, "guest save folded in and removed from the device")
+    for _ in range(40):
+        u = get("ff_users/" + uidA); b = get("ff_board/" + uidA)
+        if u and b: break
+        time.sleep(0.25)
+    check(u and u["username"] == "test_a" and json.loads(u["data"])["journey"]["stop"] == 3, "ff_users doc saved with the merged progress")
+    check(b and b["points"] == 5200 and b["facts"] == 3 and b["stop"] == 3 and b["level"] == 2 and b["name"] == "Test A." and b["hidden"] is False, "ff_board row: Test A., landmark 3 level 2, 5,200 points, 3 facts (%s)" % b)
+    dd = get("users/" + uidA)
+    check(dd == {"username": "test_a", "name": "Test A."} and get("leaderboard/" + uidA) is None, "Long Division's users/leaderboard untouched")
+    check(page.locator(".mtrophy").count() == 1, "the map has a trophy button")
+
+    print("== board from the map: my row highlighted with YOU, but the board still opens at the top")
+    page.click(".mtrophy"); wait(page, "document.querySelectorAll('.sb .sbr').length >= 41")
+    me = page.evaluate("(() => { const m = document.querySelector('#sbme'); const rows = [...document.querySelectorAll('.sb .sbr')]; return m && { rank: rows.indexOf(m) + 1, you: !!m.querySelector('em'), name: m.querySelector('.nm').textContent, cls: m.className }; })()")
+    check(me and me["you"] and me["name"] == "Test A." and "me" in me["cls"] and me["rank"] > 20, "my row: highlighted, YOU tag, ranked low (%s)" % me)
+    page.wait_for_timeout(120)
+    st = page.evaluate("(() => { const sc = document.querySelector('.sb .sbscroll'), m = document.querySelector('#sbme'); const a = sc.getBoundingClientRect(), r = m.getBoundingClientRect(); return { top: sc.scrollTop, meVisible: r.top < a.bottom && r.bottom > a.top, scrollable: sc.scrollHeight > sc.clientHeight }; })()")
+    check(st["top"] == 0 and st["scrollable"] and not st["meVisible"], "opens at scrollTop 0, does NOT scroll to my row (%s)" % st)
+    page.wait_for_timeout(300); page.screenshot(path=OUT + "board-desktop.png")
+    page.evaluate("document.querySelector('#sbme').scrollIntoView({block: 'center'})"); page.wait_for_timeout(100); page.screenshot(path=OUT + "board-desktop-scrolled-to-me.png")
+    print("== a live refresh keeps the scroll position")
+    page.evaluate("document.querySelector('.sb .sbscroll').scrollTop = 260"); page.wait_for_timeout(100)
+    put("ff_board/seed05", {"name": "Test F5.", "stop": 9, "level": 2, "done": False, "points": 87777, "facts": 800, "reach": now, "ts": now, "hidden": False, "modName": None})
+    wait(page, "[...document.querySelectorAll('.sb .sbpt')].some(e => e.textContent === '87,777')", 8000)
+    check(page.evaluate("[...document.querySelectorAll('.sb .sbpt')].some(e => e.textContent === '87,777')"), "the board refreshed live with the new points")
+    check(page.evaluate("document.querySelector('.sb .sbscroll').scrollTop") == 260, "scroll position kept after the refresh (%s)" % page.evaluate("document.querySelector('.sb .sbscroll').scrollTop"))
+    page.click("[data-sbt=go]")
+
+    print("== after a level pass the board opens (at the top), then the game goes on")
+    page.evaluate("""() => { Object.assign(__FF.J, { op: 0, stop: 4, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); }""")
+    wait(page, "__FF.arc && __FF.arc.engine === 'climb'", 5000)
+    page.evaluate("(() => { const a = __FF.arc; let n = 0; while (a.S.mode === 'ready' && n < 400) { a.steps(1); n++; } a.holdThrows(true); a.clearBalls(); a.teleport(132, 4); a.input.up = true; })()")
+    wait(page, "__FF.G.overlay === 'arcwin'", 10000)
+    page.click("[data-act=arc-nextlevel]"); wait(page, "!!document.querySelector('.sb .sbcue')", 5000)
+    check("Level passed" in page.inner_text(".sb .sbcue") and page.evaluate("document.querySelector('.sb .sbscroll').scrollTop") == 0, "board after the level pass, with a cue, at the top")
+    until(lambda: (get("ff_board/" + uidA) or {}).get("level") == 2)
+    check(get("ff_board/" + uidA)["level"] == 2 and get("ff_board/" + uidA)["points"] == 5400, "the cloud row moved to level 2 and +200 points (%s)" % get("ff_board/" + uidA))
+    check(until(lambda: json.loads((get("ff_users/" + uidA) or {}).get("data", "{}")).get("journey", {}).get("level") == 2), "ff_users record updated at the milestone too")
+    page.click("[data-sbt=go]"); wait(page, "__FF.arc && __FF.arc.engine === 'climb'", 5000)
+    check(page.evaluate("__FF.J.level") == 2 and page.evaluate("!!__FF.arc"), "Continue goes on to level 2")
+    page.evaluate("__FF.arcCleanup(); __FF.mapScreen()")
+
+    print("== offline: saves stay on the device and go up when the connection is back")
+    ctx.set_offline(True)
+    page.evaluate("__FF.Progress.earn(1000, null, false); __FF.Progress.save(); __FF.Progress.sync(); 0")
+    cached = page.evaluate("JSON.parse(localStorage.getItem('ff.acct.v1') || 'null')")
+    check(cached and cached["uid"] == uidA and cached["rec"]["points"]["total"] == 6400, "offline save cached on the device (ff.acct.v1)")
+    ctx.set_offline(False); page.evaluate("window.dispatchEvent(new Event('online'))")
+    ok = False
+    for _ in range(60):
+        b = get("ff_board/" + uidA)
+        if b and b["points"] == 6400: ok = True; break
+        time.sleep(0.5)
+    check(ok, "back online: the save reached the cloud (6,400 points)")
+    ok2 = until(lambda: json.loads((get("ff_users/" + uidA) or {}).get("data", "{}")).get("points", {}).get("total") == 6400)
+    check(ok2, "and the private ff_users record too")
+    wait(page, "localStorage.getItem('ff.acct.v1') === null", 8000)
+    check(page.evaluate("localStorage.getItem('ff.acct.v1')") is None, "and the device copy is cleared")
+    # a device copy newer than the server wins on the next load
+    page.evaluate("""() => { const r = __FF.Progress.snapshot(); r.points.total = 7000; r.ts = Date.now() + 5000; localStorage.setItem('ff.acct.v1', JSON.stringify({ uid: __FF.FFCloud.uid, rec: r })); }""")
+    got = page.evaluate("__FF.FFCloud.loadMine().then(x => x.rec.points.total)")
+    check(got == 7000, "a newer offline copy beats the older server copy on load")
+    page.evaluate("localStorage.removeItem('ff.acct.v1')")
+
+    print("== after the ending the board opens")
+    page.evaluate("""() => { Object.assign(__FF.J, { stop: 11, level: 1, phase: 'arcade', done: false, lives: 2 }); __FF.Progress.save(); __FF.introScreen('ending'); }""")
+    page.wait_for_timeout(300); page.evaluate("__FF.intro && __FF.intro.finish(); 0")
+    wait(page, "!!document.querySelector('.sb .sbcue')", 6000)
+    check("Quest complete" in page.inner_text(".sb .sbcue") and page.evaluate("document.querySelector('#sbme .nm').textContent") == "Test A." and page.evaluate("[...document.querySelectorAll('.sb .sbr')].indexOf(document.querySelector('#sbme'))") <= 1,
+          "after the ending: board with 'Quest complete', and beating Pete ranks me near the top")
+    until(lambda: (get("ff_board/" + uidA) or {}).get("done")); check(get("ff_board/" + uidA)["done"] is True, "the cloud row says beat Pete")
+    page.click("[data-sbt=go]")
+
+    print("== sign out (out of everything), then sign up a new account")
+    page.evaluate("__FF.titleScreen()"); page.click("[data-act=signout]"); wait(page, "!__FF.FFCloud.user", 5000)
+    check(not page.evaluate("!!__FF.FFCloud.user") and page.locator("[data-act=signin]").count() == 1, "signed out; the title offers Sign in again")
+    page.click("[data-act=signin]"); page.click("[data-act=ac-up]")
+    page.fill("#acname", "Test N"); page.fill("#acpass", "123"); page.click("#acform button[type=submit]")
+    check("6 characters" in page.inner_text("#acmsg"), "short password refused")
+    page.fill("#acname", "Test Poop"); page.fill("#acpass", "pass-newbie"); page.click("#acform button[type=submit]")
+    check("isn't allowed" in page.inner_text("#acmsg"), "name filter")
+    page.fill("#acname", "Test A"); page.click("#acform button[type=submit]")
+    wait(page, "/taken/.test(document.querySelector('#acmsg').textContent)", 8000)
+    check("taken" in page.inner_text("#acmsg"), "an existing account name is taken")
+    page.fill("#acname", "test n"); page.click("#acform button[type=submit]")
+    wait(page, "__FF.Progress.mode === 'cloud' && __FF.G.screen === 'map'", 15000)
+    uidN = page.evaluate("__FF.FFCloud.uid"); until(lambda: get("ff_board/" + uidN))
+    check(page.evaluate("__FF.Progress.name") == "Test N." and get("ff_board/" + uidN)["name"] == "Test N." and get("users/" + uidN) is None and get("leaderboard/" + uidN) is None,
+          "sign-up: account Test N. made with only ff_ docs (nothing in Long Division's collections)")
+    page.evaluate("__FF.signOut()"); wait(page, "!__FF.FFCloud.user", 5000)
+
+    print("== teacher: hidden rows, hide / rename / remove (Fact Families rows only)")
+    page.evaluate("__FF.titleScreen()"); page.click("[data-act=signin]")
+    page.fill("#acname", "test t"); page.fill("#acpass", "pass-teach"); page.click("#acform button[type=submit]")
+    wait(page, "__FF.Progress.mode === 'cloud' && __FF.G.screen === 'map'", 15000)
+    check(page.evaluate("__FF.FFCloud.teacher"), "admins/{uid} -> teacher")
+    page.evaluate("__FF.teacherPanel()"); check("manage" in page.inner_text("#overlay-root"), "teacher tools have 'Scoreboard (manage)'")
+    page.click("#overlay-root [data-act=board]"); wait(page, "[...document.querySelectorAll('.sb .nm')].some(e => e.textContent === 'Test Hidden.')", 8000)
+    check(page.locator(".sb .sbtc button").count() > 0 and page.evaluate("[...document.querySelectorAll('.sb .nm')].some(e => e.textContent === 'Test Hidden.')"), "teacher sees hidden rows and Hide / Rename / Remove")
+    page.screenshot(path=OUT + "board-desktop-teacher.png")
+    page.click("[data-sbt=hide][data-uid=seed03]"); until(lambda: (get("ff_board/seed03") or {}).get("hidden"))
+    check(get("ff_board/seed03")["hidden"] is True, "Hide works")
+    page.once("dialog", lambda d: d.accept("Test Renamed"))
+    page.click("[data-sbt=rename][data-uid=seed04]"); until(lambda: (get("ff_board/seed04") or {}).get("modName"))
+    check(get("ff_board/seed04")["modName"] == "Test Renamed", "Rename works (modName)")
+    page.once("dialog", lambda d: d.accept())
+    page.click("[data-sbt=remove][data-uid=seed06]"); until(lambda: get("ff_board/seed06") is None)
+    check(get("ff_board/seed06") is None, "Remove deletes the row")
+    page.click("[data-sbt=go]"); page.evaluate("__FF.signOut()"); wait(page, "!__FF.FFCloud.user", 5000)
+    check(not page.errs, "no page errors (desktop) %s" % page.errs[:3])
+    ctx.close()
+
+    print("== iPad portrait + landscape: the board opens at the top")
+    for name, w, h in (("ipad-portrait", 820, 1180), ("ipad-landscape", 1180, 820)):
+        c2, pg = newpage(w, h, True); boot(pg)
+        pg.evaluate("__FF.titleScreen()"); pg.locator("[data-act=signin]").tap()
+        pg.fill("#acname", "Test A."); pg.fill("#acpass", "pass-alpha"); pg.locator("#acform button[type=submit]").tap()
+        wait(pg, "__FF.Progress.mode === 'cloud' && __FF.G.screen === 'map'", 15000)
+        pg.locator(".mtrophy").tap(); wait(pg, "document.querySelectorAll('.sb .sbr').length >= 30", 8000); pg.wait_for_timeout(150); pg.wait_for_timeout(250)
+        s = pg.evaluate("(() => { const sc = document.querySelector('.sb .sbscroll'), w = document.querySelector('.sbwrap').getBoundingClientRect(), t = document.querySelector('.sbt').getBoundingClientRect(); return { top: sc.scrollTop, me: !!document.querySelector('#sbme em'), fits: w.left >= 0 && w.right <= innerWidth && w.bottom <= innerHeight + 1, tableW: t.width <= sc.clientWidth + 1 }; })()")
+        check(s["top"] == 0 and s["me"] and s["fits"] and s["tableW"], "%s: opens at the top, YOU row present, fits the screen, no sideways scroll (%s)" % (name, s))
+        pg.screenshot(path=OUT + "board-%s.png" % name)
+        pg.locator("[data-sbt=go]").tap(); pg.evaluate("__FF.titleScreen(); document.querySelectorAll('.tveil').forEach(v => v.remove())"); pg.wait_for_timeout(1500); pg.screenshot(path=OUT + "cloud-%s-title.png" % name)
+        check(not pg.errs, "%s: no page errors %s" % (name, pg.errs[:3]))
+        c2.close()
+    br.close()
+print("\n%d failure(s)" % len(fails)); sys.exit(1 if fails else 0)

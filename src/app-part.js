@@ -195,16 +195,41 @@ const LocalDB = {
   load() { return lget(LK.guest, null); },
   save(rec) { lset(LK.guest, rec); }
 };
+// signed in: the record lives in memory, every save is cached on this device (ff.acct.v1), and milestones go to the cloud
+const CloudStore = { kind: "cloud", load() { return null; }, save(rec) { FFCloud.cacheSet(rec); } };
+const newRec = () => ({ id: "guest", name: "Guest", v: 2, map: 2, pools: {}, journey: E.newJourney(), stats: {}, ts: 0 });
+function normRec(r) {
+  r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3;
+  r.points = r.points || { total: 0, paid: {} };
+  // map v2 (final story plan, 2026-11-30): same 10 stops and the same math at each stop, but most stops changed game, so the
+  // per-level collected-coin lists (indices into the old game's coins) are cleared. Stop, level, lives, treasure and facts all stay.
+  if ((r.map || 1) < 2) { r.coins = {}; r.map = 2; r.ts = Date.now(); }
+  return r;
+}
 const Progress = {
-  cur: null, mode: "guest", db: LocalDB,
+  cur: null, mode: "guest", db: LocalDB, name: "Guest",
   loginGuest() {
-    const r = this.db.load() || { id: "guest", name: "Guest", v: 2, map: 2, pools: {}, journey: E.newJourney(), stats: {}, ts: 0 };
-    r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3;
-    r.points = r.points || { total: 0, paid: {} };
-    // map v2 (final story plan, 2026-11-30): same 10 stops and the same math at each stop, but most stops changed game, so the
-    // per-level collected-coin lists (indices into the old game's coins) are cleared. Stop, level, lives, treasure and facts all stay.
-    if ((r.map || 1) < 2) { r.coins = {}; r.map = 2; this.cur = r; this.save(); }
-    this.cur = r; this.mode = "guest"; return r;
+    const raw = LocalDB.load(), mig = !!raw && (raw.map || 1) < 2, r = normRec(raw || newRec());
+    this.db = LocalDB; this.cur = r; this.mode = "guest"; this.name = "Guest"; if (mig) this.save(); return r;
+  },
+  loginCloud(rec, name) {
+    const r = normRec(rec || newRec()); r.id = FFCloud.uid; r.name = name;
+    this.db = CloudStore; this.cur = r; this.mode = "cloud"; this.name = name; this.save(); return r;
+  },
+  // a plain copy for saving (mixed.m/w/done are live Proxies onto the real per-operation mastery)
+  snapshot() {
+    const mx = this.cur.pools && this.cur.pools.mixed, view = mx && mx.__view, hold = view ? { m: mx.m, w: mx.w, done: mx.done } : null;
+    if (hold) { mx.m = {}; mx.w = {}; mx.done = {}; }
+    const out = JSON.parse(JSON.stringify(this.cur));
+    if (hold) { mx.m = hold.m; mx.w = hold.w; mx.done = hold.done; }
+    return out;
+  },
+  // milestone: send a signed-in player's progress + scoreboard row (teacher-jump journeys don't touch the board)
+  sync() {
+    if (this.mode !== "cloud" || !this.cur || !FFCloud.user) return Promise.resolve(false);
+    if (!this.cur.created) this.cur.created = Date.now();   // fixed once: the rules refuse a changed 'created'
+    const snap = this.snapshot();
+    return FFCloud.saveMine(snap, { skipBoard: !!(snap.journey && snap.journey.tp) }).then(() => true, e => { console.warn("save queued", e); return false; });
   },
   get J() { return this.cur.journey; },
   opState(op) {
@@ -216,11 +241,8 @@ const Progress = {
   stopStats(op, stop) { const k = op + "-" + stop; return this.cur.stats[k] || (this.cur.stats[k] = { rounds: 0, wins: 0, losses: 0, arcadeWins: 0 }); },
   save() {
     if (!this.cur) return; this.cur.ts = Date.now();
-    // mixed.m/w/done are live Proxies: persist empty objects there so JSON.stringify never trips, real mastery lives in add/sub/mul/div
-    const mx = this.cur.pools && this.cur.pools.mixed, view = mx && mx.__view, hold = view ? { m: mx.m, w: mx.w, done: mx.done } : null;
-    if (hold) { mx.m = {}; mx.w = {}; mx.done = {}; }
-    this.db.save(this.cur);
-    if (hold) { mx.m = hold.m; mx.w = hold.w; mx.done = hold.done; }
+    if (!(this.cur.journey && this.cur.journey.tp)) FFCloud.touchReach(this.cur, this.cur.ts);
+    this.db.save(this.snapshot());
   },
   addTreasure(n) { this.cur.treasure = (this.cur.treasure || 0) + n; this.save(); },
   // points (separate from coins/treasure; only ever go up). A journey started by the teacher Jump / "Play arcade" tools
@@ -241,7 +263,10 @@ const Progress = {
     if (arr.indexOf(i) >= 0) return false;
     arr.push(i); arr.sort((a, b) => a - b); this.save(); return true;
   },
-  resetAll() { this.cur = null; try { localStorage.removeItem(LK.guest); } catch (e) {} return this.loginGuest(); }
+  resetAll() {   // teacher Reset: erases this device's guest progress (a signed-in account's cloud progress is not touched)
+    this.cur = null; try { localStorage.removeItem(LK.guest); localStorage.removeItem("ff.acct.v1"); } catch (e) {}
+    return this.loginGuest();
+  }
 };
 
 /* ================= state ================= */
@@ -446,8 +471,17 @@ function titleScreen() {
     (titleStarted ? "" : '<button class="tveil primary" data-act="tveil" aria-label="Tap to start"><span>▶ Tap to start</span></button>') +
     '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">Fact Families Treasure Hunt</div>' +
-    '<div class="tbtns"><button class="tstart" data-act="guest">' + titlePlayLabel() + "</button>" + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>all 40 levels, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div></div>' +
-    '<div class="tnote">Prototype · progress saves on this device<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span></div></div></div>', "title");
+    '<div class="tbtns">' + titleMain() + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>all 40 levels, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div></div>' +
+    '<div class="tnote">' + (FFCloud.enabled() ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span></div></div></div>', "title");
+}
+// title buttons: guest-only while the cloud is off; with accounts: sign in / play as me, guest, scoreboard
+function titleMain() {
+  if (!FFCloud.enabled()) return '<button class="tstart" data-act="guest">' + titlePlayLabel() + "</button>";
+  const u = FFCloud.user;
+  const main = u ? '<button class="tstart" data-act="play-acct">▶ Play as ' + esc(FFCloud.name || FFCloud.nameFromUser(FFCloud.username)) + "</button>"
+    : '<button class="tstart" data-act="signin">' + (FFCloud.ready ? "Sign in to save your scores" : FFCloud.down ? "Can't reach the scoreboard · Try again" : "Connecting to the scoreboard…") + "</button>";
+  return main + '<div class="trow tacct">' + (u ? '<button class="tarc tsmall" data-act="signout">Sign out</button>' : '<button class="tarc tsmall" data-act="guest">' + titlePlayLabel() + "</button>") +
+    '<button class="tarc tsmall" data-act="board">🏆 Scoreboard</button></div>';
 }
 function titleStart() {   // first tap: unlock audio, Rex tells the start of the story, then (first time on this device) the intro plays
   titleStarted = true; const v = document.querySelector(".tveil"); if (v) v.remove();
@@ -455,6 +489,128 @@ function titleStart() {   // first tap: unlock audio, Rex tells the start of the
   Voice.play("title", () => { setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); }, 900); });
 }
 function startGame() { Progress.loginGuest(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
+/* ================= accounts (same Long Division accounts; OFF until the ff_ rules are published: see FFCloud) ================= */
+// After sign-in (or "Play as me"): load the account, fold in this device's guest progress, save, play.
+async function afterSignIn() {
+  hold("menu", true);
+  let got = null; try { got = await FFCloud.loadMine(); } catch (e) { got = null; }
+  if (!got) { toast("Couldn't load your account. Try again."); return titleScreen(); }
+  const guest = lget(LK.guest, null), useGuest = FFCloud.hasProgress(guest);
+  const rec = useGuest ? FFCloud.mergeRecs(got.rec, guest) : got.rec;
+  Progress.loginCloud(rec, got.name);
+  if (useGuest) { try { localStorage.removeItem(LK.guest); } catch (e) {} setTimeout(() => toast("Your guest progress was added to your account."), 300); }
+  Progress.sync();   // don't wait: offline it stays queued (device copy in ff.acct.v1)
+  titleStarted = true; overlay(null);
+  if (!introSeen()) return introScreen();
+  SFX.step(); mapScreen();
+}
+async function signOut() { await Promise.race([Progress.sync(), new Promise(r => setTimeout(r, 3000))]);   // offline: the device copy keeps it
+  await FFCloud.signOut(); Progress.cur = null; Progress.mode = "guest"; Progress.db = LocalDB; overlay(null); titleScreen(); }
+function accountScreen(tab) {
+  tab = tab || "in"; let busy = false;
+  const field = (id, label, attrs) => '<label class="acfield" for="' + id + '"><span>' + label + '</span><input id="' + id + '" class="acin" ' + attrs + "></label>";
+  const nameAttrs = 'name="username" autocomplete="username" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="' + (tab === "in" ? 20 : 16) + '" placeholder="e.g. Sam T."';
+  const guestHas = FFCloud.hasProgress(lget(LK.guest, null));
+  overlay('<div class="kick">Man vs. Math account</div><h2>' + (tab === "in" ? "Sign in" : "Create account") + "</h2>" +
+    '<div class="actabs" role="tablist"><button role="tab" data-act="ac-in" class="' + (tab === "in" ? "sel" : "") + '">Sign in</button><button role="tab" data-act="ac-up" class="' + (tab === "up" ? "sel" : "") + '">Create account</button></div>' +
+    '<form id="acform" class="acform" autocomplete="on">' + field("acname", "First name and last initial", nameAttrs) +
+    field("acpass", tab === "in" ? "Password" : "Make a password <small>(6+ characters)</small>", 'type="password" name="password" autocomplete="' + (tab === "in" ? "current" : "new") + '-password" maxlength="64" placeholder="' + (tab === "in" ? "Your password" : "At least 6 characters") + '"') +
+    '<div class="achint">' + (tab === "in" ? "Use the same name and password as <b>Surviving Long Division</b>." : "This is the name everyone sees on the scoreboard, like <b>Sam T.</b> Write your name and password down somewhere safe. It works in Surviving Long Division too.") + "</div>" +
+    '<button class="big primary" type="submit">' + (tab === "in" ? "Sign in ▶" : "Create account ▶") + "</button></form>" +
+    '<div class="acmsg" id="acmsg" role="status" aria-live="polite"></div>' +
+    (guestHas ? '<div class="achint">Your guest progress on this device will be added to your account.</div>' : "") +
+    '<div class="btnrow"><button class="big secondary" data-act="ac-close">Back</button></div>', "account");
+  const say = (t, cls) => { const m = document.getElementById("acmsg"); if (m) { m.className = "acmsg " + (cls || ""); m.textContent = t; } };
+  const f = document.getElementById("acform");
+  f.addEventListener("submit", async e => {
+    e.preventDefault(); e.stopPropagation(); if (busy) return;
+    const raw = document.getElementById("acname").value || "", pw = document.getElementById("acpass").value || "";
+    if (tab === "up") {
+      const err = FFCloud.checkAccountName(raw); if (err) return say(err, "bad");
+      if (pw.length < 6) return say("Passwords need at least 6 characters.", "bad");
+    } else if (!FFCloud.accountUserCandidates(raw).length || !pw) return say("Type your first name and last initial, and your password.", "bad");
+    busy = true; say(tab === "up" ? "Creating your account…" : "Signing in…", "ok"); f.querySelectorAll("input, button").forEach(x => { x.disabled = true; });
+    try {
+      await FFCloud.init();
+      if (tab === "up") await FFCloud.signUp(raw, pw); else await FFCloud.signIn(raw, pw);
+      await afterSignIn();
+    } catch (err) {
+      busy = false; f.querySelectorAll("input, button").forEach(x => { x.disabled = false; });
+      say(FFCloud.authErr(err), "bad");
+    }
+  });
+  const n = document.getElementById("acname"); if (n && !matchMedia("(pointer: coarse)").matches) setTimeout(() => n.focus(), 50);
+}
+
+/* ================= the scoreboard (Fact Families rows only) =================
+   Ranks: beat Pete first, then landmark, then arcade level, then points, then most recent. Facts mastered is shown, not ranked.
+   Man vs. Math standard: opens scrolled to the TOP (scrollTop 0 after render and again on the next frame), never scrolls to my
+   row (it stays highlighted with a YOU tag), and a live refresh keeps the current scroll position. */
+const boardOn = () => FFCloud.enabled() && FFCloud.ready;
+let SB = null;
+function boardRows() {
+  let rows = Object.values(FFCloud.board || {}).map(v => Object.assign({}, v));
+  const c = Progress.cur;
+  if (c && Progress.mode === "cloud" && FFCloud.uid && !(c.journey && c.journey.tp)) {   // my own row straight from this device, so a fresh win shows at once
+    const i = rows.findIndex(r => r.uid === FFCloud.uid), mine = Object.assign(FFCloud.rowOf(c, Progress.name), { uid: FFCloud.uid });
+    if (i >= 0) rows[i] = Object.assign({}, rows[i], mine, { name: rows[i].name, points: Math.max(rows[i].points || 0, mine.points), facts: Math.max(rows[i].facts || 0, mine.facts) }); else rows.push(Object.assign(mine, { hidden: false }));
+  }
+  if (c && Progress.mode === "guest" && FFCloud.hasProgress(c)) rows.push(Object.assign(FFCloud.rowOf(c, "You (guest)"), { uid: "guest" }));
+  return FFCloud.rankRows(rows);
+}
+function sbWhere(r) { return r.done ? "🏆 Beat Pete!" : r.stop >= E.END_STOP ? E.END_STOP + " · Rowboat Duel" : r.stop + " · " + stopName(0, r.stop); }
+function showBoard(o) {
+  o = o || {};
+  if (SB) SB.close();
+  return new Promise(async res => {
+    try { await FFCloud.init(); } catch (e) {}
+    const meId = Progress.cur ? (Progress.mode === "guest" ? "guest" : FFCloud.uid) : null, teach = !!FFCloud.teacher;
+    const el = document.createElement("div"); el.className = "sb"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Scoreboard");
+    let state = FFCloud.ready ? "loading" : "off";
+    const draw = () => {
+      const list = boardRows();
+      const body = list.length ? list.map((r, i) => {
+        const me = meId && r.uid === meId;
+        return '<tr class="sbr ' + (i % 2 ? "b" : "a") + (me ? " me" : "") + (r.hidden ? " hid" : "") + '"' + (me ? ' id="sbme"' : "") + ">" +
+          '<td class="sbrk">' + (i + 1) + '</td><td class="sbnm"><span class="nm">' + esc(r.name) + "</span>" + (me ? "<em>YOU</em>" : "") + (r.hidden ? ' <small class="sbhid">hidden</small>' : "") + (teach && r.realName && r.realName !== r.name ? ' <small class="sbhid">(' + esc(r.realName) + ")</small>" : "") + "</td>" +
+          '<td class="sbwh"><span class="lm">' + esc(sbWhere(r)) + "</span>" + (r.done ? "" : '<small>Level ' + r.level + " of 4</small>") + "</td>" +
+          '<td class="sbpt">' + fmtPts(r.points) + '</td><td class="sbfx">' + (r.facts || 0) + "<small>/" + FFCloud.FACTS_MAX + "</small></td>" +
+          (teach && r.uid !== "guest" ? '<td class="sbtc"><button data-sbt="hide" data-uid="' + esc(r.uid) + '">' + (r.hidden ? "Show" : "Hide") + '</button><button data-sbt="rename" data-uid="' + esc(r.uid) + '">Rename</button><button data-sbt="remove" data-uid="' + esc(r.uid) + '" class="danger">Remove</button></td>' : teach ? "<td></td>" : "") + "</tr>";
+      }).join("") : '<tr><td colspan="5"><div class="sbempty">' + (state === "off" ? "The scoreboard isn't reachable right now." : state === "loading" ? "Loading the scoreboard…" : "No treasure hunters yet. Be the first!") + "</div></td></tr>";
+      const sc = el.querySelector(".sbscroll"), keep = sc ? [sc.scrollLeft, sc.scrollTop] : null;
+      el.innerHTML = '<div class="sbwrap"><div class="sbhead"><div class="sbtitle">🏆 Treasure Hunt Scoreboard</div><div class="sbsub">Furthest landmark first, then level, then points · Everyone can see this board · names only</div>' +
+        (o.cue ? '<div class="sbcue" role="status">' + esc(o.cue) + "</div>" : "") + "</div>" +
+        '<div class="sbscroll"><table class="sbt"><thead><tr><th class="sbrk">#</th><th class="sbnm">Treasure hunter</th><th class="sbwh">Landmark</th><th class="sbpt">Points</th><th class="sbfx">Facts mastered</th>' + (teach ? '<th class="sbtc">Teacher</th>' : "") + "</tr></thead><tbody>" + body + "</tbody></table></div>" +
+        '<div class="sbfoot">' + (teach ? '<button class="big secondary" data-sbt="csv">Download CSV</button>' : "") + '<button class="big primary sbgo" data-sbt="go">Continue ▶</button></div></div>';
+      const nsc = el.querySelector(".sbscroll");
+      if (keep) { nsc.scrollLeft = keep[0]; nsc.scrollTop = keep[1]; }   // a live refresh keeps the reader's place
+      return nsc;
+    };
+    document.body.appendChild(el); el.dataset.drawn = "1";
+    const nsc = draw();
+    // the standard: open at the top (now and on the next frame); never scroll to my row
+    nsc.scrollTop = 0; requestAnimationFrame(() => { const sc = el.querySelector(".sbscroll"); if (sc) sc.scrollTop = 0; });
+    const stop = FFCloud.ready ? FFCloud.watchBoard((b, err) => { state = err ? "off" : "ok"; if (el.isConnected) draw(); }) : () => {};
+    const close = () => { if (!el.isConnected) return; stop(); el.remove(); SB = null; document.removeEventListener("keydown", onKey, true); res(); };
+    const onKey = e => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
+    document.addEventListener("keydown", onKey, true);
+    el.addEventListener("click", async e => {
+      const b = e.target.closest("[data-sbt]"); if (!b) return;
+      const k = b.dataset.sbt, uid = b.dataset.uid, row = uid && FFCloud.board[uid];
+      if (k === "go") return close();
+      try {
+        if (k === "hide" && row) await FFCloud.setMod(uid, { hidden: !row.hidden });
+        if (k === "rename" && row) { const v = prompt("New scoreboard name for " + row.realName + " (empty = their own name):", row.modName || ""); if (v === null) return; const n = FFCloud.cleanNick(v); if (n && !FFCloud.okBoardName(n)) return toast("Names: 2-16 letters, numbers, spaces or a period."); await FFCloud.setMod(uid, { modName: n || null }); }
+        if (k === "remove" && row) { if (!confirm("Remove " + row.realName + " from the Fact Families scoreboard and erase their Fact Families progress? (Their account and Long Division stay.)")) return; await FFCloud.removeStudent(uid); }
+        if (k === "csv") {
+          const lines = [["rank", "name", "account name", "landmark", "level", "beat Pete", "points", "facts mastered", "hidden"].join(",")].concat(boardRows().map((r, i) => [i + 1, r.name, r.realName || r.name, r.stop, r.level, r.done ? "yes" : "no", r.points, r.facts, r.hidden ? "yes" : "no"].map(x => '"' + String(x).replace(/"/g, '""') + '"').join(",")));
+          const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })); a.download = "fact-families-scoreboard.csv"; a.click();
+        }
+      } catch (err) { toast("That didn't work: " + ((err && err.code) || err)); }
+    });
+    SB = { el, close, draw };
+  });
+}
 function replayIntro() {   // title narration, then the Mom scene — even if the intro was already seen
   titleStarted = true; overlay(null); G.tp = null; titleScreen();
   audio(); Voice.preload();
@@ -608,8 +764,10 @@ function introScreen(kind) {
   function finish() {
     if (I.done) return; I.done = true; if (kind === "intro") lset(LK.intro, 1); Voice.stop(); BGM.stop(180); introStop();
     if (!Progress.cur) Progress.loginGuest();
-    if (END) { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) { E.nextJourney(J); Progress.save(); } }
-    SFX.step(); mapScreen();
+    if (END) { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) { E.nextJourney(J); Progress.save(); } Progress.sync(); }
+    SFX.step();
+    if (END && boardOn()) return showBoard({ cue: "Quest complete! Here's where you rank." }).then(() => mapScreen());
+    mapScreen();
   }
   I.finish = finish; I.advance = advance;
   function step() {
@@ -859,7 +1017,7 @@ function mapScreen(rexFrom) {
   const story = storyFor(J);
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk">' + esc(story.head) + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
   cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, E.END_STOP) + " · " + (J.stop > 10 ? endName(J.op) : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
-    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
+    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + (FFCloud.enabled() ? '<button class="marc mtrophy" data-act="board" aria-label="Scoreboard">🏆</button>' : "") + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
     '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div><div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
@@ -882,7 +1040,7 @@ function teacherPanel() {
       '<button data-tpstop="' + E.END_STOP + '" class="' + (G.tp.stop === E.END_STOP ? "sel" : "") + '">' + E.END_STOP + "<small> duel</small></button></div>" +
     '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-tplevel="' + l + '" class="' + (G.tp.level === l ? "sel" : "") + '">Level ' + l + "</button>").join("") + "</div>" +
     '<p style="font-size:.85rem;margin:6px 0 0">' + (G.tp.stop === E.END_STOP ? "Landmark " + E.END_STOP + ": " + esc(endName(0)) + " · Mixed · a sword fight powered by unmastered facts (its math minute earns the lives), then the ending" : "Landmark " + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level) + "</p>" +
-    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🏆 Play ending</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
+    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🎬 Play ending</button>' + (FFCloud.enabled() ? '<button class="big secondary" data-act="board">🏆 Scoreboard' + (FFCloud.teacher ? " (manage)" : "") + "</button>" : "") + '<button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives start at 0. A jump turns points off on this device until Reset.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
@@ -980,7 +1138,7 @@ function endRound(win, reason) {
     if (b.perfect) R.pts.perfect = Progress.earn(b.perfect, null, "#plaque", "perfect round");
     E.mathPassed(Progress.J, earned);
   }
-  Progress.save(); renderHeader();
+  Progress.save(); Progress.sync(); renderHeader();
   if (win) return winCard(earned);
   loseScreen(reason);
 }
@@ -1107,12 +1265,12 @@ function arcScreen(eng, key, test) {
     hudScore: test || Progress.noPoints ? undefined : () => Progress.points, coinPts: E.PTS.COIN,
     onCoin: (st, i) => { if (!test && Progress.markCoin(J.stop, J.level || 1, i)) { Progress.addTreasure(1); Progress.earn(E.PTS.COIN, null, false); } },
     onLifeLost: () => { if (!test) { E.arcadeLoseLife(J); Progress.save(); } },
-    onOutOfLives: st => { arcCleanup(); if (test) return arcTestEnd(false, st); arcadeLost(); },
+    onOutOfLives: st => { arcCleanup(); if (test) return arcTestEnd(false, st); Progress.sync(); arcadeLost(); },
     onWin: st => {
       arcCleanup(); if (test) return arcTestEnd(true, st);
       const from = J.stop, lv = J.level || 1; Progress.stopStats(E.opAtStop(from), from).arcadeWins++;
       const lvPts = Progress.earn(E.levelPoints(lv), "lv:" + from + "-" + lv, false);
-      E.arcadeBeat(J); Progress.save(); arcWinCard(eng, layout, st, from, lvPts);
+      E.arcadeBeat(J); Progress.save(); Progress.sync(); arcWinCard(eng, layout, st, from, lvPts);
     }
   });
   ARC.engine = eng; ARC.layoutKey = key;
@@ -1611,6 +1769,12 @@ document.addEventListener("click", e => {
   if (t.dataset.tplevel) { G.tp.level = +t.dataset.tplevel; G.tpConfirm = false; return teacherPanel(); }
   const a = t.dataset.act, J = Progress.cur && Progress.J;
   if (a === "guest") { titleStarted = true; return startGame(); }
+  if (a === "signin") { titleStarted = true; if (FFCloud.down) { FFCloud.init().catch(() => {}); return titleScreen(); } return accountScreen("in"); }
+  if (a === "ac-in" || a === "ac-up") return accountScreen(a.slice(3));
+  if (a === "ac-close") { overlay(null); return; }
+  if (a === "play-acct") { titleStarted = true; return afterSignIn(); }
+  if (a === "signout") return signOut();
+  if (a === "board") { return showBoard(); }
   if (a === "tveil") return titleStart();
   if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) { Voice.stop(); BGM.stop(150); } else audio(); $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); if (settings.sound && ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); return; }
   if (a === "intro-replay") return replayIntro();
@@ -1625,7 +1789,7 @@ document.addEventListener("click", e => {
   if (a === "next-journey" || a === "duel") { SFX.step(); return duelScreen(); }
   if (a === "duel-resume") { overlay(null); hold("pause", false); return; }
   if (a === "duel-home") { overlay(null); duelStop(); return introScreen("ending"); }
-  if (a === "arc-nextlevel") { overlay(null); return arcadeScreen(); }
+  if (a === "arc-nextlevel") { overlay(null); if (boardOn()) return showBoard({ cue: "Level passed!" }).then(arcadeScreen); return arcadeScreen(); }
   if (a === "arc-resume") return arcPause(false);
   if (a === "arctest") { overlay(null); return arcTestMenu(); }
   if (a === "arctest-play") {
@@ -1637,7 +1801,7 @@ document.addEventListener("click", e => {
   if (a === "arctest-close") { overlay(null); return; }
   if (a === "arctest-map") { overlay(null); arcCleanup(); ARCT = null; if (!Progress.cur) Progress.loginGuest(); return mapScreen(); }
   if (a === "arc-map") { arcCleanup(); return mapScreen(); }
-  if (a === "arc-next") { overlay(null); return afterBeat(+t.dataset.from); }
+  if (a === "arc-next") { overlay(null); const from = +t.dataset.from; if (boardOn()) return showBoard({ cue: "Landmark cleared!" }).then(() => afterBeat(from)); return afterBeat(from); }
   if (a === "resume") return resume();
   if (a === "quit") { hold("pause", false); G.R.over = true; return roundStartCard(); }
   if (a === "sound") { settings.sound = !settings.sound; lset(LK.settings, settings); t.classList.toggle("on", settings.sound); t.textContent = settings.sound ? "On" : "Off"; if (!settings.sound) BGM.stop(150); else if (ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); SFX.step(); return; }
@@ -1678,6 +1842,7 @@ window.__FF = {
   solve(ms) { const c = G.cur; return c ? this.answer(E.answerOf(c.f, c.pos), ms) : null; },
   wrong(ms) { const c = G.cur; return c ? this.answer(E.answerOf(c.f, c.pos) + 1, ms) : null; },
   get J() { return Progress.J; },
+  FFCloud, showBoard, afterSignIn, signOut, accountScreen, boardRows, get SB() { return SB; },
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
   jump(op, stop) { const J = Progress.J; Object.assign(J, { op: 0, stop, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); mapScreen(); },
   get arc() { return ARC; },
@@ -1695,4 +1860,12 @@ window.__FF = {
   reset() { Progress.resetAll(); }
 };
 titleScreen();
+if (FFCloud.enabled()) {
+  FFCloud.onChange(() => { if (G.screen === "title" && !G.overlay) titleScreen(); });
+  FFCloud.init().catch(() => {});
+  const flush = () => { if (Progress.mode === "cloud") Progress.sync(); };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+  addEventListener("pagehide", flush);
+  addEventListener("online", flush);   // back online: send the saved copy
+}
 })();
