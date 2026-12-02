@@ -172,16 +172,16 @@ const FFEngine = (() => {
   // over that up to SLOW_SECS = 50, slower or wrong = 0; wrong first and then right = 0.
   // Round win: perfect (no mistakes) +1000; time bonus 1 point per 1/30 s left. Fact explode +300 (an exploded fact never
   // comes back, so once per fact). Coin/gold +150, once per coin. Arcade level pass L1 200 ... L4 800, once per level,
-  // no extra landmark bonus. Duel: strike 50, spin 100, flip 300; clash / Pete strikes 0. The final win pays 5000 once (MISSION; it replaces the old 1000 for Pete into the drink).
+  // no extra landmark bonus. Duel: strike 50, spin 100, flip 300; clash / Pete strikes 0. The final win pays 20000 once (MISSION; it replaces the old 1000 for Pete into the drink).
   // Streaks, fact color changes, jumps/hops/traps: 0. Teacher Arcade Test and teacher Jump: 0.
   // All facts in one operation (all three formats) +10000 once (Joe 2026-12-01: 10000).
   const PTS = { QUICK: 100, OK: 50, PERFECT: 1000, PER_SEC: 30, EXPLODE: 300, COIN: 150, LEVEL: [200, 400, 600, 800],
-    DUEL: { rex: 50, spin: 100, flip: 300, clash: 0, pete: 0, timeout: 0 }, MISSION: 5000 };   // MISSION: "Mission accomplished" after beating Pete at duel level 4, once ever. It REPLACES the old DUEL_WIN 1000 (Joe 2026-12-02): the final win pays 5000 in total
+    DUEL: { rex: 50, spin: 100, flip: 300, clash: 0, pete: 0, timeout: 0 }, MISSION: 20000 };   // Joe 2026-12-02 (later): 20,000 for completing the mission   // MISSION: "Mission accomplished" after beating Pete at duel level 4, once ever. It REPLACES the old DUEL_WIN 1000 (Joe 2026-12-02): the final win pays 5000 in total
   // Joe 2026-12-01: 10000. Awarded once per operation the moment every fact in ALL THREE formats is mastered
   // (form A: "2 + 2 = __"; form B0: "__ + 2 = 4"; form B1: "2 + __ = 4"). Early landmarks only use form A, so
   // finishing that pool is not enough. Multiplication omits 14+14 form-B items that have more than one right
   // answer (0 × __ = 0 and __ × 0 = 0). Pay key "opm:add" (etc.) so reload, cloud sync and guest merge never double-award.
-  const OP_MASTERY_BONUS = { add: 10000, sub: 10000, mul: 10000, div: 10000 };
+  const OP_MASTERY_BONUS = { add: 10000, sub: 10000, mul: 12500, div: 15000 };   // Joe 2026-12-02: add/sub 10,000, multiply 12,500, divide 15,000
   function opMasteryPool(op) { return poolFor(op, FORM_B_FROM); }
   function opMastered(st, op) {
     if (!st || !st.done) return false;
@@ -195,7 +195,7 @@ const FFEngine = (() => {
     return addPoints(rec, OP_MASTERY_BONUS[op] || 0, "opm:" + op);
   }
   // Joe 2026-12-02: +2,000 once per operation when every fact is mastered in the FIRST WAY only (form A, "2 + 2 = __"). Pay key "opm1:add".
-  const OP_FIRST_BONUS = 2000;
+  const OP_FIRST_BONUS = { add: 2500, sub: 2500, mul: 3500, div: 4500 };   // Joe 2026-12-02: add/sub 2,500, multiply 3,500, divide 4,500
   function firstWayPool(op) { return poolFor(op, 1); }   // landmarks 1-5 are form A only
   function opFirstMastered(st, op) {
     if (!st || !st.done) return false;
@@ -206,7 +206,7 @@ const FFEngine = (() => {
   function awardFirstWay(rec, op) {
     const st = rec && rec.pools && rec.pools[op];
     if (!st || !opFirstMastered(st, op)) return 0;
-    return addPoints(rec, OP_FIRST_BONUS, "opm1:" + op);
+    return addPoints(rec, OP_FIRST_BONUS[op] || 0, "opm1:" + op);
   }
   // both celebrations can come due in the same moment: for each operation the first way is listed before the whole family, each paid once
   function awardDueOpMastery(rec) {

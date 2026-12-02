@@ -107,6 +107,7 @@ const ClimbEngine = (() => {
     for (let y = 30; y < 240; y += 44) { c.fillStyle = sk.mastDark; c.fillRect(mx - 7, y, 14, 3); c.fillStyle = sk.mastLight; c.fillRect(mx - 7, y, 14, 1); }
   }
   // Skull Rock at sunset: the mossy grey skull face, a waterfall pouring down one side into a pool, jungle far below
+  function cliffFallTop(sk) { return (sk.height == null ? 3 : sk.height) === 3 ? 58 : 13; }   // where the waterfall starts: the spring cave on level 4, behind the HUD lower down
   function cliffScene(c, layout, floors, r) {
     // skin.height 0..3 = how far up Skull Rock this level is (Joe 2026-12-02: each level its own backdrop, a sense of going higher):
     // 0 the foot of the cliff in the jungle, 1 above the treetops, 2 up in the clouds, 3 (or unset) the top: the skull's face itself
@@ -114,7 +115,8 @@ const ClimbEngine = (() => {
     c.fillStyle = sk.sun || "#ffe6a8"; c.beginPath(); c.arc(40, [22, 30, 36, 40][ht], 11, 0, 7); c.fill();   // the sun sinks lower as Rex climbs into the evening
     for (let i = 0; i < 8; i++) { const x = Math.floor(r() * W), y = 20 + Math.floor(r() * 40), w = 26 + Math.floor(r() * 30); fr(x - w / 2, y, w, 3, sk.cloud); fr(x - w / 3, y - 2, w * 0.6, 2, sk.cloud); }
     // the rock: at the top a tall rounded skull, wider at the top, with a jaw at the bottom; lower down a rough wall of rock
-    for (let y = 18; y < 250; y++) { const u = (y - 18) / 232, cx = 102,
+    // Joe 2026-12-02: on levels 1-3 Rex is partway up, so the rock fills right up to the top of the screen (no sky strip above it)
+    for (let y = ht === 3 ? 18 : 0; y < 250; y++) { const u = Math.max(0, (y - 18) / 232), cx = 102,
         half = ht === 3 ? 96 - Math.max(0, (u - 0.62) * 70) + Math.sin(y / 9) * 2 - (u < 0.08 ? (0.08 - u) * 400 : 0) : 70 + Math.sin(y / 7 + ht) * 3 + Math.sin(y / 23) * 3;
       const x0 = ht === 3 ? Math.round(cx - half) : Math.round(130 - half);   // lower down the rock is a wall on the right, with the view out to the left
       fr(x0, y, Math.round(half * 2) + (ht === 3 ? 0 : 30), 1, (y >> 3) & 1 ? sk.rock : sk.rock2); }
@@ -134,8 +136,18 @@ const ClimbEngine = (() => {
     // hanging vines on the rock face
     for (let v = 0; v < 7; v++) { const vx = 16 + v * 27 + Math.floor(r() * 8), len = 30 + Math.floor(r() * 50), vy = 20 + Math.floor(r() * 120); for (let y = vy; y < vy + len; y += 2) fr(vx + Math.round(Math.sin(y / 8) * 1.5), y, 1, 2, sk.mossDark); }
     // the waterfall (at the top it pours over the lip of the rock; at the foot it crashes into a misty pool)
-    const fTop = ht === 3 ? 24 : 14; fr(fx, fTop, 20, 250 - fTop, sk.fall); fr(fx + 3, fTop, 2, 250 - fTop, sk.fallHi); fr(fx + 12, fTop, 1, 250 - fTop, sk.fallHi); fr(fx - 4, 14, 4, 236, sk.rockDark); fr(fx + 20, 14, 4, 236, sk.rockDark);
-    if (ht === 3) { fr(fx - 6, fTop - 4, 32, 4, sk.rockDark); fr(fx - 2, fTop - 2, 24, 2, sk.fallHi); }
+    // Joe 2026-12-02: on level 4 (the top) you see where the waterfall starts: it gushes out of a spring cave in a rocky shoulder beside the skull,
+    // with rock and sky above it, so it never runs up past the top of the screen. Lower down (levels 1-3) it pours from above, behind the HUD.
+    const fTop = cliffFallTop(sk);
+    if (ht === 3) {
+      const cxs = fx + 10;   // the shoulder of rock the spring comes out of
+      for (let y = 30; y < 250; y++) { const hw = Math.round(30 * Math.sqrt(Math.min(1, (y - 30) / 16)) + Math.sin(y / 6) * 1.5); fr(cxs - hw, y, hw * 2 + 8, 1, (y >> 3) & 1 ? sk.rock : sk.rock2); }
+      for (let k = 0; k < 9; k++) fr(cxs - 18 + k * 5, 31 + Math.round(Math.abs(k - 4) * 1.6), 5, 2, sk.moss);   // moss along the top of the shoulder
+      fr(fx - 3, fTop - 10, 26, 10, sk.eye); fr(fx - 1, fTop - 12, 22, 2, sk.eye); fr(fx - 5, fTop - 4, 30, 2, sk.rockDark);   // the dark spring cave
+      fr(fx - 4, fTop, 28, 3, sk.fallHi);   // water spilling over the lip
+    }
+    fr(fx, fTop, 20, 250 - fTop, sk.fall); fr(fx + 3, fTop, 2, 250 - fTop, sk.fallHi); fr(fx + 12, fTop, 1, 250 - fTop, sk.fallHi); fr(fx - 4, fTop, 4, 250 - fTop, sk.rockDark); fr(fx + 20, fTop, 4, 250 - fTop, sk.rockDark);
+    if (ht === 3) { fr(fx - 4, fTop, 28, 3, sk.fallHi); fr(fx + 1, fTop + 3, 18, 1, "rgba(255,255,255,.7)"); }
     if (ht === 0) {   // the foot of the cliff: jungle trees, ferns and the waterfall's pool
       fr(0, 230, W, 20, sk.jungle); for (let x = 0; x < W; x += 7) fr(x, 226 + (x % 3), 6, 4, sk.jungle);
       [6, 60, 150].forEach(tx => { fr(tx, 196, 7, 40, "#5a3b20"); fr(tx - 9, 186, 25, 12, "#2f6a2c"); fr(tx - 5, 180, 17, 7, "#3f8a34"); });
@@ -420,7 +432,7 @@ const ClimbEngine = (() => {
       const sk = layout.skin, f0 = S.frame;
       if (K.sway) drawRig(b, layout, floors);
       if (sk.scene === "cliff") {
-        const fxx = sk.fallX == null ? 200 : sk.fallX; b.fillStyle = sk.fallHi; for (let k = 0; k < 7; k++) b.fillRect(fxx + 2 + k * 3, 14 + ((f0 * 3 + k * 37) % 230), 1, 9);
+        const fxx = sk.fallX == null ? 200 : sk.fallX, ft = cliffFallTop(sk); b.fillStyle = sk.fallHi; for (let k = 0; k < 7; k++) b.fillRect(fxx + 2 + k * 3, ft + ((f0 * 3 + k * 37) % (244 - ft)), 1, 9);
         b.fillStyle = "#fff"; for (let k = 0; k < 6; k++) b.fillRect(fxx - 4 + k * 5, 244 - ((f0 + k * 7) >> 2) % 5, 3, 2);
         floors.forEach((f, i) => { if (!f.crumble) return;
           if (gone(i)) { const age = K.crumbleBack - S.goneT[i]; if (age < 40) { b.fillStyle = sk.crack; for (let x = f.x1; x < f.x2; x += 6) b.fillRect(x + (x % 4), Math.round(f.y(x)) + age * 2 + (x % 7), 3, 3); }
@@ -449,7 +461,8 @@ const ClimbEngine = (() => {
       S.balls.forEach(bl => { spr(b, bl.coco ? SPR.coco : bl.barrel ? SPR.barrel : bl.bounce ? SPR.bball : sk.boulders ? SPR.boulder : SPR.ball, bl.x - (bl.coco ? 3 : 4), bl.y - (bl.coco ? 3 : 4), ((bl.rot >> 3) & 1) === 1); if (bl.bounce && bl.state === "roll") { b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(Math.round(bl.x) - 3, Math.round(floors[bl.floor].y(clamp(bl.x, floors[bl.floor].x1, floors[bl.floor].x2))) - 1, 6, 1); } });
       // Rex
       const blink = rex.inv > 0 && S.mode === "play" && (S.frame >> 2) & 1;
-      if (!blink) {
+      const tipRex = S.mode === "win" && layout.capExit === "crowsNest" && S.t >= CRASH_T;   // from the crash on, Rex is painted after the ship rolls (runs along the mast, below)
+      if (!blink && !tipRex) {
         let s = SPR.stand, flip = rex.face < 0, ry = rex.y - 16;
         if (rex.state === "climb") { s = SPR.climb; flip = ((rex.anim >> 3) & 1) === 1; }
         else if (rex.state === "air") s = SPR.jump;
@@ -485,6 +498,23 @@ const ClimbEngine = (() => {
           for (let x = -8; x < W; x += 16) b.fillRect(x + ((f2 >> 2) % 16), sea + ((x >> 4) & 1), 9, 2);
           b.fillStyle = "#3a3a44"; [[30, 9], [74, 6], [176, 11], [206, 7]].forEach(([rx, rh]) => { b.fillRect(rx - 6, sea - rh + 4, 12, rh); b.fillRect(rx - 3, sea - rh, 6, 4); });
           if (t < CRASH_T + 60 || ease > 0) { b.fillStyle = "rgba(255,255,255,.8)"; for (let i = 0; i < 6; i++) b.fillRect(120 + i * 11 - Math.round(ease * 40), sea - 4 - ((f2 + i * 5) % 8), 3, 3); }   // spray where the hull hits the water
+        }
+        if (t >= CRASH_T) {   // Joe 2026-12-02: as she tips, Rex RUNS along the mast to stay on top of it (like a log rolling), instead of tipping over with the picture
+          const mx = layout.mastX || 112, py = 250 - 110 * ease, sc = 1 - 0.2 * ease, sh = shake, ca = Math.cos(ang), sa = Math.sin(ang);
+          const toScr = (lx, ly) => [112 + sh + sc * ((lx - 112) * ca - (ly - py) * sa), py + (sh ? sh / 2 : 0) + sc * ((lx - 112) * sa + (ly - py) * ca)];
+          const ny = rex.y, edge = mx - 6;   // the mast's left side becomes its top as she rolls to the right
+          // three beats: a dash along the crow's nest to the mast (u 0-0.3), hang on there while she leans (to ~40 degrees), then hop onto the mast and RUN
+          // down it toward the hull, leaning into the slope and standing up straight as it goes horizontal
+          const x0 = rex.x, A = 0.3, HOLD = 0.46, uA = Math.min(1, u / A), uB = Math.max(0, (u - HOLD) / (1 - HOLD)), lean = 0.5 * (ang - Math.PI / 2);
+          let lx, ly, rotR, flip, run;
+          if (u < HOLD) { lx = x0 + (edge - 2 - x0) * uA; ly = ny; rotR = ang; flip = edge < x0; run = u > 0 && u < A; }
+          else { const bl = Math.min(1, uB / 0.2); lx = edge - 2 * (1 - bl); ly = ny + 72 * (uB * (2 - uB)); rotR = ang + (lean - ang) * bl; flip = true; run = u < 1; }
+          const [fx2, fy2] = toScr(lx, ly), jolt = t < CRASH_T + 30 ? -4 : 0;
+          const spr2 = t < CRASH_T + 30 ? SPR.jump : run ? (((t >> 2) & 1) ? SPR.walk : SPR.stand) : SPR.stand;
+          if (u >= 1) flip = ((t >> 5) & 1) === 1;   // she's down: Rex looks this way and that
+          S.tipRex = { x: fx2, y: fy2, rot: rotR, u, onMast: u >= HOLD, run };   // QA: where Rex is drawn as she tips
+          b.save(); b.translate(Math.round(fx2), Math.round(fy2) + jolt); b.rotate(rotR); b.scale(sc, sc); ArcadeKit.paintRex(b, spr2, -5, -16, flip); b.restore();
+          if (run && uB > 0 && ((t >> 2) & 1)) { b.fillStyle = "rgba(255,255,255,.6)"; b.fillRect(Math.round(fx2) + 4, Math.round(fy2) - 1, 2, 1); }   // a little scuff of spray from his boots
         }
         if (t >= CRASH_T && t < CRASH_T + 5) { b.fillStyle = "rgba(255,255,255,.7)"; b.fillRect(0, 0, W, H); }
         if (t > 150 && t < CRASH_T - 10) bubbleRex(layout.rexLine || "WHO'S STEERING THE SHIP?");

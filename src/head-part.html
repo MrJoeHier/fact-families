@@ -79,6 +79,19 @@ header { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 
 body.duel #pips, body.duel #h-prob, body.duel #h-meter { display:none !important; }
 body.duel #h-prob { display:none; } body.duel .chip:has(#h-prob) { display:none; }
 body.duel #plaque { height:clamp(90px, 22vh, 230px); }
+/* Joe 2026-12-02: the duel's problem board sits inside the scene, in the sky just above the fighters (see duelFit / duelBoard) */
+#duelwrap { position:relative; flex:0 0 auto; max-width:100%; }
+#duelwrap #duelcv { width:100%; height:100%; max-width:none; }
+body.duel #duelwrap #plaque { position:absolute; top:11.5%; left:50%; width:54%; height:31%; max-width:none; transform:translateX(-50%); transition:left .35s ease, opacity .15s;
+  border-radius:12px; background:radial-gradient(ellipse at 40% 30%, rgba(52,70,58,.94) 0%, rgba(33,50,38,.94) 60%, rgba(20,32,25,.94) 100%);
+  box-shadow:inset 0 0 18px rgba(0,0,0,.5), 0 0 0 2px #1f140b, 0 0 0 5px #8a5d32, 0 0 0 6px #1f140b, 0 6px 12px rgba(0,0,0,.35); }
+body.duel #duelwrap #plaque.ok { box-shadow:inset 0 0 18px rgba(0,0,0,.5), 0 0 0 2px #1f140b, 0 0 0 5px #4caf50, 0 0 0 6px #1f140b, 0 0 18px rgba(76,175,80,.6); }
+body.duel #duelwrap #plaque.no { box-shadow:inset 0 0 18px rgba(0,0,0,.5), 0 0 0 2px #1f140b, 0 0 0 5px #d24848, 0 0 0 6px #1f140b, 0 0 18px rgba(210,72,72,.55); animation:duelshake .38s ease; }
+body.duel #duelwrap #plaque.up1 { box-shadow:inset 0 0 18px rgba(255,182,39,.28), 0 0 0 2px #1f140b, 0 0 0 5px #ffb627, 0 0 0 6px #1f140b, 0 0 18px rgba(255,182,39,.75); }
+body.duel #duelwrap #plaque.up2 { box-shadow:inset 0 0 18px rgba(255,90,31,.28), 0 0 0 2px #1f140b, 0 0 0 5px #ff5a1f, 0 0 0 6px #1f140b, 0 0 18px rgba(255,90,31,.75); }
+body.duel #duelwrap #plaque.noq { opacity:0; visibility:hidden; }
+body.duel #duelwrap #tag { display:none; }
+@keyframes duelshake { 0%,100% { transform:translateX(-50%); } 20% { transform:translateX(calc(-50% - 8px)); } 40% { transform:translateX(calc(-50% + 7px)); } 60% { transform:translateX(calc(-50% - 5px)); } 80% { transform:translateX(calc(-50% + 3px)); } }
 #pips { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; max-width:100%; }
 #pips i { width:clamp(10px, 1.6vw, 16px); height:clamp(10px, 1.6vw, 16px); border-radius:50%; background:rgba(59,42,26,.14); border:1.5px solid rgba(59,42,26,.35); }
 #pips i.on { background:var(--good); border-color:#1f4f1c; }
@@ -537,7 +550,7 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
   .opmrex { width:auto; height:22vh; } .opmeqs { font-size:clamp(.75rem, 4.2vh, 1.05rem); margin:0 0 2px; flex-direction:row; flex-wrap:wrap; justify-content:center; gap:2px 28px; } .opm-family .opmrex { height:20vh; width:auto; } .opm-family .opmhead { font-size:clamp(1rem, 6.6vh, 1.6rem); } .opmhead { font-size:clamp(1.3rem, 8vh, 2.1rem); } .opmaward { font-size:clamp(1.7rem, 11vh, 2.8rem); } .opmsym { font-size:1.6rem; } .opmgo { min-height:48px; }
 }
 /* MISSION ACCOMPLISHED! full-screen celebration after the final duel win */
-.msn { position:fixed; inset:0; z-index:330; background:#3d2a78; overflow:hidden; animation:fadeIn .3s; }
+.msn { position:fixed; inset:0; z-index:330; background:#3d2a78; overflow:hidden; }   /* no fade-in: an opaque scene from the first frame, so the title never shows through */
 .msn::before { content:""; position:absolute; left:50%; top:30%; width:240vmax; height:240vmax; margin:-120vmax 0 0 -120vmax; z-index:1; pointer-events:none; opacity:.22;
   background:repeating-conic-gradient(from 0deg, rgba(255,230,140,.9) 0deg 7deg, transparent 7deg 20deg); animation:msnSpin 40s linear infinite; }
 .msncv { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; image-rendering:crisp-edges; image-rendering:pixelated; z-index:0; }

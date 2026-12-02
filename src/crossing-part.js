@@ -654,7 +654,7 @@ Object.assign(CROSSING_LAYOUTS, {
     title: "Floating Wreckage", hint: "HOP THE CRATES! DODGE THE CRABS!", winLine: "ONTO THE SANDBAR!", noCaptain: true, seed: 41,
     intro: "WE HIT A REEF!\nHOP TO THE BEACH!",
     lanes: [
-      { row: 1, type: "sand", kind: "crab", dir: -1, speed: 0.36, len: 13, count: 3, spacing: 80, offset: 10 },
+      { row: 1, type: "sand", kind: "crab", dir: -1, speed: 0.36, len: 13, count: 6, spacing: 40, offset: 10 },   // Joe 2026-12-02: the last crab row (just before the beach) doubled: 3 -> 6 crabs, smaller safe gaps
       { row: 2, type: "water", kind: "plank", dir: 1, speed: 0.3, len: 60, count: 3, spacing: 104, offset: 30 },
       { row: 3, type: "water", kind: "crates", dir: -1, speed: 0.36, len: 32, count: 4, spacing: 72, offset: 10 },
       { row: 4, type: "water", kind: "plank", dir: 1, speed: 0.28, len: 64, count: 3, spacing: 112, offset: 60 },
@@ -677,7 +677,7 @@ Object.assign(CROSSING_LAYOUTS, {
       { row: 2, type: "tide", spans: [[8, 80], [112, 168], [184, 216]], tide: { period: 300, warn: 60, wet: 80, phase: 40 } },
       { row: 3, type: "water", kind: "crates", dir: 1, speed: 0.38, len: 32, count: 4, spacing: 72, offset: 30 },
       { row: 4, type: "tide", spans: [[0, 64], [96, 176]], tide: { period: 320, warn: 60, wet: 90, phase: 190 } },
-      { row: 5, type: "sand", kind: "crab", dir: -1, speed: 0.45, len: 13, count: 3, spacing: 84, offset: 20 },
+      { row: 5, type: "sand", kind: "crab", dir: -1, speed: 0.45, len: 13, count: 6, spacing: 42, offset: 20 },   // Joe 2026-12-02: the crab row nearest the beach (row 1 here is planks) doubled 3 -> 6
       { row: 6, type: "tide", spans: [[24, 104], [136, 224]], tide: { period: 280, warn: 55, wet: 80, phase: 110 } },
       { row: 7, type: "water", kind: "plank", dir: 1, speed: 0.32, len: 60, count: 3, spacing: 104, offset: 10 },
       { row: 8, type: "tide", spans: [[0, 72], [104, 200]], tide: { period: 300, warn: 60, wet: 85, phase: 0 } },
@@ -692,7 +692,7 @@ Object.assign(CROSSING_LAYOUTS, {
   reefWreckField: Object.assign({}, REEF_BASE, {
     title: "Wreckage Field", hint: "BUBBLES = SINKING! MIND THE JELLIES!", winLine: "THROUGH THE WRECKAGE!", noCaptain: true, seed: 47,
     lanes: [
-      { row: 1, type: "sand", kind: "crab", dir: -1, speed: 0.5, len: 13, count: 3, spacing: 84, offset: 50 },   // Joe 2026-12-02: the row before the beach had no hazard
+      { row: 1, type: "sand", kind: "crab", dir: -1, speed: 0.5, len: 13, count: 6, spacing: 42, offset: 50 },   // Joe 2026-12-02: the row before the beach had no hazard; later: last crab row doubled (3 -> 6)
       { row: 2, type: "water", kind: "crates", dir: -1, speed: 0.4, len: 32, count: 4, spacing: 72, offset: 10 },
       { row: 3, type: "water", kind: "wreck", dir: 1, speed: 0.34, len: 48, count: 3, spacing: 104, offset: 20, dive: { items: [0, 2], period: 340, warn: 70, under: 80, phase: [0, 170] } },
       { row: 4, type: "water", kind: "plank", dir: -1, speed: 0.32, len: 60, count: 3, spacing: 104, offset: 40, fins: { kind: "jelly", dir: 1, speed: 0.25, len: 10, count: 1, spacing: 260, offset: 60 } },
@@ -711,7 +711,7 @@ Object.assign(CROSSING_LAYOUTS, {
   reefSurf: Object.assign({}, REEF_BASE, {
     title: "The Surf Zone", hint: "FOAM = BIG WAVE! RIDE THE TURTLES!", winLine: "SKULL ISLAND!", capLine: "SEE YE IN THE JUNGLE!", rexWinLine: "PIRATE BOOT PRINTS!", bootPrints: true, seed: 53, captain: { x: 112, dy: 12 },
     lanes: [
-      { row: 1, type: "sand", kind: "crab", dir: 1, speed: 0.45, len: 13, count: 2, spacing: 112, offset: 30, wave: { period: 330, warn: 80, dur: 36, phase: 250 } },   // + crabs (the wave alone left the row empty most of the time)
+      { row: 1, type: "sand", kind: "crab", dir: 1, speed: 0.45, len: 13, count: 4, spacing: 56, offset: 30, wave: { period: 330, warn: 80, dur: 36, phase: 250 } },   // + crabs (the wave alone left the row empty most of the time); Joe 2026-12-02 last crab row doubled (2 -> 4)
       { row: 2, type: "water", kind: "seaturtle", dir: -1, speed: 0.34, len: 34, count: 3, spacing: 88, offset: 20 },
       { row: 3, type: "water", kind: "plank", dir: 1, speed: 0.36, len: 60, count: 3, spacing: 104, offset: 40, wave: { period: 360, warn: 80, dur: 36, phase: 60 } },
       { row: 4, type: "sand", kind: "crab", dir: -1, speed: 0.5, len: 13, count: 3, spacing: 84, offset: 10 },
