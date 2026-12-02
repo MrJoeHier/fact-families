@@ -155,7 +155,7 @@ with sync_playwright() as p:
     ev("__FF.arcTestStop(8, 1)"); ev("__FF.arcCleanup(); __FF.arcTestEnd(true, %s)" % ST); page.click('[data-act="arctest-stay"]'); page.wait_for_timeout(ev("__FF.ARC_TEST_NEXT_MS") + 600)
     check(ev("__FF.G.overlay") == "arctestend" and "Auto-advance stopped" in page.inner_text("#overlay-root"), "Stay here stops the auto-advance")
     ev("__FF.arcTestStop(10, 4)"); ev("__FF.arcCleanup(); __FF.arcTestEnd(true, %s)" % ST); page.wait_for_timeout(ev("__FF.ARC_TEST_NEXT_MS") + 600)
-    check(ev("__FF.G.overlay") == "arctestend" and "All 40 arcade levels cleared" in page.inner_text("#overlay-root") and not ev("!!__FF.G.D"), "after LM10.4 it stops (no duel) (%s / %s)" % (ev("__FF.G.overlay"), page.inner_text("#overlay-root")[:120].replace("\n", " ")))
+    check(ev("__FF.G.overlay") is None and ev("!!__FF.G.D") and ev("__FF.duel.lv") == 1, "after LM10.4 it goes on to the duel, level 1 (Dec 2 pm) (%s)" % ev("__FF.G.overlay"))
     check(ev("JSON.stringify(__FF.J)") == J0 and ev("__FF.points") == p0, "test runs leave the journey and the points alone")
     print("== 12 map walk: soft footsteps while Rex slides along the trail")
     page.reload(); page.wait_for_timeout(1000)

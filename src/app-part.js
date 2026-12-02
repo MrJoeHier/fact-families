@@ -9,6 +9,7 @@ const settings = Object.assign({ sound: true, haptics: true }, lget(LK.settings,
 const ASSETS = { rex: "assets/rex-young-avatar.jpg", title: "assets/title-pirate-ship.jpg", lose: "assets/lose-math-v3.jpg", loseArcade: "assets/lose-arcade-pirate-ship.jpg" }; // single place so the one-file build inlines each image once
 document.documentElement.style.setProperty("--rex", 'url("' + ASSETS.rex + '")');
 const DEBUG = /[?&]debug=1/.test(location.search);
+let DUELT = null;   // an Arcade Test duel (LM11): { snap: the real save as JSON, lv }; nothing is saved while it runs and the save is put back when it ends
 let ANIM = 1; // 0 in tests to skip animations
 
 /* ================= audio + haptics (copied synth from long division) ================= */
@@ -336,6 +337,7 @@ const Progress = {
   },
   // milestone: send a signed-in player's progress + scoreboard row (teacher-jump journeys don't touch the board)
   sync() {
+    if (DUELT) return Promise.resolve(false);   // an Arcade Test duel never saves or syncs
     if (this.mode !== "cloud" || !this.cur || !FFCloud.user) return Promise.resolve(false);
     if (!this.cur.created) this.cur.created = Date.now();   // fixed once: the rules refuse a changed 'created'
     const snap = this.snapshot();
@@ -351,7 +353,7 @@ const Progress = {
   },
   stopStats(op, stop) { const k = op + "-" + stop; return this.cur.stats[k] || (this.cur.stats[k] = { rounds: 0, wins: 0, losses: 0, arcadeWins: 0 }); },
   save() {
-    if (!this.cur) return; this.cur.ts = Date.now();
+    if (!this.cur || DUELT) return;   // (an Arcade Test duel keeps everything in memory only and restores the real save when it ends) this.cur.ts = Date.now();
     if (!(this.cur.journey && this.cur.journey.tp)) FFCloud.touchReach(this.cur, this.cur.ts);
     this.db.save(this.snapshot());
   },
@@ -359,7 +361,7 @@ const Progress = {
   // points (separate from coins/treasure; only ever go up). A journey started by the teacher Jump / "Play arcade" tools
   // (journey.tp) and Arcade Test runs earn nothing.
   get points() { return (this.cur && this.cur.points && this.cur.points.total) || 0; },
-  get noPoints() { return !this.cur || !!(this.cur.journey && this.cur.journey.tp) || !!ARCT; },
+  get noPoints() { return !this.cur || !!(this.cur.journey && this.cur.journey.tp) || !!ARCT || !!DUELT; },
   earn(n, payKey, at, label) {
     if (this.noPoints) return 0;
     const got = E.addPoints(this.cur, n, payKey); if (!got) return 0;
@@ -1736,6 +1738,8 @@ function arcTestMenu() {
     const btns = [1, 2, 3, 4].map(lv => '<button class="arclev" data-act="arctest-play" data-eng="' + eng + '" data-stop="' + s + '" data-level="' + lv + '" aria-label="' + esc(name) + " level " + lv + '">' + lv + "</button>").join("");
     rows.push('<div class="arcrow"><div class="aln"><b>' + s + ". " + esc(name) + '</b><small>' + esc(info.name) + '</small></div><div class="arclevels">' + btns + '</div></div>');
   }
+  { const btns = [1, 2, 3, 4].map(lv => '<button class="arclev" data-act="arctest-play" data-stop="' + E.END_STOP + '" data-level="' + lv + '" aria-label="' + esc(endName(0)) + " level " + lv + '">' + lv + "</button>").join("");
+    rows.push('<div class="arcrow"><div class="aln"><b>' + E.END_STOP + ". " + esc(endName(0)) + '</b><small>Duel (answers on the keypad)</small></div><div class="arclevels">' + btns + "</div></div>"); }
   overlay('<div class="kick">Arcade Test · 3 lives · no math</div><h2>Every landmark, every level</h2><div class="arctable" id="arctable">' + rows.join("") +
     '</div><p style="font-size:.82rem;margin-top:10px">Each button plays that exact journey level. Test runs don\'t change the journey or the treasure total.</p><div class="btnrow"><button class="big secondary" data-act="arctest-close">Close</button><button class="big secondary" data-act="title">Title</button></div>', "arctest");
 }
@@ -1745,13 +1749,33 @@ const ARC_TEST_NEXT_MS = 1600;
 function arcTestNext(layout) {
   const s = layout && layout.stop, lv = layout && layout.level; if (!s || !lv) return null;
   if (lv < E.LEVELS) return { stop: s, level: lv + 1 };
-  return s < E.STOPS ? { stop: s + 1, level: 1 } : null;
+  return s < E.END_STOP ? { stop: s + 1, level: 1 } : null;   // LM10.4 -> the duel (LM11 level 1); the duel plays its own levels 1 -> 4 and then stops
+}
+// Arcade Test duel (Joe 2026-12-02): the Rowboat Duel's 4 levels from the Arcade Test menu, 3 lives, 0 points, nothing saved (the real save is put back)
+function duelTestStart(lv) {
+  if (!Progress.cur) Progress.loginGuest();
+  arcCleanup(); ARCT = null; clearTimeout(arcTestEnd.t); arcTestEnd.tok = (arcTestEnd.tok || 0) + 1;
+  if (!DUELT) DUELT = { snap: JSON.stringify(Progress.cur) };
+  DUELT.lv = Math.max(1, Math.min(DUEL_N, lv || 1)); overlay(null);
+  Object.assign(Progress.cur.journey, { op: 0, stop: E.END_STOP, level: 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 });
+  return duelScreen({ lv: DUELT.lv });
+}
+function duelTestRestore() {   // the Arcade Test duel is over (any way out): the real save comes back exactly as it was
+  if (!DUELT) return; const snap = JSON.parse(DUELT.snap), cur = Progress.cur; DUELT = null;
+  if (cur) { Object.keys(cur).forEach(k => { delete cur[k]; }); Object.assign(cur, snap); syncFromJourney(); }
+}
+function duelTestEnd(won) {   // the Arcade Test card after the duel (cleared, or out of lives)
+  const lv = DUELT ? DUELT.lv : 1, best = G.D ? G.D.best : lv;
+  duelStop(); hold("menu", true); if (won) confetti(innerWidth / 2, innerHeight / 3, 60);
+  overlay('<div class="rexav"></div><div class="kick">Arcade Test · ' + esc(endName(0)) + "</div><h1>" + (won ? "Rowboat Duel cleared!" : "Out of lives") + "</h1>" +
+    (won ? '<p class="arcnext"><b>All ' + (E.STOPS * E.LEVELS + DUEL_N) + " levels cleared!</b></p><p>Pete tumbled into the lagoon! (Test run: no points, nothing saved.)</p>" : "<p>In the real game this sends Rex back to the math round, then the duel starts over at level 1.</p>") +
+    '<div class="btnrow"><button class="big primary" data-act="arctest-play" data-stop="' + E.END_STOP + '" data-level="' + (won ? 1 : Math.max(1, best)) + '">Play again</button><button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button><button class="big secondary" data-act="title">Title</button></div>', "arctestend");
 }
 function arcTestEnd(won, st) {
   const t = ARCT || { eng: "climb", key: "harborHeist" }, layout = ARCADE_LAYOUTS[t.eng][t.key];
   hold("menu", true); if (won) confetti(innerWidth / 2, innerHeight / 3, 60);
   clearTimeout(arcTestEnd.t); const nx = won ? arcTestNext(layout) : null, tok = (arcTestEnd.tok = (arcTestEnd.tok || 0) + 1);
-  const nxName = nx ? "LM" + nx.stop + "." + nx.level + " · " + stopName(0, nx.stop) + " level " + nx.level : "";
+  const nxName = nx ? "LM" + nx.stop + "." + nx.level + " · " + (nx.stop === E.END_STOP ? endName(0) : stopName(0, nx.stop)) + " level " + nx.level : "";
   overlay('<div class="rexav"></div><div class="kick">Arcade Test · ' + esc(layout.title) + "</div><h1>" + (won ? esc(layout.title) + " cleared!" : "Out of lives") + "</h1>" +
     (nx ? '<p class="arcnext" id="arcnext"><b>Next up: ' + esc(nxName) + "</b><br>starting…</p>" : won && layout.stop === E.STOPS && layout.level === E.LEVELS ? '<p class="arcnext"><b>All 40 arcade levels cleared!</b></p>' : "") +
     "<p>" + (won ? esc(layout.cardText || ARC_CARD[t.eng]) : "In the real game this sends Rex back to the math round for this landmark.") + "</p>" +
@@ -1760,7 +1784,7 @@ function arcTestEnd(won, st) {
     '<button class="big ' + (nx ? "secondary" : "primary") + '" data-act="arctest-play" data-eng="' + t.eng + '" data-key="' + t.key + '">Play again</button><button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button><button class="big secondary" data-act="title">Title</button></div>', "arctestend");
   if (nx) arcTestEnd.t = setTimeout(() => {
     if (arcTestEnd.tok !== tok || G.overlay !== "arctestend") return;   // Joe tapped something else (Stay here, Play again, menu...)
-    overlay(null); const built = arcLevel(nx.stop, nx.level); arcScreen(built.engine, built.layout, true);
+    overlay(null); if (nx.stop === E.END_STOP) return duelTestStart(nx.level); const built = arcLevel(nx.stop, nx.level); arcScreen(built.engine, built.layout, true);
   }, ARC_TEST_NEXT_MS);
 }
 function arcCleanup() {
@@ -2008,6 +2032,7 @@ function duelGoLevel(n) {
   duelAnim("enter", 150, () => { D.phase = "fight"; duelNext(); });
 }
 function duelStop() {
+  duelTestRestore();
   cancelAnimationFrame(duelScreen.raf); G.D = null; G.busy = false; document.body.classList.remove("duel");
   const cv = document.getElementById("duelcv"); if (cv) cv.remove();
   const pl = $("#plaque"), wrap = document.getElementById("duelwrap");
@@ -2116,6 +2141,7 @@ function duelLose() {   // Rex goes over the edge; Pete laughs; Rex climbs back 
   });
 }
 function duelOut() {   // out of lives: a math minute earns more, then the duel starts over (sting already played on the last life)
+  if (DUELT) return afterSafe(() => duelTestEnd(false));
   duelStop(); hold("menu", true);
   afterSafe(() => overlay('<div class="rexav"></div><div class="kick">Final Duel · Landmark ' + E.END_STOP + '</div><h1>Out of lives!</h1><p>Pete got away this time. A math minute earns more lives, then the duel starts over at level 1.</p>' +
     '<div class="btnrow"><button class="big primary" data-act="stop">Math round ▶</button><button class="big secondary" data-act="map">Map</button></div>', "duelout"));
@@ -2124,7 +2150,9 @@ function duelWin() {   // level 4: Pete tumbles into the lagoon; Rex rows home w
   const D = G.D; D.phase = "win"; G.cur = null; renderEq(); SFX.win(); setMsg("Splash! Pete tumbled into the lagoon!", "quick");
   // (no separate points for Pete into the drink any more: Joe 2026-12-02 the Mission Accomplished bonus (now 20,000) REPLACES the old 1,000; it is paid once, below)
   duelAnim("win", 320, () => {
-    D.phase = "done"; hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 60);
+    D.phase = "done"; hold("menu", true);
+    if (DUELT) return duelTestEnd(true);   // Arcade Test: its own card, no mission screen, no ending, nothing saved
+    confetti(innerWidth / 2, innerHeight / 3, 60);
     D.msnGot = Progress.earn(E.PTS.MISSION, "mission", false);   // the ONE final-win award: +20,000 once ever (pay key "mission"; it replaces the old 1,000); 0 on a test run or a replay
     { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) E.nextJourney(J); Progress.save(); Progress.sync(); }   // Pete is beaten: save it (and the scoreboard) now, not only after the ending
     const s = D.stats;
@@ -2433,6 +2461,7 @@ document.addEventListener("click", e => {
   if (a === "arctest-play") {
     overlay(null);
     const stop = +t.dataset.stop, level = +(t.dataset.level || 1);
+    if (stop === E.END_STOP) return duelTestStart(level);
     if (stop) { const built = arcLevel(stop, level); return arcScreen(built.engine, built.layout, true); }
     return arcScreen(t.dataset.eng, t.dataset.key, true);
   }
