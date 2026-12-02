@@ -268,6 +268,8 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .minfo b { color:#f3c65a; }
 .mconq { display:block; font-size:.85em; color:#cdb88f; margin-top:2px; }
 .mbar .big { margin-top:0; min-height:64px; font-size:1.25rem; padding:0 30px; border:2px solid #f3c65a; background:linear-gradient(#70482a, #3e2612); color:#fff3d0; font-family:"Cinzel MVM", Georgia, serif; font-weight:900; box-shadow:0 6px 0 #1f1208, 0 14px 32px rgba(0,0,0,.5); }
+.carry { color:#7ee081; font-weight:900; }
+.card .carry, .lives .carry span { color:#2f6b2a; }
 .big-carry { margin:6px auto; padding:6px 12px; border-radius:999px; background:rgba(47,107,58,.14); border:2px solid #3d8b3a; display:inline-block; }
 @media (min-aspect-ratio: 1/1) { .mapsvg { max-height:100%; } }
 @media (max-width: 600px) { .optabs { order:3; width:100%; margin-left:0; justify-content:center; } .mhome, .mdbg { margin-left:auto; } .mdbg + .mhome { margin-left:0; } .optab { font-size:.7rem; padding:3px 7px; } .mbar .big { min-height:56px; font-size:1.05rem; } .mtop { gap:6px; padding-left:10px; padding-right:10px; } }
@@ -335,6 +337,7 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .mstory::before { left:-8px; } .mstory::after { right:-8px; }
 .msk { font-family:"Cinzel MVM", Georgia, serif; font-weight:900; font-size:clamp(.95rem, 2vw, 1.2rem); color:#8a2f12; letter-spacing:.04em; }
 .msk .mcq { float:right; font-family:system-ui, sans-serif; font-weight:700; font-size:.7em; color:#6b4a2a; margin-top:.3em; }
+.msk .carry { color:#2f7a2a; font-family:system-ui, sans-serif; font-size:.75em; margin-left:8px; }
 .mst { margin:4px 0 0; font-family:Georgia, serif; font-style:italic; font-size:clamp(.92rem, 1.9vw, 1.15rem); line-height:1.4; min-height:2.8em; }
 .mst::after { content:"✒"; margin-left:4px; opacity:.6; }
 .mstory.typed .mst::after { content:""; }
@@ -476,6 +479,7 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .cscreen.map .msk { font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.6rem, 1.3vw, .8rem); color:#f8c83a; letter-spacing:0; line-height:1.5; }
 .cscreen.map .msk { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; }
 .cscreen.map .mcq { float:none; white-space:nowrap; font-family:"Arcade MVM", monospace; font-weight:400; font-size:.8em; color:#c4fbe8; margin-top:0; }
+.cscreen.map .msk .carry { color:#9ef0a4; font-family:"Arcade MVM", monospace; font-size:.85em; margin-left:8px; }
 .cscreen.map .mst { font-family:"Arcade MVM", monospace; font-style:normal; font-size:clamp(.55rem, 1.15vw, .72rem); line-height:1.7; color:#f8ecc8; }
 .cscreen.map .mst::after { content:"▮"; opacity:.9; } .cscreen.map .mstory.typed .mst::after { content:""; }
 .cscreen.map .minfo { font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.6rem, 1.3vw, .8rem); line-height:1.6; color:#f8ecc8; } .cscreen.map .minfo b { color:#f8c83a; }

@@ -9,7 +9,7 @@ const FFEngine = (() => {
   const ROUND_SECS = 60, PROBLEMS_PER_ROUND = 20;
   const STRENGTH_START = 100, STRENGTH_PER_MISTAKE = 10, STRENGTH_LOSE_AT = 10; // 9 mistakes = 10% = lose
   // PLACEHOLDER lives formula for the future arcade game (Joe 2026-11-20):
-  const SECS_PER_LIFE = 15;      // time bonus: 1 life per full 15 seconds left
+  const SECS_PER_LIFE = 10;      // time bonus: 1 life per full 10 seconds left
   const BASE_LIVES = 1;          // everyone starts the arcade with this many lives; bonuses are EXTRA lives
   const PERFECT_LIVES = 1;       // strength bonus: lives for a perfect round (100% strength), else 0
   const strengthLives = s => s >= 100 ? PERFECT_LIVES : 0;
@@ -152,17 +152,17 @@ const FFEngine = (() => {
   // j = { v: 3, op: 0, stop: 1..11, level: 1..4, phase: "math" | "arcade", lives, carry, done }
   function newJourney() { return { v: 3, op: 0, stop: 1, level: 1, phase: "math", lives: 0, carry: 0, done: false }; }
   // older saves (one journey per operation) start over on the new map; facts already conquered are kept
-  function upgradeJourney(j) { if (!(j && j.v === 3)) return newJourney(); if (j.carry) { j.carry = 0; } if (j.phase === "arcade" && !(j.lives > 0)) j.phase = "math"; return j; }
-  // passed a math round: the lives earned in it are this landmark's lives for its arcade (at the level reached). Nothing carries over.
-  function mathPassed(j, earned) { j.lives = earned.total; j.lastCarry = 0; j.carry = 0; j.phase = "arcade"; return j; }
+  function upgradeJourney(j) { if (!(j && j.v === 3)) return newJourney(); if (j.phase === "arcade" && !(j.lives > 0)) j.phase = "math"; return j; }
+  // passed a math round: lives earned in it are added to any leftover lives carried from the last landmark
+  function mathPassed(j, earned) { j.lastCarry = j.carry || 0; j.lives = earned.total + j.lastCarry; j.carry = 0; j.phase = "arcade"; return j; }
   // lost a life in the arcade; at 0 lives it's back to a math minute at the same stop; the arcade level reached is kept
   function arcadeLoseLife(j) { j.lives = Math.max(0, j.lives - 1); if (!j.lives) { j.phase = "math"; j.carry = 0; } return j; }
-  // cleared an arcade level: levels 1-3 -> next level with the same lives; level 4 -> Rex moves to the next stop and lives reset to 0
-  // (every landmark, the duel too, starts with a math minute that earns its lives; lives never carry over)
+  // cleared an arcade level: levels 1-3 -> next level with the same lives; level 4 (or leaving for the duel) -> leftover lives
+  // carry to the next landmark. Every landmark, the duel too, still starts with a math minute; carried lives are added after it.
   function arcadeBeat(j) {
     j.level = j.level || 1;
     if (j.level < LEVELS) { j.level++; return j; }
-    j.carry = 0; j.lives = 0; j.phase = "math"; j.level = 1; j.stop++;
+    j.carry = j.lives; j.lives = 0; j.phase = "math"; j.level = 1; j.stop++;
     if (j.stop > STOPS) j.stop = END_STOP;
     return j;
   }

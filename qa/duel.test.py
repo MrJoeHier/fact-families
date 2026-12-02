@@ -202,11 +202,13 @@ with sync_playwright() as p:
     check("dbar" in bar["cls"] and not bar["digits"] and bar["role"] == "progressbar" and bar["vis"] and bar["max"] > 0 and abs(bar["w"] - bar["now"] / bar["max"] * 100) < 0.01,
           "duel: 'Facts conquered' is a slim progress bar with no numbers (%s)" % bar)
     ev("() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 11, level: 1, phase: 'math', lives: 0, carry: 2, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.mapScreen(10); }"); page.wait_for_timeout(600)
-    check(ev("[__FF.J.phase, __FF.J.lives, __FF.J.carry]") == ["math", 0, 0] and page.locator('[data-act="duel"]').count() == 0 and page.locator('[data-act="stop"]').count() == 1,
-          "arriving from Shark Lagoon: lives reset to 0 (no carry), the duel starts with its math minute")
+    check(ev("[__FF.J.phase, __FF.J.lives, __FF.J.carry]") == ["math", 0, 2] and page.locator('[data-act="duel"]').count() == 0 and page.locator('[data-act="stop"]').count() == 1,
+          "arriving from Shark Lagoon: 2 lives carried, the duel still starts with its math minute")
     ev("__FF.duelScreen()"); page.wait_for_timeout(300)
-    check(ev("__FF.duel") is None and ev("__FF.J.phase") == "math", "the duel can't start at 0 lives (back to the map's math minute)")
-    page.click('[data-act="stop"]'); page.wait_for_timeout(400); page.click("text=Go!"); page.wait_for_timeout(300)
+    check(ev("__FF.duel") is None and ev("__FF.J.phase") == "math" and ev("__FF.J.carry") == 2, "the duel can't start at 0 lives (back to the map's math minute); carry is kept")
+    page.click('[data-act="stop"]'); page.wait_for_timeout(400)
+    check("Carried over: 2" in page.inner_text("#overlay-root"), "start card shows the 2 carried lives")
+    page.click("text=Go!"); page.wait_for_timeout(300)
     for i in range(40):
         if ev("!__FF.G.R || __FF.G.R.over"): break
         for k in range(60):
@@ -214,10 +216,10 @@ with sync_playwright() as p:
             page.wait_for_timeout(50)
         ev("__FF.solve(1000)")
     page.wait_for_timeout(900)
-    won = ev("[__FF.G.overlay, __FF.J.phase, __FF.J.lives]")
-    check(won[0] == "win" and won[1] == "arcade" and won[2] >= 1, "the duel's math minute earns its lives (%s)" % won)
+    won = ev("[__FF.G.overlay, __FF.J.phase, __FF.J.lives, __FF.G.R && __FF.G.R.lives && __FF.G.R.lives.total]")
+    check(won[0] == "win" and won[1] == "arcade" and won[2] == won[3] + 2 and "2 carried +" in ev("document.getElementById('overlay-root').innerText"), "the duel's math minute adds earned lives to the 2 carried (%s)" % won)
     page.click("text=To the Rowboat Duel"); page.wait_for_timeout(500)
-    check(ev("__FF.duel") is not None and ev("__FF.duel.lives") == won[2], "then the duel opens with exactly those lives")
+    check(ev("__FF.duel") is not None and ev("__FF.duel.lives") == won[2], "then the duel opens with carried + earned lives")
     ev("__FF.mapScreen()"); page.wait_for_timeout(200)
     ev("__FF.G.tp = { op: 0, stop: 11, level: 1 }; __FF.teacherPanel()"); page.wait_for_timeout(200)
     check("sword fight" in page.inner_text("#overlay-root"), "teacher tools describe the duel")

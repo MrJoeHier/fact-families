@@ -156,24 +156,34 @@ t("points ledger: pay-once keys, never subtracts, separate from treasure", () =>
   assert.equal(E.addPoints(rec, 1000, "duel"), 1000); assert.equal(E.addPoints(rec, 1000, "duel"), 0);
   assert.equal(E.addPoints(null, 50), 0);
 });
-t("lives (placeholder): base 1 + time bonus (per 15 s) + perfect bonus", () => {
-  assert.deepEqual(E.livesFor(true, 47.9, 100), { base: 1, time: 3, strength: 1, total: 5 });
-  assert.deepEqual(E.livesFor(true, 14.9, 100), { base: 1, time: 0, strength: 1, total: 2 });
-  assert.deepEqual(E.livesFor(true, 30, 90), { base: 1, time: 2, strength: 0, total: 3 });
+t("lives: base 1 + time bonus (per 10 s) + perfect bonus", () => {
+  assert.equal(E.SECS_PER_LIFE, 10);
+  assert.deepEqual(E.livesFor(true, 47.9, 100), { base: 1, time: 4, strength: 1, total: 6 });
+  assert.deepEqual(E.livesFor(true, 14.9, 100), { base: 1, time: 1, strength: 1, total: 3 });
+  assert.deepEqual(E.livesFor(true, 9.9, 100), { base: 1, time: 0, strength: 1, total: 2 });
+  assert.deepEqual(E.livesFor(true, 10, 90), { base: 1, time: 1, strength: 0, total: 2 });
+  assert.deepEqual(E.livesFor(true, 30, 90), { base: 1, time: 3, strength: 0, total: 4 });
   assert.deepEqual(E.livesFor(false, 30, 100), { base: 1, time: 0, strength: 0, total: 1 });
 });
-t("journey: math pass -> arcade with its lives; lose all -> math at the same level; 4 levels then next stop at 0 lives (nothing carries)", () => {
+t("journey: math pass -> arcade with earned + carried lives; lose all -> math at the same level; leftover lives carry to the next stop's math minute", () => {
   const j = E.newJourney(); assert.deepEqual([j.op, j.stop, j.level, j.phase], [0, 1, 1, "math"]);
   E.mathPassed(j, { total: 3 }); assert.deepEqual([j.phase, j.lives, j.carry], ["arcade", 3, 0]);
   E.arcadeBeat(j); assert.deepEqual([j.phase, j.level, j.lives, j.stop], ["arcade", 2, 3, 1]);   // level 1 cleared: same lives, level 2
   E.arcadeLoseLife(j); E.arcadeLoseLife(j); assert.equal(j.lives, 1); assert.equal(j.phase, "arcade");
   E.arcadeLoseLife(j); assert.deepEqual([j.phase, j.lives, j.carry, j.stop, j.level], ["math", 0, 0, 1, 2]);   // back to math, level 2 kept
   E.mathPassed(j, { total: 4 }); E.arcadeBeat(j); E.arcadeBeat(j); assert.equal(j.level, 4); E.arcadeLoseLife(j); E.arcadeBeat(j);
-  assert.deepEqual([j.phase, j.stop, j.level, j.carry, j.lives], ["math", 2, 1, 0, 0]);   // 3 lives were left, the new landmark still starts at 0
-  E.mathPassed(j, { total: 2 }); assert.equal(j.lives, 2); assert.equal(j.lastCarry, 0); assert.equal(j.carry, 0);   // only what its math minute earned
-  for (let s = 2; s <= 10; s++) { for (let l = 1; l <= 4; l++) E.arcadeBeat(j); assert.deepEqual([j.phase, j.lives], ["math", 0]); if (j.stop <= 10) E.mathPassed(j, { total: 4 }); }
-  assert.deepEqual([j.stop, j.phase, j.lives, j.carry], [11, "math", 0, 0]);   // the Rowboat Duel starts with its own math minute too
-  const old = E.upgradeJourney({ v: 3, op: 0, stop: 4, level: 1, phase: "math", lives: 0, carry: 3, done: false }); assert.deepEqual([old.carry, old.lives, old.phase], [0, 0, "math"]);   // an old save's carry is dropped
+  assert.deepEqual([j.phase, j.stop, j.level, j.carry, j.lives], ["math", 2, 1, 3, 0]);   // 3 lives left over become carry; next landmark still opens on its math minute
+  E.mathPassed(j, { total: 2 }); assert.equal(j.lives, 5); assert.equal(j.lastCarry, 3); assert.equal(j.carry, 0);   // 2 earned + 3 carried
+  // leftover lives keep carrying; every new landmark still opens on its math minute
+  let leftover = 5;
+  for (let s = 2; s <= 10; s++) {
+    for (let l = 1; l <= 4; l++) E.arcadeBeat(j);
+    assert.deepEqual([j.phase, j.lives, j.carry], ["math", 0, leftover]);
+    if (j.stop <= 10) { E.mathPassed(j, { total: 4 }); leftover = leftover + 4; }
+  }
+  assert.deepEqual([j.stop, j.phase, j.lives, j.carry], [11, "math", 0, leftover]);   // the Rowboat Duel also starts with its math minute; Shark Lagoon leftover is carried
+  E.mathPassed(j, { total: 1 }); assert.equal(j.lives, leftover + 1); assert.equal(j.lastCarry, leftover); assert.equal(j.phase, "arcade");
+  const kept = E.upgradeJourney({ v: 3, op: 0, stop: 4, level: 1, phase: "math", lives: 0, carry: 3, done: false }); assert.deepEqual([kept.carry, kept.lives, kept.phase], [3, 0, "math"]);   // a save's carry is kept, and the math minute still comes first
   const stuck = E.upgradeJourney({ v: 3, op: 0, stop: 4, level: 2, phase: "arcade", lives: 0, carry: 0, done: false }); assert.equal(stuck.phase, "math");   // never stuck in an arcade at 0 lives
 });
 t("journey: stop 10 level 4 -> end point 11 -> done; old saves start the new map", () => {

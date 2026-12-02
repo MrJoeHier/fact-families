@@ -565,8 +565,8 @@ with sync_playwright() as p:
     check(ev("__FF.G.overlay") == "arcwin" and "Shark Lagoon cleared" in t and "rowboat" in t and "Rowboat Duel" in t, "stage-clear card: Rex jumped into Pete's rowboat, swords up (%s)" % t[:140].replace("\n", " "))
     page.screenshot(path=OUT + "beat-L10-end-4-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(500)
-    check(ev("[__FF.J.stop, __FF.J.phase, __FF.J.lives, __FF.J.carry]") == [11, "math", 0, 0] and page.locator('[data-act="duel"]').count() == 0 and page.locator('[data-act="stop"]').count() == 1,
-          "-> map at the Rowboat Duel at 0 lives (Shark Lagoon's 3 don't carry over): a math minute for the duel first")
+    check(ev("[__FF.J.stop, __FF.J.phase, __FF.J.lives, __FF.J.carry]") == [11, "math", 0, 3] and page.locator('[data-act="duel"]').count() == 0 and page.locator('[data-act="stop"]').count() == 1,
+          "-> map at the Rowboat Duel: Shark Lagoon's 3 lives carry over, and a math minute for the duel still comes first")
     page.wait_for_timeout(6000); page.screenshot(path=OUT + "beat-L10-end-5-to-the-duel.png")
 
     # ---- 5. iPad touch controls (real touch events on the on-screen buttons) ----
