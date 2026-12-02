@@ -721,7 +721,7 @@ Object.assign(CLIMB_LAYOUTS, {
     coins: [{ level: 1, x: 214 }, { level: 2, x: 8 }, { level: 3, x: 188 }, { level: 4, x: 184, h: 17 }],
     start: { x: 14 }, captain: { x: 18, dir: 1 }, skin: cliffSkin({ height: 0, sky: ["#4f8fd0", "#6fa6d8", "#93bedf", "#bcd6de", "#e2e2c8"], cloud: "rgba(255,255,255,.7)" }),
     // Joe 2026-12-02 even out the levels: ballSpeed 0.58 -> 0.66, throwEvery 220 -> 195, ladderChance 0.12 -> 0.16
-    knobs: { ballSpeed: 0.66, throwEvery: 195, throwJitter: 40, ladderChance: 0.16, maxBalls: 3, firstThrow: 160, introFrames: 220 } }),
+    knobs: { ballSpeed: 0.85, throwEvery: 120, throwJitter: 40, ladderChance: 0.45, maxBalls: 6, firstThrow: 100, introFrames: 220, gullEvery: 420, gullFirst: 260 } }),
   // L2 Broken Cliff Face: cracked ledges crumble if Rex stands on them for 2 seconds (they grow back), snapped vines
   brokenCliff: cliffLayout({
     title: "Broken Cliff Face", hint: "CRACKED LEDGES CRUMBLE! KEEP MOVING", capExit: "climb", capLine: "THE ROCK BE CRUMBLIN'!",
@@ -731,7 +731,7 @@ Object.assign(CLIMB_LAYOUTS, {
       { x: 180, a: 3, b: 4 }, { x: 60, a: 3, b: 4 }, { x: 96, a: 4, b: 5 }],
     coins: [{ level: 1, x: 188 }, { level: 2, x: 24 }, { level: 3, x: 188 }, { level: 4, x: 188 }],
     start: { x: 10 }, captain: { x: 180, dir: -1 }, skin: cliffSkin({ height: 1, sky: ["#5a6fb0", "#7f88c0", "#b0a0b8", "#e0b890", "#f4d29a"] }),
-    knobs: { ballSpeed: 0.8, throwEvery: 168, throwJitter: 40, ladderChance: 0.25, maxBalls: 4, firstThrow: 120 } }),   // ballSpeed 0.78 -> 0.8, throwEvery 175 -> 168
+    knobs: { ballSpeed: 1.0, throwEvery: 100, throwJitter: 40, ladderChance: 0.55, maxBalls: 7, firstThrow: 80, gullEvery: 340, gullFirst: 200 } }),   // ballSpeed 0.78 -> 0.8, throwEvery 175 -> 168
   // L3 Beside the Waterfall: gaps to jump, coconuts that bounce unpredictably, and spray that pushes Rex back down the vines by the falls
   besideFalls: cliffLayout({
     title: "Beside the Waterfall", hint: "SPRAY PUSHES! COCONUTS BOUNCE!", capExit: "climb", capLine: "COCONUTS FOR YE!",
@@ -741,7 +741,7 @@ Object.assign(CLIMB_LAYOUTS, {
     spray: [{ x: 186, period: 260, on: 70 }, { x: 184, period: 240, on: 60, phase: 120 }],
     coins: [{ level: 1, x: 24 }, { level: 2, x: 190 }, { level: 3, x: 24 }, { level: 4, x: 190, h: 17 }],
     start: { x: 14 }, captain: { x: 18, dir: 1 }, skin: cliffSkin({ height: 2, sky: ["#4a3a72", "#7a4c7e", "#b8687a", "#e8946a", "#f6c27a"] }),
-    knobs: { ballSpeed: 0.85, throwEvery: 150, throwJitter: 35, ladderChance: 0.3, maxBalls: 5, firstThrow: 100, cocoEvery: 2, bounceH: 18, bouncePeriod: 44 } }),
+    knobs: { ballSpeed: 1.08, throwEvery: 88, throwJitter: 35, ladderChance: 0.6, maxBalls: 8, firstThrow: 70, gullEvery: 300, gullFirst: 160, cocoEvery: 2, bounceH: 18, bouncePeriod: 44 } }),
   // L4 Up to the Skull: boulders, bouncing coconuts, a crumbly ledge and the spray, all together. Pete runs into the cave in the skull's mouth.
   upToSkull: cliffLayout({
     title: "Up to the Skull", hint: "ALL TOGETHER NOW! UP TO THE SKULL", capExit: "cave", capLine: "YE'LL NEVER FIND ME IN HERE!", rexLine: "HE RAN INTO THE SKULL!", winLine: "INTO THE CRYSTAL CAVES!",
@@ -754,7 +754,7 @@ Object.assign(CLIMB_LAYOUTS, {
     coins: [{ level: 1, x: 100 }, { level: 2, x: 190 }, { level: 3, x: 10 }, { level: 4, x: 30 }],
     start: { x: 10 }, captain: { x: 140, dir: -1 }, skin: cliffSkin({ height: 3 }),
     // Joe 2026-12-02 (most of the landmark's time was this level): ballSpeed 0.92 -> 0.86, throwEvery 140 -> 152, maxBalls 5 -> 4, cocoEvery 3 -> 4
-    knobs: { ballSpeed: 0.86, throwEvery: 152, throwJitter: 30, ladderChance: 0.3, maxBalls: 4, firstThrow: 90, cocoEvery: 4, bounceH: 18, bouncePeriod: 44, winFrames: 330 } })
+    knobs: { ballSpeed: 1.12, throwEvery: 80, throwJitter: 30, ladderChance: 0.65, maxBalls: 9, firstThrow: 60, gullEvery: 260, gullFirst: 140, cocoEvery: 3, bounceH: 18, bouncePeriod: 44, winFrames: 330 } })
 });
 const CLIFF_BY_LEVEL = ["mossyLedges", "brokenCliff", "besideFalls", "upToSkull"];
 /*CLIMB-END*/

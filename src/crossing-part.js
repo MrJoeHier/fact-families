@@ -664,7 +664,7 @@ Object.assign(CROSSING_LAYOUTS, {
       { row: 5, type: "sand" },
       { row: 6, type: "water", kind: "seaturtle", dir: 1, speed: 0.34, len: 34, count: 3, spacing: 92, offset: 20, dive: { items: [0, 2], period: 340, warn: 70, under: 80, phase: [0, 170] } },   // Joe 2026-12-02 pm: level 1 is all sea: wreckage, floating barrels and swimming turtles that dive now and then
       { row: 7, type: "water", kind: "barrels", dir: -1, speed: 0.42, len: 32, count: 4, spacing: 80, offset: 30 },
-      { row: 8, type: "water", kind: "plank", dir: 1, speed: 0.34, len: 60, count: 3, spacing: 120, offset: 40 },
+      { row: 8, type: "sand" },
       { row: 9, type: "water", kind: "crates", dir: 1, speed: 0.34, len: 32, count: 4, spacing: 84, offset: 20 },
       { row: 10, type: "water", kind: "plank", dir: -1, speed: 0.3, len: 60, count: 3, spacing: 120, offset: 50 },
       { row: 11, type: "water", kind: "crates", dir: 1, speed: 0.3, len: 32, count: 4, spacing: 84, offset: 0 }
