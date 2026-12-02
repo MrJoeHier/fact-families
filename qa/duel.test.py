@@ -1,4 +1,4 @@
-# Rowboat Duel (round 11) QA: python3 qa/duel.test.py [base_url]   screenshots -> $OUT
+# Final Duel (round 11, 4 levels: flat rock, fallen log, hilltop, rowboat) QA: python3 qa/duel.test.py [base_url]   screenshots -> $OUT
 # Timing tiers, 3 back / 5 forward, unmastered facts only, mastery from fast answers, the loss / win scenes, out of lives ->
 # math minute -> duel again, pause, teacher tools, and real iPad touch on the keypad.
 import sys, os, functools
@@ -34,6 +34,17 @@ with sync_playwright() as p:
           "wrong/3 s+ -> Pete strikes, 2-3 s clash, 1-2 s strike, under 1 s spin, 3 right in a row under 5 s -> flip (%s)" % T)
     check(ev("[__FF.DUEL.BACK_LOSE, __FF.DUEL.FWD_WIN, __FF.duelX(0) < (__FF.duelX(-3) + __FF.duelX(5)) / 2]") == [3, 5, True], "3 steps back loses, 5 forward wins, and the fight starts nearer Rex's end")
 
+    print("== four levels, faster each time (lightning round)")
+    L = ev("__FF.DUEL_LEVELS.map(l => [l.key, l.SPIN_SECS, l.STRIKE_SECS, l.CLASH_SECS, l.FLIP_SECS, l.FWD_WIN])")
+    print("  levels:", L)
+    check([l[0] for l in L] == ["rock", "log", "hill", "boat"], "level order: flat rock, fallen log, hilltop, rowboat (%s)" % [l[0] for l in L])
+    check(all(L[i + 1][k] < L[i][k] for i in range(3) for k in (1, 2, 3, 4)), "every timing (spin, strike, Pete's strike, flip) is faster each level")
+    check([l[5] for l in L] == [3, 4, 4, 5] and L[0][1:5] == [1, 2, 3, 5], "level 1 keeps the old timings; pushes needed 3, 4, 4, 5 (%s)" % [l[5] for l in L])
+    T4 = ev("""() => { const m = __FF.duelMoveFor, c = __FF.duelCfgFor(4); return { spin: m(0.7, true, [0.7], c), rex: m(1.0, true, [1.0], c), clash: m(1.6, true, [1.6], c), slow: m(2.1, true, [2.1], c),
+      flip: m(1.2, true, [1.0, 1.1, 1.2], c), noflip: m(1.3, true, [1.2, 1.2, 1.3], c), old: m(1.5, true, [1.5], __FF.duelCfgFor(1)) }; }""")
+    check(T4 == {"spin": "spin", "rex": "rex", "clash": "clash", "slow": "pete", "flip": "flip", "noflip": "rex", "old": "rex"},
+          "level 4: under 0.75 s spin, under 1.4 s strike, 1.4-2 s clash, 2 s+ Pete strikes, flip needs 3 in under 3.6 s (%s)" % T4)
+
     print("== moves in the boat")
     ev(START, 3); canvas("duel-0-swords-up.png")
     check(ev("[__FF.duel.phase, __FF.duel.p, !!__FF.cur()]") == ["fight", 0, True], "after 'Avast! Swords up!' the first fact is up and the fight is at spot 0")
@@ -42,9 +53,9 @@ with sync_playwright() as p:
         ev(START, 3); ev("(ms) => __FF.solve(ms)", ms); a = ev("__FF.duel.anim"); ev("__FF.duelStep(26)"); canvas("duel-move-%s.png" % nm); ev("__FF.duelFinish()"); steps.append((a, ev("__FF.duel.p")))
     ev(START, 3); ev("__FF.wrong(500)"); a = ev("__FF.duel.anim"); ev("__FF.duelStep(18)"); canvas("duel-move-pete-strikes.png"); ev("__FF.duelFinish()"); steps.append((a, ev("__FF.duel.p")))
     check(steps == [("spin", 1), ("rex", 1), ("clash", 0), ("pete", -1)], "spin and strike push Pete back, a clash moves nobody, a wrong answer pushes Rex back (%s)" % steps)
-    ev(START, 3)
+    ev(START, 3); ev("__FF.G.D.p = -1")
     for ms in (900, 1500, 1800): ev("(ms) => __FF.solve(ms)", ms); a = ev("__FF.duel.anim"); (ev("__FF.duelStep(30)") if ms == 1800 else None); (canvas("duel-move-flip.png") if ms == 1800 else None); ev("__FF.duelFinish()")
-    check(a == "flip" and ev("__FF.duel.p") == 3 and ev("__FF.duel.stats.flips") == 1, "3 right in a row in under 5 s -> Rex flips (and that 3rd answer counts once): spot %s" % ev("__FF.duel.p"))
+    check(a == "flip" and ev("__FF.duel.p") == 2 and ev("__FF.duel.stats.flips") == 1, "3 right in a row in under 5 s -> Rex flips (and that 3rd answer counts once): spot %s" % ev("__FF.duel.p"))
     # no answer in 3 s: Pete strikes, the fact keeps its color
     ev(START, 3)
     r = ev("""async () => { const id = __FF.cur().id, op = id.split(':')[0], st = __FF.Progress.opState(op), m0 = st.m[id] || 0; __FF.advance(3200); await new Promise(r => setTimeout(r, 350));
@@ -98,13 +109,52 @@ with sync_playwright() as p:
     page.click('[data-act="arcade"]'); page.wait_for_timeout(300); ev("__FF.duelManual(true); __FF.duelFinish()")
     check(ev("[__FF.duel.phase, __FF.duel.p, __FF.J.lives > 0]") == ["fight", 0, True], "-> the duel starts over with the new lives")
 
-    print("== winning: Pete tumbles into the lagoon, Rex rows home, Mom's ending")
+    print("== a loss on a later level: a life, and the duel starts over at level 1")
+    ev(START, 3); ev("__FF.duelLevel(3); __FF.duelFinish()")
+    check(ev("[__FF.duel.lv, __FF.duel.phase, __FF.duel.p]") == [3, "fight", 0], "QA hook: jump to level 3 (the hilltop)")
+    for i in range(2): ev("__FF.wrong(500)"); ev("__FF.duelFinish()")
+    ev("__FF.wrong(500)"); ev("__FF.duelStep(36)")
+    check(ev("__FF.duel.anim") == "lose", "hilltop: 3 steps back -> Rex tumbles down the hill")
+    for t, nm in ((30, "1-knocked-off"), (80, "2-tumbles-down-the-hill"), (130, "3-dazed-in-the-bush"), (200, "4-climbs-back-up")):
+        until_t("lose", t); canvas("duel-hill-lose-%s.png" % nm)
+    until_t("lose", 229); ev("__FF.duelStep(2)"); canvas("duel-hill-lose-5-back-to-level-1.png")
+    ev("__FF.duelFinish()")
+    check(ev("[__FF.duel.lv, __FF.duel.p, __FF.duel.phase, __FF.J.lives, __FF.duel.stats.restarts]") == [1, 0, "fight", 2, 1], "a loss on level 3 costs a life and starts over at level 1 (%s)" % ev("[__FF.duel.lv, __FF.duel.p, __FF.J.lives]"))
+    check(ev("__FF.duel.cfg.CLASH_SECS") == 3, "back on level 1 the timings are level 1's again")
+
+    print("== level 4 is a lightning round: Pete strikes after 2 s")
+    ev(START, 3); ev("__FF.duelLevel(4); __FF.duelFinish(); __FF.duelManual(true)")
+    r = ev("""async () => { __FF.advance(2100); await new Promise(r => setTimeout(r, 350)); const a = __FF.duel.anim; __FF.duelFinish(); return [a, __FF.duel.p]; }""")
+    check(r == ["timeout", -1], "level 4: no answer in 2 s -> Too slow, Pete strikes (%s)" % r)
+
+    print("== winning: four levels, Pete runs off three times, then into the lagoon at level 4; Mom's ending")
     ev(START, 3)
-    for i in range(4): ev("__FF.solve(1500)"); ev("__FF.duelFinish()")
-    ev("__FF.solve(1500)"); ev("__FF.duelStep(44)")
-    check(ev("__FF.duel.anim") == "win" and ev("__FF.duel.p") == 5, "5 steps forward -> Pete goes over the side")
+    seen = []; pts0 = ev("__FF.points"); paid_early = False
+    for i in range(80):
+        d = ev("__FF.duel && [__FF.duel.lv, __FF.duel.p, __FF.duel.phase]")
+        if d[2] != "fight": break
+        if d[0] == 4 and d[1] == 4: break
+        ev("__FF.solve(1000)")
+        a = ev("""() => { const D = __FF.G.D; if (D.lv >= 4 || D.p < __FF.duel.cfg.FWD_WIN) return D.anim && D.anim.kind; let n = 0; while (D.anim && D.anim.kind !== 'runoff' && n++ < 500) __FF.duelStep(1); return D.anim && D.anim.kind; }""")
+        if a == "runoff":
+            lv = ev("__FF.duel.lv"); seen.append(lv)
+            if lv == 1:
+                for t, nm in ((12, "1-pete-knocked-down"), (50, "2-pete-dazed"), (80, "3-ye-cant-catch-me"), (120, "4-pete-runs-off"), (150, "5-rex-chases"), (190, "6-wipe")):
+                    until_t("runoff", t); canvas("duel-runoff-%s.png" % nm)
+                until_t("runoff", 999)
+                for t, nm in ((10, "7-wipe-opens"), (50, "8-level-2-the-fallen-log"), (90, "9-pete-taunts"), (130, "10-swords-up")):
+                    until_t("enter", t); canvas("duel-runoff-%s.png" % nm)
+            paid_early = paid_early or bool(ev("__FF.Progress.cur && __FF.Progress.cur.points && __FF.Progress.cur.points.paid && __FF.Progress.cur.points.paid.duel"))
+        ev("__FF.duelFinish()")
+    check(seen == [1, 2, 3], "Pete runs off after levels 1, 2 and 3 (%s)" % seen)
+    check(ev("[__FF.duel.lv, __FF.duel.p]") == [4, 4], "then it's level 4, the rowboat, one push from the win (%s)" % ev("[__FF.duel.lv, __FF.duel.p]"))
+    before = ev("__FF.points")
+    ev("__FF.solve(1000)"); ev("__FF.duelStep(31)")
+    check(ev("__FF.duel.anim") == "win" and ev("__FF.duel.p") == 5, "5 steps forward on level 4 -> Pete goes over the side")
     for t, nm in ((28, "1-pete-goes-over"), (100, "2-blast-ye-win-this-time"), (230, "3-i-got-the-ruby-treasure"), (300, "4-rowing-home")):
         until_t("win", t); canvas("duel-win-%s.png" % nm)
+    check(not paid_early, "no 1000 while Pete runs off on levels 1-3")
+    check(ev("__FF.points") - before >= 1000, "the 1000 for Pete into the drink is paid at the end of level 4 (%d)" % (ev("__FF.points") - before))
     ev("__FF.duelFinish()"); page.wait_for_timeout(300)
     t = page.inner_text("#overlay-root")
     check(ev("__FF.G.overlay") == "duelwin" and "Rowboat Duel won" in t and "ruby treasure" in t, "win card: Rowboat Duel won, Rex rows home with the ruby treasure")
@@ -123,7 +173,7 @@ with sync_playwright() as p:
     check(ev("__FF.G.overlay") is None and ev("__FF.duel.phase") == "fight", "resume goes back to the fight")
     # the facts counter in the duel is a simple progress bar: no numbers
     bar = ev("""() => { const el = document.getElementById('conq'), f = document.getElementById('dfill'), r = el.getBoundingClientRect();
-      return { cls: el.className, digits: /\d/.test(el.textContent), role: el.getAttribute('role'), now: +el.getAttribute('aria-valuenow'), max: +el.getAttribute('aria-valuemax'), w: f ? parseFloat(f.style.width) : -1, vis: r.width > 80 && r.height > 8 }; }""")
+      return { cls: el.className, digits: /\\d/.test(el.textContent), role: el.getAttribute('role'), now: +el.getAttribute('aria-valuenow'), max: +el.getAttribute('aria-valuemax'), w: f ? parseFloat(f.style.width) : -1, vis: r.width > 80 && r.height > 8 }; }""")
     check("dbar" in bar["cls"] and not bar["digits"] and bar["role"] == "progressbar" and bar["vis"] and bar["max"] > 0 and abs(bar["w"] - bar["now"] / bar["max"] * 100) < 0.01,
           "duel: 'Facts conquered' is a slim progress bar with no numbers (%s)" % bar)
     ev("() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 11, level: 1, phase: 'math', lives: 0, carry: 2, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.mapScreen(10); }"); page.wait_for_timeout(600)
@@ -147,7 +197,15 @@ with sync_playwright() as p:
     ev("__FF.G.tp = { op: 0, stop: 11, level: 1 }; __FF.teacherPanel()"); page.wait_for_timeout(200)
     check("sword fight" in page.inner_text("#overlay-root"), "teacher tools describe the duel")
     page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(500)
-    check(ev("[!!__FF.duel, __FF.J.lives]") == [True, 3], "teacher 'Play arcade for this landmark' at 11 -> the duel with 3 lives")
+    check(ev("[!!__FF.duel, __FF.J.lives, __FF.duel.lv]") == [True, 3, 1], "teacher 'Play arcade for this landmark' at 11 -> the duel with 3 lives, level 1")
+    ev("__FF.mapScreen()"); page.wait_for_timeout(200)
+    ev("__FF.G.tp = { op: 0, stop: 11, level: 3 }; __FF.teacherPanel()"); page.wait_for_timeout(200)
+    page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(500)
+    check(ev("[!!__FF.duel, __FF.duel.lv, __FF.noPoints]") == [True, 3, True], "teacher Level 3 + Play arcade at 11 -> duel level 3 (the hilltop), no points")
+    # QA preview URL: ?debug=1&duel=N
+    pg2 = ctx.new_page(); pg2.add_init_script("localStorage.setItem('ff.intro.v1', '1')"); pg2.goto(BASE + "?debug=1&duel=2"); pg2.wait_for_timeout(1500)
+    check(pg2.evaluate("__FF.duel && [__FF.duel.lv, __FF.noPoints]") == [2, True], "?debug=1&duel=2 opens a test duel at level 2 (the fallen log), no points")
+    pg2.close()
 
     print("== iPad touch on the keypad")
     ev(START, 3); ev("__FF.duelManual(false)"); page.wait_for_timeout(100)
