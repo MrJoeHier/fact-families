@@ -60,7 +60,7 @@ with sync_playwright() as p:
     # the Rowboat Duel (stop 11): banner; jumped there with no lives, so a math minute comes first
     ev("__FF.jump(0, 11)"); page.wait_for_timeout(3500)
     t = page.inner_text("#cine")
-    check("Face Pete" in t and "Rowboat" not in t and "duel for the ruby treasure" in page.inner_text("#mstext") and page.locator('[data-act="stop"]').count() == 1, "stop 11 banner: Face Pete (no lives yet -> math round button)")
+    check("Face Pete" in t and "Rowboat" not in t and "Catch him and duel him for it!" in page.inner_text("#mstext") and page.locator('[data-act="stop"]').count() == 1, "stop 11 banner: Face Pete (no lives yet -> math round button)")
     page.screenshot(path=OUT + "map-rowboat-duel.png")
     ev("__FF.reset(); __FF.guest(); __FF.mapScreen()"); page.wait_for_timeout(200)
     # teacher tools: 11 buttons (10 landmarks + duel)
