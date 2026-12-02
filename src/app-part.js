@@ -1967,13 +1967,13 @@ function explode(done) {
    math minute (2 s or less = a mastery step, 3 explode a fact); a timeout leaves the fact's color alone. */
 const DUEL = { SPIN_SECS: 1, STRIKE_SECS: 2, CLASH_SECS: 3, FLIP_RUN: 3, FLIP_SECS: 5, BACK_LOSE: 3, FWD_WIN: 5, ANIM: 1 };
 const DUEL_LEVELS = [
-  { key: "rock", name: "The Flat Rock", SPIN_SECS: 1.0, STRIKE_SECS: 2.0, CLASH_SECS: 3.0, FLIP_SECS: 5.0, FWD_WIN: 3, ANIM: 1.0, water: true,
+  { key: "rock", name: "The Flat Rock", SPIN_SECS: 1.0, STRIKE_SECS: 2.0, CLASH_SECS: 3.0, FLIP_SECS: 5.0, FWD_WIN: 5, ANIM: 1.0, water: true,
     intro: "AVAST! YE'LL NEVER\nGET ME RUBIES!", runoff: "YE CAN'T\nCATCH ME!", knock: "off the flat rock" },
-  { key: "log", name: "The Fallen Log", SPIN_SECS: 0.9, STRIKE_SECS: 1.7, CLASH_SECS: 2.5, FLIP_SECS: 4.5, FWD_WIN: 4, ANIM: 0.9, water: true,
+  { key: "log", name: "The Fallen Log", SPIN_SECS: 0.9, STRIKE_SECS: 1.7, CLASH_SECS: 2.5, FLIP_SECS: 4.5, FWD_WIN: 6, ANIM: 0.9, water: true,
     intro: "THIS LOG BE\nSLIPPERY, LAD!", runoff: "CATCH ME\nIF YE CAN!", knock: "off the log" },
-  { key: "hill", name: "The Hilltop", SPIN_SECS: 0.8, STRIKE_SECS: 1.55, CLASH_SECS: 2.2, FLIP_SECS: 4.0, FWD_WIN: 4, ANIM: 0.8, water: false,
+  { key: "hill", name: "The Hilltop", SPIN_SECS: 0.8, STRIKE_SECS: 1.55, CLASH_SECS: 2.2, FLIP_SECS: 4.0, FWD_WIN: 7, ANIM: 0.8, water: false,
     intro: "KING OF THE\nHILL, THAT BE ME!", runoff: "TO ME\nROWBOAT!", knock: "off the hilltop" },
-  { key: "boat", name: "The Rowboat", SPIN_SECS: 0.75, STRIKE_SECS: 1.4, CLASH_SECS: 2.0, FLIP_SECS: 3.6, FWD_WIN: 5, ANIM: 0.7, water: true,
+  { key: "boat", name: "The Rowboat", SPIN_SECS: 0.75, STRIKE_SECS: 1.4, CLASH_SECS: 2.0, FLIP_SECS: 3.6, FWD_WIN: 8, ANIM: 0.7, water: true,
     intro: "LAST CHANCE,\nREX RANGER!" }
 ];
 const DUEL_N = DUEL_LEVELS.length;
@@ -1992,7 +1992,10 @@ const duelCfgFor = lv => Object.assign({}, DUEL, DUEL_LEVELS[Math.max(1, Math.mi
 const duelCfg = () => duelCfgFor(G.D ? G.D.lv : 1);
 const DUEL_W = 224, DUEL_H = 96, DUEL_DECK = 66;
 const DUEL_GAP = 14, DUEL_MISS = 3;   // each fighter stands DUEL_GAP px from the middle of the fight; a thrust's point stays DUEL_MISS px short of the other fighter (Joe 2026-12-02)
-const duelX = p => 48 + (p + DUEL.BACK_LOSE) * 16;   // middle of the fight at spot p (-3 .. +5)
+// Joe 2026-12-02 pm (t191u, too easy): Pete needs 5 / 6 / 7 / 8 pushes on levels 1-4 (was 3 / 4 / 4 / 5). The arena doesn't grow: each level's track
+// still runs from Rex's edge (x 48) to the same far end as before (x 144 / 160 / 160 / 176: the rock's, log's and hill's edges and the boat's bow), so the steps just get smaller.
+const DUEL_SPAN = [96, 112, 112, 128];
+function duelX(p, lv) { const li = Math.max(1, Math.min(DUEL_N, lv || (G.D && G.D.lv) || DUEL_N)) - 1; return 48 + (p + DUEL.BACK_LOSE) * DUEL_SPAN[li] / (DUEL.BACK_LOSE + DUEL_LEVELS[li].FWD_WIN); }   // middle of the fight at spot p (-3 .. FWD_WIN)
 function duelMoveFor(secs, ok, run, cfg) {   // pure: which move an answer makes (run = this answer's time plus the right answers just before it)
   const C = cfg || DUEL;
   if (!ok) return "pete";
@@ -2435,8 +2438,8 @@ function duelDraw() {
   if (lives > 6) { b.font = ArcadeKit.fontS; b.fillStyle = "#fff"; b.fillText("+" + (lives - 6), 58, 8); }
   b.font = ArcadeKit.fontS; b.fillStyle = "#ffd23f"; b.fillText("LV " + D.lv + "/" + DUEL_N, 68, 8);
   for (let k = 0; k < DUEL_N; k++) duelRect(b, k < D.lv - 1 ? "#9ff07a" : k === D.lv - 1 ? "#ffd23f" : "#5a6070", 100 + k * 5, 4, 3, 3);
-  const n = DUEL.BACK_LOSE + C.FWD_WIN + 1, x0 = DUEL_W - 4 - n * 9;
-  for (let s = -DUEL.BACK_LOSE; s <= C.FWD_WIN; s++) { const x = x0 + (s + DUEL.BACK_LOSE) * 9; b.fillStyle = s === D.p ? "#ffd23f" : s < 0 ? "#ff8a6a" : s > 0 ? "#9ff07a" : "#ffffff"; b.fillRect(x, 3, s === D.p ? 6 : 4, s === D.p ? 5 : 4); }
+  const n = DUEL.BACK_LOSE + C.FWD_WIN + 1, sw = n > 10 ? 7 : 9, x0 = DUEL_W - 4 - n * sw;
+  for (let s = -DUEL.BACK_LOSE; s <= C.FWD_WIN; s++) { const x = x0 + (s + DUEL.BACK_LOSE) * sw; b.fillStyle = s === D.p ? "#ffd23f" : s < 0 ? "#ff8a6a" : s > 0 ? "#9ff07a" : "#ffffff"; b.fillRect(x, 3, s === D.p ? 6 : 4, s === D.p ? 5 : 4); }
   if (D.finalAway) ArcadeKit.drawAwayTitle(b, DUEL_W, a && a.kind === "lose" ? a.t : 0, DUEL_H);
 }
 

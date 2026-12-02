@@ -32,14 +32,20 @@ with sync_playwright() as p:
       flip: m(1.9, true, [1.2, 1.4, 1.9]), noflip: m(1.9, true, [1.9, 1.9, 1.9]), two: m(0.5, true, [0.5, 0.5]) }; }""")
     check(T == {"wrong": "pete", "spin": "spin", "rex": "rex", "clash": "clash", "slow": "pete", "flip": "flip", "noflip": "rex", "two": "spin"},
           "wrong/3 s+ -> Pete strikes, 2-3 s clash, 1-2 s strike, under 1 s spin, 3 right in a row under 5 s -> flip (%s)" % T)
-    check(ev("[__FF.DUEL.BACK_LOSE, __FF.DUEL.FWD_WIN, __FF.duelX(0) < (__FF.duelX(-3) + __FF.duelX(5)) / 2]") == [3, 5, True], "3 steps back loses, 5 forward wins, and the fight starts nearer Rex's end")
+    check(ev("[__FF.DUEL.BACK_LOSE, __FF.DUEL.FWD_WIN, __FF.duelX(0) < (__FF.duelX(-3) + __FF.duelX(8)) / 2]") == [3, 5, True], "3 steps back loses (the base config), and the fight starts nearer Rex's end")
 
     print("== four levels, faster each time (lightning round)")
     L = ev("__FF.DUEL_LEVELS.map(l => [l.key, l.SPIN_SECS, l.STRIKE_SECS, l.CLASH_SECS, l.FLIP_SECS, l.FWD_WIN])")
     print("  levels:", L)
     check([l[0] for l in L] == ["rock", "log", "hill", "boat"], "level order: flat rock, fallen log, hilltop, rowboat (%s)" % [l[0] for l in L])
     check(all(L[i + 1][k] < L[i][k] for i in range(3) for k in (1, 2, 3, 4)), "every timing (spin, strike, Pete's strike, flip) is faster each level")
-    check([l[5] for l in L] == [3, 4, 4, 5] and L[0][1:5] == [1, 2, 3, 5], "level 1 keeps the old timings; pushes needed 3, 4, 4, 5 (%s)" % [l[5] for l in L])
+    check([l[5] for l in L] == [5, 6, 7, 8] and L[0][1:5] == [1, 2, 3, 5], "level 1 keeps the old timings; pushes needed 5, 6, 7, 8 (Dec 2 pm, was 3, 4, 4, 5) (%s)" % [l[5] for l in L])
+    # the arena does not grow: each level's track still ends where it used to (rock 144, log 160, hill 160, boat 176) so Pete's last spot stays on the rock / log / hill / boat, with smaller steps
+    tr = ev("__FF.DUEL_LEVELS.map((l, i) => { const xs = []; for (let p = -3; p <= l.FWD_WIN; p++) xs.push(__FF.duelX(p, i + 1)); return [xs[0], xs[xs.length - 1], Math.min(...xs.slice(1).map((x, k) => x - xs[k])), xs.length]; })")
+    check([t[0] for t in tr] == [48] * 4 and [round(t[1]) for t in tr] == [144, 160, 160, 176], "Rex's edge stays at x=48 and Pete's last spot at 144 / 160 / 160 / 176 on levels 1-4 (%s)" % [[round(t[0]), round(t[1])] for t in tr])
+    check(all(t[2] >= 11 and t[3] == l[5] + 4 for t, l in zip(tr, L)), "steps are still at least 11 px wide (%s) so the fighters never overlap or leave the screen" % [round(t[2], 1) for t in tr])
+    HUDW = ev("__FF.DUEL_LEVELS.map(l => { const n = 3 + l.FWD_WIN + 1, sw = n > 10 ? 7 : 9; return 224 - 4 - n * sw; })")
+    check(all(h > 121 for h in HUDW), "the push-back track in the HUD starts right of the level pips for every level (x = %s)" % HUDW)
     T4 = ev("""() => { const m = __FF.duelMoveFor, c = __FF.duelCfgFor(4); return { spin: m(0.7, true, [0.7], c), rex: m(1.0, true, [1.0], c), clash: m(1.6, true, [1.6], c), slow: m(2.1, true, [2.1], c),
       flip: m(1.2, true, [1.0, 1.1, 1.2], c), noflip: m(1.3, true, [1.2, 1.2, 1.3], c), old: m(1.5, true, [1.5], __FF.duelCfgFor(1)) }; }""")
     check(T4 == {"spin": "spin", "rex": "rex", "clash": "clash", "slow": "pete", "flip": "flip", "noflip": "rex", "old": "rex"},
@@ -122,6 +128,17 @@ with sync_playwright() as p:
     check(ev("[__FF.duel.lv, __FF.duel.p, __FF.duel.phase, __FF.J.lives, __FF.duel.stats.restarts]") == [3, 0, "fight", 2, 1], "a loss on level 3 (with lives left) costs a life and replays level 3 (%s)" % ev("[__FF.duel.lv, __FF.duel.p, __FF.J.lives]"))
     check(ev("__FF.duel.cfg.CLASH_SECS") == 2.2 and ev("__FF.duel.cfg.lv") == 3, "and the timings are still level 3's")
 
+    print("== the pushes really needed: 5, 6, 7, 8")
+    need = []
+    for lv in (1, 2, 3, 4):
+        ev(START, 3); ev("(n) => { __FF.duelLevel(n); __FF.duelFinish(); __FF.duelManual(true); }", lv); n = 0
+        for i in range(30):
+            if ev("!__FF.G.D || __FF.G.D.lv !== %d || __FF.G.D.phase !== 'fight' && __FF.G.D.phase !== 'enter' && __FF.G.D.phase !== 'intro'" % lv) or (lv == 4 and ev("__FF.G.D && __FF.G.D.phase") in ("win", "done")): break
+            if ev("!!__FF.cur()"): ev("__FF.solve(1100)"); n += 1
+            ev("() => { let k = 0; while (__FF.G.D && __FF.G.D.anim && k++ < 3000 && __FF.G.D.anim.kind !== 'runoff' && __FF.G.D.anim.kind !== 'win') __FF.duelStep(1); }")
+            if ev("__FF.G.D && __FF.G.D.anim && (__FF.G.D.anim.kind === 'runoff' || __FF.G.D.anim.kind === 'win')") : break
+        need.append(n)
+    check(need == [5, 6, 7, 8], "answering fast (1.1 s) pushes Pete back one spot per answer, so it takes %s answers to win levels 1-4" % need)
     print("== level 4 is a lightning round: Pete strikes after 2 s")
     ev(START, 3); ev("__FF.duelLevel(4); __FF.duelFinish(); __FF.duelManual(true)")
     r = ev("""async () => { __FF.advance(2100); await new Promise(r => setTimeout(r, 350)); const a = __FF.duel.anim; __FF.duelFinish(); return [a, __FF.duel.p]; }""")
