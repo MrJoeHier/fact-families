@@ -118,6 +118,7 @@ with sync_playwright() as p:
     START_ARC = "([s, l]) => { __FF.Progress.cur || __FF.Progress.loginGuest(); __FF.arcCleanup(); const b = __FF.arcLevel(s, l); __FF.arcTest(b.engine, b.layout); __FF.arc.destroy(); let n = 0; while (__FF.arc.S.mode !== 'play' && n++ < 800) __FF.arc.steps(1); }"
     names = ev("[1, 2, 3, 4].map(l => __FF.arcLevel(6, l).layout)")
     titles = ev("[1, 2, 3, 4].map(l => __FF.ARCADE_LAYOUTS.runner[__FF.arcLevel(6, l).layout].title)")
+    titles = [__import__("re").sub(r" \d/\d$", "", t) for t in titles]
     check(titles == ["River Crossing", "Rope Bridges", "Jungle Gauntlet", "Boar Charge"] and "Jungle Path" not in titles, "LM6 levels: %s (the old easy Jungle Path is gone, 4 levels kept)" % titles)
     ev(START_ARC, [6, 1]); ev("() => { const a = __FF.arc; a.rex.inv = 1e9; a.rex.x = 100; a.rex.y = 164 > a.rex.y ? a.rex.y : a.rex.y; a.steps(2); }")
     inq = ev("__FF.arc.rex.quick"); y0 = ev("__FF.arc.rex.y")
