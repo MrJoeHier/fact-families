@@ -8,7 +8,7 @@ A classroom game for fact families (addition, subtraction, multiplication, and d
 
 Rex Ranger, age 10, gets home from school and tells Mom that a dirty rascal named **Pirate Pete** stole the map to the ruby treasure. Mom says he can chase Pete only after his homework, so every math minute is homework. The whole game is one quest across **Pirate Island**. At the end, Pete tumbles into the lagoon, his parrot drops the ruby chest, and Rex brings the rubies home for dinner.
 
-- **Title:** tap anywhere to hear Rex's narration (🔊/🔇 mutes all voices). The first time on a device, the arcade **intro cutscene** (Rex and Mom) plays next. It can be replayed from the title (🎬 Intro) and from teacher tools.
+- **Title:** tap anywhere to hear Rex's narration (🔊/🔇 mutes all voices). The first time on a device, the arcade **intro cutscene** (Rex and Mom) plays next. While Rex is talking, a short quiet snippet of the Man vs. Math theme plays once (no loop) and fades out in about a second when the arcade fanfare starts. It can be replayed from the title (🎬 Intro) and from teacher tools.
 - **Ending:** after landmark 10 comes the **Rowboat Duel** (a sword fight in Pete's rowboat, answered on the keypad), then the **dinner ending**. Teacher tools have "Play ending".
 - In cutscenes, tap or press Space to go on. **Skip** (or Esc) ends the cutscene.
 
@@ -65,7 +65,7 @@ python3 -m http.server
 
 Then visit `http://127.0.0.1:8000/`.
 
-`assets/` holds fonts, pictures, and voice clips (`assets/audio/`, made with edge-tts). The buildable source parts are in `src/` (`bash src/build.sh` writes `index.html`). `python3 build-single.py` writes a one-file copy.
+`assets/` holds fonts, pictures, and voice clips (`assets/audio/`, made with edge-tts). The intro underscoring is a 22-second opening snippet of the Long Division Man vs. Math theme (`assets/audio/intro-theme.mp3`, copied from that game's `assets/music/main-theme.mp3`). The buildable source parts are in `src/` (`bash src/build.sh` writes `index.html`). `python3 build-single.py` writes a one-file copy.
 
 ## Tests
 

@@ -394,8 +394,8 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .iname { position:absolute; top:-16px; left:14px; background:#ffd43b; color:#3a0a06; font-size:.85em; padding:6px 10px; border:3px solid #fff; border-radius:4px; }
 .ibox.mom .iname { background:#ff8fb1; }
 .inext { position:absolute; right:12px; bottom:6px; color:#ffd43b; opacity:0; } .inext.show { opacity:1; animation:breathe 1s infinite; }
-.iskip { position:absolute; z-index:6; top:calc(12px + env(safe-area-inset-top)); right:12px; min-height:48px; padding:0 18px; border-radius:12px; border:2px solid #f3c65a; background:rgba(20,12,4,.8); color:#ffe9a8; font-family:"Arcade MVM", monospace; font-size:13px; cursor:pointer; }
-.imute { right:auto; left:12px; }
+.iskip { position:absolute; z-index:7; top:calc(12px + env(safe-area-inset-top)); right:12px; min-height:48px; padding:0 16px; border-radius:12px; border:2px solid #3a0a06; background:#f3c65a; color:#3a0a06; font-family:"Arcade MVM", monospace; font-size:16px; font-weight:700; cursor:pointer; box-shadow:0 3px 0 #8a5a0a; }
+.cscreen.intro .tmute, .imute { right:auto; left:12px; }   /* mute at top-left so it never covers Skip */
 .ihint { position:absolute; bottom:calc(10px + env(safe-area-inset-bottom)); left:0; right:0; text-align:center; color:#7f8ab0; font:13px/1.4 system-ui, sans-serif; }
 @media (max-aspect-ratio: 1/1) { .iwrap { width:94vw; } .ibox { min-height:clamp(150px, 24vh, 260px); font-size:clamp(13px, 2.6vw, 22px); } }
 /* points: header chip, map / arcade pills, "+N" pop-ups */
@@ -4834,12 +4834,14 @@ function cine(html, type) {
   if (!html) { c.hidden = true; c.innerHTML = ""; G.screen = "play"; syncScene(); return; }
   c.innerHTML = html; c.hidden = false; G.screen = type;
   if (typeof BGM !== "undefined") BGM.stop(0);
+  if (typeof IntroTheme !== "undefined") IntroTheme.stop(IntroTheme.SKIP_FADE * 1000);   // keep a short fade if Skip already started one
 }
 /* ================= voices (Rex narration + intro dialogue): mp3s decoded once, played through WebAudio after the first tap ================= */
-const AUDIO_VER = "20261129e";   // cache-bust so iPad/Safari pick up new clips (Rex now voiced by ElevenLabs "VALF - Young & Energetic")
+const AUDIO_VER = "20261201a";   // cache-bust so iPad/Safari pick up new clips (Rex now voiced by ElevenLabs "VALF - Young & Energetic")
 const vsrc = p => p + "?v=" + AUDIO_VER;
 const VOICE_SRC = { title: vsrc("assets/audio/narration-title.mp3"), mom1: vsrc("assets/audio/intro-mom1.mp3"), rex1: vsrc("assets/audio/intro-rex1.mp3"), mom2: vsrc("assets/audio/intro-mom2.mp3"), rex2: vsrc("assets/audio/intro-rex2.mp3"),
   emom1: vsrc("assets/audio/ending-mom1.mp3"), erex1: vsrc("assets/audio/ending-rex1.mp3"), emom2: vsrc("assets/audio/ending-mom2.mp3"), erex2: vsrc("assets/audio/ending-rex2.mp3") };
+const THEME_SRC = vsrc("assets/audio/intro-theme.mp3");   // opening of Long Division main-theme.mp3 (Joe's Man vs. Math theme); play once, no loop
 const Voice = (() => {
   const bufs = {}, loading = {}, log = []; let cur = null, gain = null, tok = 0;
   function load(k) {
@@ -4868,6 +4870,64 @@ const Voice = (() => {
     log.push("end " + me.k); if (me.onend) me.onend(); return true;
   }
   return { load, play, stop, endNow, log, get playing() { return cur ? cur.k : null; }, preload() { Object.keys(VOICE_SRC).forEach(load); } };
+})();
+/* Quiet underscoring for Rex's intro lines only: a 22 s opening snippet of the Man vs. Math theme
+   (copied from Long Division assets/music/main-theme.mp3; that repo is never edited). Plays once after
+   the first tap has unlocked audio, at low volume under the voice, then fades out in 1 s when the
+   arcade fanfare begins. Never loops, and never plays on the ending, the title, or in the arcade. */
+const IntroTheme = (() => {
+  const VOL = 0.18, FADE = 1, SKIP_FADE = 0.4;   // 0.18 is about 1/5 of the voice gain; FADE is the fanfare fade; SKIP_FADE is Skip/Esc
+  let buf = null, loading = null, src = null, gain = null, playing = false, started = false, fading = false, want = false;
+  function load() {
+    if (buf) return Promise.resolve(buf);
+    if (loading) return loading;
+    const ac = audio(); if (!ac || !window.fetch) return Promise.resolve(null);
+    return (loading = fetch(THEME_SRC).then(r => r.arrayBuffer()).then(a => new Promise((res, rej) => ac.decodeAudioData(a, res, rej)))
+      .then(bf => (buf = bf, bf)).catch(() => { loading = null; return null; }));
+  }
+  function play() {
+    if (!settings.sound || started) return;
+    started = true; want = true; fading = false;
+    if (!audio()) { started = false; want = false; return; }
+    load().then(bf => {
+      if (!bf || !want || !settings.sound || src) return;
+      const ac = audio(); if (!ac) return;
+      gain = ac.createGain(); gain.gain.value = 0.0001; gain.connect(master || ac.destination);
+      const s = src = ac.createBufferSource(); s.buffer = bf; s.loop = false; s.connect(gain);
+      s.onended = () => { if (src === s) { try { s.disconnect(); } catch (e) {} src = null; playing = false; want = false; } };
+      const t = ac.currentTime;
+      gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(VOL, t + 0.12);
+      s.start(); playing = true;
+    });
+  }
+  function fadeOut(secs) {
+    if (secs == null) secs = FADE;
+    want = false;
+    if (!src || !gain) { playing = false; fading = false; return; }
+    if (fading) return;
+    fading = true;
+    const ac = gain.context, t = ac.currentTime, s = src;
+    let cur = VOL;
+    try { cur = Math.max(0.0001, gain.gain.value); } catch (e) {}
+    try { gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(cur, t); gain.gain.linearRampToValueAtTime(0.0001, t + Math.max(0.05, secs)); } catch (e) {}
+    setTimeout(() => {
+      try { if (s) { s.onended = null; s.stop(); s.disconnect(); } } catch (e) {}
+      if (src === s) { src = null; playing = false; fading = false; }
+    }, Math.max(0.05, secs) * 1000 + 40);
+  }
+  function stop(ms) {
+    if (ms) return fadeOut(ms / 1000);
+    want = false; fading = false; playing = false;
+    if (src) { const s = src; src = null; try { s.onended = null; s.stop(); s.disconnect(); } catch (e) {} }
+    if (gain) { try { gain.gain.cancelScheduledValues(0); gain.gain.value = 0.0001; } catch (e) {} }
+  }
+  function reset() { stop(); started = false; fading = false; want = false; }
+  return { load, play, fadeOut, stop, reset, VOL, FADE, SKIP_FADE,
+    get playing() { return !!(src && playing && !fading); },
+    get fading() { return fading; },
+    get started() { return started; },
+    get active() { return !!src; },
+    get loop() { return false; } };
 })();
 const introSeen = () => !!lget(LK.intro, 0);
 let titleStarted = false;
@@ -4899,7 +4959,7 @@ function titleMain() {
 }
 function titleStart() {   // first tap: unlock audio, Rex tells the start of the story, then (first time on this device) the intro plays
   titleStarted = true; const v = document.querySelector(".tveil"); if (v) v.remove();
-  audio(); Voice.preload();
+  audio(); Voice.preload(); IntroTheme.load();
   Voice.play("title", () => { setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); }, 900); });
 }
 function startGame() { Progress.loginGuest(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
@@ -5027,7 +5087,7 @@ function showBoard(o) {
 }
 function replayIntro() {   // title narration, then the Mom scene — even if the intro was already seen
   titleStarted = true; overlay(null); G.tp = null; titleScreen();
-  audio(); Voice.preload();
+  audio(); Voice.preload(); IntroTheme.load();
   Voice.play("title", () => { setTimeout(() => { if (G.screen === "title" && !G.overlay) introScreen(); }, ANIM ? 600 : 0); });
 }
 
@@ -5071,7 +5131,8 @@ function introScreen(kind) {
     '<button class="iskip" data-act="intro-skip">Skip ▶▶</button><button class="tmute imute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="ihint">Tap or press Space to go on</div></div>', "intro");
   audio(); Voice.preload();
-  if (!END) BGM.start("intro", 1);
+  IntroTheme.reset();   // ending never uses the theme; intro starts it only when Rex speaks
+  if (!END) IntroTheme.load();
   const cv = document.getElementById("introcv"), b = cv.getContext("2d"), K = ArcadeKit, W = 256, H = 144;
   const I = INTRO = { kind, phase: "street", t: 0, x: -14, face: 1, inside: false, line: -1, shown: 0, cps: 0.55, dur: 0, voiceDone: true, wait: 0, done: false, raf: 0, L: [], acc: 0, last: performance.now(), door: 0, fade: 0, steps: 0 };
   const on = (t, ev, fn) => { t.addEventListener(ev, fn); I.L.push([t, ev, fn]); };
@@ -5160,6 +5221,7 @@ function introScreen(kind) {
     box.hidden = false; box.className = "ibox " + L.who; document.getElementById("iname").textContent = L.who.toUpperCase();
     document.getElementById("itext").textContent = ""; document.getElementById("inext").classList.remove("show");
     I.cps = 0.6;   // characters per frame until the clip length is known (about 36 a second)
+    if (!END && L.who === "rex") IntroTheme.play();   // start once, on Rex's first line
     const my = i;
     Voice.play(L.v, () => { if (INTRO && INTRO.line === my) INTRO.voiceDone = true; }).then(d => {
       if (!INTRO || INTRO.line !== my) return; I.dur = d;
@@ -5167,7 +5229,7 @@ function introScreen(kind) {
     });
   }
   function nextLine() { Voice.stop();
-    if (I.line + 1 < LINES.length) startLine(I.line + 1); else { I.phase = "cheer"; I.t = 0; document.getElementById("ibox").hidden = true; SFX.fanfare(); } }
+    if (I.line + 1 < LINES.length) startLine(I.line + 1); else { I.phase = "cheer"; I.t = 0; document.getElementById("ibox").hidden = true; if (!END) IntroTheme.fadeOut(1); SFX.fanfare(); } }
   function advance() {
     if (I.done) return;
     if (I.line < 0) { I.inside = true; I.phase = "talk"; I.x = 142; I.face = 1; I.fade = 0; I.door = 0; startLine(0); return; }   // tap during the walk: jump to the talking
@@ -5176,7 +5238,7 @@ function introScreen(kind) {
     nextLine();
   }
   function finish() {
-    if (I.done) return; I.done = true; if (kind === "intro") lset(LK.intro, 1); Voice.stop(); BGM.stop(180); introStop();
+    if (I.done) return; I.done = true; if (kind === "intro") lset(LK.intro, 1); Voice.stop(); BGM.stop(180); IntroTheme.fadeOut(IntroTheme.SKIP_FADE); introStop();
     if (!Progress.cur) Progress.loginGuest();
     if (END) { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) { E.nextJourney(J); Progress.save(); } Progress.sync(); }
     SFX.step();
@@ -5998,7 +6060,7 @@ document.addEventListener("click", e => {
   if (a === "signout") return signOut();
   if (a === "board") { const fromTP = G.overlay === "teacher"; if (fromTP) overlay(null); return showBoard().then(() => { if (fromTP) teacherPanel(); }); }   // from teacher tools: hide the panel, bring it back after
   if (a === "tveil") return titleStart();
-  if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) { Voice.stop(); BGM.stop(150); } else audio(); $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); if (settings.sound && ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); return; }
+  if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) { Voice.stop(); BGM.stop(150); IntroTheme.stop(150); } else { audio(); if (INTRO && !INTRO.done && INTRO.kind === "intro" && INTRO.phase === "talk" && INTRO_LINES[INTRO.line] && INTRO_LINES[INTRO.line].who === "rex") { IntroTheme.reset(); IntroTheme.play(); } } $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); if (settings.sound && ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); return; }
   if (a === "intro-replay") return replayIntro();
   if (a === "intro-skip") { if (INTRO) INTRO.finish(); return; }
   if (a === "ending-replay") { titleStarted = true; overlay(null); G.tp = null; if (!Progress.cur) Progress.loginGuest(); return introScreen("ending"); }
@@ -6026,7 +6088,7 @@ document.addEventListener("click", e => {
   if (a === "arc-next") { overlay(null); const from = +t.dataset.from; if (boardOn()) return showBoard({ cue: "Landmark cleared!" }).then(() => afterBeat(from)); return afterBeat(from); }
   if (a === "resume") return resume();
   if (a === "quit") { hold("pause", false); G.R.over = true; return roundStartCard(); }
-  if (a === "sound") { settings.sound = !settings.sound; lset(LK.settings, settings); t.classList.toggle("on", settings.sound); t.textContent = settings.sound ? "On" : "Off"; if (!settings.sound) BGM.stop(150); else if (ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); SFX.step(); return; }
+  if (a === "sound") { settings.sound = !settings.sound; lset(LK.settings, settings); t.classList.toggle("on", settings.sound); t.textContent = settings.sound ? "On" : "Off"; if (!settings.sound) { BGM.stop(150); IntroTheme.stop(150); } else if (ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); SFX.step(); return; }
   if (a === "teacher") { G.tp = null; G.tpConfirm = false; return teacherPanel(); }
   if (a === "tp-close") { overlay(null); return; }
   if (a === "tp-arcade" && G.tp && G.tp.stop === E.END_STOP) { Object.assign(J, { op: 0, stop: E.END_STOP, level: 1, phase: "math", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 }); J.phase = "arcade"; Progress.save(); G.tp = null; overlay(null); return duelScreen(); }
@@ -6074,7 +6136,7 @@ window.__FF = {
   duelFinish() { let n = 0; while (G.D && G.D.anim && n++ < 2000) duelStep(); if (G.D) duelDraw(); },
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); const it = ARC_TEST_LIST.find(x => x[0] === eng) || ARC_TEST_LIST[0]; return arcScreen(it[0], key || it[1], true); },
   arcTestMenu, ARCADE_LAYOUTS,
-  voice: Voice, bgm: BGM, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
+  voice: Voice, bgm: BGM, introTheme: IntroTheme, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: ENGINE_AT_STOP.indexOf("climb") + 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,

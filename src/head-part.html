@@ -394,8 +394,8 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .iname { position:absolute; top:-16px; left:14px; background:#ffd43b; color:#3a0a06; font-size:.85em; padding:6px 10px; border:3px solid #fff; border-radius:4px; }
 .ibox.mom .iname { background:#ff8fb1; }
 .inext { position:absolute; right:12px; bottom:6px; color:#ffd43b; opacity:0; } .inext.show { opacity:1; animation:breathe 1s infinite; }
-.iskip { position:absolute; z-index:6; top:calc(12px + env(safe-area-inset-top)); right:12px; min-height:48px; padding:0 18px; border-radius:12px; border:2px solid #f3c65a; background:rgba(20,12,4,.8); color:#ffe9a8; font-family:"Arcade MVM", monospace; font-size:13px; cursor:pointer; }
-.imute { right:auto; left:12px; }
+.iskip { position:absolute; z-index:7; top:calc(12px + env(safe-area-inset-top)); right:12px; min-height:48px; padding:0 16px; border-radius:12px; border:2px solid #3a0a06; background:#f3c65a; color:#3a0a06; font-family:"Arcade MVM", monospace; font-size:16px; font-weight:700; cursor:pointer; box-shadow:0 3px 0 #8a5a0a; }
+.cscreen.intro .tmute, .imute { right:auto; left:12px; }   /* mute at top-left so it never covers Skip */
 .ihint { position:absolute; bottom:calc(10px + env(safe-area-inset-bottom)); left:0; right:0; text-align:center; color:#7f8ab0; font:13px/1.4 system-ui, sans-serif; }
 @media (max-aspect-ratio: 1/1) { .iwrap { width:94vw; } .ibox { min-height:clamp(150px, 24vh, 260px); font-size:clamp(13px, 2.6vw, 22px); } }
 /* points: header chip, map / arcade pills, "+N" pop-ups */

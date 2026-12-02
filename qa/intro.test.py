@@ -23,6 +23,23 @@ def tap(page, touch, sel):
     else: page.locator(sel).click(force=True)
 def onscreen(page, sel):
     return ev(page, "(() => { const e = document.querySelector('%s'); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; })()" % sel)
+def skip_clear(page):
+    """Skip is on-screen, tall enough to tap, and nothing (including mute) covers its center."""
+    return ev(page, """(() => {
+      const b = document.querySelector('.iskip');
+      if (!b) return { ok: false, why: 'missing' };
+      const r = b.getBoundingClientRect();
+      const boxOk = r.width >= 40 && r.height >= 48 && r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1;
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const top = document.elementFromPoint(x, y);
+      const hit = !!(top && (top === b || b.contains(top) || (top.closest && top.closest('.iskip') === b)));
+      const mute = document.querySelector('.cscreen.intro .tmute, .imute');
+      const m = mute && mute.getBoundingClientRect();
+      const overlap = !!(m && r.right > m.left && r.left < m.right && r.bottom > m.top && r.top < m.bottom);
+      const cs = getComputedStyle(b);
+      const bright = (cs.backgroundColor === 'rgb(243, 198, 90)');
+      return { ok: !!(boxOk && hit && !overlap && bright), why: 'box=' + Math.round(r.width) + 'x' + Math.round(r.height) + ' hit=' + (top && (top.className || top.tagName)) + ' overlap=' + overlap + ' bg=' + cs.backgroundColor };
+    })()""")
 
 with sync_playwright() as p:
     br = p.chromium.launch(channel="chrome", args=["--no-sandbox", "--autoplay-policy=user-gesture-required"])
@@ -60,7 +77,10 @@ with sync_playwright() as p:
         # --- intro: walk, door, Mom; typed text + voices
         page.wait_for_timeout(1500)
         check(ev(page, "__FF.intro.phase") == "street" and ev(page, "__FF.intro.x") > 0, "little Rex walks down the street")
+        sk = skip_clear(page)
+        check(sk.get("ok"), "Skip is visible on the first intro frame, not covered by mute (%s)" % sk.get("why"))
         page.screenshot(path=OUT + "intro-%s-1-street.png" % size)
+        page.locator(".iskip").screenshot(path=OUT + "intro-%s-skip.png" % size)
         if size == "desktop":
             check(wait_for(page, "__FF.intro && __FF.intro.phase === 'door'", 6000), "reaches his front door")
             check(wait_for(page, "__FF.intro && __FF.intro.inside", 3000), "goes inside")
@@ -70,10 +90,15 @@ with sync_playwright() as p:
             check(wait_for(page, "__FF.intro && __FF.intro.phase === 'talk'", 1500), "tap during the walk jumps to the talking")
         check(wait_for(page, "__FF.voice.playing === 'mom1'", 4000), "Mom's voice: 'Hi Rex, how was school?'")
         check(wait_for(page, "document.getElementById('itext').textContent === 'Hi Rex, how was school?'", 5000) and page.inner_text("#iname") == "MOM", "Mom's line typed in the arcade text box")
+        check(ev(page, "!__FF.introTheme.playing && !__FF.introTheme.started"), "Man vs. Math theme stays off during Mom's first line")
         page.wait_for_timeout(300); page.screenshot(path=OUT + "intro-%s-2-mom.png" % size)
         check(onscreen(page, "#introcv") and onscreen(page, "#ibox") and onscreen(page, ".iskip"), "scene, text box and Skip on screen")
+        sk = skip_clear(page)
+        check(sk.get("ok"), "Skip stays clear of the mute button during talking (%s)" % sk.get("why"))
         check(wait_for(page, "__FF.intro.line === 1", 6000), "auto-advances to Rex's answer")
         check(wait_for(page, "__FF.voice.playing === 'rex1'", 3000) and page.inner_text("#iname") == "REX", "Rex's voice + REX box")
+        check(wait_for(page, "__FF.introTheme.playing && !__FF.introTheme.loop", 3000), "quiet Man vs. Math theme starts with Rex and does not loop")
+        check(ev(page, "__FF.introTheme.VOL === 0.18 && __FF.introTheme.FADE === 1 && __FF.introTheme.SKIP_FADE === 0.4"), "theme volume is 0.18, fanfare fade is 1 s, Skip fade is 0.4 s")
         page.wait_for_timeout(1500)
         def adv():
             if touch: page.touchscreen.tap(w / 2, h * 0.3)
@@ -87,6 +112,7 @@ with sync_playwright() as p:
         check(ev(page, "__FF.intro.line") == 3 and wait_for(page, "__FF.voice.playing === 'rex2'", 3000), "-> 'OK Mom, I'm on it!'")
         adv(); adv()
         check(wait_for(page, "__FF.G.screen === 'map'", 5000), "last line -> the game begins on the map")
+        check(ev(page, "!__FF.introTheme.playing"), "theme has faded out by the time the map appears")
         check(ev(page, "__FF.introSeen()") is True and "Pirate Island" in page.inner_text("#cine"), "intro remembered on this device; Pirate Island map")
         # replay from title: narration first, then the Mom scene; Skip
         ev(page, "__FF.setAnim(0); __FF.titleScreen()"); page.wait_for_timeout(300)
@@ -95,10 +121,20 @@ with sync_playwright() as p:
         check(ev(page, "__FF.G.screen") == "title", "stays on the title while Rex introduces himself")
         ev(page, "__FF.voice.endNow()")
         check(wait_for(page, "__FF.G.screen === 'intro' && __FF.intro && __FF.intro.kind === 'intro'", 3000), "then the Mom scene starts")
-        check(wait_for(page, "__FF.bgm.playing && __FF.bgm.name === 'intro'", 2000), "bright intro music plays under the cutscene")
-        tap(page, touch, ".iskip"); page.wait_for_timeout(300)
-        check(ev(page, "__FF.G.screen") == "map" and ev(page, "__FF.voice.playing") is None, "Skip -> map, audio stopped")
-        check(ev(page, "!__FF.bgm.playing"), "intro music stops when the cutscene ends")
+        page.wait_for_timeout(200)
+        check(ev(page, "!__FF.introTheme.playing && !__FF.introTheme.started"), "theme does not play during the walk, only under Rex")
+        sk = skip_clear(page)
+        check(sk.get("ok"), "Skip is still clear on replay (%s)" % sk.get("why"))
+        # jump to talking, wait until Rex (and the theme) have started, then Skip
+        if touch: page.touchscreen.tap(w / 2, h * 0.3)
+        else: page.keyboard.press("Space")
+        check(wait_for(page, "__FF.intro && __FF.intro.phase === 'talk'", 2000), "tap jumps to the talking")
+        check(wait_for(page, "__FF.intro.line === 1 && __FF.introTheme.playing", 8000), "theme is playing under Rex before Skip")
+        tap(page, touch, ".iskip")
+        check(ev(page, "__FF.G.screen") == "map" and ev(page, "__FF.voice.playing") is None, "Skip -> map, voice stopped")
+        check(ev(page, "!__FF.introTheme.playing"), "theme begins fading as soon as Skip is pressed")
+        page.wait_for_timeout(600)
+        check(ev(page, "!__FF.introTheme.playing && !__FF.introTheme.active && !__FF.introTheme.fading"), "theme has fully faded (~0.4 s) and does not keep playing after Skip")
         ev(page, "__FF.titleScreen()"); page.wait_for_timeout(200); tap(page, touch, ".tstart"); page.wait_for_timeout(300)
         check(ev(page, "__FF.G.screen") == "map", "Play as Guest after the intro was seen -> straight to the map")
         # --- final ending from the teacher menu
@@ -106,6 +142,7 @@ with sync_playwright() as p:
         page.locator('#overlay-root [data-act="ending-replay"]').click(); page.wait_for_timeout(300)
         check(ev(page, "__FF.G.screen") == "intro" and ev(page, "__FF.intro.kind") == "ending", "teacher 'Play ending' starts the ending")
         page.wait_for_timeout(1200); page.screenshot(path=OUT + "ending-%s-1-street.png" % size)
+        check(ev(page, "!__FF.introTheme.playing && !__FF.introTheme.started"), "ending cutscene does not play the intro theme")
         adv()
         check(wait_for(page, "__FF.voice.playing === 'emom1'", 3000) and wait_for(page, "document.getElementById('itext').textContent === \"Rex, you're late for dinner!\"", 4000), "Mom: 'Rex, you're late for dinner!'")
         played = []
