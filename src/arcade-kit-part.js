@@ -107,7 +107,7 @@ const ArcadeKit = (() => {
     G.fx = (type, x, y, text) => S.fx.push({ type, x, y, text, t: 0 });
     G.stats = () => ({ lives: S.lives, coins: S.coins, coinsTotal: hooks.coinTotal(), score: S.score, jumps: S.jumps, deaths: S.deaths });
     // opts.hudScore (journey play): the HUD shows the game's real Points and coins pop "+opts.coinPts"; the arcade's own
-    // jump/trap bonuses are worth 0 real points, so their "+N" text is left off (Joe 2026-12-01). Arcade Test keeps the arcade score.
+    // jump/trap bonuses are worth 0 real points, so their "+N" text is left off (Joe 2026-12-01). Test runs show the same HUD, with a points total that is never saved.
     const RP = typeof opts.hudScore === "function";
     G.coin = (x, y, i) => { S.coins++; S.score += K.coinPoints; G.fx("text", x, y - 6, "+" + (RP && opts.coinPts != null ? opts.coinPts : K.coinPoints)); G.fx("spark", x, y); sfx("coin"); opts.onCoin && opts.onCoin(G.stats(), i); };
     G.bonus = (pts, x, y) => { S.score += pts; if (!RP) G.fx("text", x, y, "+" + pts); sfx("bonus"); };

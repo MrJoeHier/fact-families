@@ -900,7 +900,7 @@ const ArcadeKit = (() => {
     G.fx = (type, x, y, text) => S.fx.push({ type, x, y, text, t: 0 });
     G.stats = () => ({ lives: S.lives, coins: S.coins, coinsTotal: hooks.coinTotal(), score: S.score, jumps: S.jumps, deaths: S.deaths });
     // opts.hudScore (journey play): the HUD shows the game's real Points and coins pop "+opts.coinPts"; the arcade's own
-    // jump/trap bonuses are worth 0 real points, so their "+N" text is left off (Joe 2026-12-01). Arcade Test keeps the arcade score.
+    // jump/trap bonuses are worth 0 real points, so their "+N" text is left off (Joe 2026-12-01). Test runs show the same HUD, with a points total that is never saved.
     const RP = typeof opts.hudScore === "function";
     G.coin = (x, y, i) => { S.coins++; S.score += K.coinPoints; G.fx("text", x, y - 6, "+" + (RP && opts.coinPts != null ? opts.coinPts : K.coinPoints)); G.fx("spark", x, y); sfx("coin"); opts.onCoin && opts.onCoin(G.stats(), i); };
     G.bonus = (pts, x, y) => { S.score += pts; if (!RP) G.fx("text", x, y, "+" + pts); sfx("bonus"); };
@@ -5865,12 +5865,6 @@ const ARC_CARD = {
   runner: "Pete jumped down a hatch into the ship's hold. Down after him!",
   cave: "Rex grabbed all the pirate gold. Now up to the crow's nest!"
 };
-const ARC_TEST_LIST = [
-  ["climb", "harborHeist", "Crow's Nest Climb", "Climb · like Donkey Kong", "Climb the rope ladders, jump the barrels and cannonballs, catch Pirate Pete at the top."],
-  ["crossing", "harborCrossing", "Port Town Chase", "Crossing · like Frogger", "Hop across the street, ride boats, logs and turtles, and land on the Black Factor."],
-  ["runner", "deckChase", "Aboard the Black Factor", "Runner · like Pitfall", "Run the deck, jump barrels and holes, swing on the rope."],
-  ["cave", "shipsHold", "The Treasure Hold", "Treasure Cave · like Lode Runner", "Grab all the gold, dig holes to trap the deckhands and rats, take the exit ladder."]
-];
 function arcSfx(n) {
   if (n === "finalLose") { BGM.stop(0); SFX.finalLose(); haptic([60, 40, 80, 40, 80]); return; }
   const f = { jump: SFX.jump, bonus: SFX.bonus, coin: SFX.coin, hit: SFX.hit, throw: SFX.throw, win: SFX.level, hop: SFX.hop, splash: SFX.splash, squawk: SFX.squawk, tock: () => SFX.clockTick(false), tock2: () => SFX.clockTick(true), grab: SFX.grab, dig: SFX.dig, trap: SFX.trap, exit: SFX.exit, bump: SFX.bump, step: SFX.step, clomp: SFX.clomp, whack: SFX.whack, crash: SFX.crash }[n];
@@ -5881,7 +5875,10 @@ function arcScreen(eng, key, test) {
   const layout = ARCADE_LAYOUTS[eng][key], C = ARC_CTRL[eng], J = Progress.cur ? Progress.J : null;
   ARCT = test ? { eng, key } : null;
   if (!test && !(J.lives > 0)) { J.phase = "math"; Progress.save(); return mapScreen(); }   // no lives yet: the landmark's math minute first
-  const lives = test ? 3 : J.lives;
+  // Test entry points (Arcade Test, Teacher Jump "Play arcade") play the SAME built level as a student; the only differences are
+  // no math round (so 3 lives) and nothing is saved or scored (noPts). The HUD, coin pop-ups and music tempo match real play.
+  const lives = test ? 3 : J.lives, noPts = !!test || Progress.noPoints, at = test ? { stop: layout.stop, level: layout.level } : { stop: J.stop, level: J.level || 1 };
+  let testPts = 0;   // what the HUD shows in a no-points run: the same +150 per gold/coin a student gets, never saved
   const act = C.dig ? '<div class="tc actb digb" id="digl" aria-label="Dig left">◀ DIG</div><div class="tc actb digb" id="digr" aria-label="Dig right">DIG ▶</div>'
     : '<div class="tc actb jumpb" id="jumpb" aria-label="' + C.btn + '">' + C.btn + "</div>";
   cine('<div class="cscreen climb eng-' + eng + (isTouchUI() ? " touch" : "") + '" id="climbscr"><canvas id="arcv" aria-label="' + esc(layout.title) + ' arcade game"></canvas>' +
@@ -5897,8 +5894,11 @@ function arcScreen(eng, key, test) {
   ARC = ARCADE_ENGINES[eng]().create(cv, layout, {
     lives, rng: G.rng, sfx: arcSfx,
     // journey play: the arcade's top-right score IS the game's Points total, and coins pop "+150"
-    hudScore: test || Progress.noPoints ? undefined : () => Progress.points, coinPts: E.PTS.COIN,
-    onCoin: (st, i) => { if (!test && Progress.markCoin(J.stop, J.level || 1, i)) { Progress.addTreasure(1); Progress.earn(E.PTS.COIN, null, false); } },
+    hudScore: noPts ? () => testPts : () => Progress.points, coinPts: E.PTS.COIN,
+    onCoin: (st, i) => {
+      if (noPts) { testPts += E.PTS.COIN; return; }   // test / teacher jump: no points, treasure or saved coins
+      if (Progress.markCoin(J.stop, J.level || 1, i)) { Progress.addTreasure(1); Progress.earn(E.PTS.COIN, null, false); }
+    },
     onLifeLost: () => { if (!test) { E.arcadeLoseLife(J); Progress.save(); } },
     onOutOfLives: st => { arcCleanup(); if (test) return arcTestEnd(false, st); Progress.sync(); afterSafe(() => arcadeLost()); },
     onWin: st => {
@@ -5909,10 +5909,10 @@ function arcScreen(eng, key, test) {
     }
   });
   ARC.engine = eng; ARC.layoutKey = key;
-  if (!test && ARC.applyCollected) ARC.applyCollected(Progress.coinsTaken(J.stop, J.level || 1));
+  if (!noPts && ARC.applyCollected) ARC.applyCollected(Progress.coinsTaken(J.stop, J.level || 1));
   renderPts();
   arcBindControls(C); arcFit(); ARC.start();
-  const tier = test ? 0 : ((J.stop >= 6 ? 3 : 0) + ((J.level || 1) - 1));
+  const tier = at.stop ? (at.stop >= 6 ? 3 : 0) + ((at.level || 1) - 1) : 0;   // same music tempo ramp as real play
   BGM.start(eng, 1 + 0.05 * tier);
 }
 function climbScreen(layout) { return arcScreen("climb", Object.keys(CLIMB_LAYOUTS).find(k => CLIMB_LAYOUTS[k] === layout) || "harborHeist", false); }
@@ -6192,12 +6192,14 @@ function duelScreen(opts) {
   let cv = document.getElementById("duelcv");
   if (!cv) { cv = document.createElement("canvas"); cv.id = "duelcv"; cv.width = DUEL_W; cv.height = DUEL_H; $("#stage").insertBefore(cv, $("#plaque")); }
   const b = ArcadeKit.pixelFont(cv.getContext("2d")); b.imageSmoothingEnabled = false;
-  const lv = Math.max(1, Math.min(DUEL_N, (opts && opts.lv) || 1));
+  const lv = Math.max(1, Math.min(DUEL_N, (opts && opts.lv) || 1)), fromLevel = lv > 1;
   G.D = { lv, best: lv, p: 0, from: 0, run: [], anim: null, phase: "intro", f: 0, b, cv, lives: J.lives, drip: 0,
     stats: { answers: 0, right: 0, quick: 0, conquered: 0, spins: 0, flips: 0, strikes: 0, clashes: 0, hits: 0, timeouts: 0, splashes: 0, levels: 0, restarts: 0 } };
   duelAria();
   renderEq(); renderConq(); duelHeader(); duelHint();
-  duelAnim("intro", 110, () => { G.D.phase = "fight"; duelNext(); });
+  // a test entry at level 2-4 opens the way real play does between levels (Pete and Rex run in), not the level-1 intro
+  if (fromLevel) { G.D.phase = "enter"; duelAnim("enter", 150, () => { G.D.phase = "fight"; duelNext(); }); }
+  else duelAnim("intro", 110, () => { G.D.phase = "fight"; duelNext(); });
   cancelAnimationFrame(duelScreen.raf);
   const loop = () => { if (!G.D) return; if (!G.D.manual) duelStep(); duelDraw(); duelScreen.raf = requestAnimationFrame(loop); };
   duelScreen.raf = requestAnimationFrame(loop);
@@ -6660,7 +6662,9 @@ window.__FF = {
   duelLevel(n) { if (G.D && G.D.phase !== "done") return duelGoLevel(n); if (!Progress.cur) Progress.loginGuest(); Object.assign(Progress.J, { op: 0, stop: E.END_STOP, level: 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); return duelScreen({ lv: n }); },
   duelManual(v) { if (G.D) G.D.manual = v; }, duelStep(n) { for (let i = 0; i < (n || 1); i++) duelStep(); duelDraw(); },
   duelFinish() { let n = 0; while (G.D && G.D.anim && n++ < 2000) duelStep(); if (G.D) duelDraw(); },
-  arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); const it = ARC_TEST_LIST.find(x => x[0] === eng) || ARC_TEST_LIST[0]; return arcScreen(it[0], key || it[1], true); },
+  // QA: an Arcade Test run. Same entry as the Arcade Test menu: arcTest(eng, key) plays that layout; with no key it plays the first journey landmark that uses the engine at level 1.
+  arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); if (key) return arcScreen(eng, key, true); const b = arcLevel(ENGINE_AT_STOP.indexOf(eng) + 1, 1); return arcScreen(b.engine, b.layout, true); },
+  arcTestStop(stop, level) { if (!Progress.cur) Progress.loginGuest(); const b = arcLevel(stop, level || 1); return arcScreen(b.engine, b.layout, true); }, ENGINE_AT_STOP,
   arcTestMenu, ARCADE_LAYOUTS,
   voice: Voice, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives

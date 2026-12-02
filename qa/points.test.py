@@ -166,7 +166,7 @@ with sync_playwright() as p:
     page.evaluate("__FF.arcTest('climb')"); wait_for(page, "!!__FF.arc", 3000)
     page.evaluate("(() => { const a = __FF.arc; let n = 0; while (a.S.mode === 'ready' && n < 400) { a.steps(1); n++; } a.holdThrows(true); a.clearBalls(); a.teleport(216, 1); a.steps(2); })()")
     check(page.evaluate("__FF.arc.S.coins") >= 1 and pts(page) == 0, "Arcade Test: coins collect but earn 0")
-    check(page.evaluate("__FF.arc.S.fx.some(f => f.type === 'text' && f.text === '+' + __FF.arc.K.coinPoints && f.text !== '+150')"), "Arcade Test keeps the arcade's own coin score text, not Points")
+    check(page.evaluate("__FF.arc.S.fx.some(f => f.type === 'text' && f.text === '+150')"), "Arcade Test shows the same +150 coin pop-up as real play (nothing is saved)")
     page.evaluate("__FF.arcCleanup(); __FF.mapScreen()")
 
     drops = [(a, b) for a, b in zip(seen, seen[1:]) if b < a and b != 0]

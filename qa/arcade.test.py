@@ -191,8 +191,8 @@ with sync_playwright() as p:
         if size == "desktop":
             for stop, eng in [(1, "crossing"), (2, "runner"), (3, "cave")]:
                 g = GAMES[eng]
-                ev(page, "__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(250)
-                page.click('[data-tpstop="%d"]' % stop); page.click('[data-tplevel="4"]'); page.click('[data-act="tp-arcade"]'); page.wait_for_timeout(400)
+                # a student's route (math passed -> Go). Teacher Jump / Arcade Test runs save no coins or treasure (qa/test-matches-real.test.py)
+                ev(page, "(function (s) { __FF.mapScreen(); const J = __FF.Progress.J; delete J.tp; Object.assign(J, { op: 0, stop: s, level: 4, phase: 'math', lives: 0, done: false }); __FF.E.mathPassed(J, { total: 3 }); __FF.Progress.save(); __FF.goStop(); })(%d)" % stop); page.wait_for_timeout(400)
                 check(ev(page, "__FF.arc && __FF.arc.engine") == eng, "stop %d plays %s" % (stop, g["name"]))
                 wait_for(page, "__FF.arc.S.mode === 'play'"); ev(page, g["calm"])
                 t0 = ev(page, "__FF.Progress.cur.treasure || 0"); ev(page, g["coin"]); page.wait_for_timeout(700)
