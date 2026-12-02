@@ -26,7 +26,7 @@
 const CrossingEngine = (() => {
   const { W, H, spr, seeded, clamp, makeGame } = ArcadeKit;
   const T = 16, COLS = 14;
-  const DEFAULT_KNOBS = { hopFrames: 8, holdRepeat: 14, speedMul: 1, edgeKill: 3, platformPad: 3, hazardPad: 4, hopPoints: 10, winFrames: 260, timeLimit: 24, gatorHead: 18 };
+  const DEFAULT_KNOBS = { hopFrames: 8, holdRepeat: 14, speedMul: 1, edgeKill: 3, platformPad: 3, hazardPad: 4, hopPoints: 10, winFrames: 260, timeLimit: 24, gatorHead: 18, readyInput: true };
   const SP = {
     barrel: [".dddddd.", "dDdddDdd", "dcccccDd", "dDdddDdd", "dDdddDdd", "dcccccDd", "dDdddDdd", ".dddddd."],
     rbarrel: ["..dddd..", ".dDddDd.", "dcDddDcd", "dcddddcd", "dcDddDcd", ".dDddDd.", "..dddd.."],

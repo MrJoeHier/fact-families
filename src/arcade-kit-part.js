@@ -175,10 +175,12 @@ const ArcadeKit = (() => {
       if (S.mode === "ready") {   // the first READY of a level can run a short story beat (K.introFrames); a JUMP tap skips it
         const intro = !S.deaths && K.introFrames;
         if (intro && S.t > 20 && input.jumpQ > 0) { input.jumpTap = false; input.jumpQ = 0; G.setMode("play"); return; }
+        // crossings: the very first press (key, tap or d-pad) ends READY and Rex moves at once (Joe 2026-12-02: he waited a second, then died)
+        if (K.readyInput && !intro && (input.tap || input.jumpQ > 0 || (S.t >= 6 && (input.left || input.right || input.up || input.down)))) { G.setMode("play"); return; }
         if (S.t >= (intro ? K.introFrames : K.readyFrames)) G.setMode("play"); return;
       }
       if (S.mode === "dying") {
-        if (S.t >= K.dieFrames) { if (S.lives > 0) { hooks.respawn(); rex.inv = K.invulnFrames; G.setMode("ready"); } else G.setMode("over"); }
+        if (S.t >= K.dieFrames) { if (S.lives > 0) { hooks.respawn(); rex.inv = K.invulnFrames; input.tap = null; input.jumpQ = 0; G.setMode("ready"); } else G.setMode("over"); }
         return;
       }
       if (S.mode === "over") { if (S.t === K.overFrames) { S.ended = true; opts.onOutOfLives && opts.onOutOfLives(G.stats()); } return; }
