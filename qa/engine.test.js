@@ -184,4 +184,44 @@ t("form-A mastery carries across add stops and is gone from both pools once expl
   assert(!E.remaining(st, p1).some(f => f.id === id));
   assert(!E.remaining(st, p6).some(f => f.id === id));
 });
+
+t("op mastery: all three formats required; +10000 once per operation (Joe 2026-12-01: 10000)", () => {
+  assert.equal(E.OP_MASTERY_BONUS.add, 10000); assert.equal(E.OP_MASTERY_BONUS.sub, 10000);
+  assert.equal(E.OP_MASTERY_BONUS.mul, 10000); assert.equal(E.OP_MASTERY_BONUS.div, 10000);
+  assert.equal(E.opMasteryPool("add").length, 588);
+  assert.equal(E.opMasteryPool("sub").length, 588);
+  assert.equal(E.opMasteryPool("mul").length, 560, "mul drops 14+14 form-B items with more than one answer");
+  assert.equal(E.opMasteryPool("div").length, 507);
+  assert.equal(E.itemsFor("add", "A").length, 196);
+  assert.equal(E.itemsFor("add", "B").filter(f => f.pos === 0).length, 196);
+  assert.equal(E.itemsFor("add", "B").filter(f => f.pos === 1).length, 196);
+  const rec = { pools: { add: E.newState("add"), sub: E.newState("sub"), mul: E.newState("mul"), div: E.newState("div") }, points: { total: 0, paid: {} } };
+  E.itemsFor("add", "A").forEach(f => { rec.pools.add.done[f.id] = 1; });
+  assert.equal(E.opMastered(rec.pools.add, "add"), false, "form A only is not enough");
+  assert.equal(E.awardOpMastery(rec, "add"), 0);
+  const pool = E.opMasteryPool("add");
+  pool.slice(0, -1).forEach(f => { rec.pools.add.done[f.id] = 1; });
+  assert.equal(E.opMastered(rec.pools.add, "add"), false, "one short of all three formats");
+  assert.equal(E.awardOpMastery(rec, "add"), 0);
+  rec.pools.add.done[pool[pool.length - 1].id] = 1;
+  assert.equal(E.awardOpMastery(rec, "add"), 10000);
+  assert.equal(rec.points.total, 10000);
+  assert.equal(rec.points.paid["opm:add"], 1);
+  assert.equal(E.awardOpMastery(rec, "add"), 0, "never twice");
+  assert.equal(E.awardDueOpMastery(rec).length, 0);
+  // other operations are independent
+  E.opMasteryPool("sub").forEach(f => { rec.pools.sub.done[f.id] = 1; });
+  assert.equal(E.awardOpMastery(rec, "sub"), 10000);
+  assert.equal(rec.points.total, 20000);
+  assert.equal(rec.points.paid["opm:sub"], 1);
+  assert.equal(E.awardOpMastery(rec, "mul"), 0, "mul not yet complete");
+  E.opMasteryPool("mul").forEach(f => { rec.pools.mul.done[f.id] = 1; });
+  E.opMasteryPool("div").forEach(f => { rec.pools.div.done[f.id] = 1; });
+  const got = E.awardDueOpMastery(rec);
+  assert.deepEqual(got.map(x => x.op).sort(), ["div", "mul"]);
+  assert.equal(got[0].n, 10000);
+  assert.equal(rec.points.total, 40000);
+  assert.equal(E.awardDueOpMastery(rec).length, 0, "all four stay paid after a reload-style second pass");
+});
+
 console.log(n + " tests passed");

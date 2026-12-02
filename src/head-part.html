@@ -483,6 +483,54 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .mrules { flex:0 0 auto; margin:2px 12px 0; text-align:center; font-family:"Arcade MVM", monospace; font-size:clamp(.5rem, 1.15vw, .7rem); line-height:1.8; color:#c4fbe8; text-shadow:2px 2px 0 #14101c; }
 .pxrule { font-family:"Arcade MVM", monospace; font-size:.74rem; line-height:1.9; color:#3b2a1a; margin:10px 0 6px; }
 @media (max-width: 600px) { .cscreen.map .mtitle { font-size:.8rem; } }
+
+/* operation-mastery celebration: full-screen, bigger than a level-complete card, unique per operation */
+.opm { position:fixed; inset:0; z-index:320; display:flex; align-items:center; justify-content:center; padding:calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); overflow:hidden; animation:fadeIn .25s; }
+.opm-add { background:radial-gradient(ellipse at 50% 36%, #9a3a12, #3a1208 58%, #120604 100%); }
+.opm-sub { background:radial-gradient(ellipse at 50% 36%, #1c5a6e, #0a2430 58%, #040b12 100%); }
+.opm-mul { background:radial-gradient(ellipse at 50% 36%, #6a1a78, #2a0838 58%, #100414 100%); }
+.opm-div { background:radial-gradient(ellipse at 50% 36%, #1a6a38, #0a2814 58%, #041008 100%); }
+.opmfx { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
+.opmstage { position:relative; z-index:5; isolation:isolate; width:min(920px, 100%); text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px; }
+.opmrex { width:clamp(96px, 16vh, 148px); height:clamp(96px, 16vh, 148px); margin:0 auto 2px; border-radius:50%; background:var(--rex) center / cover no-repeat; box-shadow:0 0 0 4px #fff3c4, 0 0 0 8px rgba(255,210,63,.55), 0 10px 24px rgba(0,0,0,.45); animation:opmRexIn .6s cubic-bezier(.2,1.4,.4,1) both, opmRexBounce 1s .6s ease-in-out infinite; }
+.opmsym { font-family:"Arcade MVM", monospace; font-weight:900; font-size:clamp(2.2rem, 8vw, 4.2rem); line-height:1; text-shadow:3px 3px 0 rgba(0,0,0,.55); animation:opmSymIn .5s .1s both; }
+.opm-add .opmsym { color:#ffd23f; } .opm-sub .opmsym { color:#c8f0ff; } .opm-mul .opmsym { color:#ff9aff; } .opm-div .opmsym { color:#b8ff7a; }
+.opmhead { font-family:"Arcade MVM", monospace; font-weight:900; font-size:clamp(1.85rem, 6.6vw, 4.3rem); line-height:1.05; letter-spacing:.04em; color:#fff8e0; text-shadow:3px 3px 0 rgba(0,0,0,.55), 0 0 22px rgba(255,210,63,.35); margin:2px 0; max-width:16em; animation:opmHeadIn .55s .15s both; }
+.opm-add .opmhead { color:#ffe9a8; text-shadow:3px 3px 0 #4a1800, 0 0 22px rgba(255,140,40,.45); }
+.opm-sub .opmhead { color:#e8fbff; text-shadow:3px 3px 0 #042030, 0 0 22px rgba(120,220,255,.4); }
+.opm-mul .opmhead { color:#ffe0ff; text-shadow:3px 3px 0 #2a0040, 0 0 22px rgba(255,80,220,.4); }
+.opm-div .opmhead { color:#e8ffd0; text-shadow:3px 3px 0 #063016, 0 0 22px rgba(120,255,80,.35); }
+.opmsub { font-weight:800; font-size:clamp(.95rem, 2.6vw, 1.35rem); color:#fff3c4; opacity:.92; margin:0 0 6px; animation:opmHeadIn .5s .28s both; }
+.opmhead, .opmsub, .opmaward, .opmgo, .opmrex, .opmsym { position:relative; z-index:6; }
+.opmaward { font-family:"Arcade MVM", monospace; font-weight:900; font-size:clamp(2.6rem, 10vw, 5.6rem); line-height:1; color:#ffd23f; text-shadow:4px 4px 0 #3b1d00, 0 0 28px rgba(255,210,63,.55); animation:opmAward 1.15s .35s cubic-bezier(.15,1.5,.4,1) both; margin:4px 0 8px; }
+.opm-add .opmaward { color:#ffb03a; } .opm-sub .opmaward { color:#b8f0ff; text-shadow:4px 4px 0 #042030, 0 0 28px rgba(160,230,255,.5); }
+.opm-mul .opmaward { color:#ff8cff; text-shadow:4px 4px 0 #2a0040, 0 0 28px rgba(255,100,230,.55); }
+.opm-div .opmaward { color:#c8ff6a; text-shadow:4px 4px 0 #063016, 0 0 28px rgba(160,255,80,.5); }
+.opmgo { margin-top:10px; min-width:min(280px, 90%); min-height:56px; font-size:1.25rem; animation:opmHeadIn .4s .9s both; }
+.opmbit, .opmplus, .opmminus, .opmtimes, .opmdivs, .opmcoin, .opmbrick, .opmcell, .opmgem { position:absolute; pointer-events:none; font-family:"Arcade MVM", monospace; font-weight:900; }
+.opmcoin { width:18px; height:18px; border-radius:3px; background:linear-gradient(#ffd23f, #e08a00); box-shadow:inset 0 0 0 2px #ffe9a8, 2px 2px 0 #7a3a00; }
+.opmbrick { height:16px; border-radius:2px; background:linear-gradient(#c8e8f8, #6aa8c8); box-shadow:inset 0 0 0 2px rgba(255,255,255,.5), 2px 2px 0 rgba(0,20,40,.4); }
+.opmcell { width:14px; height:14px; background:#d060ff; box-shadow:0 0 8px #ff80ff, inset 0 0 0 2px #ffe0ff; border-radius:2px; }
+.opmgem { width:14px; height:14px; background:linear-gradient(#ffe66a, #c9a227); box-shadow:0 0 8px #ffe66a; transform:rotate(45deg); }
+@keyframes opmRexIn { from { transform:scale(.4) translateY(20px); opacity:0; } to { transform:scale(1) translateY(0); opacity:1; } }
+@keyframes opmRexBounce { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-10px); } }
+@keyframes opmSymIn { from { transform:scale(.3) rotate(-20deg); opacity:0; } to { transform:scale(1) rotate(0); opacity:1; } }
+@keyframes opmHeadIn { from { transform:translateY(16px); opacity:0; } to { transform:translateY(0); opacity:1; } }
+@keyframes opmAward { 0% { transform:translateY(40px) scale(.4); opacity:0; } 55% { transform:translateY(-8px) scale(1.18); opacity:1; } 100% { transform:translateY(0) scale(1); opacity:1; } }
+@keyframes opmDrop { 0% { transform:translateY(-80vh) scale(.8); opacity:0; } 70% { opacity:1; } 85% { transform:translateY(6px) scale(1.05); } 100% { transform:translateY(0) scale(1); opacity:1; } }
+@keyframes opmPeel { to { transform:translateY(110vh) rotate(var(--r, 12deg)); opacity:0; } }
+@keyframes opmWhoosh { to { transform:translateX(var(--dx, 80vw)); opacity:0; } }
+@keyframes opmBurst { 0% { transform:translate(-50%,-50%) scale(.2); opacity:0; } 40% { opacity:1; } 100% { transform:translate(calc(-50% + var(--dx,0px)), calc(-50% + var(--dy,0px))) scale(.4); opacity:0; } }
+@keyframes opmShare { to { transform:translate(var(--dx,0px), var(--dy,0px)) rotate(45deg); } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .opmrex { width:68px; height:68px; } .opmhead { font-size:clamp(1.3rem, 8vh, 2.1rem); } .opmaward { font-size:clamp(1.7rem, 11vh, 2.8rem); } .opmsym { font-size:1.6rem; } .opmgo { min-height:48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opm, .opmrex, .opmsym, .opmhead, .opmsub, .opmaward, .opmgo { animation:none !important; }
+  .opmfx { display:none; }
+}
+
+
 </style>
 </head>
 <body>

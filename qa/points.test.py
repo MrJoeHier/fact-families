@@ -1,7 +1,7 @@
 # Points QA (Joe 2026-12-01): python3 qa/points.test.py [base_url]   screenshots -> $OUT (default /tmp/ffqa/)
 # Math answers 100 / 50 / 0 (first try only), explode 300, perfect round 1000, time bonus 1 per 1/30 s, coins 150 once,
 # level passes 200/400/600/800 once, duel strike 50 / spin 100 / flip 300 / win 1000, clash and Pete's strike 0,
-# teacher Jump and Arcade Test earn 0, points never go down, separate from treasure, saved on the device, and the
+# all-facts-in-one-operation bonus 10000 once (all three formats), teacher Jump and Arcade Test earn 0, points never go down, separate from treasure, saved on the device, and the
 # header chip / map pill / arcade pill / "+N" pop-ups on desktop and iPad.
 import sys, os, functools
 print = functools.partial(print, flush=True)
@@ -193,6 +193,102 @@ with sync_playwright() as p:
         pg.screenshot(path=OUT + "points-%s-arcade-coin.png" % name)
         pg.evaluate("__FF.arcCleanup(); __FF.mapScreen()"); pg.wait_for_timeout(300)
         pg.screenshot(path=OUT + "points-%s-map.png" % name)
+        c2.close()
+
+    print("== all-facts-in-one-operation bonus (Joe 2026-12-01: 10000, all three formats)")
+    boot(page)
+    page.evaluate("__FF.setAnim(0)")
+    check(page.evaluate("__FF.E.OP_MASTERY_BONUS.add") == 10000, "bonus is 10,000 per operation")
+    a_only = page.evaluate("""() => {
+      const E = __FF.E, st = __FF.Progress.opState('add');
+      E.itemsFor('add','A').forEach(f => { st.done[f.id] = 1; });
+      const got = E.awardDueOpMastery(__FF.Progress.cur);
+      return { n: got.length, mastered: E.opMastered(st, 'add'), pts: __FF.points, a: E.itemsFor('add','A').length, ab: E.opMasteryPool('add').length };
+    }""")
+    check(a_only["n"] == 0 and a_only["mastered"] is False and a_only["pts"] == 0 and a_only["a"] == 196 and a_only["ab"] == 588, "form A only (early landmarks) does not award (%s)" % a_only)
+    # last fact mastered mid-round: points go up now, the celebration waits for the end of the round
+    page.evaluate("""() => {
+      __FF.reset(); __FF.guest(); __FF.setAnim(0);
+      const E = __FF.E, st = __FF.Progress.opState('add'), pool = E.opMasteryPool('add'), last = pool[pool.length - 1];
+      pool.slice(0, -1).forEach(f => { st.done[f.id] = 1; });
+      st.m[last.id] = 2;
+      const J = __FF.J; Object.assign(J, { op: 0, stop: 6, level: 1, phase: 'math', lives: 0, carry: 0, lastCarry: 0, done: false });
+      __FF.Progress.save(); __FF.mapScreen(); __FF.goStop(); __FF.startRound();
+      const f = last;
+      __FF.G.cur = { f, pos: f.pos, t0: __FF.gnow() - 500, entry: '', graded: false, wrongs: 0, step: 2, fixed: null, review: false };
+    }""")
+    wait_for(page, "!!__FF.cur()", 3000)
+    before = pts(page)
+    page.evaluate("__FF.solve(500)")
+    mid = page.evaluate("[__FF.points, !!document.querySelector('.opm'), __FF.G.screen, !!__FF.Progress.cur.points.paid['opm:add']]")
+    check(mid[0] == before + 100 + 300 + 10000 and mid[3] is True, "the moment the last fact explodes: +100 +300 +10,000 and the pay key is set (%s, before=%d)" % (mid, before))
+    check(mid[1] is False and mid[2] == "play", "celebration waits: not shown mid-round")
+    page.evaluate("__FF.endRound(true)")
+    wait_for(page, "!!document.querySelector('.opm')", 4000)
+    check(page.evaluate("!!document.querySelector('.opm-add') && document.getElementById('opmhead').textContent") == "ADDITION MASTERED!", "after the round: ADDITION MASTERED! screen")
+    check("Every addition fact, all three ways!" in page.inner_text(".opmsub") and "+10,000" in page.inner_text("#opmaward"), "subline and +10,000 (count has finished; ANIM is off)")
+    check(page.locator(".opmgo").count() == 1 and page.locator(".opmrex").count() == 1, "Continue button and celebrating Rex")
+    page.locator(".opmgo").click()
+    wait_for(page, "!document.querySelector('.opm') && __FF.G.overlay === 'win'", 3000)
+    check(page.evaluate("__FF.G.overlay") == "win", "Continue goes on to the usual round-passed card")
+    # reload: points persist, never awarded twice, no second celebration
+    saved = page.evaluate("__FF.points")
+    page.reload(); page.wait_for_timeout(800)
+    page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove()); __FF.setAnim(0); __FF.guest()")
+    check(page.evaluate("__FF.points") == saved and page.evaluate("!!__FF.Progress.cur.points.paid['opm:add']"), "after reload the 10,000 and the pay key are still there (%d)" % page.evaluate("__FF.points"))
+    page.evaluate("""() => { const st = __FF.Progress.opState('add'); __FF.E.opMasteryPool('add').forEach(f => { st.done[f.id] = 1; }); __FF.noteOpMastery(); }""")
+    check(page.evaluate("__FF.points") == saved and page.evaluate("__FF.pendingOpMastery.length") == 0, "calling the award again after reload adds nothing")
+    # guest merge keeps the pay key
+    merge = page.evaluate("""() => {
+      const E = __FF.E, guest = __FF.Progress.snapshot();
+      const acct = { pools: { add: E.newState('add') }, points: { total: 500, paid: {} }, journey: E.newJourney(), coins: {}, stats: {}, treasure: 0 };
+      const m = __FF.FFCloud.mergeRecs(acct, guest);
+      return { paid: !!(m.points.paid && m.points.paid['opm:add']), again: E.awardOpMastery(m, 'add') };
+    }""")
+    check(merge["paid"] is True and merge["again"] == 0, "guest merge keeps the pay key so the bonus can't be awarded twice (%s)" % merge)
+
+    print("== unique celebration preview (no points awarded)")
+    page.evaluate("__FF.reset(); __FF.guest(); __FF.setAnim(1)")
+    check(page.evaluate("__FF.points") == 0, "preview starts at 0 points")
+    for op, title, klass in (("add", "ADDITION MASTERED!", "opm-add"), ("sub", "SUBTRACTION MASTERED!", "opm-sub"),
+                              ("mul", "MULTIPLICATION MASTERED!", "opm-mul"), ("div", "DIVISION MASTERED!", "opm-div")):
+        page.evaluate("(op) => __FF.previewOpMastery(op)", op)
+        wait_for(page, "!!document.querySelector('.opm')", 2000)
+        wait_for(page, "document.getElementById('opmaward') && document.getElementById('opmaward').textContent === '+10,000'", 2500)
+        page.wait_for_timeout(200)
+        txt = page.inner_text(".opm")
+        check(page.locator("." + klass).count() == 1 and title in txt and page.inner_text("#opmaward") == "+10,000", "%s preview: unique theme, headline, +10,000 (%s)" % (op, title))
+        check(page.locator(".opmrex").count() == 1 and page.locator(".opmgo").count() == 1, "%s: Rex and Continue" % op)
+        check(page.evaluate("__FF.points") == 0 and page.evaluate("!(__FF.Progress.cur.points.paid && __FF.Progress.cur.points.paid['opm:' + '%s'])" % op), "%s preview does not award points" % op)
+        page.screenshot(path=OUT + "opm-desktop-%s.png" % op)
+        if op != "div":
+            page.evaluate("__FF.closeOpMastery()")
+            wait_for(page, "!document.querySelector('.opm')", 2000)
+    # leave division open? close it
+    if page.locator(".opm").count():
+        page.keyboard.press("Enter")
+        wait_for(page, "!document.querySelector('.opm')", 2000)
+    check(page.locator(".opm").count() == 0, "Enter closes the celebration")
+    # reduced motion: instant +10,000, no flying pieces
+    page.emulate_media(reduced_motion="reduce")
+    page.evaluate("__FF.setAnim(1); __FF.previewOpMastery('mul')")
+    wait_for(page, "!!document.querySelector('.opm')", 2000)
+    check(page.evaluate("document.querySelector('.opm').classList.contains('still')") and page.inner_text("#opmaward") == "+10,000", "reduced motion: still class, +10,000 instantly")
+    check(page.evaluate("document.querySelectorAll('.opmfx > *').length") == 0, "reduced motion: no flying pieces")
+    page.evaluate("__FF.closeOpMastery()"); page.emulate_media(reduced_motion="no-preference")
+
+    print("== iPad: addition celebration")
+    for name, w, h in (("ipad-portrait", 820, 1180), ("ipad-landscape", 1180, 820)):
+        c2 = br.new_context(viewport={"width": w, "height": h}, has_touch=True, device_scale_factor=2)
+        pg = c2.new_page(); boot(pg)
+        pg.evaluate("__FF.setAnim(1); __FF.previewOpMastery('add')")
+        wait_for(pg, "!!document.querySelector('.opm')", 3000)
+        wait_for(pg, "document.getElementById('opmaward') && document.getElementById('opmaward').textContent === '+10,000'", 2500)
+        pg.wait_for_timeout(250)
+        box = pg.evaluate("(() => { const s = document.querySelector('.opmstage').getBoundingClientRect(), b = document.querySelector('.opmgo').getBoundingClientRect(); return { fits: s.left >= 0 && s.right <= innerWidth + 1 && s.bottom <= innerHeight + 8, btn: b.width >= 100 && b.height >= 44 }; })()")
+        check("ADDITION MASTERED!" in pg.inner_text(".opmhead") and box["fits"] and box["btn"], "%s: headline fits, Continue is tappable (%s)" % (name, box))
+        pg.screenshot(path=OUT + "opm-%s-add.png" % name)
+        pg.locator(".opmgo").tap(); wait_for(pg, "!document.querySelector('.opm')", 2000)
         c2.close()
 
     check(not errs, "no page errors %s" % errs[:3])

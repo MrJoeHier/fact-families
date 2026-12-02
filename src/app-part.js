@@ -68,6 +68,39 @@ const SFX = {
     tone(147, 0.62, 0.38, "square", 0.12, 98);
   },
   fanfare() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.26, "triangle", 0.16)); tone(1319, 0.36, 0.32, "sine", 0.08); tone(1568, 0.44, 0.4, "sine", 0.07); },
+  // Unique 8-bit stings for each operation-mastery celebration (Joe 2026-12-01). Mute is honored via tone()/audio().
+  // Kept as data so QA can render the same notes. Distinct from SFX.win / SFX.level.
+  opMasterySting: {
+    add: [   // rising major-key build-up
+      [261.63, 0.00, 0.16, "triangle", 0.11], [329.63, 0.11, 0.16, "triangle", 0.12], [392.00, 0.22, 0.16, "triangle", 0.13],
+      [523.25, 0.33, 0.18, "triangle", 0.14], [659.25, 0.46, 0.18, "triangle", 0.15], [783.99, 0.59, 0.20, "triangle", 0.16],
+      [1046.50, 0.74, 0.28, "triangle", 0.17],
+      [523.25, 0.90, 0.55, "triangle", 0.08], [659.25, 0.90, 0.55, "triangle", 0.09], [783.99, 0.90, 0.55, "triangle", 0.10], [1046.50, 0.90, 0.55, "triangle", 0.12],
+      [1318.51, 1.20, 0.28, "sine", 0.08], [1567.98, 1.32, 0.35, "sine", 0.07]
+    ],
+    sub: [   // descending, then a triumphant turn
+      [523.25, 0.00, 0.16, "triangle", 0.12], [493.88, 0.13, 0.16, "triangle", 0.11], [440.00, 0.26, 0.16, "triangle", 0.11],
+      [392.00, 0.39, 0.16, "triangle", 0.10], [329.63, 0.52, 0.18, "triangle", 0.10], [293.66, 0.68, 0.20, "triangle", 0.09],
+      [392.00, 0.92, 0.20, "triangle", 0.13], [523.25, 1.06, 0.22, "triangle", 0.14], [659.25, 1.22, 0.24, "triangle", 0.15],
+      [523.25, 1.36, 0.55, "triangle", 0.08], [659.25, 1.36, 0.55, "triangle", 0.09], [783.99, 1.36, 0.55, "triangle", 0.10], [1046.50, 1.36, 0.55, "triangle", 0.12]
+    ],
+    mul: [   // punchy bold chord hits, then a big resolve
+      [261.63, 0.00, 0.14, "triangle", 0.10], [392.00, 0.00, 0.14, "triangle", 0.10], [523.25, 0.00, 0.14, "triangle", 0.11],
+      [349.23, 0.20, 0.14, "triangle", 0.11], [523.25, 0.20, 0.14, "triangle", 0.12], [698.46, 0.20, 0.14, "triangle", 0.12],
+      [392.00, 0.40, 0.14, "triangle", 0.12], [587.33, 0.40, 0.14, "triangle", 0.13], [783.99, 0.40, 0.14, "triangle", 0.13],
+      [523.25, 0.68, 0.50, "triangle", 0.10], [659.25, 0.68, 0.50, "triangle", 0.11], [783.99, 0.68, 0.50, "triangle", 0.12], [1046.50, 0.68, 0.50, "triangle", 0.14],
+      [1318.51, 0.90, 0.22, "sine", 0.07], [1567.98, 1.02, 0.25, "sine", 0.06]
+    ],
+    div: [   // call (triangle) and response (sine), then both together
+      [523.25, 0.00, 0.16, "triangle", 0.13], [659.25, 0.16, 0.16, "triangle", 0.13], [783.99, 0.32, 0.20, "triangle", 0.14],
+      [783.99, 0.40, 0.16, "sine", 0.11], [1046.50, 0.56, 0.16, "sine", 0.11], [1318.51, 0.72, 0.22, "sine", 0.12],
+      [523.25, 1.00, 0.22, "triangle", 0.11], [783.99, 1.00, 0.22, "sine", 0.10],
+      [659.25, 1.18, 0.22, "triangle", 0.11], [1046.50, 1.18, 0.22, "sine", 0.10],
+      [783.99, 1.36, 0.28, "triangle", 0.11], [1318.51, 1.36, 0.28, "sine", 0.10],
+      [1046.50, 1.58, 0.45, "triangle", 0.12], [1567.98, 1.58, 0.45, "sine", 0.09]
+    ]
+  },
+  opMastery(op) { (SFX.opMasterySting[op] || []).forEach(n => tone(n[0], n[1], n[2], n[3], n[4])); },
   step() { tone(440, 0, 0.08, "triangle", 0.14); tone(659, 0.06, 0.13, "triangle", 0.14); },
   jump() { tone(330, 0, 0.12, "square", 0.06, 660); },
   bonus() { tone(988, 0, 0.07, "square", 0.05); tone(1319, 0.06, 0.09, "square", 0.05); },
@@ -420,6 +453,123 @@ function ptsPop(n, at, label) {
   setTimeout(() => { p.remove(); ptsPop.live = Math.max(0, (ptsPop.live || 1) - 1); }, 1100);
 }
 
+/* ================= operation-mastery celebration (Joe 2026-12-01: 10000, unique per operation) =================
+   Points are awarded the moment the last fact (all three formats) is mastered. The screen waits for the next
+   safe pause — after a math round or arcade/duel level ends — never mid-dodge. Preview does not award points. */
+const OPM = { add: { title: "ADDITION MASTERED!", sub: "Every addition fact, all three ways!", sym: "+" },
+  sub: { title: "SUBTRACTION MASTERED!", sub: "Every subtraction fact, all three ways!", sym: "−" },
+  mul: { title: "MULTIPLICATION MASTERED!", sub: "Every multiplication fact, all three ways!", sym: "×" },
+  div: { title: "DIVISION MASTERED!", sub: "Every division fact, all three ways!", sym: "÷" } };
+let pendingOpMastery = [], opmOn = null, opmAfter = null;
+function reducedMotion() { try { return !ANIM || matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return !ANIM; } }
+function noteOpMastery() {
+  if (Progress.noPoints || !Progress.cur) return [];
+  const got = E.awardDueOpMastery(Progress.cur);
+  if (got.length) { pendingOpMastery = pendingOpMastery.concat(got); Progress.save(); renderPts(true); }
+  return got;
+}
+function flushOpMastery(then) {
+  const next = then || (() => {});
+  if (!pendingOpMastery.length) { next(); return false; }
+  showOpMastery(pendingOpMastery.shift(), next, false);
+  return true;
+}
+function afterSafe(then) { noteOpMastery(); if (!flushOpMastery(then)) then(); }
+function closeOpMastery() {
+  const el = document.querySelector(".opm"); if (el) el.remove();
+  const after = opmAfter; opmOn = null; opmAfter = null;
+  if (pendingOpMastery.length) return showOpMastery(pendingOpMastery.shift(), after, false);
+  if (after) after();
+}
+function showOpMastery(item, then, preview) {
+  const op = typeof item === "string" ? item : item.op, n = (item && item.n) || E.OP_MASTERY_BONUS[op] || 10000;
+  const meta = OPM[op] || OPM.add, still = reducedMotion();
+  opmAfter = then || opmAfter; opmOn = { op, n, preview: !!preview };
+  const old = document.querySelector(".opm"); if (old) old.remove();
+  if (typeof BGM !== "undefined" && BGM.stop) BGM.stop(80);
+  const wrap = document.createElement("div");
+  wrap.className = "opm opm-" + op + (still ? " still" : "");
+  wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-labelledby", "opmhead");
+  wrap.innerHTML = '<div class="opmfx" aria-hidden="true"></div><div class="opmstage">' +
+    '<div class="rexav opmrex" role="img" aria-label="Rex celebrating"></div>' +
+    '<div class="opmsym">' + meta.sym + "</div>" +
+    '<h1 class="opmhead" id="opmhead">' + esc(meta.title) + "</h1>" +
+    '<p class="opmsub">' + esc(meta.sub) + "</p>" +
+    '<div class="opmaward" id="opmaward">+' + (still ? fmtPts(n) : "0") + "</div>" +
+    '<button class="big primary opmgo" data-act="opm-go">Continue ▶</button></div>';
+  document.body.appendChild(wrap);
+  SFX.opMastery(op);
+  if (!still) { opmFx(op, wrap.querySelector(".opmfx")); opmCountUp(wrap.querySelector("#opmaward"), n); }
+  const go = wrap.querySelector(".opmgo"); if (go) setTimeout(() => { try { go.focus(); } catch (e) {} }, still ? 50 : 700);
+}
+function opmCountUp(el, n) {
+  if (!el) return;
+  const t0 = performance.now(), dur = 1000;
+  const tick = now => {
+    if (!document.body.contains(el)) return;
+    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = "+" + fmtPts(Math.round(n * e));
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function opmFx(op, layer) {
+  if (!layer) return;
+  const W = layer.clientWidth || innerWidth, H = layer.clientHeight || innerHeight;
+  const add = (cls, style, html) => { const d = document.createElement("div"); d.className = cls; d.style.cssText = style; if (html) d.innerHTML = html; layer.appendChild(d); return d; };
+  if (op === "add") {
+    // warm coins drop in and stack into two side towers (kept off the +10,000); '+' signs pop
+    const narrow = W < 900, cols = narrow ? 3 : 4, rows = narrow ? 5 : 7, bw = 18, gap = 4, tw = cols * (bw + gap) - gap;
+    const baseY = H * (narrow ? 0.86 : 0.72), inset = narrow ? 0.03 : 0.14;
+    [Math.max(8, W * inset - tw / 2), Math.min(W - tw - 8, W * (1 - inset) - tw / 2)].forEach((baseX, side) => {
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const x = baseX + c * (bw + gap), y = baseY - r * (bw + 2);
+        const d = add("opmcoin", "left:" + x + "px;top:" + y + "px;animation:opmDrop " + (0.45 + (rows - r) * 0.06 + c * 0.03) + "s cubic-bezier(.2,1.2,.4,1) both");
+        d.style.animationDelay = (0.05 * (rows - r) + c * 0.04 + side * 0.08) + "s";
+      }
+    });
+    for (let i = 0; i < 10; i++) {
+      const d = add("opmplus", "left:" + (12 + Math.random() * 76) + "%;top:" + (10 + Math.random() * 55) + "%;color:#ffd23f;font-size:" + (18 + Math.random() * 28) + "px;text-shadow:2px 2px 0 #3b1d00;animation:opmHeadIn .4s " + (0.2 + i * 0.08) + "s both;opacity:.85", "+");
+    }
+  } else if (op === "sub") {
+    // cool peel-away panels reveal the headline; '-' streaks whoosh off
+    for (let i = 0; i < 5; i++) {
+      const d = add("opmbrick", "left:0;top:" + (i * 20) + "%;width:100%;height:21%;background:linear-gradient(90deg,#9ad4ea,#4a88a8 40%,#1a4058);opacity:.92;animation:opmPeel .7s " + (0.15 + i * 0.12) + "s cubic-bezier(.5,0,.7,1) forwards");
+      d.style.setProperty("--r", ((i % 2 ? 1 : -1) * (8 + i * 4)) + "deg");
+    }
+    for (let i = 0; i < 8; i++) {
+      const left = i % 2 === 0;
+      const d = add("opmminus", "left:50%;top:" + (18 + i * 8) + "%;width:" + (80 + i * 10) + "px;height:6px;margin-left:-40px;background:#c8f0ff;box-shadow:0 0 8px #8ee;animation:opmWhoosh .7s " + (0.2 + i * 0.07) + "s ease-in forwards");
+      d.style.setProperty("--dx", (left ? -1 : 1) * (W * 0.7) + "px");
+    }
+  } else if (op === "mul") {
+    // electric grid multiplies outward; '×' starbursts
+    const n = 5, size = 16, gap = 10, tw = n * (size + gap) - gap, ox = (W - tw) / 2, oy = (H - tw) / 2;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const cx = ox + c * (size + gap) + size / 2 - W / 2, cy = oy + r * (size + gap) + size / 2 - H / 2;
+      const d = add("opmcell", "left:" + (ox + c * (size + gap)) + "px;top:" + (oy + r * (size + gap)) + "px;animation:opmBurst 1.1s " + ((r + c) * 0.04) + "s cubic-bezier(.15,.8,.3,1) both");
+      d.style.setProperty("--dx", (cx * 2.4) + "px"); d.style.setProperty("--dy", (cy * 2.4) + "px");
+    }
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2, dist = 80 + (i % 5) * 36;
+      const d = add("opmtimes", "left:50%;top:45%;color:#ff9aff;font-size:" + (20 + (i % 4) * 10) + "px;text-shadow:0 0 8px #f0f;animation:opmBurst 1s " + (0.15 + i * 0.04) + "s ease-out both", "×");
+      d.style.setProperty("--dx", Math.cos(ang) * dist + "px"); d.style.setProperty("--dy", Math.sin(ang) * dist + "px");
+    }
+  } else {
+    // a treasure pile splits evenly into four groups; '÷' sparkles
+    const groups = [[-1, -0.15], [1, -0.15], [-0.6, 0.45], [0.6, 0.45]];
+    for (let g = 0; g < 4; g++) for (let k = 0; k < 6; k++) {
+      const d = add("opmgem", "left:calc(50% - 7px);top:48%;animation:opmShare .85s " + (0.12 + g * 0.05 + k * 0.02) + "s cubic-bezier(.2,.8,.3,1) forwards");
+      d.style.setProperty("--dx", (groups[g][0] * 140 + (k % 3) * 16 - 16) + "px");
+      d.style.setProperty("--dy", (groups[g][1] * 160 + Math.floor(k / 3) * 16) + "px");
+    }
+    for (let i = 0; i < 10; i++) {
+      add("opmdivs", "left:" + (10 + Math.random() * 80) + "%;top:" + (8 + Math.random() * 60) + "%;color:#c8ff6a;font-size:" + (18 + Math.random() * 24) + "px;text-shadow:0 0 8px #8f8;animation:opmHeadIn .45s " + (0.2 + i * 0.07) + "s both", "÷");
+    }
+  }
+}
+function previewOpMastery(op, then) { showOpMastery(op, then || opmAfter, true); }
+
 /* ================= overlays + full screens ================= */
 function overlay(html, type) {
   const root = $("#overlay-root");
@@ -562,7 +712,7 @@ function titleStart() {   // first tap: unlock audio, Rex tells the start of the
   audio(); Voice.preload(); IntroTheme.load();
   Voice.play("title", () => { setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); }, 900); });
 }
-function startGame() { Progress.loginGuest(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
+function startGame() { Progress.loginGuest(); noteOpMastery(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
 /* ================= accounts (same Long Division accounts; OFF until the ff_ rules are published: see FFCloud) ================= */
 // After sign-in (or "Play as me"): load the account, fold in this device's guest progress, save, play.
 async function afterSignIn() {
@@ -575,8 +725,10 @@ async function afterSignIn() {
   if (useGuest) { try { localStorage.removeItem(LK.guest); } catch (e) {} setTimeout(() => toast("Your guest progress was added to your account."), 300); }
   Progress.sync();   // don't wait: offline it stays queued (device copy in ff.acct.v1)
   titleStarted = true; overlay(null);
-  if (!introSeen()) return introScreen();
-  SFX.step(); mapScreen();
+  noteOpMastery();
+  const go = () => { if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); };
+  if (pendingOpMastery.length) return flushOpMastery(go);
+  go();
 }
 async function signOut() { await Promise.race([Progress.sync(), new Promise(r => setTimeout(r, 3000))]);   // offline: the device copy keeps it
   await FFCloud.signOut(); Progress.cur = null; Progress.mode = "guest"; Progress.db = LocalDB; overlay(null); titleScreen(); }
@@ -880,6 +1032,7 @@ function introScreen(kind) {
 
 /* ================= journey map: see map-part.js (8-bit pixel art) ================= */
 function mapScreen(rexFrom) {
+  if (pendingOpMastery.length && !opmOn) return flushOpMastery(() => mapScreen(rexFrom));
   duelStop(); arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null; clearTimeout(loseScreen.t);
   const J = Progress.J; syncFromJourney();
   // lives never carry over: a landmark (the duel too) with no lives starts at its math minute
@@ -922,6 +1075,8 @@ function teacherPanel() {
     '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🎬 Play ending</button>' + (FFCloud.boardVisible() ? '<button class="big secondary" data-act="board">🏆 Scoreboard' + (FFCloud.teacher ? " (manage)" : "") + "</button>" : "") + '<button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives start at 0. A jump turns points off on this device until Reset.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
+    '<p style="font-size:.82rem;margin-top:10px">Preview the all-facts-mastered celebration (does not award points):</p>' +
+    '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + "</button>").join("") + "</div>" +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
 }
 
@@ -980,6 +1135,7 @@ function submit() {
   c.graded = true; c.result = g; Progress.save();
   R.pts.answers += Progress.earn(E.answerPoints(true, firstTry, secs), null, "#plaque");
   if (g.exploded) R.pts.explode += Progress.earn(E.PTS.EXPLODE, null, "#plaque", "explode");
+  if (g.exploded) noteOpMastery();   // points now; the celebration waits for the end of the round
   if (g.kind === "quick") R.quick++;
   // show the new mastery color on THIS problem so the kid sees it level up (white → yellow-orange → red-orange)
   if (!g.review && (g.kind === "quick" || g.kind === "slow")) c.step = Math.min(2, g.step);
@@ -1017,8 +1173,7 @@ function endRound(win, reason) {
     E.mathPassed(Progress.J, earned);
   }
   Progress.save(); Progress.sync(); renderHeader();
-  if (win) return winCard(earned);
-  loseScreen(reason);
+  afterSafe(() => { if (win) winCard(earned); else loseScreen(reason); });
 }
 function livesHtml(l) {   // lives come only from this landmark's math minute (nothing carries over)
   return '<div class="lives"><div><span>Base life</span><span>1</span></div>' +
@@ -1144,12 +1299,12 @@ function arcScreen(eng, key, test) {
     hudScore: test || Progress.noPoints ? undefined : () => Progress.points, coinPts: E.PTS.COIN,
     onCoin: (st, i) => { if (!test && Progress.markCoin(J.stop, J.level || 1, i)) { Progress.addTreasure(1); Progress.earn(E.PTS.COIN, null, false); } },
     onLifeLost: () => { if (!test) { E.arcadeLoseLife(J); Progress.save(); } },
-    onOutOfLives: st => { arcCleanup(); if (test) return arcTestEnd(false, st); Progress.sync(); arcadeLost(); },
+    onOutOfLives: st => { arcCleanup(); if (test) return arcTestEnd(false, st); Progress.sync(); afterSafe(() => arcadeLost()); },
     onWin: st => {
       arcCleanup(); if (test) return arcTestEnd(true, st);
       const from = J.stop, lv = J.level || 1; Progress.stopStats(E.opAtStop(from), from).arcadeWins++;
       const lvPts = Progress.earn(E.levelPoints(lv), "lv:" + from + "-" + lv, false);
-      E.arcadeBeat(J); Progress.save(); Progress.sync(); arcWinCard(eng, layout, st, from, lvPts);
+      E.arcadeBeat(J); Progress.save(); Progress.sync(); afterSafe(() => arcWinCard(eng, layout, st, from, lvPts));
     }
   });
   ARC.engine = eng; ARC.layoutKey = key;
@@ -1473,7 +1628,7 @@ function duelSubmit() {
   setMsg(!ok ? "✗ The answer is " + E.answerOf(c.f, c.pos) + ". Pete strikes!" : move === "flip" ? "🤸 Flip! 3 in a row, fast! Pete steps back. (" + t + ")" : move === "spin" ? "🌀 Spin move! " + t + " · Pete steps back." :
     move === "rex" ? "⚔️ Strike! " + t + " · Pete steps back." : move === "clash" ? "🛡️ Clash! " + t + " · under 2 s pushes Pete back." : "Too slow (" + t + ") · Pete strikes!", ok && move !== "pete" && move !== "clash" ? "quick" : ok ? "good" : "bad");
   if (ok) SFX.quick(D.run.length || 1); else { SFX.buzz(); haptic([30, 40, 30]); }
-  if (g.exploded) { D.stats.conquered++; SFX.boom(); renderConq(); explode(() => {}); Progress.earn(E.PTS.EXPLODE, null, "#plaque", "explode"); }
+  if (g.exploded) { D.stats.conquered++; SFX.boom(); renderConq(); explode(() => {}); Progress.earn(E.PTS.EXPLODE, null, "#plaque", "explode"); noteOpMastery(); }
   const mp = E.duelPoints(move); if (mp) Progress.earn(mp, null, "#duelcv", DUEL_LABEL[move].replace("!", "").toLowerCase());
   duelMove(move);
 }
@@ -1511,8 +1666,8 @@ function duelLose() {   // Rex goes over the side with a big splash; Pete laughs
 }
 function duelOut() {   // out of lives: a math minute earns more, then the duel starts over (sting already played on the last life)
   duelStop(); hold("menu", true);
-  overlay('<div class="rexav"></div><div class="kick">Rowboat Duel · Landmark ' + E.END_STOP + '</div><h1>Out of lives!</h1><p>Pete got away this time. A math minute earns more lives, then the duel starts over.</p>' +
-    '<div class="btnrow"><button class="big primary" data-act="stop">Math round ▶</button><button class="big secondary" data-act="map">Map</button></div>', "duelout");
+  afterSafe(() => overlay('<div class="rexav"></div><div class="kick">Rowboat Duel · Landmark ' + E.END_STOP + '</div><h1>Out of lives!</h1><p>Pete got away this time. A math minute earns more lives, then the duel starts over.</p>' +
+    '<div class="btnrow"><button class="big primary" data-act="stop">Math round ▶</button><button class="big secondary" data-act="map">Map</button></div>', "duelout"));
 }
 function duelWin() {   // Pete tumbles into the lagoon; Rex rows home with the ruby treasure
   const D = G.D; D.phase = "win"; G.cur = null; renderEq(); SFX.win(); setMsg("Splash! Pete tumbled into the lagoon!", "quick");
@@ -1521,12 +1676,12 @@ function duelWin() {   // Pete tumbles into the lagoon; Rex rows home with the r
     D.phase = "done"; hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 60);
     { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) E.nextJourney(J); Progress.save(); Progress.sync(); }   // Pete is beaten: save it (and the scoreboard) now, not only after the ending
     const s = D.stats;
-    overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + E.END_STOP + "</div><h1>Rowboat Duel won!</h1>" +
+    afterSafe(() => overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + E.END_STOP + "</div><h1>Rowboat Duel won!</h1>" +
       "<p>Pete tumbled into the lagoon with a splash, and Rex rows home with the ruby treasure!</p>" +
       '<div class="stats"><span><b>' + s.right + "/" + s.answers + "</b>right</span><span><b>" + s.quick + "</b>quick</span><span><b>" + s.conquered + "</b>💥 conquered</span><span><b>" + (s.spins + s.flips) + "</b>spins + flips</span></div>" +
       '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
       (Progress.noPoints ? "" : '<div class="ptsum"><span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
-      '<div class="btnrow"><button class="big primary" data-act="duel-home">Row home ▶</button></div>', "duelwin");
+      '<div class="btnrow"><button class="big primary" data-act="duel-home">Row home ▶</button></div>', "duelwin"));
   });
 }
 function duelPause() {
@@ -1694,11 +1849,14 @@ document.addEventListener("click", e => {
   if (a === "tp-arcade" && G.tp && G.tp.stop === E.END_STOP) { Object.assign(J, { op: 0, stop: E.END_STOP, level: 1, phase: "math", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 }); J.phase = "arcade"; Progress.save(); G.tp = null; overlay(null); return duelScreen(); }
   if (a === "tp-arcade") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); G.tp = null; overlay(null); return arcadeScreen(); }
   if (a === "tp-jump") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); G.tp = null; return mapScreen(); }
-  if (a === "tp-explode") { const op = E.opAtStop(G.tp.stop), st = Progress.opState(op); E.poolFor(op, G.tp.stop).forEach(f => { st.done[f.id] = 1; delete st.m[f.id]; delete st.w[f.id]; }); Progress.save(); toast("All facts at that stop exploded (review mode)"); return; }
+  if (a === "tp-explode") { const op = E.opAtStop(G.tp.stop), st = Progress.opState(op); E.poolFor(op, G.tp.stop).forEach(f => { st.done[f.id] = 1; delete st.m[f.id]; delete st.w[f.id]; }); Progress.save(); toast("All facts at that stop exploded (review mode)"); noteOpMastery(); if (pendingOpMastery.length) { overlay(null); flushOpMastery(() => teacherPanel()); } return; }
+  if (a === "tp-opm") { overlay(null); previewOpMastery(t.dataset.op, () => teacherPanel()); return; }
+  if (a === "opm-go") { closeOpMastery(); return; }
   if (a === "tp-reset") { if (!G.tpConfirm) { G.tpConfirm = true; return teacherPanel(); } G.tpConfirm = false; G.tp = null; Progress.resetAll(); toast("Progress erased"); return mapScreen(); }
 });
 document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (opmOn && (e.key === "Enter" || e.key === "Escape" || e.key === " ")) { e.preventDefault(); closeOpMastery(); return; }
   audio();
   if ((G.screen === "climb" || G.screen === "intro") && !G.overlay) return;   // the arcade and the intro have their own keys
   if (G.overlay || G.screen !== "play") {
@@ -1728,6 +1886,7 @@ window.__FF = {
   get J() { return Progress.J; },
   FFCloud, showBoard, afterSignIn, signOut, accountScreen, boardRows, get SB() { return SB; },
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
+  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, get opm() { return opmOn; }, get pendingOpMastery() { return pendingOpMastery.slice(); },
   jump(op, stop) { const J = Progress.J; Object.assign(J, { op: 0, stop, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); mapScreen(); },
   get arc() { return ARC; },
   get duel() { const D = G.D; return D && { p: D.p, phase: D.phase, anim: D.anim && D.anim.kind, run: D.run.slice(), stats: Object.assign({}, D.stats), lives: Progress.J.lives }; },
