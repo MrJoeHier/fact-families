@@ -691,6 +691,174 @@ function opmFx(op, layer) {
 }
 function previewOpMastery(op, then, kind) { showOpMastery({ op, kind: kind === "first" ? "first" : "family" }, then || opmAfter, true); }
 
+/* ================= MISSION ACCOMPLISHED! (after Rex wins duel level 4) =================
+   Joe 2026-12-02: "Winning the final Pete duel needs big celebration screen - Rex up close holding the rubies and rowing off
+   waving goodbye to Pete who's thrashing about in the water. 5000 point bonus for mission accomplished!"
+   A full-screen pixel scene (arcade Rex in his current outfit, the ruby sack, the rowboat, Pete splashing in the lagoon behind
+   him, the parrot flapping), the headline, a +5,000 count-up, confetti, an ~10 s victory song (msnSong, data so QA renders exactly
+   what the game plays) and Continue. The +5,000 is paid once ever (pay key "mission", see duelWin); it REPLACES the old 1,000 for Pete
+   into the drink (Joe 2026-12-02), so the final win pays 5,000 in total. Mute is honored by tone()/noise(); reduced motion shows one still frame with no confetti. */
+let msnOn = null, msnAfter = null, msnRaf = 0, MSN_SONG = null;
+const MSN_GO_DELAY = 1500, MSN_CV = { w: 160, h: 90 };
+function msnSong() {   // a bright pirate-hornpipe fanfare in C major, 4 bars of 4 beats at 120 bpm (8 s), then a big held chord: about 10.2 s
+  if (MSN_SONG) return MSN_SONG;
+  const N = [], D = [], r3 = x => Math.round(x * 1000) / 1000, b = 0.5;
+  const n = (nm, t, d, type, g) => N.push([nHz(nm), r3(t), r3(d), type, g]), dr = (t, d, g, f) => D.push([r3(t), r3(d), g, f]);
+  const chord = (nms, t, d, type, g) => nms.split(" ").forEach(x => n(x, t, d, type, g));
+  const mel = [   // [note, beats]
+    [["G4", .5], ["C5", .5], ["E5", .5], ["G5", 2.5]],
+    [["E5", 1], ["D5", .5], ["E5", .5], ["F5", 1], ["E5", .5], ["D5", .5]],
+    [["G5", 1], ["E5", .5], ["G5", .5], ["A5", 1], ["G5", .5], ["F5", .5]],
+    [["E5", .5], ["F5", .5], ["G5", .5], ["A5", .5], ["B5", .5], ["A5", .5], ["G5", .5], ["B5", .5]]];
+  const bass = [["C3", "C3", "C3", "G2"], ["C3", "C3", "G2", "G2"], ["F2", "F2", "C3", "C3"], ["G2", "G2", "G2", "G2"]];
+  const stab = ["C4 E4 G4", "C4 E4 G4", "A3 C4 F4", "G3 B3 D4"];
+  mel.forEach((line, bar) => { let t = bar * 4 * b;
+    line.forEach(([nm, bt]) => { n(nm, t, Math.max(0.12, bt * b * 0.92), "square", 0.06); n(nm.replace(/\d$/, d => +d - 1), t, Math.max(0.12, bt * b * 0.9), "triangle", 0.035); t += bt * b; });
+    bass[bar].forEach((nm, i) => n(nm, bar * 4 * b + i * b, b * 0.8, "triangle", 0.12));
+    for (let i = 0; i < 4; i++) { chord(stab[bar], bar * 4 * b + i * b + b / 2, 0.16, "square", 0.018); dr(bar * 4 * b + i * b, 0.09, 0.15, 120); dr(bar * 4 * b + i * b + b / 2, 0.03, 0.03, 9000); }
+    dr(bar * 4 * b + b, 0.1, 0.08, 1600); dr(bar * 4 * b + 3 * b, 0.1, 0.08, 1600); });
+  const T = 16 * b;   // the big finish: a held C major chord with a tremolo roll, a sparkle run, a cymbal wash
+  chord("C3 G3 C4 E4 G4", T, 2.15, "triangle", 0.07); chord("C5 E5 G5", T, 0.5, "square", 0.04);
+  for (let k = 0; k < 14; k++) chord("E5 G5 C6", T + 0.3 + k * 0.14, 0.2, "square", 0.03 * (1 - k / 16));
+  ["C6", "E6", "G6", "C7", "G6", "C7"].forEach((x, i) => n(x, T + 0.1 + i * 0.13, 0.45, "sine", 0.05));
+  n("C2", T, 2.2, "triangle", 0.14); dr(T, 1.5, 0.12, 6500); dr(T, 0.2, 0.18, 110);
+  return (MSN_SONG = { notes: N, drums: D, len: T + 2.2, bpm: 120 });
+}
+const msnRowLen = () => msnSong().len;
+function msnPlay() {
+  msnStopSong(); const ac = audio(); if (!ac) return null;
+  const sng = msnSong(), bus = ac.createGain(); bus.gain.value = 1; bus.connect(master); toneOut = bus;
+  try { sng.notes.forEach(n => tone(n[0], n[1], n[2], n[3], n[4])); sng.drums.forEach(d => noise(d[0], d[1], d[2], d[3])); } finally { toneOut = null; }
+  msnPlay.bus = bus; return sng.len;
+}
+function msnStopSong() {
+  const bus = msnPlay.bus; msnPlay.bus = null; if (!bus) return;
+  try { const t = bus.context.currentTime; bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0.0001, t + 0.25); } catch (e) {}
+  setTimeout(() => { try { bus.disconnect(); } catch (e) {} }, 320);
+}
+function msnBubble(c, text, x, y) {   // a white speech bubble in the scene's own pixels
+  const K = ArcadeKit; c.font = K.fontS; const lines = String(text).split("\n"), hh = 4 + 8 * lines.length, w = Math.ceil(Math.max(...lines.map(l => c.measureText(l).width))) + 8;
+  const bx = Math.max(16, Math.min(MSN_CV.w - 16 - w, Math.round(x - w / 2))), by = Math.max(2, Math.round(y - hh));   // kept inside the middle 128 px so a squarer iPad screen never crops it
+  c.fillStyle = "#fff"; c.fillRect(bx, by, w, hh); c.fillStyle = "#000"; c.fillRect(bx, by, w, 1); c.fillRect(bx, by + hh - 1, w, 1); c.fillRect(bx, by, 1, hh); c.fillRect(bx + w - 1, by, 1, hh);
+  lines.forEach((l, i) => c.fillText(l, bx + 4, by + 9 + 8 * i));
+}
+const MSN_REX_SAYS = [[1.2, 4.2, "SEE YA!"], [4.6, 8.4, "BYE-BYE!"]];
+const MSN_PETE_SAYS = [[0.4, 2.6, "GLUB GLUB!"], [3, 5.2, "MY RUBIES!"], [5.6, 7.8, "BLAST IT!"], [8.2, 99, "SQUAWK!"]];
+function msnRuby(c, x, y, s) {   // a faceted ruby like the one in the crystal cave on the map; (x, y) is the top-left, s is an integer pixel scale
+  const RUBY = ["....XXXXX....", "..XXLLWRRXX..", ".XLLWLRRRRDX.", "XLLLLRRRRRRDX", "XLLRRRRRRRDDX", ".XLRRRRRRDDX.", "..XRRRRRDDX..", "...XRRRDDX...", "....XRRDX....", ".....XDX....."], RC = { X: "#6a0828", L: "#ff9ab8", W: "#ffffff", R: "#e0245e", D: "#a01040" };
+  RUBY.forEach((row, ry) => { for (let rx = 0; rx < row.length; rx++) { const ch = row[rx]; if (ch === ".") continue; c.fillStyle = RC[ch]; c.fillRect(x + rx * s, y + ry * s, s, s); } });
+  c.fillStyle = "#ffffff"; c.fillRect(x, y + s, s, 3 * s); c.fillRect(x - s, y + 2 * s, 3 * s, s);   // a sparkle at the tip
+}
+function msnDrawScene(c, t, outfit) {   // one frame of the sunset lagoon at time t (seconds), 160 x 90
+  const K = ArcadeKit, S = K.SPR, W = MSN_CV.w, H = MSN_CV.h, R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
+  const HOR = 46, tt = Math.max(0, t), spd = Math.min(tt, 10.2);
+  ["#3d2a78", "#62348a", "#8c3f90", "#b94d8a", "#e0665a", "#f3875a", "#f9b05c", "#fcd37a"].forEach((col, i) => R(col, 0, i * 6, W, 6));
+  R("#fde6a0", 0, 42, W, 4);
+  // the sun, half set behind the sea, with rays
+  const sx = 118, sy = 44; for (let r = 15; r > 0; r--) { c.fillStyle = r > 11 ? "rgba(255,230,150,.22)" : r > 8 ? "#ffd86a" : "#fff0b0"; for (let dy = -r; dy <= 0; dy++) { const hw = Math.round(Math.sqrt(r * r - dy * dy)); c.fillRect(sx - hw, sy + dy, hw * 2, 1); } }
+  // gulls
+  c.fillStyle = "#3a2150"; for (let i = 0; i < 3; i++) { const gx = ((i * 57 + tt * (6 + i * 2)) % (W + 20)) - 10, gy = 14 + i * 7 + Math.sin(tt * 2 + i) * 2, up = Math.sin(tt * 7 + i * 2) > 0 ? 1 : 0; c.fillRect(Math.round(gx) - 3, Math.round(gy) + up, 3, 1); c.fillRect(Math.round(gx), Math.round(gy) + 1 - up, 1, 1); c.fillRect(Math.round(gx) + 1, Math.round(gy) + up, 3, 1); }
+  // Skull Island far behind, sliding off to the left as the boat rows away
+  const ix = 22 - spd * 1.6; R("#2a1f3a", ix - 2, 40, 40, 6); R("#2a1f3a", ix + 4, 35, 26, 6); R("#2a1f3a", ix + 9, 29, 15, 7); R("#5a3a5a", ix + 12, 31, 3, 3); R("#5a3a5a", ix + 19, 31, 3, 3);
+  // the sea
+  ["#2a7fa6", "#2570a0", "#1f6194", "#1a5388", "#164679", "#12396a"].forEach((col, i) => R(col, 0, HOR + i * 7.4, W, 8));
+  for (let i = 0; i < 9; i++) { const y = HOR + 2 + i * 5, w = 4 + i; c.fillStyle = i < 3 ? "rgba(255,225,150,.55)" : "rgba(180,230,250,.35)"; for (let k = 0; k < 7; k++) { const x = ((k * 31 + i * 11 - tt * (4 + i * 2.6)) % (W + 14) + (W + 14)) % (W + 14) - 7; c.fillRect(Math.round(x), y, w, 1); } }
+  c.fillStyle = "rgba(255,230,150,.75)"; for (let y = HOR + 1; y < 66; y += 3) { const w = 12 - (y - HOR) * 0.4 + Math.sin(tt * 4 + y) * 2; c.fillRect(Math.round(sx - w / 2 + Math.sin(tt * 3 + y * 2)), y, Math.max(2, Math.round(w)), 1); }   // sun glitter
+  // ---- Pete, in the lagoon far behind: thrashing, arms splashing, with the parrot flapping about ----
+  const px = Math.round(34 - spd * 1.3), wy = 60 + Math.round(Math.sin(tt * 3.4)), ph = tt * 11;
+  c.save(); c.beginPath(); c.rect(0, 0, W, wy); c.clip(); K.spr(c, S.cap, px - 7, wy - 10, false); c.restore();
+  const arm = (ph0, side) => { const lift = (1 + Math.cos(ph + ph0)) / 2, x1 = px + side * 5, y1 = wy - 3, x2 = x1 + side * (6 + 3 * lift), y2 = wy - 6 - 11 * lift;
+    for (let i = 0; i <= 8; i++) R("#c0392b", x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8, 3, 3); R("#f1c27d", x2 - 1, y2 - 1, 4, 4); };
+  arm(0, -1); arm(2.4, 1);
+  if (Math.sin(ph + 1) > 0.15) R("#3a2412", px + 6 + Math.sin(ph) * 2, wy, 6, 3);   // a kicking boot
+  c.fillStyle = "rgba(235,250,255,.9)"; const sb = Math.floor(tt * 16);
+  for (let i = 0; i < 14; i++) { const q = ((sb * 7 + i * 13) % 17) / 17, ang = -Math.PI * (0.05 + 0.9 * (((i * 5 + sb) % 11) / 11)), d = 8 + q * 12;   // splashes around Pete, not on his face
+    c.fillRect(Math.round(px + Math.cos(ang) * d * 1.5), Math.round(wy - 1 + Math.sin(ang) * d), 2 + (q > .7 ? 1 : 0), 2); }
+  R("rgba(235,250,255,.9)", px - 14, wy + 1, 28, 2); R("rgba(235,250,255,.7)", px - 20, wy + 4, 40, 1);
+  for (let i = 0; i < 4; i++) { const by = wy - 5 - ((tt * 9 + i * 5) % 16); R("rgba(255,255,255,.85)", px + 6 + Math.sin(tt * 4 + i) * 3, by, 2, 2); }   // glub bubbles
+  const par = Math.floor(tt * 10) & 1;   // the parrot flaps about, squawking
+  K.spr(c, par ? S.parrot : S.parrot2, Math.round(px + 6 + Math.sin(tt * 3.1) * 9), Math.round(wy - 24 + Math.sin(tt * 5.3) * 4), Math.sin(tt * 3.1 + 1.5) > 0);
+  const sp = MSN_PETE_SAYS.find(s => tt >= s[0] && tt < s[1]); if (sp) { msnBubble(c, sp[2], px + 20, wy - 20); }
+  // ---- the rowboat, Rex up close ----
+  const cx = 90, bob = Math.round(Math.sin(tt * 2.3)), G = 68 + bob, row = Math.sin(tt * 3.6);
+  // far oar (behind the boat)
+  for (let i = 0; i <= 10; i++) R("#c9a05a", cx + 18 + i * 1.0, G + 2 + i * 0.7 + row * 1, 2, 1); R("#8a5426", cx + 28, G + 9 + row, 5, 2);
+  // hull
+  for (let r = 0; r < 9; r++) { const y = G + r, half = Math.round(36 - r * 1.2), bow = r < 3 ? 5 - r : 0;
+    R(r < 2 ? "#d49a56" : r === 8 ? "#4a2a10" : (r === 3 || r === 6) ? "#6b4422" : "#8a5426", cx - half, y, half * 2 + bow, 1); }
+  R("#e8fbff", cx - 30, G + 9, 62, 1);
+  for (let i = 0; i < 4; i++) { R("rgba(235,250,255,.7)", cx - 38 + i * 24 + ((tt * 14) % 8), G + 10 + (i & 1), 8, 1); }
+  // Rex (2x), seated, cut off at the gunwale
+  c.save(); c.beginPath(); c.rect(0, 0, W, G + 1); c.clip();
+  const rx = cx - 12, ry = G - 27 + (Math.sin(tt * 3.6) > 0.5 ? 1 : 0);
+  c.translate(rx, ry); c.scale(2, 2);
+  paintRexOutfit(c, "stand", 0, 0, false, outfit);
+  // left arm raised, holding the rubies up beside him (the gems are painted after restore, in screen space, so they stay big and faceted like the map ruby)
+  R("#c8b273", 0, 9, 2, 3); R("#c8b273", -1, 7, 2, 3); R("#c8b273", -3, 5, 2, 3); R("#c8b273", -5, 4, 3, 2); R("#f1c27d", -8, 2, 5, 4);
+  // the waving arm: raised high, hand wagging side to side
+  const w = Math.round(Math.sin(tt * 9) * 1.6);
+  R("#c8b273", 9, 8, 1, 1); R("#c8b273", 9, 7, 2, 1); R("#c8b273", 10, 5, 1, 2); R("#c8b273", 10 + (w > 0 ? 1 : 0), 4, 1, 1);
+  R("#f1c27d", 10 + w, 1, 3, 3); R("#f1c27d", 10 + w + (w >= 0 ? 1 : -1), 2, 1, 1);
+  c.restore();
+  // the rubies, held up in Rex's left hand: big red faceted gems like the ruby on the map, clearly in front of the sunset
+  const hx = rx - 16, hy = ry - 1;   // the raised left hand, to the side so Rex's face stays clear
+  c.fillStyle = "rgba(255, 80, 140, .32)"; c.beginPath(); c.ellipse(hx + 8, hy + 10, 13, 11, 0, 0, Math.PI * 2); c.fill();
+  msnRuby(c, hx + 2, hy, 1);
+  msnRuby(c, hx - 6, hy + 7, 1);
+  msnRuby(c, hx + 6, hy + 9, 1);
+  for (let i = 0; i < 6; i++) { const on = Math.floor(tt * 6 + i * 2) % 3 === 0; if (!on) continue; const a = tt * 1.7 + i * 1.3, qx = Math.round(hx + 6 + Math.cos(a) * 13), qy = Math.round(hy + 8 + Math.sin(a * 1.3) * 8); R("#fff", qx, qy - 2, 1, 5); R("#fff", qx - 2, qy, 5, 1); R("#ff9ab4", qx, qy, 1, 1); }
+  // near oar, in front of the hull, rowing
+  const ox = cx - 4, oy = G + 2; for (let i = 0; i <= 14; i++) R("#d9b27a", ox - i * 1.3 - row * 1.5, oy + i * 0.8 + row * 2, 2, 2); R("#a8703a", ox - 20 - row * 3, oy + 12 + row * 2, 6, 3);
+  R("#5a3b20", ox - 1, oy - 1, 3, 3);   // the oarlock
+  if (row > 0.55) { c.fillStyle = "rgba(235,250,255,.9)"; for (let i = 0; i < 6; i++) c.fillRect(Math.round(ox - 22 - row * 3 - i * 1.5), Math.round(oy + 11 - (i % 3) * 2), 2, 2); }
+  // wake behind the boat
+  for (let i = 0; i < 6; i++) R("rgba(235,250,255,.6)", cx - 44 - i * 7 - ((tt * 16) % 7), G + 10 + (i % 3), 5 - (i >> 1), 1);
+  // Rex's speech
+  const rs = MSN_REX_SAYS.find(s => tt >= s[0] && tt < s[1]); if (rs) { msnBubble(c, rs[2], cx + 40, G - 34); }
+}
+function msnScene(cv, len, still) {
+  if (!cv) return; const c = ArcadeKit.pixelFont(cv.getContext("2d")); c.imageSmoothingEnabled = false; const outfit = rexOutfit(), t0 = performance.now();
+  cancelAnimationFrame(msnRaf);
+  if (still) { msnDrawScene(c, 2.2, outfit); return; }
+  const tick = now => { if (!cv.isConnected) return; msnDrawScene(c, (now - t0) / 1000, outfit); msnRaf = requestAnimationFrame(tick); };
+  msnRaf = requestAnimationFrame(tick);
+}
+function msnConfetti(layer, me) {
+  if (!layer || !layer.isConnected) return; layer.innerHTML = "";
+  const cols = ["#ffd23f", "#ff4d6d", "#4dd2ff", "#7dff6a", "#ff9aff", "#fff"];
+  for (let i = 0; i < 70; i++) { const d = document.createElement("i"), w = 6 + Math.random() * 8;
+    d.className = "msnconf"; d.style.cssText = "left:" + (Math.random() * 100) + "%;width:" + w + "px;height:" + (w * (0.6 + Math.random() * 0.8)) + "px;background:" + cols[i % cols.length] + ";animation-duration:" + (2.4 + Math.random() * 2.6) + "s;animation-delay:" + (Math.random() * 1.2) + "s;--dx:" + Math.round(-80 + Math.random() * 160) + "px;--r:" + Math.round(360 + Math.random() * 720) + "deg";
+    layer.appendChild(d); }
+  for (let i = 0; i < 14; i++) { const d = document.createElement("b"); d.className = "msnstar"; d.textContent = "✦"; d.style.cssText = "left:" + (6 + Math.random() * 88) + "%;top:" + (6 + Math.random() * 60) + "%;font-size:" + (16 + Math.random() * 30) + "px;animation-delay:" + (Math.random() * 2.4) + "s"; layer.appendChild(d); }
+}
+function showMission(then, opts) {
+  opts = opts || {}; const preview = !!opts.preview, still = reducedMotion();
+  const got = opts.got || 0, n = got || (preview || Progress.noPoints ? E.PTS.MISSION : 0);
+  const note = got ? "" : preview ? "Preview: no points awarded." : Progress.noPoints ? "Test run: no points." : "Mission bonus already collected.";
+  msnAfter = then || msnAfter; msnStopShow(); msnOn = { n, got, preview, ready: false };
+  const old = document.querySelector(".msn"); if (old) old.remove();
+  if (typeof BGM !== "undefined" && BGM.stop) BGM.stop(80);
+  const wrap = document.createElement("div"); wrap.className = "msn" + (still ? " still" : "");
+  wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-labelledby", "msnhead");
+  wrap.innerHTML = '<canvas class="msncv" width="' + MSN_CV.w + '" height="' + MSN_CV.h + '" role="img" aria-label="Rex rows away at sunset holding the ruby treasure and waving goodbye while Pete splashes in the water"></canvas>' +
+    '<div class="msnfx" aria-hidden="true"></div><div class="msntext">' +
+    '<h1 class="msnhead" id="msnhead">MISSION ACCOMPLISHED!</h1><p class="msnsub">Rex beat Pete and rows home with the ruby treasure!</p>' +
+    '<div class="msnaward" id="msnaward">+' + (still ? fmtPts(n) : "0") + "</div>" + (note ? '<p class="msnnote">' + esc(note) + "</p>" : "") + "</div>" +
+    '<div class="msnbtm"><button class="big primary msngo" data-act="msn-go" disabled>Continue ▶</button></div>';
+  document.body.appendChild(wrap);
+  const me = msnOn; msnPlay();
+  msnScene(wrap.querySelector(".msncv"), msnRowLen(), still);
+  if (!still) { opmCountUp(wrap.querySelector("#msnaward"), n); const waves = Math.max(1, Math.round(msnRowLen() / 3.3)); for (let i = 0; i < waves; i++) setTimeout(() => { if (msnOn === me) msnConfetti(wrap.querySelector(".msnfx"), me); }, i * 3300); }
+  const go = wrap.querySelector(".msngo");
+  setTimeout(() => { if (msnOn !== me || !go) return; me.ready = true; go.disabled = false; try { go.focus(); } catch (e) {} }, still ? 250 : MSN_GO_DELAY);
+}
+function msnStopShow() { cancelAnimationFrame(msnRaf); msnRaf = 0; msnStopSong(); }
+function closeMission() {
+  const el = document.querySelector(".msn"); if (el) el.remove();
+  msnStopShow(); const after = msnAfter; msnOn = null; msnAfter = null; if (after) after();
+}
+function previewMission(then) { showMission(then, { preview: true }); }
+
 /* ================= overlays + full screens ================= */
 function overlay(html, type) {
   const root = $("#overlay-root");
@@ -1208,6 +1376,7 @@ function teacherPanel() {
     '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm1" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · first way</button>").join("") + "</div>" +
     '<p style="font-size:.82rem;margin-top:10px">Preview the fact-family-complete celebration (all three ways, +10,000; does not award points):</p>' +
     '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · family</button>").join("") + "</div>" +
+    '<div class="btnrow"><button class="big secondary" data-act="tp-msn">🏴‍☠️ Mission Accomplished screen</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
 }
 
@@ -1872,17 +2041,18 @@ function duelOut() {   // out of lives: a math minute earns more, then the duel 
 }
 function duelWin() {   // level 4: Pete tumbles into the lagoon; Rex rows home with the ruby treasure
   const D = G.D; D.phase = "win"; G.cur = null; renderEq(); SFX.win(); setMsg("Splash! Pete tumbled into the lagoon!", "quick");
-  Progress.earn(E.PTS.DUEL_WIN, "duel", "#duelcv", "Pete's in the drink!");   // paid once ever (pay key "duel"), only at the end of level 4
+  // (no separate points for Pete into the drink any more: Joe 2026-12-02 the 5,000 Mission Accomplished bonus REPLACES the old 1,000; it is paid once, below)
   duelAnim("win", 320, () => {
     D.phase = "done"; hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 60);
+    D.msnGot = Progress.earn(E.PTS.MISSION, "mission", false);   // the ONE final-win award: +5,000 once ever (pay key "mission"; it replaces the old 1,000); 0 on a test run or a replay
     { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) E.nextJourney(J); Progress.save(); Progress.sync(); }   // Pete is beaten: save it (and the scoreboard) now, not only after the ending
     const s = D.stats;
-    afterSafe(() => overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + E.END_STOP + "</div><h1>Rowboat Duel won!</h1>" +
+    afterSafe(() => showMission(() => overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + E.END_STOP + "</div><h1>Rowboat Duel won!</h1>" +
       "<p>Rex beat Pete on the rock, the log, the hilltop and the rowboat! Pete tumbled into the lagoon with a splash, and Rex rows home with the ruby treasure!</p>" +
       '<div class="stats"><span><b>' + s.right + "/" + s.answers + "</b>right</span><span><b>" + s.quick + "</b>quick</span><span><b>" + s.conquered + "</b>💥 conquered</span><span><b>" + (s.spins + s.flips) + "</b>spins + flips</span></div>" +
       '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
       (Progress.noPoints ? "" : '<div class="ptsum"><span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
-      '<div class="btnrow"><button class="big primary" data-act="duel-home">Row home ▶</button></div>', "duelwin"));
+      '<div class="btnrow"><button class="big primary" data-act="duel-home">Row home ▶</button></div>', "duelwin"), { got: D.msnGot }));
   });
 }
 function duelPause() {
@@ -2169,11 +2339,14 @@ document.addEventListener("click", e => {
   if (a === "tp-explode") { const op = E.opAtStop(G.tp.stop), st = Progress.opState(op); E.poolFor(op, G.tp.stop).forEach(f => { st.done[f.id] = 1; delete st.m[f.id]; delete st.w[f.id]; }); Progress.save(); toast("All facts at that stop exploded (review mode)"); noteOpMastery(); if (pendingOpMastery.length) { overlay(null); flushOpMastery(() => teacherPanel()); } return; }
   if (a === "tp-opm") { overlay(null); previewOpMastery(t.dataset.op, () => teacherPanel()); return; }
   if (a === "tp-opm1") { overlay(null); previewOpMastery(t.dataset.op, () => teacherPanel(), "first"); return; }
+  if (a === "msn-go") { if (msnOn && !msnOn.ready) return; closeMission(); return; }
+  if (a === "tp-msn") { overlay(null); previewMission(() => teacherPanel()); return; }
   if (a === "opm-go") { if (opmOn && !opmOn.ready) return; closeOpMastery(); return; }
   if (a === "tp-reset") { if (!G.tpConfirm) { G.tpConfirm = true; return teacherPanel(); } G.tpConfirm = false; G.tp = null; Progress.resetAll(); toast("Progress erased"); return mapScreen(); }
 });
 document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (msnOn && (e.key === "Enter" || e.key === "Escape" || e.key === " ")) { e.preventDefault(); if (msnOn.ready) closeMission(); return; }
   if (opmOn && (e.key === "Enter" || e.key === "Escape" || e.key === " ")) { e.preventDefault(); if (opmOn.ready) closeOpMastery(); return; }
   audio();
   if ((G.screen === "climb" || G.screen === "intro") && !G.overlay) return;   // the arcade and the intro have their own keys
@@ -2204,6 +2377,7 @@ window.__FF = {
   get J() { return Progress.J; },
   FFCloud, showBoard, afterSignIn, signOut, accountScreen, boardRows, get SB() { return SB; },
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
+  showMission, previewMission, closeMission, msnSong, get msn() { return msnOn; },
   noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS,
   // QA: render an operation's mastery song offline through the same tone()/noise() synth and master gain (for the .wav previews)
   opmRender(op, sr) { sr = sr || 44100; const keep = [AC, master, settings.sound], len = Math.ceil((opmSong(op).len + 0.6) * sr);
@@ -2230,6 +2404,7 @@ window.__FF = {
   reset() { Progress.resetAll(); }
 };
 titleScreen();
+{ const m = DEBUG && /[?&]mission=1/.exec(location.search); if (m) setTimeout(() => { if (!Progress.cur) Progress.loginGuest(); window.__FF.previewMission(); }, 400); }   // QA preview: ?debug=1&mission=1 shows the Mission Accomplished screen (no points)
 { const m = DEBUG && /[?&]duel=([1-4])/.exec(location.search); if (m) setTimeout(() => window.__FF.duelLevel(+m[1]), 400); }   // QA preview: ?debug=1&duel=N opens a test duel (no points) at level N
 rotateCheck();
 if (FFCloud.enabled()) {

@@ -172,11 +172,11 @@ const FFEngine = (() => {
   // over that up to SLOW_SECS = 50, slower or wrong = 0; wrong first and then right = 0.
   // Round win: perfect (no mistakes) +1000; time bonus 1 point per 1/30 s left. Fact explode +300 (an exploded fact never
   // comes back, so once per fact). Coin/gold +150, once per coin. Arcade level pass L1 200 ... L4 800, once per level,
-  // no extra landmark bonus. Duel: strike 50, spin 100, flip 300, Pete into the drink 1000; clash / Pete strikes 0.
+  // no extra landmark bonus. Duel: strike 50, spin 100, flip 300; clash / Pete strikes 0. The final win pays 5000 once (MISSION; it replaces the old 1000 for Pete into the drink).
   // Streaks, fact color changes, jumps/hops/traps: 0. Teacher Arcade Test and teacher Jump: 0.
   // All facts in one operation (all three formats) +10000 once (Joe 2026-12-01: 10000).
   const PTS = { QUICK: 100, OK: 50, PERFECT: 1000, PER_SEC: 30, EXPLODE: 300, COIN: 150, LEVEL: [200, 400, 600, 800],
-    DUEL: { rex: 50, spin: 100, flip: 300, clash: 0, pete: 0, timeout: 0 }, DUEL_WIN: 1000 };
+    DUEL: { rex: 50, spin: 100, flip: 300, clash: 0, pete: 0, timeout: 0 }, MISSION: 5000 };   // MISSION: "Mission accomplished" after beating Pete at duel level 4, once ever. It REPLACES the old DUEL_WIN 1000 (Joe 2026-12-02): the final win pays 5000 in total
   // Joe 2026-12-01: 10000. Awarded once per operation the moment every fact in ALL THREE formats is mastered
   // (form A: "2 + 2 = __"; form B0: "__ + 2 = 4"; form B1: "2 + __ = 4"). Early landmarks only use form A, so
   // finishing that pool is not enough. Multiplication omits 14+14 form-B items that have more than one right

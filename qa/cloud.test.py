@@ -250,7 +250,7 @@ with sync_playwright() as p:
     put("ff_board/" + uidA, {"name": "Test A.", "stop": 10, "level": 1, "done": False, "points": 100, "facts": 3, "reach": now, "ts": now, "hidden": False, "modName": None})
     pg3.evaluate("""() => { const J = __FF.J; Object.assign(J, { op: 0, stop: 11, level: 1, phase: 'arcade', lives: 2, done: false, tp: 0 }); __FF.Progress.save(); }""")
     pg3.evaluate("__FF.duelScreen(); __FF.duelManual(true); __FF.duelFinish(); __FF.duel.p = 4; __FF.solve(1500); __FF.duelFinish(); 0")
-    wait(pg3, "!!document.querySelector('[data-act=duel-home]')", 8000)
+    wait(pg3, "!!document.querySelector('.msn')", 8000)
     check(until(lambda: (get("ff_board/" + uidA) or {}).get("done") is True), "the moment Pete tumbles into the lagoon the cloud row says 'beat Pete' (before the ending plays)")
     ctx3.close()
 

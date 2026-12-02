@@ -144,7 +144,7 @@ t("points: explode 300, coin 150, levels 200/400/600/800, no landmark bonus, due
   assert.equal(E.PTS.EXPLODE, 300); assert.equal(E.PTS.COIN, 150);
   assert.deepEqual([1, 2, 3, 4].map(E.levelPoints), [200, 400, 600, 800]);
   assert.deepEqual(["rex", "spin", "flip", "clash", "pete", "timeout"].map(E.duelPoints), [50, 100, 300, 0, 0, 0]);
-  assert.equal(E.PTS.DUEL_WIN, 1000);
+  assert.equal(E.PTS.MISSION, 5000); assert(!("DUEL_WIN" in E.PTS), "the old 1000 for Pete into the drink is gone (replaced by the 5000 mission bonus)");
   assert(!("LANDMARK" in E.PTS) && !("STREAK" in E.PTS));
 });
 t("points ledger: pay-once keys, never subtracts, separate from treasure", () => {

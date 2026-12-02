@@ -1,6 +1,6 @@
 # Points QA (Joe 2026-12-01): python3 qa/points.test.py [base_url]   screenshots -> $OUT (default /tmp/ffqa/)
 # Math answers 100 / 50 / 0 (first try only), explode 300, perfect round 1000, time bonus 1 per 1/30 s, coins 150 once,
-# level passes 200/400/600/800 once, duel strike 50 / spin 100 / flip 300 / win 1000, clash and Pete's strike 0,
+# level passes 200/400/600/800 once, duel strike 50 / spin 100 / flip 300 / final win 5000 (Mission Accomplished, once; replaces the old 1000), clash and Pete's strike 0,
 # all-facts-in-one-operation bonus 10000 once (all three formats), teacher Jump and Arcade Test earn 0, points never go down, separate from treasure, saved on the device, and the
 # header chip / map pill / arcade pill / "+N" pop-ups on desktop and iPad.
 import sys, os, functools
@@ -146,14 +146,19 @@ with sync_playwright() as p:
     page.evaluate("__FF.G.D.p = 0"); d0 = pts(page)
     duel(1500); duel(1500); duel(1200)
     check(pts(page) - d0 == 50 + 50 + 300, "3 right in a row under 5 s: strike, strike, flip = 50 + 50 + 300 (%d)" % (seen[-1] - d0))
-    check(page.evaluate("__FF.Progress.cur.points && __FF.Progress.cur.points.paid && __FF.Progress.cur.points.paid.duel") in (None, False, 0), "no 1000 before level 4")
+    check(page.evaluate("__FF.Progress.cur.points && __FF.Progress.cur.points.paid && __FF.Progress.cur.points.paid.mission") in (None, False, 0), "no mission bonus before the end of level 4")
     page.evaluate("__FF.duelLevel(4); __FF.duelFinish(); __FF.G.D.p = 4; __FF.G.D.run = []"); d0 = pts(page); page.evaluate("__FF.setAnim(1)")
     page.evaluate("__FF.G.st.m[__FF.cur().id] = 0; __FF.solve(1000)"); page.evaluate("__FF.duelStep(2)")
     page.wait_for_timeout(150); page.screenshot(path=OUT + "points-desktop-duel-popup.png")
     page.evaluate("__FF.duelFinish()"); page.evaluate("__FF.setAnim(0)")
-    check(page.evaluate("__FF.G.overlay") == "duelwin" and pts(page) - d0 == 50 + 1000, "the winning strike + Pete into the drink = 50 + 1000 (%d)" % (seen[-1] - d0))
-    k = page.evaluate("() => { const r = __FF.Progress.cur; return __FF.E.addPoints(r, 1000, 'duel'); }")
-    check(k == 0, "the duel win pays once")
+    page.wait_for_function("__FF.msn && __FF.msn.ready", timeout=8000)
+    check(page.evaluate("!!__FF.msn") and pts(page) - d0 == 50 + 5000, "the final win pays 5,000 (Mission Accomplished replaces the old 1000): winning strike 50 + 5000 = 5050 (%d)" % (seen[-1] - d0))
+    check(page.evaluate("__FF.E.PTS.MISSION") == 5000 and page.evaluate("'DUEL_WIN' in __FF.E.PTS") is False, "no separate 1000 for Pete into the drink any more")
+    page.screenshot(path=OUT + "points-desktop-mission.png")
+    page.click('[data-act="msn-go"]'); page.wait_for_timeout(300)
+    check(page.evaluate("__FF.G.overlay") == "duelwin", "Continue -> the duel win card")
+    k = page.evaluate("() => { const r = __FF.Progress.cur; return [__FF.E.addPoints(r, 5000, 'mission'), __FF.E.addPoints(r, 1000, 'duel')]; }")
+    check(k[0] == 0, "the mission bonus pays once ever (pay key 'mission')")
 
     print("== teacher Jump and Arcade Test earn 0")
     page.evaluate("__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(200)
