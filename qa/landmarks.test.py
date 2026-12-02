@@ -266,7 +266,7 @@ with sync_playwright() as p:
     canvas("L6-skull-island-quicksand.png")
     check(r["inQ"] and r["slow"] < r["fast"] * 0.5 and r["qjump"] == 0 and r["jump"] > 10 and r["mode"] == "play", "quicksand slows Rex and he cannot jump in it (Dec 2 pm, was: jumps lower), no life lost (%s)" % r)
     # drifting logs on the river carry Rex; missing them = SPLASH
-    open_level(6, 2)
+    open_level(6, 1)
     r = ev("""() => { const a = __FF.arc; a.holdHazards(true); a.teleport(2, 20); const fl = a.layout.screens[2].floats[0];
       let n = 0; while (n++ < 400) { a.tick(1); const s = a.snapshot(); } 
       // stand on log 1 in the middle and ride it for 2 s
@@ -275,22 +275,22 @@ with sync_playwright() as p:
       const moved = Math.round(a.rex.x - x0); a.teleport(2, 160); a.rex.y = a.DECK - 1; let m = 0; const fx0 = a.snapshot(); for (let i = 0; i < 30 && a.S.mode === 'play'; i++) a.tick(1);
       return { alive, moved, mode: a.S.mode, text: a.S.dieText }; }""")
     check(r["alive"] and r["moved"] > 15, "a drifting log carries Rex across the river (%s)" % r)
-    open_level(6, 2); ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 60); a.tick(4); }"); canvas("L6-skull-island-stepping-stones.png")
+    open_level(6, 1); ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 60); a.tick(4); }"); canvas("L6-skull-island-stepping-stones.png")
     r = ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 92); let n = 0; while (a.S.mode === 'play' && n++ < 60) a.tick(1); return [a.S.mode, a.S.dieText]; }")
     check(r == ["dying", "SPLASH!"], "falling in the river between the stones = SPLASH (%s)" % r)
     # rope bridge: the deck sways under Rex; a missing plank drops him (OOPS)
-    open_level(6, 3)
+    open_level(6, 2)
     r = ev("""() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 70); const ys = []; for (let k = 0; k < 150; k++) { a.tick(1); ys.push(a.rex.y); } const alive = a.S.mode === 'play';
       a.teleport(1, 107); let n = 0; while (a.S.mode === 'play' && n++ < 80) a.tick(1); return { sway: +(Math.max(...ys) - Math.min(...ys)).toFixed(1), low: +(Math.max(...ys) - a.DECK).toFixed(1), alive, mode: a.S.mode, text: a.S.dieText }; }""")
     check(r["alive"] and r["sway"] > 2 and r["mode"] == "dying" and r["text"] == "OOPS!", "the rope bridge sways under Rex; a missing plank = OOPS (%s)" % r)
-    open_level(6, 3); ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(2, 60); a.tick(30); }"); canvas("L6-skull-island-rope-bridge.png")
+    open_level(6, 2); ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(2, 60); a.tick(30); }"); canvas("L6-skull-island-rope-bridge.png")
     # monkeys drop coconuts from the branch, which then roll along the trail
-    open_level(6, 3)
+    open_level(6, 2)
     r = ev("""() => { const a = __FF.arc, m = a.layout.screens[0].monkeys[0]; a.teleport(0, 20); let first = null, n = 0, shot = false;
       while (n++ < 600) { a.tick(1); a.rex.inv = 99; const bl = a.snapshot().barrels.find(b => b.live); if (bl && !first) first = { x: Math.round(bl.x), y: Math.round(bl.y) }; if (bl && bl.y > a.DECK - 6) { return { first, rolled: Math.round(m.x - bl.x), n }; } } return { first, n }; }""")
     m6 = ev("__FF.arc.layout.screens[0].monkeys[0]")
     check(r.get("first") and abs(r["first"]["x"] - m6["x"]) < 4 and r["first"]["y"] < 140, "a monkey drops a coconut from its branch (%s)" % r)
-    open_level(6, 3); ev("() => { const a = __FF.arc; a.teleport(0, 20); let n = 0; while (n++ < 600) { a.tick(1); a.rex.inv = 99; const bl = a.snapshot().barrels.find(b => b.live); if (bl && bl.y > 150) break; } }"); canvas("L6-skull-island-monkey-coconut.png")
+    open_level(6, 2); ev("() => { const a = __FF.arc; a.teleport(0, 20); let n = 0; while (n++ < 600) { a.tick(1); a.rex.inv = 99; const bl = a.snapshot().barrels.find(b => b.live); if (bl && bl.y > 150) break; } }"); canvas("L6-skull-island-monkey-coconut.png")
     # the boar: a "!" warning, then it charges in from the right; touching it = BONK, jumping it is fine
     open_level(6, 4)
     r = ev("""() => { const a = __FF.arc; a.teleport(0, 100); a.rex.inv = 0; let warned = -1, live = -1, n = 0;
