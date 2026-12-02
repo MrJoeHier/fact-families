@@ -66,7 +66,39 @@ t("cycle: every item once per cycle, weighted twice; never back-to-back", () => 
 t("pool change (stop 5 -> 6) starts a fresh cycle", () => {
   const st = E.newState("add"), r = rngFrom(7);
   E.pick(st, E.poolFor("add", 5), r, "add:A"); assert.equal(st.bag.length, 195);
-  E.pick(st, E.poolFor("add", 6), r, "add:AB"); assert.equal(st.bag.length, 587); assert.equal(st.bagKey, "add:AB");
+  E.pick(st, E.poolFor("add", 6), r, "add:AB"); assert.equal(st.bag.length, 195, "no form A mastered: only the form A items are in the cycle"); assert.equal(st.bagKey, "add:AB");
+});
+// Joe 2026-12-02: form B (missing operand) only after THAT fact's form A has exploded, at every landmark, in math rounds and the duel
+t("form gate: a student with no form A mastered gets form A only, even at landmarks 6-10 (valid pool)", () => {
+  for (const [op, stop] of [["add", 6], ["sub", 7], ["div", 8], ["mul", 9], ["mixed", 10], ["add", 10]]) {
+    const st = op === "mixed" ? E.mixedState(E.newState("mixed"), (() => { const S = {}; return o => S[o] || (S[o] = E.newState(o)); })()) : E.newState(op), r = rngFrom(40 + stop), pool = E.poolFor(op, stop);
+    assert(E.eligible(st, pool).length > 0 && E.eligible(st, pool).every(f => f.form === "A" && f.pos === 2), op + " " + stop + ": the playable pool is form A only");
+    for (let i = 0; i < 500; i++) { const f = E.pick(st, pool, r, E.poolKey(op, stop)); assert(f.form === "A" && f.pos === 2 && !f.review, op + " " + stop + ": drew " + f.id); }
+  }
+});
+t("form gate: a fact's form B unlocks only when that fact's form A explodes (per fact, not per level)", () => {
+  const st = E.newState("add"), r = rngFrom(41), pool = E.poolFor("add", 6), a = "add:A:2,2", b0 = "add:B0:2,2", b1 = "add:B1:2,2";
+  assert(!E.formReady(st, pool.find(f => f.id === b0)) && !E.formReady(st, pool.find(f => f.id === b1)));
+  for (let i = 0; i < 3; i++) E.grade(st, a, true, 1, r);   // 3 quick right answers: form A of 2 + 2 explodes
+  assert(st.done[a] && E.formReady(st, pool.find(f => f.id === b0)) && E.formReady(st, pool.find(f => f.id === b1)), "both B forms of 2 + 2 are unlocked");
+  assert(!E.formReady(st, pool.find(f => f.id === "add:B0:2,3")) && !E.formReady(st, pool.find(f => f.id === "add:B1:3,2")), "other facts' form B stay locked");
+  const seen = {}; for (let i = 0; i < 4000; i++) { const f = E.pick(st, pool, r, "add:AB"); seen[f.id] = 1; if (f.form === "B") assert(f.x === 2 && f.y === 2, "form B drawn for another fact: " + f.id); }
+  assert(seen[b0] && seen[b1], "the unlocked form B items do get asked"); assert(!seen[a], "the exploded form A is not asked again");
+  assert.equal(E.eligible(st, pool).length, 195 + 2);
+});
+t("form gate: a form B item slips into the current cycle right after its form A explodes", () => {
+  const st = E.newState("add"), r = rngFrom(42), pool = E.poolFor("add", 6); E.pick(st, pool, r, "add:AB");
+  for (let i = 0; i < 3; i++) E.grade(st, "add:A:5,4", true, 1, r);
+  assert(st.bag.includes("add:B0:5,4") && st.bag.includes("add:B1:5,4"), "B0 and B1 of 5 + 4 are in the bag");
+});
+t("form gate: shared across mixed stops, and review (everything mastered) still works", () => {
+  const S = {}, stateOf = o => S[o] || (S[o] = E.newState(o)), mx = E.mixedState(E.newState("mixed"), stateOf), r = rngFrom(43), pool = E.poolFor("mixed", 10);
+  for (let i = 0; i < 3; i++) E.grade(mx, "mul:A:6,7", true, 1, r);   // exploded via the mixed state, stored in the x state
+  assert(S.mul.done["mul:A:6,7"]);
+  const seen = new Set(); for (let i = 0; i < 2500; i++) { const f = E.pick(mx, pool, r, "mixed:AB"); if (f.form === "B") seen.add(f.id); }
+  assert([...seen].every(id => id === "mul:B0:6,7" || id === "mul:B1:6,7"), "only 6 x 7's form B appears: " + [...seen].slice(0, 4));
+  const st = E.newState("add"); E.poolFor("add", 6).forEach(f => { st.done[f.id] = 1; });
+  const f = E.pick(st, E.poolFor("add", 6), r, "add:AB"); assert(f.review, "everything exploded: light review");
 });
 t("missed item gets slipped back into the current cycle", () => {
   const st = E.newState("add"), r = rngFrom(8), pool = E.poolFor("add", 1);

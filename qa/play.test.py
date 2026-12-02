@@ -79,8 +79,10 @@ with sync_playwright() as p:
         page.wait_for_timeout(120)
         check(page.evaluate("__FF.G.R.strength") == st0 - 10 and page.evaluate("__FF.cur().id") == c["id"] and page.evaluate("__FF.cur().entry") == "", "full-length wrong entry = mistake (-10%%), cleared, same problem stays (%s for %s)" % (bad, a))
         page.wait_for_timeout(400)
-        # stop 6: the mix (form A + missing first/second)
+        # stop 6: the mix (form A + missing first/second, once that fact's form A is mastered)
         page.evaluate("__FF.jump(0, 6)"); page.wait_for_timeout(500)
+        # (form B only shows for facts whose form A has exploded, so master half of the form A facts first; qa/format-gate.test.py covers the gate itself)
+        page.evaluate("() => { const st = __FF.Progress.opState('add'); __FF.E.itemsFor('add', 'A').forEach((f, i) => { if (i % 2 === 0) st.done[f.id] = 1; }); __FF.Progress.save(); }")
         page.click("text=Go to Landmark 6"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
         seen = set()
         for i in range(25):

@@ -2193,7 +2193,7 @@ window.__FF = {
   duelScreen, DUEL, DUEL_LEVELS, duelCfgFor, duelMoveFor, duelX,
   // QA preview: jump to duel level n (1-4). In a running duel it switches level; otherwise it opens a teacher-test duel (no points) at that level.
   duelLevel(n) { if (G.D && G.D.phase !== "done") return duelGoLevel(n); if (!Progress.cur) Progress.loginGuest(); Object.assign(Progress.J, { op: 0, stop: E.END_STOP, level: 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); return duelScreen({ lv: n }); },
-  duelManual(v) { if (G.D) G.D.manual = v; }, duelStep(n) { for (let i = 0; i < (n || 1); i++) duelStep(); duelDraw(); },
+  duelManual(v) { if (G.D) G.D.manual = v; }, duelNext, duelStep(n) { for (let i = 0; i < (n || 1); i++) duelStep(); duelDraw(); },
   duelFinish() { let n = 0; while (G.D && G.D.anim && n++ < 2000) duelStep(); if (G.D) duelDraw(); },
   // QA: an Arcade Test run. Same entry as the Arcade Test menu: arcTest(eng, key) plays that layout; with no key it plays the first journey landmark that uses the engine at level 1.
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); if (key) return arcScreen(eng, key, true); const b = arcLevel(ENGINE_AT_STOP.indexOf(eng) + 1, 1); return arcScreen(b.engine, b.layout, true); },

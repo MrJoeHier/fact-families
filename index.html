@@ -670,11 +670,17 @@ const FFEngine = (() => {
   // Shuffle-bag "cycle": every fact still in play goes in once per cycle, a missed fact (weight 2) twice.
   function refill(st, rem, rng) { const add = []; rem.forEach(f => { for (let k = 0; k < (st.w[f.id] || 1); k++) add.push(f.id); }); st.bag = shuffle(add, rng).concat(st.bag); }
   function remaining(st, pool) { return pool.filter(f => !st.done[f.id]); }
+  // FORM GATE (Joe 2026-12-02): a form B item ("__ + 2 = 4", "2 + __ = 4") may only be drawn once THAT FACT's form A ("2 + 2 = __") has
+  // exploded. The pool still lists both forms from landmark 6 on (so the "Facts conquered" count and the operation bonus cover all of them),
+  // but the gate is applied per fact every time a problem is picked, so a student with no form A mastered only ever sees form A.
+  function formAId(f) { const p = f.id.split(":"); return p[0] + ":A:" + p.slice(2).join(":"); }
+  function formReady(st, f) { return f.form !== "B" || !!st.done[formAId(f)]; }
+  function eligible(st, pool) { return remaining(st, pool).filter(f => formReady(st, f)); }
   // Returns the next item. When every item in this pool has exploded, it keeps drilling with a light REVIEW:
   // a random exploded item (item.review = true in the result). See grade() for how review answers count.
   function pick(st, pool, rng, key) {
     if (key && st.bagKey !== key) { st.bag = []; st.bagKey = key; }   // pool changed (stop 5 -> 6): start a fresh cycle
-    const rem = remaining(st, pool);
+    const rem = eligible(st, pool);
     if (!rem.length) {
       if (!pool.length) return null;
       let f; for (let i = 0; i < 4; i++) { f = pool[Math.floor(rng() * pool.length)]; if (f.id !== st.last || pool.length === 1) break; }
@@ -705,7 +711,10 @@ const FFEngine = (() => {
     const m0 = st.m[id] || 0;
     if (correct && secs <= QUICK_SECS) {
       const m = m0 + 1; delete st.w[id];
-      if (m >= STEPS_TO_EXPLODE) { st.done[id] = 1; delete st.m[id]; st.bag = st.bag.filter(x => x !== id); return { kind: "quick", step: m, exploded: true }; }
+      if (m >= STEPS_TO_EXPLODE) {
+        st.done[id] = 1; delete st.m[id]; st.bag = st.bag.filter(x => x !== id);
+        if (id.split(":")[1] === "A") ["B0", "B1"].forEach(b => { const bid = id.replace(":A:", ":" + b + ":"); if (st.bag.indexOf(bid) < 0 && !st.done[bid]) st.bag.splice(Math.floor(rng() * (st.bag.length + 1)), 0, bid); });   // this fact's form B is now unlocked: slip it into the current cycle (pick() drops it if it isn't in this pool)
+        return { kind: "quick", step: m, exploded: true }; }
       st.m[id] = m; return { kind: "quick", step: m, exploded: false };
     }
     if (!correct || secs > SLOW_SECS) {
@@ -788,7 +797,7 @@ const FFEngine = (() => {
   return { QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
     SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, STOP_OPS, LEVELS, opAtStop, mixedState, upgradeJourney, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
     autoCheck, newJourney, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
-    remaining, conquered, livesFor, PTS, OP_MASTERY_BONUS, opMasteryPool, opMastered, awardOpMastery, awardDueOpMastery, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };
+    remaining, eligible, formAId, formReady, conquered, livesFor, PTS, OP_MASTERY_BONUS, opMasteryPool, opMastered, awardOpMastery, awardDueOpMastery, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };
 })();
 /*ENGINE-END*/
 /*KIT-START*/
@@ -6678,7 +6687,7 @@ window.__FF = {
   duelScreen, DUEL, DUEL_LEVELS, duelCfgFor, duelMoveFor, duelX,
   // QA preview: jump to duel level n (1-4). In a running duel it switches level; otherwise it opens a teacher-test duel (no points) at that level.
   duelLevel(n) { if (G.D && G.D.phase !== "done") return duelGoLevel(n); if (!Progress.cur) Progress.loginGuest(); Object.assign(Progress.J, { op: 0, stop: E.END_STOP, level: 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); return duelScreen({ lv: n }); },
-  duelManual(v) { if (G.D) G.D.manual = v; }, duelStep(n) { for (let i = 0; i < (n || 1); i++) duelStep(); duelDraw(); },
+  duelManual(v) { if (G.D) G.D.manual = v; }, duelNext, duelStep(n) { for (let i = 0; i < (n || 1); i++) duelStep(); duelDraw(); },
   duelFinish() { let n = 0; while (G.D && G.D.anim && n++ < 2000) duelStep(); if (G.D) duelDraw(); },
   // QA: an Arcade Test run. Same entry as the Arcade Test menu: arcTest(eng, key) plays that layout; with no key it plays the first journey landmark that uses the engine at level 1.
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); if (key) return arcScreen(eng, key, true); const b = arcLevel(ENGINE_AT_STOP.indexOf(eng) + 1, 1); return arcScreen(b.engine, b.layout, true); },

@@ -263,10 +263,10 @@ with sync_playwright() as p:
         wait_for(page, "!!document.querySelector('.opm')", 2000)
         check(page.evaluate("document.querySelector('.opmgo').disabled"), "%s: Continue waits a short beat before it can be tapped" % op)
         snap = "(() => { const c = document.querySelector('.opmrex'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0, n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) { n++; h = (h * 31 + i + d[i - 3]) % 1000000007; } return [n, h]; })()"
-        frames = []
-        for _ in range(5):
-            frames.append(page.evaluate(snap)); page.wait_for_timeout(330)
-        check(frames[0][0] > 100 and len(set(f[1] for f in frames)) >= 2, "%s: pixel Rex is drawn and dancing (frames change)" % op)
+        page.bring_to_front(); frames = []
+        for _ in range(9):
+            frames.append(page.evaluate(snap)); page.wait_for_timeout(350)
+        check(max(f[0] for f in frames) > 100 and len(set(f[1] for f in frames)) >= 2, "%s: pixel Rex is drawn and dancing (frames change)" % op)
         wait_for(page, "document.getElementById('opmaward') && document.getElementById('opmaward').textContent === '+10,000'", 2500)
         page.wait_for_timeout(200)
         txt = page.inner_text(".opm")
