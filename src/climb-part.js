@@ -504,17 +504,17 @@ const ClimbEngine = (() => {
           const toScr = (lx, ly) => [112 + sh + sc * ((lx - 112) * ca - (ly - py) * sa), py + (sh ? sh / 2 : 0) + sc * ((lx - 112) * sa + (ly - py) * ca)];
           const ny = rex.y, edge = mx - 6;   // the mast's left side becomes its top as she rolls to the right
           // three beats: a dash along the crow's nest to the mast (u 0-0.3), hang on there while she leans (to ~40 degrees), then hop onto the mast and RUN
-          // down it toward the hull, leaning into the slope and standing up straight as it goes horizontal
-          const x0 = rex.x, A = 0.3, HOLD = 0.46, uA = Math.min(1, u / A), uB = Math.max(0, (u - HOLD) / (1 - HOLD)), lean = 0.5 * (ang - Math.PI / 2);
+          // out along it toward its far end (the top of the mast), leaning into the slope and standing up straight as it goes horizontal
+          const RUN_D = 48, x0 = rex.x, A = 0.3, HOLD = 0.46, uA = Math.min(1, u / A), uB = Math.max(0, (u - HOLD) / (1 - HOLD)), lean = 0.5 * (ang - Math.PI / 2);
           let lx, ly, rotR, flip, run;
           if (u < HOLD) { lx = x0 + (edge - 2 - x0) * uA; ly = ny; rotR = ang; flip = edge < x0; run = u > 0 && u < A; }
-          else { const bl = Math.min(1, uB / 0.2); lx = edge - 2 * (1 - bl); ly = ny + 72 * (uB * (2 - uB)); rotR = ang + (lean - ang) * bl; flip = true; run = u < 1; }
+          else { const bl = Math.min(1, uB / 0.2); lx = edge - 2 * (1 - bl); ly = ny - RUN_D * (uB * (2 - uB)); rotR = ang + (lean - ang) * bl; flip = false; run = u < 1; }   // Joe 2026-12-02 (t183u): out along the mast to its far end (up the mast = to the RIGHT once she is on her side), a third slower than before (72 px -> 48 px in the same time)
           const [fx2, fy2] = toScr(lx, ly), jolt = t < CRASH_T + 30 ? -4 : 0;
           const spr2 = t < CRASH_T + 30 ? SPR.jump : run ? (((t >> 2) & 1) ? SPR.walk : SPR.stand) : SPR.stand;
           if (u >= 1) flip = ((t >> 5) & 1) === 1;   // she's down: Rex looks this way and that
-          S.tipRex = { x: fx2, y: fy2, rot: rotR, u, onMast: u >= HOLD, run };   // QA: where Rex is drawn as she tips
-          b.save(); b.translate(Math.round(fx2), Math.round(fy2) + jolt); b.rotate(rotR); b.scale(sc, sc); ArcadeKit.paintRex(b, spr2, -5, -16, flip); b.restore();
-          if (run && uB > 0 && ((t >> 2) & 1)) { b.fillStyle = "rgba(255,255,255,.6)"; b.fillRect(Math.round(fx2) + 4, Math.round(fy2) - 1, 2, 1); }   // a little scuff of spray from his boots
+          S.tipRex = { x: fx2, y: fy2, rot: rotR, u, onMast: u >= HOLD, run, lx, ly, flip };   // QA: where Rex is drawn as she tips
+          b.save(); b.translate(Math.round(fx2), Math.round(fy2) + jolt); b.rotate(rotR); b.scale(sc, sc); ArcadeKit.paintRex(b, spr2, -5, u >= HOLD ? -13 : -16, flip); b.restore();   // on the mast his boots sit on its top line
+          if (run && uB > 0 && ((t >> 2) & 1)) { b.fillStyle = "rgba(255,255,255,.6)"; b.fillRect(Math.round(fx2) - 5, Math.round(fy2) - 1, 2, 1); }   // a little scuff of spray from his boots, behind him
         }
         if (t >= CRASH_T && t < CRASH_T + 5) { b.fillStyle = "rgba(255,255,255,.7)"; b.fillRect(0, 0, W, H); }
         if (t > 150 && t < CRASH_T - 10) bubbleRex(layout.rexLine || "WHO'S STEERING THE SHIP?");

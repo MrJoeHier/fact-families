@@ -560,6 +560,14 @@ body.duel #duelwrap #tag { display:none; }
   text-shadow:4px 4px 0 #5a1d00, -2px -2px 0 #5a1d00, 2px -2px 0 #5a1d00, -2px 2px 0 #5a1d00, 0 0 28px rgba(255,190,40,.8); animation:msnPop .7s cubic-bezier(.15,1.6,.4,1) both, msnPulse 1.1s .8s ease-in-out infinite alternate; }
 .msnsub { margin:0; font-weight:800; font-size:clamp(.9rem, 2.4vw, 1.4rem); color:#fff; text-shadow:2px 2px 0 rgba(40,10,60,.9); animation:opmHeadIn .5s .3s both; }
 .msnaward { font-family:"Arcade MVM", monospace; font-weight:900; font-size:clamp(2.2rem, 7vw, 5rem); line-height:1; color:#ffd23f; margin:2px 0 0; text-shadow:5px 5px 0 #4a1d00, 0 0 30px rgba(255,210,63,.7); animation:opmAward 1.15s .35s cubic-bezier(.15,1.5,.4,1) both; }
+.msnaward { transition:font-size .35s ease; }
+.msntext.fin .msnaward { font-size:clamp(1.6rem, 4vw, 2.6rem); }
+.msntext.fin .msnsub { display:none; }
+.msnsay { position:relative; margin:10px 0 0; padding:.4em .9em; max-width:min(92vw, 30em); background:#fff; color:#161616; border:3px solid #000; box-shadow:3px 3px 0 rgba(0,0,0,.35); font-family:"Arcade MVM", monospace; font-weight:900; font-size:clamp(.85rem, 2.4vw, 1.7rem); line-height:1.3; text-align:center; text-wrap:balance; animation:msnPop .45s cubic-bezier(.15,1.6,.4,1) both; }
+.msnsay[hidden] { display:none; }
+.msnsay::after { content:""; position:absolute; left:50%; bottom:-14px; margin-left:-9px; border:9px solid transparent; border-top:11px solid #000; border-bottom:0; }
+.msnsay::before { content:""; position:absolute; left:50%; bottom:-9px; margin-left:-6px; z-index:1; border:6px solid transparent; border-top:8px solid #fff; border-bottom:0; }
+@media (orientation: landscape) and (max-height: 520px) { .msntext.fin .msnnote { display:none; } .msnsay { font-size:clamp(.7rem, 3.4vh, 1rem); margin-top:4px; padding:.25em .7em; } }
 .msnnote { margin:0; font-weight:800; font-size:.95rem; color:#fff3c4; text-shadow:2px 2px 0 rgba(40,10,60,.9); }
 .msnbtm { position:absolute; left:0; right:0; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:6; display:flex; justify-content:center; }
 .msngo { min-width:min(300px, 90%); min-height:58px; font-size:1.3rem; animation:opmHeadIn .4s .9s both; }
@@ -1645,17 +1653,17 @@ const ClimbEngine = (() => {
           const toScr = (lx, ly) => [112 + sh + sc * ((lx - 112) * ca - (ly - py) * sa), py + (sh ? sh / 2 : 0) + sc * ((lx - 112) * sa + (ly - py) * ca)];
           const ny = rex.y, edge = mx - 6;   // the mast's left side becomes its top as she rolls to the right
           // three beats: a dash along the crow's nest to the mast (u 0-0.3), hang on there while she leans (to ~40 degrees), then hop onto the mast and RUN
-          // down it toward the hull, leaning into the slope and standing up straight as it goes horizontal
-          const x0 = rex.x, A = 0.3, HOLD = 0.46, uA = Math.min(1, u / A), uB = Math.max(0, (u - HOLD) / (1 - HOLD)), lean = 0.5 * (ang - Math.PI / 2);
+          // out along it toward its far end (the top of the mast), leaning into the slope and standing up straight as it goes horizontal
+          const RUN_D = 48, x0 = rex.x, A = 0.3, HOLD = 0.46, uA = Math.min(1, u / A), uB = Math.max(0, (u - HOLD) / (1 - HOLD)), lean = 0.5 * (ang - Math.PI / 2);
           let lx, ly, rotR, flip, run;
           if (u < HOLD) { lx = x0 + (edge - 2 - x0) * uA; ly = ny; rotR = ang; flip = edge < x0; run = u > 0 && u < A; }
-          else { const bl = Math.min(1, uB / 0.2); lx = edge - 2 * (1 - bl); ly = ny + 72 * (uB * (2 - uB)); rotR = ang + (lean - ang) * bl; flip = true; run = u < 1; }
+          else { const bl = Math.min(1, uB / 0.2); lx = edge - 2 * (1 - bl); ly = ny - RUN_D * (uB * (2 - uB)); rotR = ang + (lean - ang) * bl; flip = false; run = u < 1; }   // Joe 2026-12-02 (t183u): out along the mast to its far end (up the mast = to the RIGHT once she is on her side), a third slower than before (72 px -> 48 px in the same time)
           const [fx2, fy2] = toScr(lx, ly), jolt = t < CRASH_T + 30 ? -4 : 0;
           const spr2 = t < CRASH_T + 30 ? SPR.jump : run ? (((t >> 2) & 1) ? SPR.walk : SPR.stand) : SPR.stand;
           if (u >= 1) flip = ((t >> 5) & 1) === 1;   // she's down: Rex looks this way and that
-          S.tipRex = { x: fx2, y: fy2, rot: rotR, u, onMast: u >= HOLD, run };   // QA: where Rex is drawn as she tips
-          b.save(); b.translate(Math.round(fx2), Math.round(fy2) + jolt); b.rotate(rotR); b.scale(sc, sc); ArcadeKit.paintRex(b, spr2, -5, -16, flip); b.restore();
-          if (run && uB > 0 && ((t >> 2) & 1)) { b.fillStyle = "rgba(255,255,255,.6)"; b.fillRect(Math.round(fx2) + 4, Math.round(fy2) - 1, 2, 1); }   // a little scuff of spray from his boots
+          S.tipRex = { x: fx2, y: fy2, rot: rotR, u, onMast: u >= HOLD, run, lx, ly, flip };   // QA: where Rex is drawn as she tips
+          b.save(); b.translate(Math.round(fx2), Math.round(fy2) + jolt); b.rotate(rotR); b.scale(sc, sc); ArcadeKit.paintRex(b, spr2, -5, u >= HOLD ? -13 : -16, flip); b.restore();   // on the mast his boots sit on its top line
+          if (run && uB > 0 && ((t >> 2) & 1)) { b.fillStyle = "rgba(255,255,255,.6)"; b.fillRect(Math.round(fx2) - 5, Math.round(fy2) - 1, 2, 1); }   // a little scuff of spray from his boots, behind him
         }
         if (t >= CRASH_T && t < CRASH_T + 5) { b.fillStyle = "rgba(255,255,255,.7)"; b.fillRect(0, 0, W, H); }
         if (t > 150 && t < CRASH_T - 10) bubbleRex(layout.rexLine || "WHO'S STEERING THE SHIP?");
@@ -3935,7 +3943,7 @@ Object.assign(CAVE_LAYOUTS, {
       ".H.$..G.=.$.H.",
       "#H###T######H#",
       "=H=...$..=..H.",
-      "#H####.###..H.",
+      "#H########..H.",   // Joe 2026-12-02 (t182u): was "#H####.###..H.": the gold above sat over a one-block pit Rex could not climb out of
       ".H....#.....H.",
       ".H.......C..H.",
       ".HR.G...CC.$H.",
@@ -5439,7 +5447,7 @@ function msnBubble(c, text, x, y) {   // a white speech bubble in the scene's ow
   lines.forEach((l, i) => c.fillText(l, bx + 4, by + 9 + 8 * i));
 }
 // Joe 2026-12-02: Rex's last line is "Homeward bound with the ruby treasure!"; Pete slides out of the picture to the left at the end (MSN_PETE_GO), as if the rowboat is pulling away
-const MSN_REX_SAYS = [[1.2, 3.8, "SEE YA!"], [4.2, 6.6, "BYE-BYE!"], [7, 99, "HOMEWARD BOUND WITH\nTHE RUBY TREASURE!"]];
+const MSN_REX_SAYS = [[1.2, 3.8, "SEE YA!"], [4.2, 6.6, "BYE-BYE!"], [7, 99, "HOMEWARD BOUND WITH THE RUBY TREASURE!", "dom"]];
 const MSN_PETE_SAYS = [[0.4, 2.4, "GLUB GLUB!"], [2.8, 4.6, "MY RUBIES!"], [5, 6.6, "BLAST IT!"]];
 const MSN_PETE_GO = 6.4;   // seconds: from here Pete (and his parrot) slide off to the left, gone by about 9 s
 function msnRuby(c, x, y, s) {   // a faceted ruby like the one in the crystal cave on the map; (x, y) is the top-left, s is an integer pixel scale
@@ -5512,14 +5520,15 @@ function msnDrawScene(c, t, outfit) {   // one frame of the sunset lagoon at tim
   // wake behind the boat
   for (let i = 0; i < 6; i++) R("rgba(235,250,255,.6)", cx - 44 - i * 7 - ((tt * 16) % 7), G + 10 + (i % 3), 5 - (i >> 1), 1);
   // Rex's speech
-  const rs = MSN_REX_SAYS.find(s => tt >= s[0] && tt < s[1]); if (rs) { msnBubble(c, rs[2], cx + 40, G - 34); }
+  const rs = MSN_REX_SAYS.find(s => tt >= s[0] && tt < s[1]); if (rs && !rs[3]) msnBubble(c, rs[2], cx + 40, G - 34);   // entries marked "dom" (the long last line) are an HTML bubble under the +20,000 instead: it can't be cropped or cover the count
 }
 function msnScene(cv, len, still) {
   if (!cv) return; const c = ArcadeKit.pixelFont(cv.getContext("2d")); c.imageSmoothingEnabled = false; const outfit = rexOutfit(), t0 = performance.now();
   cancelAnimationFrame(msnRaf);
   if (still) { msnDrawScene(c, 2.2, outfit); return; }
   msnDrawScene(c, 0, outfit);   // paint the first frame right away so nothing behind the scene ever shows through
-  const tick = now => { if (!cv.isConnected) return; msnDrawScene(c, (now - t0) / 1000, outfit); msnRaf = requestAnimationFrame(tick); };
+  const tick = now => { if (!cv.isConnected) return; const tn = (now - t0) / 1000; msnDrawScene(c, tn, outfit); const mt = cv.parentNode && cv.parentNode.querySelector(".msntext"); if (mt) { const last = MSN_REX_SAYS[MSN_REX_SAYS.length - 1], on = tn >= last[0]; mt.classList.toggle("fin", on); const sb = mt.querySelector(".msnsay"); if (sb) sb.hidden = !on; }   // the big last line needs the room under the headline: the count shrinks a little and the subtitle steps aside
+    msnRaf = requestAnimationFrame(tick); };
   msnRaf = requestAnimationFrame(tick);
 }
 function msnConfetti(layer, me) {
@@ -5542,7 +5551,7 @@ function showMission(then, opts) {
   wrap.innerHTML = '<canvas class="msncv" width="' + MSN_CV.w + '" height="' + MSN_CV.h + '" role="img" aria-label="Rex rows away at sunset holding the ruby treasure and waving goodbye while Pete splashes in the water"></canvas>' +
     '<div class="msnfx" aria-hidden="true"></div><div class="msntext">' +
     '<h1 class="msnhead" id="msnhead">MISSION ACCOMPLISHED!</h1><p class="msnsub">Rex beat Pete and rows home with the ruby treasure!</p>' +
-    '<div class="msnaward" id="msnaward">+' + (still ? fmtPts(n) : "0") + "</div>" + (note ? '<p class="msnnote">' + esc(note) + "</p>" : "") + "</div>" +
+    '<div class="msnaward" id="msnaward">+' + (still ? fmtPts(n) : "0") + "</div>" + (note ? '<p class="msnnote">' + esc(note) + "</p>" : "") + '<div class="msnsay" id="msnsay"' + (still ? "" : " hidden") + ">" + esc(MSN_REX_SAYS[MSN_REX_SAYS.length - 1][2]) + "</div></div>" +
     '<div class="msnbtm"><button class="big primary msngo" data-act="msn-go" disabled>Continue ▶</button></div>';
   document.body.appendChild(wrap);
   const me = msnOn; msnPlay();

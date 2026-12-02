@@ -515,7 +515,7 @@ Object.assign(CAVE_LAYOUTS, {
       ".H.$..G.=.$.H.",
       "#H###T######H#",
       "=H=...$..=..H.",
-      "#H####.###..H.",
+      "#H########..H.",   // Joe 2026-12-02 (t182u): was "#H####.###..H.": the gold above sat over a one-block pit Rex could not climb out of
       ".H....#.....H.",
       ".H.......C..H.",
       ".HR.G...CC.$H.",

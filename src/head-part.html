@@ -560,6 +560,14 @@ body.duel #duelwrap #tag { display:none; }
   text-shadow:4px 4px 0 #5a1d00, -2px -2px 0 #5a1d00, 2px -2px 0 #5a1d00, -2px 2px 0 #5a1d00, 0 0 28px rgba(255,190,40,.8); animation:msnPop .7s cubic-bezier(.15,1.6,.4,1) both, msnPulse 1.1s .8s ease-in-out infinite alternate; }
 .msnsub { margin:0; font-weight:800; font-size:clamp(.9rem, 2.4vw, 1.4rem); color:#fff; text-shadow:2px 2px 0 rgba(40,10,60,.9); animation:opmHeadIn .5s .3s both; }
 .msnaward { font-family:"Arcade MVM", monospace; font-weight:900; font-size:clamp(2.2rem, 7vw, 5rem); line-height:1; color:#ffd23f; margin:2px 0 0; text-shadow:5px 5px 0 #4a1d00, 0 0 30px rgba(255,210,63,.7); animation:opmAward 1.15s .35s cubic-bezier(.15,1.5,.4,1) both; }
+.msnaward { transition:font-size .35s ease; }
+.msntext.fin .msnaward { font-size:clamp(1.6rem, 4vw, 2.6rem); }
+.msntext.fin .msnsub { display:none; }
+.msnsay { position:relative; margin:10px 0 0; padding:.4em .9em; max-width:min(92vw, 30em); background:#fff; color:#161616; border:3px solid #000; box-shadow:3px 3px 0 rgba(0,0,0,.35); font-family:"Arcade MVM", monospace; font-weight:900; font-size:clamp(.85rem, 2.4vw, 1.7rem); line-height:1.3; text-align:center; text-wrap:balance; animation:msnPop .45s cubic-bezier(.15,1.6,.4,1) both; }
+.msnsay[hidden] { display:none; }
+.msnsay::after { content:""; position:absolute; left:50%; bottom:-14px; margin-left:-9px; border:9px solid transparent; border-top:11px solid #000; border-bottom:0; }
+.msnsay::before { content:""; position:absolute; left:50%; bottom:-9px; margin-left:-6px; z-index:1; border:6px solid transparent; border-top:8px solid #fff; border-bottom:0; }
+@media (orientation: landscape) and (max-height: 520px) { .msntext.fin .msnnote { display:none; } .msnsay { font-size:clamp(.7rem, 3.4vh, 1rem); margin-top:4px; padding:.25em .7em; } }
 .msnnote { margin:0; font-weight:800; font-size:.95rem; color:#fff3c4; text-shadow:2px 2px 0 rgba(40,10,60,.9); }
 .msnbtm { position:absolute; left:0; right:0; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:6; display:flex; justify-content:center; }
 .msngo { min-width:min(300px, 90%); min-height:58px; font-size:1.3rem; animation:opmHeadIn .4s .9s both; }

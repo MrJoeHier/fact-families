@@ -749,7 +749,7 @@ function msnBubble(c, text, x, y) {   // a white speech bubble in the scene's ow
   lines.forEach((l, i) => c.fillText(l, bx + 4, by + 9 + 8 * i));
 }
 // Joe 2026-12-02: Rex's last line is "Homeward bound with the ruby treasure!"; Pete slides out of the picture to the left at the end (MSN_PETE_GO), as if the rowboat is pulling away
-const MSN_REX_SAYS = [[1.2, 3.8, "SEE YA!"], [4.2, 6.6, "BYE-BYE!"], [7, 99, "HOMEWARD BOUND WITH\nTHE RUBY TREASURE!"]];
+const MSN_REX_SAYS = [[1.2, 3.8, "SEE YA!"], [4.2, 6.6, "BYE-BYE!"], [7, 99, "HOMEWARD BOUND WITH THE RUBY TREASURE!", "dom"]];
 const MSN_PETE_SAYS = [[0.4, 2.4, "GLUB GLUB!"], [2.8, 4.6, "MY RUBIES!"], [5, 6.6, "BLAST IT!"]];
 const MSN_PETE_GO = 6.4;   // seconds: from here Pete (and his parrot) slide off to the left, gone by about 9 s
 function msnRuby(c, x, y, s) {   // a faceted ruby like the one in the crystal cave on the map; (x, y) is the top-left, s is an integer pixel scale
@@ -822,14 +822,15 @@ function msnDrawScene(c, t, outfit) {   // one frame of the sunset lagoon at tim
   // wake behind the boat
   for (let i = 0; i < 6; i++) R("rgba(235,250,255,.6)", cx - 44 - i * 7 - ((tt * 16) % 7), G + 10 + (i % 3), 5 - (i >> 1), 1);
   // Rex's speech
-  const rs = MSN_REX_SAYS.find(s => tt >= s[0] && tt < s[1]); if (rs) { msnBubble(c, rs[2], cx + 40, G - 34); }
+  const rs = MSN_REX_SAYS.find(s => tt >= s[0] && tt < s[1]); if (rs && !rs[3]) msnBubble(c, rs[2], cx + 40, G - 34);   // entries marked "dom" (the long last line) are an HTML bubble under the +20,000 instead: it can't be cropped or cover the count
 }
 function msnScene(cv, len, still) {
   if (!cv) return; const c = ArcadeKit.pixelFont(cv.getContext("2d")); c.imageSmoothingEnabled = false; const outfit = rexOutfit(), t0 = performance.now();
   cancelAnimationFrame(msnRaf);
   if (still) { msnDrawScene(c, 2.2, outfit); return; }
   msnDrawScene(c, 0, outfit);   // paint the first frame right away so nothing behind the scene ever shows through
-  const tick = now => { if (!cv.isConnected) return; msnDrawScene(c, (now - t0) / 1000, outfit); msnRaf = requestAnimationFrame(tick); };
+  const tick = now => { if (!cv.isConnected) return; const tn = (now - t0) / 1000; msnDrawScene(c, tn, outfit); const mt = cv.parentNode && cv.parentNode.querySelector(".msntext"); if (mt) { const last = MSN_REX_SAYS[MSN_REX_SAYS.length - 1], on = tn >= last[0]; mt.classList.toggle("fin", on); const sb = mt.querySelector(".msnsay"); if (sb) sb.hidden = !on; }   // the big last line needs the room under the headline: the count shrinks a little and the subtitle steps aside
+    msnRaf = requestAnimationFrame(tick); };
   msnRaf = requestAnimationFrame(tick);
 }
 function msnConfetti(layer, me) {
@@ -852,7 +853,7 @@ function showMission(then, opts) {
   wrap.innerHTML = '<canvas class="msncv" width="' + MSN_CV.w + '" height="' + MSN_CV.h + '" role="img" aria-label="Rex rows away at sunset holding the ruby treasure and waving goodbye while Pete splashes in the water"></canvas>' +
     '<div class="msnfx" aria-hidden="true"></div><div class="msntext">' +
     '<h1 class="msnhead" id="msnhead">MISSION ACCOMPLISHED!</h1><p class="msnsub">Rex beat Pete and rows home with the ruby treasure!</p>' +
-    '<div class="msnaward" id="msnaward">+' + (still ? fmtPts(n) : "0") + "</div>" + (note ? '<p class="msnnote">' + esc(note) + "</p>" : "") + "</div>" +
+    '<div class="msnaward" id="msnaward">+' + (still ? fmtPts(n) : "0") + "</div>" + (note ? '<p class="msnnote">' + esc(note) + "</p>" : "") + '<div class="msnsay" id="msnsay"' + (still ? "" : " hidden") + ">" + esc(MSN_REX_SAYS[MSN_REX_SAYS.length - 1][2]) + "</div></div>" +
     '<div class="msnbtm"><button class="big primary msngo" data-act="msn-go" disabled>Continue ▶</button></div>';
   document.body.appendChild(wrap);
   const me = msnOn; msnPlay();

@@ -27,10 +27,14 @@ with sync_playwright() as p:
     ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 4, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
     page.wait_for_timeout(300); ev("__FF.arc.destroy()")
     ev("""() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); a.holdThrows(true); a.clearBalls(); a.teleport(66, 6); a.rex.inv = 999; a.input.up = true; let k = 0; while (a.S.mode === 'play' && k++ < 400) a.steps(1); a.input.up = false; }""")
-    tr = ev("""() => { const a = __FF.arc, out = []; while (a.S.t < 470 && !a.S.ended) { a.steps(1); if (a.S.tipRex) out.push([a.S.t, a.S.tipRex.x, a.S.tipRex.y, a.S.tipRex.rot, a.S.tipRex.onMast, a.S.tipRex.run]); } return out; }""")
+    tr = ev("""() => { const a = __FF.arc, out = []; while (a.S.t < 470 && !a.S.ended) { a.steps(1); if (a.S.tipRex) out.push([a.S.t, a.S.tipRex.x, a.S.tipRex.y, a.S.tipRex.rot, a.S.tipRex.onMast, a.S.tipRex.run, a.S.tipRex.ly, a.S.tipRex.flip]); } return out; }""")
     onm = [r for r in tr if r[4]]; runs = [r for r in onm if r[5]]
     check(len(tr) > 100 and len(onm) > 40 and len(runs) > 20, "Rex is drawn on his own through the tip and spends it running on the mast (%d frames, %d on the mast, %d running)" % (len(tr), len(onm), len(runs)))
     check(onm and abs(onm[-1][3]) < 0.12 and abs(onm[-1][1] - onm[0][1]) + abs(onm[-1][2] - onm[0][2]) > 20, "he ends upright on the now-flat mast, well along it from where he started (%s -> %s)" % (onm and onm[0][1:4], onm and onm[-1][1:4]))
+    rr = [r for r in runs if r[6] is not None]; sp = [abs(rr[i + 1][6] - rr[i][6]) for i in range(len(rr) - 1)]
+    check(rr and rr[-1][6] < rr[0][6] - 30 and all(rr[i + 1][6] <= rr[i][6] + 1e-6 for i in range(len(rr) - 1)), "he runs UP the mast toward its far end (which points right once she is on her side), never back toward the hull (%.0f -> %.0f)" % (rr[0][6], rr[-1][6]))
+    check(sp and max(sp) < 1.95 and all(not r[7] for r in rr), "a third slower than before: at most %.2f px/frame along the mast (it was 2.8), facing right" % max(sp))
+    check(runs[-1][1] > runs[0][1] + 15, "on screen he moves well to the right while running (%.0f -> %.0f)" % (runs[0][1], runs[-1][1]))
     ev("__FF.arc.draw()"); page.screenshot(path=OUT + "dec2-crow-tip-end.png")
 
     print("== 2 Shipwreck Reef: the last crab row (just before the beach) is doubled")
@@ -123,6 +127,13 @@ with sync_playwright() as p:
     red = pg.evaluate("""(t) => { const c = document.createElement('canvas'); c.width = 160; c.height = 90; const g = __FF.ArcadeKit ? null : null; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
         const out = []; for (const tt of t) { __FF.msnDraw(window.ArcadeKit ? ArcadeKit.pixelFont(x) : x, tt, null); const d = x.getImageData(0, 0, 80, 90).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === 192 && d[i + 1] === 57 && d[i + 2] === 43) n++; out.push(n); } return out; }""", [3, 6, 9.6, 10.2])
     check(red[0] > 10 and red[1] > 10 and red[2] == 0 and red[3] == 0, "Pete thrashes in the water, then slides out of the picture to the left by the end (Pete's red sleeves in the left half by time: %s)" % red)
+    pg.wait_for_timeout(5500)
+    for vw, vh in ((1280, 800), (1024, 768), (844, 390)):
+        pg.set_viewport_size({"width": vw, "height": vh}); pg.wait_for_timeout(300)
+        r = pg.evaluate("""() => { const sb = document.getElementById('msnsay'), q = sb.getBoundingClientRect(), aw = document.getElementById('msnaward').getBoundingClientRect(), k = Math.max(innerWidth / 160, innerHeight / 90), oy = (innerHeight - 90 * k) / 2;
+          return { shown: !sb.hidden && getComputedStyle(sb).display !== 'none', top: q.top, awardBottom: aw.bottom, bottom: q.bottom, rexHead: oy + 37 * k, left: q.left, right: q.right, vw: innerWidth, txt: sb.textContent }; }""")
+        check(r["shown"] and r["txt"] == "HOMEWARD BOUND WITH THE RUBY TREASURE!" and r["top"] >= r["awardBottom"] - 1 and r["left"] >= 0 and r["right"] <= r["vw"] and r["bottom"] <= r["rexHead"] + 4, "%dx%d: Rex's last line sits under the +20,000, inside the screen and above his head (%s)" % (vw, vh, {k: (round(v) if isinstance(v, (int, float)) else v) for k, v in r.items() if k != "txt"}))
+    pg.set_viewport_size({"width": 1280, "height": 800}); pg.wait_for_timeout(200)
     pg.screenshot(path=OUT + "dec2-mission-end.png")
     c3.close()
 
