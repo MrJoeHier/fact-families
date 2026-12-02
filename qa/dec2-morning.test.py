@@ -56,7 +56,7 @@ with sync_playwright() as p:
     sg = set(1 if r[2] > 0 else -1 for r in rolling)
     dec = all(abs(rolling[i + 1][2]) <= abs(rolling[i][2]) + 1e-9 for i in range(len(rolling) - 1))
     check(rolling and len(sg) == 1 and dec, "after its bounce it rolls one way and only slows down (friction), never steering toward Rex (%d rolling frames)" % len(rolling))
-    check(any(r[4] > 0 for r in live) and log[-1] is None or any(r[4] > 0 for r in live), "it comes to rest, then goes away")
+    check(any(r[4] > 0 for r in live) or live[-1][0] < 0 or live[-1][0] > 224, "(Dec 2 pm: it rolls fast) it rolls on until it comes to rest or leaves the screen, then goes away")
     ev("() => { const a = __FF.arc; a.teleport(1, 10); a.clearBarrels(); a.dropCoconutAt(107, 100); a.dropCoconutAt(60, 150, 0.6); }")
     gap = ev("""() => { const a = __FF.arc, out = []; for (let i = 0; i < 160; i++) { a.steps(1); out.push(a.barrelList().map(b => [b.live, Math.round(b.x), Math.round(b.y)])); } return out; }""")
     a0 = [g[0] for g in gap]; a1 = [g[1] for g in gap]
@@ -155,6 +155,7 @@ with sync_playwright() as p:
     check(ev("__FF.G.overlay") == "arctestend" and "Auto-advance stopped" in page.inner_text("#overlay-root"), "Stay here stops the auto-advance")
     ev("__FF.arcTestStop(10, 4)"); ev("__FF.arcCleanup(); __FF.arcTestEnd(true, %s)" % ST); page.wait_for_timeout(ev("__FF.ARC_TEST_NEXT_MS") + 600)
     check(ev("__FF.G.overlay") is None and ev("!!__FF.G.D") and ev("__FF.duel.lv") == 1, "after LM10.4 it goes on to the duel, level 1 (Dec 2 pm) (%s)" % ev("__FF.G.overlay"))
+    ev("__FF.duelStop()")   # leaving the Arcade Test duel puts the real save back exactly
     check(ev("JSON.stringify(__FF.J)") == J0 and ev("__FF.points") == p0, "test runs leave the journey and the points alone")
     print("== 12 map walk: soft footsteps while Rex slides along the trail")
     page.reload(); page.wait_for_timeout(1000)

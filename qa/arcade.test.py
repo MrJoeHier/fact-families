@@ -67,7 +67,7 @@ with sync_playwright() as p:
         check(btn.is_visible() and btn.bounding_box()["y"] + btn.bounding_box()["height"] <= h, "Arcade Test button visible on the title screen")
         btn.click(force=True); page.wait_for_timeout(400)
         picks = page.locator(".arclev")
-        check(ev(page, "__FF.G.overlay") == "arctest" and picks.count() == 40, "Arcade Test menu lists 40 levels (10 landmarks × 4)")
+        check(ev(page, "__FF.G.overlay") == "arctest" and picks.count() == 44, "Arcade Test menu lists 44 levels (10 landmarks × 4, plus the LM11 duel × 4)")
         text = page.locator("#arctable").inner_text()
         names = ["Port Town Chase", "Aboard the Black Factor", "The Treasure Hold", "Crow's Nest Climb", "Shipwreck Reef", "Skull Island", "Cliffs of Insanity", "Crystal Caves", "Danger Mountain", "Shark Lagoon"]
         kinds = ["Climb", "Crossing", "Runner", "Treasure Cave"]

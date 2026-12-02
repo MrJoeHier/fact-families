@@ -2582,7 +2582,7 @@ window.__FF = {
   jump(op, stop) { const J = Progress.J; Object.assign(J, { op: 0, stop, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); mapScreen(); },
   get arc() { return ARC; },
   get duel() { const D = G.D; return D && { lv: D.lv, p: D.p, phase: D.phase, anim: D.anim && D.anim.kind, run: D.run.slice(), stats: Object.assign({}, D.stats), lives: Progress.J.lives, cfg: duelCfg(), dbg: D.dbg }; },
-  duelScreen, DUEL, DUEL_LEVELS, duelCfgFor, duelMoveFor, duelX,
+  duelScreen, duelStop, DUEL, DUEL_LEVELS, duelCfgFor, duelMoveFor, duelX,
   // QA preview: jump to duel level n (1-4). In a running duel it switches level; otherwise it opens a teacher-test duel (no points) at that level.
   duelLevel(n) { if (G.D && G.D.phase !== "done") return duelGoLevel(n); if (!Progress.cur) Progress.loginGuest(); Object.assign(Progress.J, { op: 0, stop: E.END_STOP, level: 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); return duelScreen({ lv: n }); },
   duelManual(v) { if (G.D) G.D.manual = v; }, duelNext, duelStep(n) { for (let i = 0; i < (n || 1); i++) duelStep(); duelDraw(); },
