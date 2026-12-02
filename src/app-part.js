@@ -1959,6 +1959,9 @@ const DUEL_LEVELS = [
     intro: "LAST CHANCE,\nREX RANGER!" }
 ];
 const DUEL_N = DUEL_LEVELS.length;
+// Joe 2026-12-02 pm: the start of every duel level went by too fast to read. The opening words (Pete's line, the level name, SWORDS UP!) now stay up 2 s (120 frames) longer; a tap, click or Space/Enter skips it.
+const DUEL_OPEN_EXTRA = 120, DUEL_INTRO_FRAMES = 110 + DUEL_OPEN_EXTRA, DUEL_ENTER_FRAMES = 150 + DUEL_OPEN_EXTRA;
+function duelSkipOpening() { const D = G.D, a = D && D.anim; if (!a || (a.kind !== "intro" && a.kind !== "enter") || a.t < 24 || G.overlay) return false; a.t = a.dur - 1; return true; }
 const DUEL_LAND = { rock: 214, log: 216, hill: 214 };   // where Pete lands when Rex knocks him off (levels 1-3), just past the edge
 function duelGround(key, x) {   // the walking height at x on each level (the rock and log have a low bank at the right, the log a bank at the left, the hill slopes both ways)
   const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
@@ -1994,6 +1997,7 @@ function duelScreen(opts) {
   let wrap = document.getElementById("duelwrap");
   if (!wrap) { wrap = document.createElement("div"); wrap.id = "duelwrap"; $("#stage").insertBefore(wrap, $("#plaque")); }
   wrap.appendChild(cv); wrap.appendChild($("#plaque")); duelFit();
+  if (!duelScreen.skipBound) { duelScreen.skipBound = true; document.addEventListener("pointerdown", e => { if (G.D && e.target.closest && e.target.closest("#duelwrap")) duelSkipOpening(); }); document.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && duelSkipOpening()) e.preventDefault(); }); }
   const b = ArcadeKit.pixelFont(cv.getContext("2d")); b.imageSmoothingEnabled = false;
   const lv = Math.max(1, Math.min(DUEL_N, (opts && opts.lv) || 1)), fromLevel = lv > 1;
   G.D = { lv, best: lv, p: 0, from: 0, run: [], anim: null, phase: "intro", f: 0, b, cv, lives: J.lives, drip: 0,
@@ -2001,8 +2005,8 @@ function duelScreen(opts) {
   duelAria();
   renderEq(); renderConq(); duelHeader(); duelHint();
   // a test entry at level 2-4 opens the way real play does between levels (Pete and Rex run in), not the level-1 intro
-  if (fromLevel) { G.D.phase = "enter"; duelAnim("enter", 150, () => { G.D.phase = "fight"; duelNext(); }); }
-  else duelAnim("intro", 110, () => { G.D.phase = "fight"; duelNext(); });
+  if (fromLevel) { G.D.phase = "enter"; duelAnim("enter", DUEL_ENTER_FRAMES, () => { G.D.phase = "fight"; duelNext(); }); }
+  else duelAnim("intro", DUEL_INTRO_FRAMES, () => { G.D.phase = "fight"; duelNext(); });
   cancelAnimationFrame(duelScreen.raf);
   const loop = () => { if (!G.D) return; if (!G.D.manual) duelStep(); duelDraw(); duelScreen.raf = requestAnimationFrame(loop); };
   duelScreen.raf = requestAnimationFrame(loop);
@@ -2032,7 +2036,7 @@ function duelGoLevel(n) {
   const D = G.D; if (!D) return;
   D.lv = Math.max(1, Math.min(DUEL_N, n || 1)); D.best = Math.max(D.best, D.lv); D.p = 0; D.from = 0; D.run = []; D.phase = "enter"; G.cur = null; G.busy = true;
   renderEq(); duelAria(); duelHeader(); duelHint();
-  duelAnim("enter", 150, () => { D.phase = "fight"; duelNext(); });
+  duelAnim("enter", DUEL_ENTER_FRAMES, () => { D.phase = "fight"; duelNext(); });
 }
 function duelStop() {
   duelTestRestore();
@@ -2126,7 +2130,7 @@ function duelLevelWon() {   // Pete loses a level (1-3): Rex knocks him off the 
   duelAnim("runoff", 150, () => {
     D.lv++; D.best = Math.max(D.best, D.lv); D.p = 0; D.from = 0; D.run = []; D.phase = "enter";
     duelAria(); duelHeader(); duelHint();
-    duelAnim("enter", 150, () => { D.phase = "fight"; duelNext(); });
+    duelAnim("enter", DUEL_ENTER_FRAMES, () => { D.phase = "fight"; duelNext(); });
   });
 }
 function duelLose() {   // Rex goes over the edge; Pete laughs; Rex climbs back and loses a life: he replays the SAME level; on his last life it's the math minute, then level 1
@@ -2375,7 +2379,7 @@ function duelDraw() {
     peteX = -14 + (pTo + 14) * pu; peteFlip = pu >= 1; peteSpr = pu < 1 && pbob ? S.capRun : S.cap; peteSw = pu < 1 ? "none" : "up"; peteY = gy(peteX) - (pu < 1 ? pbob : 0);
     rexX = -14 + (rTo + 14) * ru; rexY = gy(rexX) - (ru < 1 ? pbob : 0); rexSpr = ru < 1 && pbob ? S.walk : S.stand; rexSw = ru < 1 ? "none" : "up";
     if (t < 10) fade = 1 - t / 10;
-    if (t > 66 && t < 112) duelBubble(b, pTo, DUEL_DECK - 24, L.intro);
+    if (t > 66 && t < 112 + DUEL_OPEN_EXTRA / 2) duelBubble(b, pTo, DUEL_DECK - 24, L.intro);
   }
   if (win) {   // Pete over the side, the parrot flaps off, Rex rows home with the chest
     const t = a && a.kind === "win" ? a.t : 320; peteX = duelX(C.FWD_WIN) + DUEL_GAP; rexX = duelX(C.FWD_WIN) - DUEL_GAP;
@@ -2399,9 +2403,9 @@ function duelDraw() {
     if (D.drip > 0 && L.water && (f & 3) === 0) { b.fillStyle = "#bfe6ff"; b.fillRect(Math.round(rexX) - 4 + ((f >> 2) % 9), Math.round(rexY) - 6 + ((f >> 1) % 6), 1, 2); } }
   if (fade > 0) { b.fillStyle = "rgba(11,24,48," + Math.min(1, fade).toFixed(2) + ")"; b.fillRect(0, 0, DUEL_W, DUEL_H); }
   // intro, level, restart and move labels
-  if (a && a.kind === "intro") { if (a.t < 70) duelBubble(b, peteX, DUEL_DECK - 24, L.intro); else duelLabel(b, "LEVEL " + D.lv + ": " + L.name.toUpperCase().replace(/^THE /, ""), 24, "#ffd23f", true), duelLabel(b, "SWORDS UP!", 36, "#ffd23f"); }
+  if (a && a.kind === "intro") { if (a.t < 70 + DUEL_OPEN_EXTRA / 2) duelBubble(b, peteX, DUEL_DECK - 24, L.intro); else duelLabel(b, "LEVEL " + D.lv + ": " + L.name.toUpperCase().replace(/^THE /, ""), 24, "#ffd23f", true), duelLabel(b, "SWORDS UP!", 36, "#ffd23f"); }
   if (a && a.kind === "enter" && a.t >= 12 && a.t <= 66) { duelLabel(b, "LEVEL " + D.lv + " OF " + DUEL_N, 22, "#9ff07a", true); duelLabel(b, L.name.toUpperCase(), 33, "#ffd23f"); }
-  if (a && a.kind === "enter" && a.t > 114) duelLabel(b, "SWORDS UP!", 24, "#ffd23f");
+  if (a && a.kind === "enter" && a.t > 114 + DUEL_OPEN_EXTRA / 2) duelLabel(b, "SWORDS UP!", 24, "#ffd23f");
   if (a && a.kind === "restart") { if (D.lv > 1 && a.t < 40) duelLabel(b, "LEVEL " + D.lv + " AGAIN!", 24, "#ff8a6a"); else duelLabel(b, "SWORDS UP!", 24, "#ffd23f"); }
   if (label && at < 0.85) duelLabel(b, label, 88, labelCol);   // under the fighters: the problem sits in the sky above them now
   // HUD: lives, the level, and the track (3 back = Rex goes over, FWD_WIN forward = Pete loses the level)

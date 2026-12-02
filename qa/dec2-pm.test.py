@@ -89,6 +89,25 @@ with sync_playwright() as p:
     t = page.inner_text("#mstext")
     check(t.strip() == "Time to have it out with Pirate Pete for the treasure! Catch him and duel him for it!", "LM11 map banner reads exactly the new line (%s)" % t)
     page.screenshot(path=OUT + "dec2pm-A-lm11-story.png")
+    print("== A4 duel: spin and flip really fire in normal play (real keyboard, real clock)")
+    ev("__FF.reset(); __FF.guest(); __FF.duelLevel(1)"); page.wait_for_timeout(300)
+    for i in range(80):
+        if ev("__FF.duel && __FF.duel.phase") == "fight" and ev("!!__FF.cur()"): break
+        page.wait_for_timeout(100)
+    moves = []
+    def fast_answer():   # the fastest honest kid: type the digits as soon as the problem is up
+        c = ev("__FF.cur()"); page.keyboard.type(str(c["answer"])); page.wait_for_timeout(20)
+        return c
+    for i in range(4):
+        for j in range(60):
+            if ev("__FF.duel && __FF.duel.phase") == "fight" and ev("!!__FF.cur()") and not ev("__FF.duel.anim"): break
+            page.wait_for_timeout(100)
+        fast_answer(); page.wait_for_timeout(60); moves.append((ev("__FF.duel.anim"), ev("__FF.G.lastSecs")))
+    print("  moves from 4 fast keyboard answers (move, secs):", moves)
+    kinds = [m[0] for m in moves]
+    check("spin" in kinds or "flip" in kinds, "fast typing (under 1 s) in normal play triggers spin / flip moves (%s)" % kinds)
+    check("flip" in kinds, "3 quick right answers in a row trigger a flip in normal play")
+    ev("__FF.arcCleanup(); __FF.mapScreen()")
     check(not errs, "no page errors %s" % errs[:2])
     br.close()
 print("FAILS:", fails); sys.exit(1 if fails else 0)
