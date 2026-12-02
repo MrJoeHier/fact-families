@@ -133,9 +133,9 @@ with sync_playwright() as p:
     r = page.evaluate("""() => { const a = __FF.arc, R = 11, l = a.laneAt(R); let c = a.clock(); for (let k = 0; k < 3000; k++) { const x = a.items(R, c + k)[0]; if (x > 4 && x < 30) { a.setClock(c + k); break; } }
       a.teleportX(a.items(R)[0] + l.len / 2, R); a.rex.inv = 0; const x0 = a.rex.x; let n = 0; while (a.S.mode === 'play' && n++ < 180) a.steps(1); return { mode: a.S.mode, moved: Math.round(a.rex.x - x0) }; }""")
     check(r["mode"] == "play" and r["moved"] > 30, "a sea turtle carries Rex for 3 s (%s)" % r)
-    # crabs on a sandbar bonk (L1 row 6)
+    # crabs on a sandbar bonk (L1 row 1, the one next to the beach)
     open_level(5, 1)
-    r = page.evaluate("""() => { const a = __FF.arc, R = 6, l = a.laneAt(R); let c = a.clock(); for (let k = 0; k < 3000; k++) { const x = a.items(R, c + k)[0]; if (x > 40 && x < 160) { a.setClock(c + k); break; } }
+    r = page.evaluate("""() => { const a = __FF.arc, R = 1, l = a.laneAt(R); let c = a.clock(); for (let k = 0; k < 3000; k++) { const x = a.items(R, c + k)[0]; if (x > 40 && x < 160) { a.setClock(c + k); break; } }
       a.teleportX(a.items(R)[0] + l.len / 2, R); a.rex.inv = 0; a.steps(1); return { mode: a.S.mode, text: a.S.dieText }; }""")
     check(r["mode"] == "dying" and r["text"] == "BONK!", "a crab on the sandbar bonks Rex (%s)" % r)
     # ---- screenshots, one per level (stop 2), mid-play ----

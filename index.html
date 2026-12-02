@@ -2576,14 +2576,14 @@ Object.assign(CROSSING_LAYOUTS, {
       { row: 3, type: "water", kind: "crates", dir: -1, speed: 0.36, len: 32, count: 4, spacing: 84, offset: 10 },
       { row: 4, type: "water", kind: "plank", dir: 1, speed: 0.28, len: 64, count: 3, spacing: 128, offset: 60 },
       { row: 5, type: "sand" },
-      { row: 6, type: "sand", kind: "crab", dir: 1, speed: 0.46, len: 13, count: 5, spacing: 64, offset: 40 },
-      { row: 7, type: "sand", kind: "crab", dir: -1, speed: 0.38, len: 13, count: 2, spacing: 120, offset: 70 },
-      { row: 8, type: "sand", kind: "crab", dir: 1, speed: 0.34, len: 13, count: 2, spacing: 112, offset: 20 },   // Joe 2026-12-02 too easy: was a plain sandbar
+      { row: 6, type: "water", kind: "seaturtle", dir: 1, speed: 0.34, len: 34, count: 3, spacing: 92, offset: 20, dive: { items: [0, 2], period: 340, warn: 70, under: 80, phase: [0, 170] } },   // Joe 2026-12-02 pm: level 1 is all sea: wreckage, floating barrels and swimming turtles that dive now and then
+      { row: 7, type: "water", kind: "barrels", dir: -1, speed: 0.42, len: 32, count: 4, spacing: 80, offset: 30 },
+      { row: 8, type: "water", kind: "plank", dir: 1, speed: 0.34, len: 60, count: 3, spacing: 120, offset: 40 },
       { row: 9, type: "water", kind: "crates", dir: 1, speed: 0.34, len: 32, count: 4, spacing: 84, offset: 20 },
       { row: 10, type: "water", kind: "plank", dir: -1, speed: 0.3, len: 60, count: 3, spacing: 120, offset: 50 },
       { row: 11, type: "water", kind: "crates", dir: 1, speed: 0.3, len: 32, count: 4, spacing: 84, offset: 0 }
     ],
-    coins: [{ row: 8, x: 40 }, { row: 5, x: 184 }, { row: 10, lane: true, item: 1 }, { row: 1, x: 120 }],
+    coins: [{ row: 5, x: 40 }, { row: 5, x: 184 }, { row: 10, lane: true, item: 1 }, { row: 1, x: 120 }],
     knobs: { speedMul: 1.25, timeLimit: 30, introFrames: 200 }   // speedMul 1.0 -> 1.05
   }),
   // L2: tide flats. Sandbars rise out of the water and the tide covers them again: watch for the creeping foam.
