@@ -8,7 +8,7 @@ A classroom game for fact families (addition, subtraction, multiplication, and d
 
 Rex Ranger, age 10, gets home from school and tells Mom that a dirty rascal named **Pirate Pete** stole the map to the ruby treasure. Mom says he can chase Pete only after his homework, so every math minute is homework. The whole game is one quest across **Pirate Island**. At the end, Pete tumbles into the lagoon, his parrot drops the ruby chest, and Rex brings the rubies home for dinner.
 
-- **Title:** tap anywhere to hear Rex's narration (🔊/🔇 mutes all voices). The first time on a device, the arcade **intro cutscene** (Rex and Mom) plays next. The tap starts the Man vs. Math theme on the title screen; Rex's first line ("Hi, I'm Rex Ranger, and this is Man vs. Math.") comes in about 6 seconds into it, and the theme ducks under his voice. It plays once (no loop) and fades when the title is left. The intro cutscene itself has no theme. It can be replayed from the title (🎬 Intro) and from teacher tools.
+- **Title:** tap to start. The tap starts the Man vs. Math theme on the title screen, and 1.2 seconds in Rex's story is **typed out** in a speech box ("Hi, I'm Rex Ranger, and this is Man vs. Math: Fact Families adventure. Long before I was a full grown explorer, I was a small boy learning how to add, subtract, multiply and divide. One day, when I got home..."). **There is no voice narration anywhere in the game (Joe, 2026-12-02):** every spoken line (title story, Rex and Mom in the intro and the ending, the map story strip) is typed with a short soft 8-bit blip every 2nd letter (none for spaces), much quieter than the music. Tap the box (or Space / Enter) to finish a line, tap again to go on; lines also move on by themselves after there's time to read them. The theme stays at one steady volume (no ducking), plays once (no loop), and fades when the title is left. The first time on a device the arcade **intro cutscene** (Rex and Mom) plays next; it can be replayed from the title (🎬 Intro) and from teacher tools. 🔊/🔇 mutes the music and blips.
 - **Ending:** after landmark 10 comes the **Rowboat Duel**, a 4-level final sword fight (flat rock, fallen log, hilltop, then Pete's rowboat), answered on the keypad and faster every level, then the **dinner ending**. Teacher tools have "Play ending".
 - In cutscenes, tap or press Space to go on. **Skip** (or Esc) ends the cutscene.
 
@@ -67,7 +67,7 @@ python3 -m http.server
 
 Then visit `http://127.0.0.1:8000/`.
 
-`assets/` holds fonts, pictures, and voice clips (`assets/audio/`, made with edge-tts). The title-screen music is the first 27 seconds of the Long Division Man vs. Math theme, with a fade-out baked in (`assets/audio/intro-theme.mp3`, copied from that game's `assets/music/main-theme.mp3`). The buildable source parts are in `src/` (`bash src/build.sh` writes `index.html`). `python3 build-single.py` writes a one-file copy.
+`assets/` holds fonts, pictures, and audio (`assets/audio/`). The old voice clips there (`narration-title`, `intro-*`, `ending-*`) are no longer loaded or played; only `intro-theme.mp3` is used. The title-screen music is the first 27 seconds of the Long Division Man vs. Math theme, with a fade-out baked in (`assets/audio/intro-theme.mp3`, copied from that game's `assets/music/main-theme.mp3`). The buildable source parts are in `src/` (`bash src/build.sh` writes `index.html`). `python3 build-single.py` writes a one-file copy.
 
 ## Tests
 

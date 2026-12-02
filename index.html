@@ -407,6 +407,13 @@ body.duel #duelwrap #tag { display:none; }
 .ibox { position:relative; width:100%; box-sizing:border-box; min-height:clamp(110px, 21vh, 190px); background:#0b1638; border:4px solid #fff; outline:4px solid #0b1638; border-radius:6px; padding:30px 18px 18px; color:#fff;
   font-family:"Arcade MVM", monospace; font-size:clamp(12px, 1.75vw, 19px); line-height:1.75; text-align:left; }
 .ibox[hidden] { display:none; }
+/* Rex's typed story on the title screen (no voice): same look as the intro's speech box, bottom right (the buttons are bottom left), tap to finish / go on */
+.tsay { position:absolute; z-index:8; right:2vw; bottom:calc(3.5vh + env(safe-area-inset-bottom)); width:min(54vw, 700px); box-sizing:border-box; min-height:clamp(96px, 19vh, 170px);
+  background:#0b1638; border:4px solid #fff; outline:4px solid #0b1638; border-radius:6px; padding:28px 18px 16px; color:#fff; cursor:pointer;
+  font-family:"Arcade MVM", monospace; font-size:clamp(11px, 1.45vw, 17px); line-height:1.7; text-align:left; box-shadow:0 10px 30px rgba(0,0,0,.55); transition:opacity .25s; }
+.tsay[hidden] { display:none; } .tsay.gone { opacity:0; pointer-events:none; }
+.tsay .iname { background:#ffd43b; }
+
 .iname { position:absolute; top:-16px; left:14px; background:#ffd43b; color:#3a0a06; font-size:.85em; padding:6px 10px; border:3px solid #fff; border-radius:4px; }
 .ibox.mom .iname { background:#ff8fb1; }
 .inext { position:absolute; right:12px; bottom:6px; color:#ffd43b; opacity:0; } .inext.show { opacity:1; animation:breathe 1s infinite; }
@@ -5617,54 +5624,35 @@ function overlay(html, type) {
 function sceneStop() { const J = Progress.cur ? Progress.J : null; return J && J.stop === E.END_STOP ? E.END_STOP : Math.max(1, Math.min(E.STOPS, G.stop || 1)); }
 function syncScene() { if (typeof Scenes !== "undefined") Scenes.sync(sceneStop()); }
 function cine(html, type) {
-  const c = $("#cine"); Voice.stop(); introStop();
+  const c = $("#cine"); titleSayStop(); introStop();
   if (!html) { c.hidden = true; c.innerHTML = ""; G.screen = "play"; syncScene(); return; }
   c.innerHTML = html; c.hidden = false; G.screen = type;
   if (typeof BGM !== "undefined") BGM.stop(0);
   if (typeof IntroTheme !== "undefined") IntroTheme.stop(IntroTheme.SKIP_FADE * 1000);   // keep a short fade if Skip already started one
 }
-/* ================= voices (Rex narration + intro dialogue): mp3s decoded once, played through WebAudio after the first tap ================= */
-const AUDIO_VER = "20261201b";   // cache-bust so iPad/Safari pick up new clips (Rex now voiced by ElevenLabs "VALF - Young & Energetic")
+/* ================= typed speech (Joe 2026-12-02, t208u): NO voice narration anywhere in the game =================
+   Every spoken line (title story, Rex and Mom in the intro and the ending, the map story strip) is typed out in a speech box,
+   like an old 8-bit arcade game, with a short soft square-wave blip every 2nd letter (none for spaces), much quieter than the music.
+   The old voice clips in assets/audio/ are still in the repo but nothing loads or plays them any more. */
+const AUDIO_VER = "20261202a";   // cache-bust so iPad/Safari pick up the new build's theme file
 const vsrc = p => p + "?v=" + AUDIO_VER;
-const VOICE_SRC = { title: vsrc("assets/audio/narration-title.mp3"), mom1: vsrc("assets/audio/intro-mom1.mp3"), rex1: vsrc("assets/audio/intro-rex1.mp3"), mom2: vsrc("assets/audio/intro-mom2.mp3"), rex2: vsrc("assets/audio/intro-rex2.mp3"),
-  emom1: vsrc("assets/audio/ending-mom1.mp3"), erex1: vsrc("assets/audio/ending-rex1.mp3"), emom2: vsrc("assets/audio/ending-mom2.mp3"), erex2: vsrc("assets/audio/ending-rex2.mp3") };
 const THEME_SRC = vsrc("assets/audio/intro-theme.mp3");   // first 27 s of Long Division main-theme.mp3 (Joe's Man vs. Math theme), 3.5 s fade-out baked in; play once, no loop
-const Voice = (() => {
-  const bufs = {}, loading = {}, log = []; let cur = null, gain = null, tok = 0;
-  function load(k) {
-    if (bufs[k]) return Promise.resolve(bufs[k]); if (loading[k]) return loading[k];
-    const ac = audio(); if (!ac || !window.fetch) return Promise.resolve(null);
-    return (loading[k] = fetch(VOICE_SRC[k]).then(r => r.arrayBuffer()).then(a => new Promise((res, rej) => ac.decodeAudioData(a, res, rej)))
-      .then(bf => (bufs[k] = bf)).catch(e => { log.push("error " + k + " " + e); delete loading[k]; return null; }));
-  }
-  function stop() { tok++; if (cur) { const c = cur; cur = null; try { c.src.onended = null; c.src.stop(); } catch (e) {} } }
-  // resolves with the clip length in seconds (0 when sound is off or the clip can't play); onend runs when it finishes by itself
-  function play(k, onend) {
-    stop(); const my = tok;
-    if (!settings.sound) return Promise.resolve(0);
-    return load(k).then(bf => {
-      const ac = audio(); if (!bf || !ac || my !== tok || !settings.sound) return 0;
-      if (!gain) { gain = ac.createGain(); gain.gain.value = 0.95; gain.connect(ac.destination); }
-      const src = ac.createBufferSource(), me = { src, k, dur: bf.duration, onend }; src.buffer = bf; src.connect(gain); cur = me;
-      src.onended = () => { if (cur === me) { cur = null; log.push("end " + k); if (me.onend) me.onend(); } };
-      src.start(); log.push("play " + k); return bf.duration;
-    });
-  }
-  function endNow() {   // tests: finish the current clip and run its onend (title → intro, etc.)
-    if (!cur) return false;
-    const me = cur; cur = null;
-    try { me.src.onended = null; me.src.stop(); } catch (e) {}
-    log.push("end " + me.k); if (me.onend) me.onend(); return true;
-  }
-  return { load, play, stop, endNow, log, get playing() { return cur ? cur.k : null; }, preload() { Object.keys(VOICE_SRC).forEach(load); } };
-})();
+const BLIP_VOL = 0.09, BLIP_EVERY = 2, BLIP_PITCH = { rex: 784, mom: 523, narr: 659, pete: 392 };   // Hz; BLIP_VOL is tiny on purpose (the theme plays at 0.4)
+const BLIPS = { n: 0, last: null };   // tests look at these
+function blip(who) {   // one short soft 8-bit blip (called for every BLIP_EVERY-th letter that isn't a space)
+  BLIPS.n++; BLIPS.last = who || "narr";
+  if (!settings.sound) return;
+  tone((BLIP_PITCH[who] || BLIP_PITCH.narr) * (BLIPS.n % 2 ? 1 : 1.059), 0, 0.04, "square", BLIP_VOL);
+}
+// letters revealed from index a up to b of text: a blip for every BLIP_EVERY-th non-space one; c = { n } keeps the count between calls
+function typedBlips(text, a, b, c, who) { for (let i = a; i < b; i++) if (text[i] !== " " && text[i] !== "\n" && ++c.n % BLIP_EVERY === 0) blip(who); }
 /* The Man vs. Math theme under Rex's title narration (Joe 2026-12-01: moved from the Mom scene to the title screen).
-   The first tap starts the theme (that tap also unlocks iPad audio); Rex's "Hi, I'm Rex Ranger, and this is Man vs. Math."
-   comes in LEAD (6 s) into the track. The theme plays a little louder (LEAD_VOL) on its own, ducks to VOL under Rex, never
-   loops, and fades when the title is left (the intro, the map, a Skip). Never plays in the Mom scene, the ending or the arcade.
+   The first tap starts the theme (that tap also unlocks iPad audio); Rex's typed story starts LEAD (1.2 s) into the track.
+   No voice any more, so no ducking: the theme stays at VOL the whole time, never loops, and fades when the title is left
+   (the intro, the map, a Skip). Never plays in the Mom scene, the ending or the arcade.
    Copied from Long Division assets/music/main-theme.mp3; that repo is never edited. */
 const IntroTheme = (() => {
-  const VOL = 0.18, LEAD_VOL = 0.5, LEAD = 6, DUCK = 0.5, FADE = 1, SKIP_FADE = 0.4;   // VOL is about 1/5 of the voice gain
+  const VOL = 0.4, LEAD = 1.2, FADE = 1, SKIP_FADE = 0.4;
   let buf = null, loading = null, src = null, gain = null, playing = false, started = false, fading = false, want = false, lineT = 0, tok = 0;
   function load() {
     if (buf) return Promise.resolve(buf);
@@ -5673,7 +5661,7 @@ const IntroTheme = (() => {
     return (loading = fetch(THEME_SRC).then(r => r.arrayBuffer()).then(a => new Promise((res, rej) => ac.decodeAudioData(a, res, rej)))
       .then(bf => (buf = bf, bf)).catch(() => { loading = null; return null; }));
   }
-  // opts.lead: seconds of theme before opts.onLine runs (Rex's first line); onLine also runs right away if the theme can't play
+  // opts.lead: seconds of theme before opts.onLine runs (Rex's typed story starts); onLine also runs right away if the theme can't play
   function play(opts) {
     opts = opts || {}; const lead = opts.lead == null ? 0 : opts.lead, my = ++tok; let fired = false;
     const line = () => { if (fired || my !== tok) return; fired = true; clearTimeout(lineT); if (opts.onLine) opts.onLine(); };
@@ -5688,9 +5676,8 @@ const IntroTheme = (() => {
       gain = ac.createGain(); gain.connect(master || ac.destination);
       const s = src = ac.createBufferSource(); s.buffer = bf; s.loop = false; s.connect(gain);
       s.onended = () => { if (src === s) { try { s.disconnect(); } catch (e) {} src = null; playing = false; want = false; } };
-      const t = ac.currentTime, top = lead > 0 ? LEAD_VOL : VOL;
+      const t = ac.currentTime, top = VOL;
       gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(top, t + 0.12);
-      if (lead > 0) { gain.gain.setValueAtTime(top, t + Math.max(0.2, lead - DUCK)); gain.gain.linearRampToValueAtTime(VOL, t + lead); }   // duck just before Rex speaks
       s.start(t); playing = true;
       if (lead > 0) lineT = setTimeout(line, lead * 1000); else line();
     });
@@ -5717,17 +5704,43 @@ const IntroTheme = (() => {
     if (gain) { try { gain.gain.cancelScheduledValues(0); gain.gain.value = 0.0001; } catch (e) {} }
   }
   function reset() { stop(); started = false; fading = false; want = false; }
-  return { load, play, fadeOut, stop, reset, VOL, LEAD_VOL, LEAD, FADE, SKIP_FADE,
+  return { load, play, fadeOut, stop, reset, VOL, LEAD, FADE, SKIP_FADE,
     get playing() { return !!(src && playing && !fading); },
     get fading() { return fading; },
     get started() { return started; },
     get active() { return !!src; },
     get loop() { return false; } };
 })();
-// Rex's title narration with the theme leading in: the theme starts on the tap, Rex says "Hi, I'm Rex Ranger..." 6 s in
-function titleNarration(after) {
-  IntroTheme.play({ lead: IntroTheme.LEAD, onLine: () => { if (G.screen === "title" && !G.overlay) Voice.play("title", after); } });
+// Rex's title story, typed out in a speech box over the title art. The theme starts on the tap, the typing LEAD s later.
+// Tap the box (or Space / Enter) to finish the line, tap again to go on. When it has been up long enough to read, it goes on by itself.
+const TITLE_SAY = "Hi, I'm Rex Ranger, and this is Man vs. Math: Fact Families adventure. Long before I was a full grown explorer, I was a small boy learning how to add, subtract, multiply and divide. One day, when I got home...";
+const TITLE_TYPE_MS = 33, TITLE_HOLD_MS = 2600;   // one letter per 33 ms (about 30 a second); then 2.6 s to finish reading
+let TITLESAY = null;
+function titleSayStop() { if (TITLESAY) { clearInterval(TITLESAY.timer); clearTimeout(TITLESAY.hold); TITLESAY = null; } }
+function titleSayFinish() {   // tap: finish typing; a tap once it's all there goes on right away
+  const T = TITLESAY; if (!T) return;
+  if (T.n < TITLE_SAY.length) { T.n = TITLE_SAY.length; T.draw(); return; }
+  T.go();
 }
+function titleNarration(after) {
+  titleSayStop();
+  IntroTheme.play({ lead: IntroTheme.LEAD, onLine: () => {
+    const box = document.getElementById("tsay"), tx = document.getElementById("tsaytext");
+    if (G.screen !== "title" || G.overlay || !box || !tx) return;
+    const T = TITLESAY = { n: 0, c: { n: 0 }, done: false, timer: 0, hold: 0 };
+    T.draw = () => { tx.textContent = TITLE_SAY.slice(0, T.n); document.getElementById("tsaynext").classList.toggle("show", T.n >= TITLE_SAY.length); };
+    T.go = () => { if (T.done) return; T.done = true; titleSayStop(); box.classList.add("gone"); if (after) after(); };
+    box.hidden = false; box.classList.remove("gone"); T.draw();
+    T.timer = setInterval(() => {
+      if (TITLESAY !== T) return clearInterval(T.timer);
+      if (T.n < TITLE_SAY.length) { const a = T.n; T.n++; typedBlips(TITLE_SAY, a, T.n, T.c, "rex"); T.draw(); if (T.n >= TITLE_SAY.length) T.hold = setTimeout(() => { if (TITLESAY === T) T.go(); }, TITLE_HOLD_MS); }
+    }, TITLE_TYPE_MS);
+  } });
+}
+document.addEventListener("keydown", e => {   // title story: Space / Enter finishes the typing, then goes on
+  if (!TITLESAY || G.screen !== "title" || G.overlay || e.repeat) return;
+  if ((e.key === " " || e.key === "Enter") && !(e.target && e.target.closest && e.target.closest("button"))) { e.preventDefault(); titleSayFinish(); }
+});
 const introSeen = () => !!lget(LK.intro, 0);
 let titleStarted = false;
 function titlePlayLabel() {   // saved progress on this device -> "Continue · Landmark 4, level 2"
@@ -5741,6 +5754,7 @@ function titleScreen() {
   cine('<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.title + ')"></div><img class="hero" src="' + ASSETS.title + '" alt="Young Rex Ranger on a pirate beach, with Pirate Pete and his parrot on the Black Factor under its Jolly Roger, and a chest of rubies"><div class="tgrad"></div>' +
     (titleStarted ? "" : '<button class="tveil primary" data-act="tveil" aria-label="Tap to start"><span>▶ Tap to start</span></button>') +
     '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
+    '<div class="tsay" id="tsay" hidden data-act="tsay"><div class="iname">REX</div><div class="itext" id="tsaytext"></div><div class="inext" id="tsaynext">▼</div></div>' +
     '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">Fact Families Treasure Hunt</div>' +
     '<div class="tbtns">' + titleMain() + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>all 40 levels, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div></div>' +
     '<div class="tnote">' + (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span></div></div></div>', "title");
@@ -5758,8 +5772,8 @@ function titleMain() {
 }
 function titleStart() {   // first tap: unlock audio, Rex tells the start of the story, then (first time on this device) the intro plays
   titleStarted = true; const v = document.querySelector(".tveil"); if (v) v.remove();
-  audio(); Voice.preload(); IntroTheme.load();
-  titleNarration(() => { setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); }, 900); });
+  audio(); IntroTheme.load();
+  titleNarration(() => { setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); }, 400); });
 }
 function startGame() { Progress.loginGuest(); noteOpMastery(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
 /* ================= accounts (same Long Division accounts; OFF until the ff_ rules are published: see FFCloud) ================= */
@@ -5888,11 +5902,11 @@ function showBoard(o) {
 }
 function replayIntro() {   // title narration, then the Mom scene — even if the intro was already seen
   titleStarted = true; overlay(null); G.tp = null; titleScreen();
-  audio(); Voice.preload(); IntroTheme.load();
-  titleNarration(() => { setTimeout(() => { if (G.screen === "title" && !G.overlay) introScreen(); }, ANIM ? 600 : 0); });
+  audio(); IntroTheme.load();
+  titleNarration(() => { setTimeout(() => { if (G.screen === "title" && !G.overlay) introScreen(); }, ANIM ? 300 : 0); });
 }
 
-/* ================= arcade intro: little Rex walks home, Mom asks about school (typed text + voices) ================= */
+/* ================= arcade intro: little Rex walks home, Mom asks about school (typed text, no voices) ================= */
 const INTRO_LINES = [
   { who: "mom", v: "mom1", text: "Hi Rex, how was school?" },
   { who: "rex", v: "rex1", text: "School was great, Mom. We're learning our math facts. On the way home, a dirty rascal named Pirate Pete stole a map to the ruby treasure and ran off with it! Can I please go chase him down and get the map back?" },
@@ -5931,9 +5945,9 @@ function introScreen(kind) {
     '<div class="ibox" id="ibox" hidden><div class="iname" id="iname"></div><div class="itext" id="itext"></div><div class="inext" id="inext">▼</div></div></div>' +
     '<button class="iskip" data-act="intro-skip">Skip ▶▶</button><button class="tmute imute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="ihint">Tap or press Space to go on</div></div>', "intro");
-  audio(); Voice.preload();
+  audio();
   const cv = document.getElementById("introcv"), b = cv.getContext("2d"), K = ArcadeKit, W = 256, H = 144;
-  const I = INTRO = { kind, phase: "street", t: 0, x: -14, face: 1, inside: false, line: -1, shown: 0, cps: 0.55, dur: 0, voiceDone: true, wait: 0, done: false, raf: 0, L: [], acc: 0, last: performance.now(), door: 0, fade: 0, steps: 0 };
+  const I = INTRO = { kind, phase: "street", t: 0, x: -14, face: 1, inside: false, line: -1, shown: 0, cps: 0.5, bc: { n: 0 }, wait: 0, done: false, raf: 0, L: [], acc: 0, last: performance.now(), door: 0, fade: 0, steps: 0 };
   const on = (t, ev, fn) => { t.addEventListener(ev, fn); I.L.push([t, ev, fn]); };
   const sp = (s, x, y, flip, pal) => K.spr(b, s, x, y, flip, pal || INTRO_PAL);
   function drawRex(x, y, walk, flip, bob, carry) {
@@ -5996,7 +6010,7 @@ function introScreen(kind) {
     if (END) { sp(INTRO_SPR.dinner, tX + 4, tY - 3, false, K.PAL); sp(INTRO_SPR.dinner, tX + 24, tY - 3, false, K.PAL); b.fillStyle = "#f3c65a"; b.fillRect(tX + 20, tY - 8, 2, 8); b.fillStyle = "#ffcc55"; b.fillRect(tX + 20, tY - 11, 2, 3); }
     else { sp(INTRO_SPR.book, tX + 5, tY - 5, false, K.PAL); b.fillStyle = "#fff"; b.fillRect(tX + 18, tY - 3, 12, 3); sp(INTRO_SPR.cookie, tX + 22, tY - 5, false, K.PAL); }
   }
-  function speakerBob(who) { return I.line >= 0 && LINES[I.line] && LINES[I.line].who === who && (Voice.playing || I.shown < LINES[I.line].text.length) && ((I.t >> 3) & 1) ? 1 : 0; }
+  function speakerBob(who) { return I.line >= 0 && LINES[I.line] && LINES[I.line].who === who && I.shown < LINES[I.line].text.length && ((I.t >> 3) & 1) ? 1 : 0; }
   function draw() {
     if (!I.inside) { street(); if (I.phase === "street" || (I.phase === "door" && I.t < 26)) drawRex(I.x, 104, I.phase === "street", false, 0, END); }
     else {
@@ -6015,18 +6029,12 @@ function introScreen(kind) {
   }
   function footstep() { tone(150 + (I.steps++ % 2) * 30, 0, 0.04, "triangle", 0.05); }
   function startLine(i) {
-    I.line = i; I.shown = 0; I.wait = 0; I.voiceDone = false; I.dur = 0;
+    I.line = i; I.shown = 0; I.wait = 0; I.bc = { n: 0 };
     const L = LINES[i], box = document.getElementById("ibox"); if (!box) return;
     box.hidden = false; box.className = "ibox " + L.who; document.getElementById("iname").textContent = L.who.toUpperCase();
     document.getElementById("itext").textContent = ""; document.getElementById("inext").classList.remove("show");
-    I.cps = 0.6;   // characters per frame until the clip length is known (about 36 a second)
-    const my = i;
-    Voice.play(L.v, () => { if (INTRO && INTRO.line === my) INTRO.voiceDone = true; }).then(d => {
-      if (!INTRO || INTRO.line !== my) return; I.dur = d;
-      if (d > 0) I.cps = L.text.length / (d * 60 * 0.9); else I.voiceDone = true;
-    });
   }
-  function nextLine() { Voice.stop();
+  function nextLine() {
     if (I.line + 1 < LINES.length) startLine(I.line + 1); else { I.phase = "cheer"; I.t = 0; document.getElementById("ibox").hidden = true; SFX.fanfare(); } }
   function advance() {
     if (I.done) return;
@@ -6036,7 +6044,7 @@ function introScreen(kind) {
     nextLine();
   }
   function finish() {
-    if (I.done) return; I.done = true; if (kind === "intro") lset(LK.intro, 1); Voice.stop(); BGM.stop(180); IntroTheme.fadeOut(IntroTheme.SKIP_FADE); introStop();
+    if (I.done) return; I.done = true; if (kind === "intro") lset(LK.intro, 1); BGM.stop(180); IntroTheme.fadeOut(IntroTheme.SKIP_FADE); introStop();
     if (!Progress.cur) Progress.loginGuest();
     if (END) { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) { E.nextJourney(J); Progress.save(); } Progress.sync(); }
     SFX.step();
@@ -6052,8 +6060,8 @@ function introScreen(kind) {
     else if (I.phase === "walkin") { I.x += 1.0; if ((I.t & 15) === 0) footstep(); if (I.t === 24) { I.door = 0; tone(140, 0, 0.08, "square", 0.05); } if (I.x >= 142) { I.x = 142; I.phase = "talk"; I.t = 0; startLine(0); } }
     else if (I.phase === "talk") {
       const L = LINES[I.line];
-      if (L && I.shown < L.text.length) { I.shown = Math.min(L.text.length, I.shown + I.cps); }
-      else if (L && (I.voiceDone || !settings.sound)) { if (++I.wait > (I.dur > 0 ? 70 : 70 + L.text.length * 1.4)) nextLine(); }
+      if (L && I.shown < L.text.length) { const a = Math.floor(I.shown); I.shown = Math.min(L.text.length, I.shown + I.cps); typedBlips(L.text, a, Math.floor(I.shown), I.bc, L.who); }   // 30 letters a second, a soft blip every 2nd letter
+      else if (L) { if (++I.wait > 70 + L.text.length * 1.3) nextLine(); }   // all typed: time to read it (about 6 s for the long line), or tap to go on
     }
     else if (I.phase === "cheer") { const t0 = END ? 150 : 70; if (I.t === 30 && END) SFX.level(); if (I.t > t0) I.fade = (I.t - t0) / 24; if (I.t >= t0 + 26) finish(); }
   }
@@ -6312,11 +6320,11 @@ function storyFor(J) {
   return { head: "Landmark " + J.stop + " · " + MAP_LEG[J.stop - 1] + " · " + opName(E.opAtStop(J.stop)) + ((J.level || 1) > 1 ? " · level " + J.level : ""), text: ep.story[J.stop - 1] };
 }
 function typeStory(el, text, delay) {
-  let i = 0; clearInterval(typeStory.t); el.textContent = "";
+  let i = 0; typeStory.c = { n: 0 }; clearInterval(typeStory.t); el.textContent = "";
   setTimeout(() => {
     typeStory.t = setInterval(() => {
       if (!document.body.contains(el) || i >= text.length) { if (i >= text.length && el.parentNode) el.parentNode.classList.add("typed"); return clearInterval(typeStory.t); }
-      i++; el.textContent = text.slice(0, i); if (text[i - 1] !== " " && i % 3 === 0) SFX.key();
+      i++; el.textContent = text.slice(0, i); typedBlips(text, i - 1, i, typeStory.c, "narr");
     }, 30);
   }, delay);
 }
@@ -7205,11 +7213,12 @@ document.addEventListener("click", e => {
   if (a === "signout") return signOut();
   if (a === "board") { const fromTP = G.overlay === "teacher"; if (fromTP) overlay(null); return showBoard().then(() => { if (fromTP) teacherPanel(); }); }   // from teacher tools: hide the panel, bring it back after
   if (a === "tveil") return titleStart();
-  if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) { Voice.stop(); BGM.stop(150); IntroTheme.stop(150); } else audio(); $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); if (settings.sound && ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); return; }
+  if (a === "tsay") return titleSayFinish();
+  if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) { BGM.stop(150); IntroTheme.stop(150); } else audio(); $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); if (settings.sound && ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); return; }
   if (a === "intro-replay") return replayIntro();
   if (a === "intro-skip") { if (INTRO) INTRO.finish(); return; }
   if (a === "ending-replay") { titleStarted = true; overlay(null); G.tp = null; if (!Progress.cur) Progress.loginGuest(); return introScreen("ending"); }
-  if (a === "title") { endReplay(); duelStop(); overlay(null); hold("pause", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; Voice.stop(); return titleScreen(); }
+  if (a === "title") { endReplay(); duelStop(); overlay(null); hold("pause", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; return titleScreen(); }
   if (a === "map") { clearTimeout(loseScreen.t); arcCleanup(); return mapScreen(); }
   if (a === "stop") { SFX.step(); return goStop(); }
   if (a === "mstart") { SFX.step(); syncFromJourney(); cine(null); return startRound(); }   // one tap on the story banner starts the math
@@ -7302,7 +7311,7 @@ window.__FF = {
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); if (key) return arcScreen(eng, key, true); const b = arcLevel(ENGINE_AT_STOP.indexOf(eng) + 1, 1); return arcScreen(b.engine, b.layout, true); },
   arcTestStop(stop, level) { if (!Progress.cur) Progress.loginGuest(); const b = arcLevel(stop, level || 1); return arcScreen(b.engine, b.layout, true); }, ENGINE_AT_STOP,
   arcTestMenu, ARCADE_LAYOUTS,
-  voice: Voice, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
+  blip, get blips() { return BLIPS; }, BLIP_VOL, BLIP_EVERY, TITLE_SAY, titleSayFinish, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: ENGINE_AT_STOP.indexOf("climb") + 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,
