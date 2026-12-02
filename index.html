@@ -6155,22 +6155,32 @@ function explode(done) {
      wrong, or no answer by CLASH_SECS -> Pete strikes, Rex steps back 1     STRIKE_SECS..CLASH_SECS -> clash, nobody moves
      SPIN_SECS..STRIKE_SECS -> Rex strikes, Pete steps back 1              under SPIN_SECS -> spin move, Pete steps back 1
      3 right in a row in under FLIP_SECS total -> flip, Pete steps back 1 (replaces that 3rd answer's move)
-   3 steps back and Rex goes over the edge: a life, and the duel starts over at level 1 (out of lives = a math minute,
-   then the duel starts over at level 1). FWD_WIN steps forward and Pete loses the level: he picks himself up and runs
-   off, Rex chases him, and the next level opens; at level 4 Pete tumbles into the lagoon. Answers are graded like a
+   3 steps back and Rex goes over the edge: he loses a life and replays the SAME level (Joe 2026-12-02); on his last
+   life he loses it and the math minute comes first, then the duel starts over at level 1. FWD_WIN steps forward and
+   Pete loses the level: on levels 1-3 Rex knocks him off the rock / log / hilltop (no splash), he picks himself up and
+   runs off to the right with Rex after him, and the next level opens with Pete (then Rex) running in from the left,
+   so the chase reads across screens; only at level 4 does Pete tumble into the lagoon. Answers are graded like a
    math minute (2 s or less = a mastery step, 3 explode a fact); a timeout leaves the fact's color alone. */
 const DUEL = { SPIN_SECS: 1, STRIKE_SECS: 2, CLASH_SECS: 3, FLIP_RUN: 3, FLIP_SECS: 5, BACK_LOSE: 3, FWD_WIN: 5, ANIM: 1 };
 const DUEL_LEVELS = [
   { key: "rock", name: "The Flat Rock", SPIN_SECS: 1.0, STRIKE_SECS: 2.0, CLASH_SECS: 3.0, FLIP_SECS: 5.0, FWD_WIN: 3, ANIM: 1.0, water: true,
-    intro: "AVAST! YE'LL NEVER\nGET ME RUBIES!", runoff: "YE CAN'T\nCATCH ME!" },
+    intro: "AVAST! YE'LL NEVER\nGET ME RUBIES!", runoff: "YE CAN'T\nCATCH ME!", knock: "off the flat rock" },
   { key: "log", name: "The Fallen Log", SPIN_SECS: 0.9, STRIKE_SECS: 1.7, CLASH_SECS: 2.5, FLIP_SECS: 4.5, FWD_WIN: 4, ANIM: 0.9, water: true,
-    intro: "THIS LOG BE\nSLIPPERY, LAD!", runoff: "CATCH ME\nIF YE CAN!" },
+    intro: "THIS LOG BE\nSLIPPERY, LAD!", runoff: "CATCH ME\nIF YE CAN!", knock: "off the log" },
   { key: "hill", name: "The Hilltop", SPIN_SECS: 0.8, STRIKE_SECS: 1.55, CLASH_SECS: 2.2, FLIP_SECS: 4.0, FWD_WIN: 4, ANIM: 0.8, water: false,
-    intro: "KING OF THE\nHILL, THAT BE ME!", runoff: "TO ME\nROWBOAT!" },
+    intro: "KING OF THE\nHILL, THAT BE ME!", runoff: "TO ME\nROWBOAT!", knock: "off the hilltop" },
   { key: "boat", name: "The Rowboat", SPIN_SECS: 0.75, STRIKE_SECS: 1.4, CLASH_SECS: 2.0, FLIP_SECS: 3.6, FWD_WIN: 5, ANIM: 0.7, water: true,
     intro: "LAST CHANCE,\nREX RANGER!" }
 ];
 const DUEL_N = DUEL_LEVELS.length;
+const DUEL_LAND = { rock: 214, log: 216, hill: 214 };   // where Pete lands when Rex knocks him off (levels 1-3), just past the edge
+function duelGround(key, x) {   // the walking height at x on each level (the rock and log have a low bank at the right, the log a bank at the left, the hill slopes both ways)
+  const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  if (key === "rock") return DUEL_DECK + 8 * sm((x - 196) / 12);
+  if (key === "log") return DUEL_DECK + 8 * sm((x - 206) / 10);
+  if (key === "hill") return DUEL_DECK + (x < 36 ? (36 - x) * 0.9 : x > 200 ? (x - 200) * 0.9 : 0);
+  return DUEL_DECK;
+}
 const duelCfgFor = lv => Object.assign({}, DUEL, DUEL_LEVELS[Math.max(1, Math.min(DUEL_N, lv || 1)) - 1], { lv: Math.max(1, Math.min(DUEL_N, lv || 1)) });
 const duelCfg = () => duelCfgFor(G.D ? G.D.lv : 1);
 const DUEL_W = 224, DUEL_H = 96, DUEL_DECK = 66;
@@ -6243,9 +6253,11 @@ function duelStep() {   // one 60 fps frame: animations and their follow-ups
   a.t++;
   if (a.kind === "lose" && a.t === 40 && !D.finalAway) SFX.splash();
   if (a.kind === "win" && a.t === 40) SFX.splash();
-  if (a.kind === "runoff" && a.t === 70) SFX.squawk && SFX.squawk();
-  if (a.kind === "runoff" && a.t === 100) SFX.step();
-  if (a.kind === "enter" && a.t === 40) SFX.level();
+  if (a.kind === "runoff" && a.t === 34) SFX.bump();
+  if (a.kind === "runoff" && a.t === 78) SFX.squawk && SFX.squawk();
+  if (a.kind === "runoff" && (a.t === 98 || a.t === 112)) SFX.step();
+  if (a.kind === "enter" && (a.t === 10 || a.t === 24 || a.t === 38 || a.t === 52)) SFX.step();
+  if (a.kind === "enter" && a.t === 64) SFX.level();
   if (a.t >= a.dur) { D.anim = null; if (a.done) a.done(); }
 }
 function duelNext() {   // the next fact (unmastered ones first; a mixed review once all are mastered)
@@ -6292,28 +6304,28 @@ function duelMove(move) {
   });
   duelTimer();
 }
-function duelLevelWon() {   // Pete loses a level (1-3): he picks himself up, runs off, Rex chases him, the next level opens
+function duelLevelWon() {   // Pete loses a level (1-3): Rex knocks him off the rock / log / hilltop, he picks himself up and runs off right, Rex chases him, the next level opens
   const D = G.D; D.phase = "runoff"; D.stats.levels++; G.cur = null; renderEq(); SFX.win();
-  const next = DUEL_LEVELS[D.lv];
-  setMsg("Pete lost his footing! He's running for " + next.name.toLowerCase() + ". After him!", "quick");
-  duelAnim("runoff", 200, () => {
+  const L = DUEL_LEVELS[D.lv - 1], next = DUEL_LEVELS[D.lv];
+  setMsg("Rex knocked Pete " + L.knock + "! He's up and running for " + next.name.toLowerCase() + ". After him!", "quick");
+  duelAnim("runoff", 150, () => {
     D.lv++; D.best = Math.max(D.best, D.lv); D.p = 0; D.from = 0; D.run = []; D.phase = "enter";
     duelAria(); duelHeader(); duelHint();
     duelAnim("enter", 150, () => { D.phase = "fight"; duelNext(); });
   });
 }
-function duelLose() {   // Rex goes over the edge; Pete laughs; Rex climbs back, loses a life, and the duel starts over at level 1
+function duelLose() {   // Rex goes over the edge; Pete laughs; Rex climbs back and loses a life: he replays the SAME level; on his last life it's the math minute, then level 1
   const D = G.D; D.phase = "lose"; D.stats.splashes++; G.cur = null; renderEq();
-  const last = Progress.J.lives === 1, wasLv = D.lv, water = DUEL_LEVELS[D.lv - 1].water;
+  const last = Progress.J.lives === 1, water = DUEL_LEVELS[D.lv - 1].water;
   if (last) { BGM.stop(0); SFX.finalLose(); haptic([60, 40, 80, 40, 80]); D.finalAway = true; }
   setMsg(last ? "Pete got away this time!" : water ? "Splash! Rex went over the edge." : "Whoa! Rex tumbled down the hill.", "bad");
   duelAnim("lose", last ? 84 : 230, () => {
     const J = Progress.J; E.arcadeLoseLife(J); Progress.save();
     if (J.phase === "math") { duelHeader(); return duelOut(); }
-    D.lv = 1; D.p = 0; D.from = 0; D.run = []; D.drip = 240; D.phase = "restart"; if (wasLv > 1) D.stats.restarts++;
-    D.restartFrom = wasLv; duelAria(); duelHeader();
-    setMsg((wasLv > 1 ? "Pete ran all the way back to the Flat Rock. Start over! " : "Rex climbed back up, dripping wet. ") + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " left. Swords up!", "good");
-    duelAnim("restart", wasLv > 1 ? 120 : 80, () => { D.phase = "fight"; duelNext(); });
+    D.p = 0; D.from = 0; D.run = []; D.drip = 240; D.phase = "restart"; D.stats.restarts++;
+    duelAria(); duelHeader();
+    setMsg("Rex climbed back up. " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " left. Level " + D.lv + " again, swords up!", "good");
+    duelAnim("restart", 80, () => { D.phase = "fight"; duelNext(); });
   });
 }
 function duelOut() {   // out of lives: a math minute earns more, then the duel starts over (sting already played on the last life)
@@ -6385,6 +6397,7 @@ function duelBgRock(b, f) {
   b.fillStyle = "#57534f"; for (const x of [58, 101, 142, 177]) { b.fillRect(x, DUEL_DECK + 3, 1, 4); b.fillRect(x + 1, DUEL_DECK + 6, 2, 1); }
   b.fillStyle = "#5fa34a"; for (const x of [40, 84, 126, 168, 190]) b.fillRect(x, DUEL_DECK + 1, 4, 1);
   b.fillStyle = "#ff7a59"; b.fillRect(70, DUEL_DECK + 13, 3, 2); b.fillRect(152, DUEL_DECK + 13, 3, 2);   // two little starfish
+  duelRect(b, "#e8d39a", 200, DUEL_DECK + 8, 24, DUEL_H - DUEL_DECK - 8); duelRect(b, "#c9b074", 200, DUEL_DECK + 8, 24, 1); duelRect(b, "#d9c184", 204, DUEL_DECK + 14, 10, 1); duelRect(b, "#ff7a59", 218, DUEL_DECK + 18, 3, 2);   // the sand shore past the rock's edge (where Pete lands)
 }
 // level 2: a fallen log over a jungle stream
 function duelBgLog(b, f) {
@@ -6394,6 +6407,7 @@ function duelBgLog(b, f) {
   b.fillStyle = "#3f9b4a"; for (const vx of [34, 98, 160]) for (let y = 0; y < 34; y += 3) b.fillRect(vx + (y % 6 ? 1 : 0), y, 1, 2);   // hanging vines
   duelRect(b, "#245e2c", 0, 52, DUEL_W, 6);   // the far bank
   duelWaves(b, f, 58, "#3fa6c8", "#3597bb", "#bdf2ff");   // the stream
+  duelRect(b, "#4a2c14", 0, DUEL_DECK, 26, DUEL_H - DUEL_DECK); duelRect(b, "#2f7a3c", 0, DUEL_DECK, 26, 3); duelRect(b, "#4fae4a", 0, DUEL_DECK, 24, 1); duelRect(b, "#3f9b4a", 4, DUEL_DECK + 6, 12, 1);   // the near bank, where Rex and Pete run in
   // the fallen log, end to end, with bark lines, a branch stub and moss
   duelRect(b, "#6b4422", 26, DUEL_DECK, 184, 10); duelRect(b, "#8a5a2e", 26, DUEL_DECK - 1, 184, 3); duelRect(b, "#4a2c14", 26, DUEL_DECK + 9, 184, 2);
   b.fillStyle = "#553418"; for (let x = 34; x < 206; x += 11) b.fillRect(x, DUEL_DECK + 3 + ((x >> 3) & 1), 6, 1);
@@ -6421,6 +6435,7 @@ function duelBgHill(b, f) {
 }
 // level 4: Pete's rowboat in the lagoon (the boat itself is drawn with the fighters so it can row home)
 function duelBgLagoon(b, f) {
+  // (the dock at the left is drawn at the end of this function)
   const sky = ["#8fdcf4", "#a2e2f4", "#b6e8f2", "#c8eef0"]; sky.forEach((c, i) => { b.fillStyle = c; b.fillRect(0, i * 10, DUEL_W, 10); });
   b.fillStyle = "#c8eef0"; b.fillRect(0, 40, DUEL_W, 14);
   b.fillStyle = "#3f9b4a"; for (let x = 0; x < DUEL_W; x += 2) { const h = 6 + Math.round(3 * Math.sin(x / 17) + 2 * Math.sin(x / 6)); b.fillRect(x, 54 - h, 2, h); }
@@ -6429,6 +6444,7 @@ function duelBgLagoon(b, f) {
   for (const tx of [14, 52, 96, 206]) { b.fillStyle = "#1f7a34"; b.fillRect(tx - 9, 34, 20, 8); b.fillStyle = "#2f9e44"; b.fillRect(tx - 6, 31, 14, 4); b.fillRect(tx - 11, 38, 24, 4); b.fillStyle = "#6b4a2a"; for (let k = -6; k <= 6; k += 3) b.fillRect(tx + k, 42, 1, 12); }
   b.fillStyle = "#1cb5bf"; b.fillRect(0, 54, DUEL_W, DUEL_H - 54); b.fillStyle = "#19a8b3"; for (let y = 60; y < DUEL_H; y += 8) b.fillRect(0, y, DUEL_W, 3);
   b.fillStyle = "#6fe0e2"; for (let y = 58; y < DUEL_H; y += 8) for (let x = ((f >> 2) + y * 7) % 28 - 28; x < DUEL_W; x += 28) b.fillRect(x, y, 6, 1);
+  duelRect(b, "#4a2a10", 4, DUEL_DECK + 3, 3, 16); duelRect(b, "#4a2a10", 25, DUEL_DECK + 3, 3, 16); duelRect(b, "#a8703a", 0, DUEL_DECK, 32, 3); duelRect(b, "#c98f52", 0, DUEL_DECK, 32, 1); duelRect(b, "#6b4422", 0, DUEL_DECK + 3, 32, 1);   // the little dock at the left that Pete and Rex run in along
 }
 const DUEL_BG = { rock: duelBgRock, log: duelBgLog, hill: duelBgHill, boat: duelBgLagoon };
 function duelDraw() {
@@ -6476,26 +6492,26 @@ function duelDraw() {
     if (t > 50 && t < 170) duelBubble(b, peteX + 4, DUEL_DECK - 24, "HA, HA! BETTER\nLUCK NEXT TIME!");
     peteSw = t < 40 ? "out" : "up";
   }
-  if (a && a.kind === "runoff") {   // Pete loses the level: knocked down, dazed, picks himself up, runs off; Rex chases him off screen
-    const t = a.t, x0 = duelX(C.FWD_WIN);
-    rexX = x0 - 9; peteX = x0 + 9;
-    if (t < 24) { peteX += t * 0.6; peteY = DUEL_DECK - Math.round(Math.sin(Math.PI * t / 24) * 8); rexSw = "out"; peteSw = "none"; }
-    else if (t < 64) { peteX += 14; peteY = DUEL_DECK + 4; peteSw = "none"; for (let i = 0; i < 3; i++) { const an = t / 6 + i * 2.1; spr(b, S.star, Math.round(peteX) - 2 + Math.cos(an) * 7, DUEL_DECK - 22 + Math.sin(an) * 2, false); } }
-    else if (t < 90) { peteX += 14; peteY = DUEL_DECK - ((t >> 2) & 1); peteFlip = false; if (t > 66) duelBubble(b, peteX, DUEL_DECK - 24, L.runoff || "YE CAN'T\nCATCH ME!"); }
-    else { const k = t - 90; peteX += 14 + k * 1.8; peteFlip = false; peteSpr = (t >> 2) & 1 ? S.capRun : S.cap; peteY = DUEL_DECK - ((t >> 2) & 1); peteSw = "none";
-      if (k < 40) duelBubble(b, Math.min(DUEL_W - 30, peteX), DUEL_DECK - 24, L.runoff || "YE CAN'T\nCATCH ME!"); }
-    if (t >= 104) { const k = t - 104; rexX += k * 2; rexSpr = (t >> 2) & 1 ? S.walk : S.stand; rexSw = "none"; rexY = DUEL_DECK - ((t >> 2) & 1); }
-    if (t > 120 && t < 175) duelBubble(b, Math.max(40, Math.min(rexX, DUEL_W - 40)), DUEL_DECK - 22, "COME BACK\nHERE, PETE!");
+  let fade = 0;
+  if (a && a.kind === "runoff") {   // Rex knocks Pete off the terrain (no splash), he lands, gets up and runs off to the right; Rex follows him; fade out
+    const t = a.t, x0 = duelX(C.FWD_WIN), gy = x => duelGround(L.key, x), land = DUEL_LAND[L.key], sx = x0 + 9, bob = (t >> 2) & 1;
+    rexX = x0 - 9; peteSw = "none"; peteFlip = true;
+    if (t < 34) { const u = t / 34; peteX = sx + (land - sx) * u; peteY = DUEL_DECK + (gy(land) - DUEL_DECK) * u * u - Math.round(Math.sin(Math.PI * u) * 16); peteFlip = ((t >> 2) & 1) === 0; rexSw = t < 14 ? "out" : "up"; }
+    else if (t < 78) { peteX = land; peteY = gy(land); if (t < 52) duelDust(b, peteX, peteY - 2, t); for (let i = 0; i < 3; i++) { const an = t / 6 + i * 2.1; spr(b, S.star, Math.round(peteX) - 2 + Math.cos(an) * 7, peteY - 23 + Math.sin(an) * 2, false); } }
+    else if (t < 96) { peteX = land; peteY = gy(land) - ((t >> 1) & 1); peteFlip = false; if (t > 80) duelBubble(b, peteX, peteY - 22, L.runoff || "YE CAN'T\nCATCH ME!"); }
+    else { const k = t - 96; peteX = land + k * 2; peteFlip = false; peteSpr = bob ? S.capRun : S.cap; peteY = gy(peteX) - bob; if (k < 14) duelBubble(b, Math.min(DUEL_W - 30, peteX), peteY - 22, L.runoff || "YE CAN'T\nCATCH ME!"); }
+    if (t >= 84) { const k = t - 84; rexX = x0 - 9 + k * 2.4; rexY = gy(rexX) - bob; rexSpr = bob ? S.walk : S.stand; rexSw = "none"; }
+    if (t > 112 && t < 146) duelBubble(b, Math.max(40, Math.min(rexX, DUEL_W - 40)), rexY - 22, "COME BACK\nHERE, PETE!");
     if (peteX > DUEL_W + 16) peteShow = false; if (rexX > DUEL_W + 12) rexShow = false;
-    if (t > 176) { const w = Math.round((t - 176) / 24 * DUEL_W); duelRect(b, "#0b1830", DUEL_W - w, 0, w, DUEL_H); }   // wipe to the next level
+    if (t > 134) fade = (t - 134) / 16;
   }
-  if (a && a.kind === "enter") {   // the next level opens: the wipe pulls back, Pete then Rex run in, the level's name, swords up
-    const t = a.t;
-    const pTo = duelX(0) + 9, rTo = duelX(0) - 9;
-    if (t < 50) { peteX = DUEL_W + 14 - (DUEL_W + 14 - pTo) * Math.min(1, t / 40); peteSpr = (t >> 2) & 1 ? S.capRun : S.cap; peteSw = "none"; }
-    if (t < 62) { const u = Math.max(0, Math.min(1, (t - 14) / 44)); rexX = -12 + (rTo + 12) * u; rexSpr = u < 1 && (t >> 2) & 1 ? S.walk : S.stand; rexSw = u < 1 ? "none" : "up"; }
-    if (t < 22) { const w = Math.round((1 - t / 22) * DUEL_W); duelRect(b, "#0b1830", 0, 0, w, DUEL_H); }
-    if (t > 72 && t < 112) duelBubble(b, pTo, DUEL_DECK - 24, L.intro);
+  if (a && a.kind === "enter") {   // the next level opens (the chase goes on): Pete runs in from the LEFT, running right, Rex right behind him; Pete stops and turns, swords up
+    const t = a.t, gy = x => duelGround(L.key, x), pTo = duelX(0) + 9, rTo = duelX(0) - 9;
+    const pu = Math.min(1, t / 44), ru = Math.max(0, Math.min(1, (t - 16) / 46)), pbob = (t >> 2) & 1;
+    peteX = -14 + (pTo + 14) * pu; peteFlip = pu >= 1; peteSpr = pu < 1 && pbob ? S.capRun : S.cap; peteSw = pu < 1 ? "none" : "up"; peteY = gy(peteX) - (pu < 1 ? pbob : 0);
+    rexX = -14 + (rTo + 14) * ru; rexY = gy(rexX) - (ru < 1 ? pbob : 0); rexSpr = ru < 1 && pbob ? S.walk : S.stand; rexSw = ru < 1 ? "none" : "up";
+    if (t < 10) fade = 1 - t / 10;
+    if (t > 66 && t < 112) duelBubble(b, pTo, DUEL_DECK - 24, L.intro);
   }
   if (win) {   // Pete over the side, the parrot flaps off, Rex rows home with the chest
     const t = a && a.kind === "win" ? a.t : 320; peteX = duelX(C.FWD_WIN) + 9; rexX = duelX(C.FWD_WIN) - 9;
@@ -6508,15 +6524,17 @@ function duelDraw() {
     if (t > 185 && t < 300) duelBubble(b, rexX + 10, DUEL_DECK - 22, "I GOT THE RUBY\nTREASURE!");
   }
   // draw Pete and Rex with their wooden swords (Pete faces left while fighting, right when he runs off)
+  D.dbg = { peteX, peteY, rexX, rexY, peteShow, rexShow, peteFlip, fade };   // read by the QA hook only
   if (peteShow) { spr(b, peteSpr, Math.round(peteX) - 7, Math.round(peteY) - 19, peteFlip); if (parrotOn) spr(b, (f >> 3) & 1 ? S.parrot : S.parrot2, Math.round(peteX) + (peteFlip ? 1 : -7), Math.round(peteY) - 23, peteFlip);
     if (peteSw !== "none") duelSword(b, Math.round(peteX) - 6, Math.round(peteY) - 9, -1, peteSw); }
   if (rexShow) { ArcadeKit.paintRex(b, rexSpr, Math.round(rexX) - 5, Math.round(rexY) - 16, rexFlip); if (rexSw !== "none") duelSword(b, Math.round(rexX) + 5, Math.round(rexY) - 9, 1, rexSw);
     if (D.drip > 0 && L.water && (f & 3) === 0) { b.fillStyle = "#bfe6ff"; b.fillRect(Math.round(rexX) - 4 + ((f >> 2) % 9), Math.round(rexY) - 6 + ((f >> 1) % 6), 1, 2); } }
+  if (fade > 0) { b.fillStyle = "rgba(11,24,48," + Math.min(1, fade).toFixed(2) + ")"; b.fillRect(0, 0, DUEL_W, DUEL_H); }
   // intro, level, restart and move labels
   if (a && a.kind === "intro") { if (a.t < 70) duelBubble(b, peteX, DUEL_DECK - 24, L.intro); else duelLabel(b, "LEVEL " + D.lv + ": " + L.name.toUpperCase().replace(/^THE /, ""), 24, "#ffd23f", true), duelLabel(b, "SWORDS UP!", 36, "#ffd23f"); }
-  if (a && a.kind === "enter" && a.t >= 22 && a.t <= 72) { duelLabel(b, "LEVEL " + D.lv + " OF " + DUEL_N, 22, "#9ff07a", true); duelLabel(b, L.name.toUpperCase(), 33, "#ffd23f"); }
-  if (a && a.kind === "enter" && a.t > 112) duelLabel(b, "SWORDS UP!", 24, "#ffd23f");
-  if (a && a.kind === "restart") { if (D.restartFrom > 1 && a.t < 60) { duelLabel(b, "BACK TO LEVEL 1!", 24, "#ff8a6a"); duelLabel(b, "THE FLAT ROCK", 35, "#ffd23f", true); } else duelLabel(b, "SWORDS UP!", 24, "#ffd23f"); }
+  if (a && a.kind === "enter" && a.t >= 12 && a.t <= 66) { duelLabel(b, "LEVEL " + D.lv + " OF " + DUEL_N, 22, "#9ff07a", true); duelLabel(b, L.name.toUpperCase(), 33, "#ffd23f"); }
+  if (a && a.kind === "enter" && a.t > 114) duelLabel(b, "SWORDS UP!", 24, "#ffd23f");
+  if (a && a.kind === "restart") { if (D.lv > 1 && a.t < 40) duelLabel(b, "LEVEL " + D.lv + " AGAIN!", 24, "#ff8a6a"); else duelLabel(b, "SWORDS UP!", 24, "#ffd23f"); }
   if (label && at < 0.85) duelLabel(b, label, 22, labelCol);
   // HUD: lives, the level, and the track (3 back = Rex goes over, FWD_WIN forward = Pete loses the level)
   b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(0, 0, DUEL_W, 10);
@@ -6656,7 +6674,7 @@ window.__FF = {
     return ctx.startRendering().then(b => [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))]); }, get opm() { return opmOn; }, get pendingOpMastery() { return pendingOpMastery.slice(); },
   jump(op, stop) { const J = Progress.J; Object.assign(J, { op: 0, stop, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); mapScreen(); },
   get arc() { return ARC; },
-  get duel() { const D = G.D; return D && { lv: D.lv, p: D.p, phase: D.phase, anim: D.anim && D.anim.kind, run: D.run.slice(), stats: Object.assign({}, D.stats), lives: Progress.J.lives, cfg: duelCfg() }; },
+  get duel() { const D = G.D; return D && { lv: D.lv, p: D.p, phase: D.phase, anim: D.anim && D.anim.kind, run: D.run.slice(), stats: Object.assign({}, D.stats), lives: Progress.J.lives, cfg: duelCfg(), dbg: D.dbg }; },
   duelScreen, DUEL, DUEL_LEVELS, duelCfgFor, duelMoveFor, duelX,
   // QA preview: jump to duel level n (1-4). In a running duel it switches level; otherwise it opens a teacher-test duel (no points) at that level.
   duelLevel(n) { if (G.D && G.D.phase !== "done") return duelGoLevel(n); if (!Progress.cur) Progress.loginGuest(); Object.assign(Progress.J, { op: 0, stop: E.END_STOP, level: 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); return duelScreen({ lv: n }); },
