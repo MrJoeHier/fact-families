@@ -497,6 +497,9 @@ body.duel #duelwrap #tag { display:none; }
 .cscreen.map .mst::after { content:"▮"; opacity:.9; } .cscreen.map .mstory.typed .mst::after { content:""; }
 .cscreen.map .minfo { font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.6rem, 1.3vw, .8rem); line-height:1.6; color:#f8ecc8; } .cscreen.map .minfo b { color:#f8c83a; }
 .cscreen.map .mbar .big { border-radius:0; font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.7rem, 1.5vw, .95rem); border:4px solid #14101c; outline:4px solid #f8c83a; background:#3fb04c; color:#fff; box-shadow:6px 6px 0 4px #14101c; text-shadow:2px 2px 0 #14101c; padding:0 22px; }
+.mapsvg .stop.passed:hover path:not(.hit), .mapsvg .stop.passed:focus-visible path:not(.hit) { filter:brightness(1.25); } .mapsvg .stop.passed:focus { outline:none; }
+.mhint { flex:0 0 auto; margin:0 12px; text-align:center; font-family:"Arcade MVM", monospace; font-size:clamp(.5rem, 1.15vw, .7rem); line-height:1.8; color:#9ef0a4; text-shadow:2px 2px 0 #14101c; } .replnote { margin:2px 0 8px; font-size:.95rem; opacity:.9; }
+.ptsum .repass { color:#9ef0a4; }
 .mrules { flex:0 0 auto; margin:2px 12px 0; text-align:center; font-family:"Arcade MVM", monospace; font-size:clamp(.5rem, 1.15vw, .7rem); line-height:1.8; color:#c4fbe8; text-shadow:2px 2px 0 #14101c; }
 .pxrule { font-family:"Arcade MVM", monospace; font-size:.74rem; line-height:1.9; color:#3b2a1a; margin:10px 0 6px; }
 @media (max-width: 600px) { .cscreen.map .mtitle { font-size:.8rem; } }

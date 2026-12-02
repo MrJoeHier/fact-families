@@ -251,7 +251,7 @@ function mapSvg(opIdx, stopNow, rexFrom) {
   // stops
   P.forEach((p, i) => {
     const n = i + 1, end = n === mpE.END_STOP, passed = n < stopNow, cur = n === stopNow, fill = passed ? "#3fb04c" : cur ? MC.gold : "#f0e8d0";
-    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" transform="translate(' + p[0] + " " + p[1] + ')">';
+    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '"' + (passed && !end ? ' role="button" tabindex="0" aria-label="Play landmark ' + n + ' again"' : "") + ' transform="translate(' + p[0] + " " + p[1] + ')">';
     if (end) {   // the last landmark: a checkered flag on a pole, planted on the spit of sand across the lagoon
       const FX = 48, cell = 16, cols = 4, rows = 3, fy = -108, off = [0, 4, 4, 0];
       s += '<path class="hit" transform="translate(28 -44)" d="' + mpDisc(14) + '" fill="#000" fill-opacity="0"/>';

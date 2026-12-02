@@ -497,6 +497,9 @@ body.duel #duelwrap #tag { display:none; }
 .cscreen.map .mst::after { content:"▮"; opacity:.9; } .cscreen.map .mstory.typed .mst::after { content:""; }
 .cscreen.map .minfo { font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.6rem, 1.3vw, .8rem); line-height:1.6; color:#f8ecc8; } .cscreen.map .minfo b { color:#f8c83a; }
 .cscreen.map .mbar .big { border-radius:0; font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.7rem, 1.5vw, .95rem); border:4px solid #14101c; outline:4px solid #f8c83a; background:#3fb04c; color:#fff; box-shadow:6px 6px 0 4px #14101c; text-shadow:2px 2px 0 #14101c; padding:0 22px; }
+.mapsvg .stop.passed:hover path:not(.hit), .mapsvg .stop.passed:focus-visible path:not(.hit) { filter:brightness(1.25); } .mapsvg .stop.passed:focus { outline:none; }
+.mhint { flex:0 0 auto; margin:0 12px; text-align:center; font-family:"Arcade MVM", monospace; font-size:clamp(.5rem, 1.15vw, .7rem); line-height:1.8; color:#9ef0a4; text-shadow:2px 2px 0 #14101c; } .replnote { margin:2px 0 8px; font-size:.95rem; opacity:.9; }
+.ptsum .repass { color:#9ef0a4; }
 .mrules { flex:0 0 auto; margin:2px 12px 0; text-align:center; font-family:"Arcade MVM", monospace; font-size:clamp(.5rem, 1.15vw, .7rem); line-height:1.8; color:#c4fbe8; text-shadow:2px 2px 0 #14101c; }
 .pxrule { font-family:"Arcade MVM", monospace; font-size:.74rem; line-height:1.9; color:#3b2a1a; margin:10px 0 6px; }
 @media (max-width: 600px) { .cscreen.map .mtitle { font-size:.8rem; } }
@@ -4438,7 +4441,7 @@ function mapSvg(opIdx, stopNow, rexFrom) {
   // stops
   P.forEach((p, i) => {
     const n = i + 1, end = n === mpE.END_STOP, passed = n < stopNow, cur = n === stopNow, fill = passed ? "#3fb04c" : cur ? MC.gold : "#f0e8d0";
-    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" transform="translate(' + p[0] + " " + p[1] + ')">';
+    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '"' + (passed && !end ? ' role="button" tabindex="0" aria-label="Play landmark ' + n + ' again"' : "") + ' transform="translate(' + p[0] + " " + p[1] + ')">';
     if (end) {   // the last landmark: a checkered flag on a pole, planted on the spit of sand across the lagoon
       const FX = 48, cell = 16, cols = 4, rows = 3, fy = -108, off = [0, 4, 4, 0];
       s += '<path class="hit" transform="translate(28 -44)" d="' + mpDisc(14) + '" fill="#000" fill-opacity="0"/>';
@@ -5011,6 +5014,9 @@ function normRec(r) {
   if ((r.map || 1) < 2) { r.coins = {}; r.map = 2; r.ts = Date.now(); }
   return r;
 }
+// REPLAY (Joe-approved 2026-12-02): tap a passed landmark on the map to play its math minute and its 4 arcade levels again. While it runs, Progress.J is a throw-away journey
+// object (never saved), so the real journey (stop / level / phase / lives / carry) is untouched; leaving to the map or title drops it.
+let REPLAY = null;
 const Progress = {
   cur: null, mode: "guest", db: LocalDB, name: "Guest",
   loginGuest() {
@@ -5036,7 +5042,8 @@ const Progress = {
     const snap = this.snapshot();
     return FFCloud.saveMine(snap, { skipBoard: !!(snap.journey && snap.journey.tp) }).then(() => true, e => { console.warn("save queued", e); return false; });
   },
-  get J() { return this.cur.journey; },
+  get J() { return REPLAY ? REPLAY.J : this.cur.journey; },
+  get realJ() { return this.cur.journey; },
   opState(op) {
     const r = this.cur; if (!r.pools[op]) r.pools[op] = E.newState(op);
     const st = r.pools[op];   // mixed stops: own shuffle bag, mastery read/written in each operation's state
@@ -5697,7 +5704,7 @@ function titlePlayLabel() {   // saved progress on this device -> "Continue · L
   return "Continue · Landmark " + j.stop + ", level " + (j.level || 1);
 }
 function titleScreen() {
-  arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
+  endReplay(); arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
   cine('<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.title + ')"></div><img class="hero" src="' + ASSETS.title + '" alt="Young Rex Ranger on a pirate beach, with Pirate Pete and his parrot on the Black Factor under its Jolly Roger, and a chest of rubies"><div class="tgrad"></div>' +
     (titleStarted ? "" : '<button class="tveil primary" data-act="tveil" aria-label="Tap to start"><span>▶ Tap to start</span></button>') +
     '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
@@ -6037,6 +6044,16 @@ function introScreen(kind) {
 }
 
 /* ================= journey map: see map-part.js (8-bit pixel art) ================= */
+function replayable(stop) { const R = Progress.cur && Progress.cur.journey; return !!R && Number.isInteger(stop) && stop >= 1 && stop <= E.STOPS && (R.done ? true : stop < R.stop); }
+const REPLAY_PCT = 0.1;   // re-passing an arcade level pays 10% of its level points: 20 / 40 / 60 / 80
+const replayPts = lv => Math.floor(E.levelPoints(lv) * REPLAY_PCT);
+function startReplay(stop) {
+  if (!replayable(stop)) return false;
+  const R = Progress.cur.journey;
+  REPLAY = { stop, finished: false, J: { v: 3, op: R.op || 0, stop, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false, replay: true } };
+  SFX.step(); syncFromJourney(); goStop(); return true;
+}
+function endReplay() { if (!REPLAY) return; REPLAY = null; if (Progress.cur) syncFromJourney(); }
 // footsteps for Rex's walk along the map trail: one soft step every ~0.19 s for the length of the slide, then silence; only when there is a walk (ANIM 0 = none); sound/mute is honoured by tone()
 const MAP_STEP_MS = 190;
 function mapWalkSteps(m) {
@@ -6047,6 +6064,7 @@ function mapWalkSteps(m) {
 }
 function mapScreen(rexFrom) {
   if (pendingOpMastery.length && !opmOn) return flushOpMastery(() => mapScreen(rexFrom));
+  if (REPLAY) REPLAY = null;   // the map is always the real journey
   duelStop(); arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null; clearTimeout(loseScreen.t);
   const J = Progress.J; syncFromJourney();
   // a landmark (the duel too) with no lives starts at its math minute; leftover lives stay in carry until that minute is won
@@ -6063,7 +6081,7 @@ function mapScreen(rexFrom) {
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk"><span>' + esc(story.head) + (J.carry ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + "</span>" + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
   cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, E.END_STOP) + " · " + (J.stop > 10 ? "Face Pete" : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
     (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + (FFCloud.boardVisible() ? '<button class="marc mtrophy" data-act="board" aria-label="Scoreboard">🏆</button>' : "") + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
-    '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div>' + (J.done ? "" : '<p class="mrules">' + MAP_RULES.map(esc).join("<br>") + "</p>") + '<div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
+    '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div>' + (J.done ? "" : '<p class="mrules">' + MAP_RULES.map(esc).join("<br>") + "</p>") + (J.done || J.stop > 1 ? '<p class="mhint">Tap a green landmark to play it again</p>' : "") + '<div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
     // gentle zoom toward Rex's stop
@@ -6106,7 +6124,8 @@ function roundStartCard() {
   duelStop(); hold("menu", true); cine(null); G.R = null; G.cur = null; renderEq(); renderPips(); renderConq(); renderHeader(); setMsg("");
   // the landmark, the two short rule lines (MAP_RULES), the facts counter and the buttons: no title, goal line, answer-format example or fast-answer/explode explainer
   const carry = Progress.J.carry || 0;
-  overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + Math.min(Progress.J.stop, E.END_STOP) + "</div>" +
+  overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + Math.min(Progress.J.stop, E.END_STOP) + (REPLAY ? " · Play again" : "") + "</div>" +
+    (REPLAY ? '<p class="replnote">' + esc(stopName(0, REPLAY.stop)) + ": a math minute, then the 4 arcade levels. Your place on the map does not change.</p>" : "") +
     '<p class="pxrule">' + MAP_RULES.map(esc).join("<br>") + "</p>" +
     (carry ? '<div class="carry big-carry">Carried over: ' + carry + " " + (carry === 1 ? "life" : "lives") + "</div>" : "") +
     '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
@@ -6212,7 +6231,7 @@ function ptsHtml(R) {   // this round's points on the win card
 function winCard(l) {
   hold("menu", true); SFX.win(); confetti(innerWidth / 2, innerHeight / 3, 60);
   const R = G.R;
-  overlay('<div class="rexav"></div><div class="kick">' + opName(G.op) + " · Landmark " + G.stop + "</div><h1>Round passed!</h1>" +
+  overlay('<div class="rexav"></div><div class="kick">' + opName(G.op) + " · Landmark " + G.stop + (REPLAY ? " · Play again" : "") + "</div><h1>Round passed!</h1>" +
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
     livesHtml(l, R.carry) + ptsHtml(R) + '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
     '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(Progress.J.stop === E.END_STOP ? "the Rowboat Duel" : stopName(Progress.J.op, G.stop)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>', "win");
@@ -6326,7 +6345,9 @@ function arcScreen(eng, key, test) {
       arcCleanup(); if (test) return arcTestEnd(true, st);
       const from = J.stop, lv = J.level || 1; Progress.stopStats(E.opAtStop(from), from).arcadeWins++;
       const lvPts = Progress.earn(E.levelPoints(lv), "lv:" + from + "-" + lv, false);
-      E.arcadeBeat(J); Progress.save(); Progress.sync(); afterSafe(() => arcWinCard(eng, layout, st, from, lvPts));
+      const rePts = REPLAY && !lvPts ? Progress.earn(replayPts(lv), null, false) : 0;   // already paid once: a re-pass pays 10% each time (first-time points stay once-only)
+      if (REPLAY && lv >= E.LEVELS) { REPLAY.finished = true; J.phase = "math"; J.lives = 0; } else E.arcadeBeat(J);
+      Progress.save(); Progress.sync(); afterSafe(() => arcWinCard(eng, layout, st, from, lvPts, rePts));
     }
   });
   ARC.engine = eng; ARC.layoutKey = key;
@@ -6337,18 +6358,19 @@ function arcScreen(eng, key, test) {
   BGM.start(eng, 1 + 0.05 * tier);
 }
 function climbScreen(layout) { return arcScreen("climb", Object.keys(CLIMB_LAYOUTS).find(k => CLIMB_LAYOUTS[k] === layout) || "harborHeist", false); }
-function arcWinCard(eng, layout, st, from, lvPts) {
+function arcWinCard(eng, layout, st, from, lvPts, rePts) {
   hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 70);
-  const J = Progress.J, sameStop = J.stop === from, last = J.stop === E.END_STOP;
-  const lvl = sameStop ? J.level - 1 : E.LEVELS;
-  overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + from + " · Level " + lvl + " of " + E.LEVELS + "</div><h1>" + (sameStop ? "Level " + lvl + " cleared!" : esc(stopName(0, from)) + " cleared!") + "</h1>" +
-    "<p>" + (sameStop ? "Pete is still ahead! On to level " + J.level + " of " + esc(stopName(0, from)) + "." : esc(layout.cardText || ARC_CARD[eng])) + "</p>" +
+  const J = Progress.J, rp = REPLAY, sameStop = rp ? !rp.finished : J.stop === from, last = !rp && J.stop === E.END_STOP;
+  const lvl = rp ? (rp.finished ? E.LEVELS : J.level - 1) : sameStop ? J.level - 1 : E.LEVELS;
+  overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + from + " · Level " + lvl + " of " + E.LEVELS + "</div><h1>" + (sameStop ? "Level " + lvl + " cleared!" : esc(stopName(0, from)) + (rp ? " played again!" : " cleared!")) + "</h1>" +
+    "<p>" + (rp ? (sameStop ? "Nice! On to level " + J.level + " of " + esc(stopName(0, from)) + "." : "All 4 levels done. You are still at Landmark " + Math.min(Progress.realJ.stop, E.END_STOP) + " on the map.") : sameStop ? "Pete is still ahead! On to level " + J.level + " of " + esc(stopName(0, from)) + "." : esc(layout.cardText || ARC_CARD[eng])) + "</p>" +
     '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span>" + (Progress.noPoints ? "<span><b>" + st.score + "</b>score</span>" : "") + "<span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
-    (!sameStop && J.carry ? '<div class="carry big-carry">' + J.carry + " " + (J.carry === 1 ? "life" : "lives") + " carry over to the next landmark</div>" : "") +
-    (Progress.noPoints ? "" : '<div class="ptsum">' + (lvPts ? "<span>Level " + lvl + " passed <b>+" + fmtPts(lvPts) + "</b></span>" : "<span>Level " + lvl + " already paid</span>") + '<span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
+    (!rp && !sameStop && J.carry ? '<div class="carry big-carry">' + J.carry + " " + (J.carry === 1 ? "life" : "lives") + " carry over to the next landmark</div>" : "") +
+    (Progress.noPoints ? "" : '<div class="ptsum">' + (lvPts ? "<span>Level " + lvl + " passed <b>+" + fmtPts(lvPts) + "</b></span>" : rePts ? '<span class="repass">Level ' + lvl + " again · <b>+" + fmtPts(rePts) + "</b> re-pass points</span>" : "<span>Level " + lvl + " already paid</span>") + '<span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
     '<div class="btnrow">' + (sameStop ? '<button class="big primary" data-act="arc-nextlevel">Level ' + J.level + " ▶</button>" + '<button class="big secondary" data-act="map">Map</button>'
+      : rp ? '<button class="big primary" data-act="map">Back to the map ▶</button><button class="big secondary" data-act="replay-start" data-stop="' + from + '">Play it again</button>'
       : '<button class="big primary" data-act="arc-next" data-from="' + from + '">' + (last ? "To the Rowboat Duel ▶" : "Follow the map ▶") + "</button>") + "</div>", "arcwin");
-  if (lvPts) ptsPop(lvPts, "#overlay-root .ptsum", "level " + lvl);
+  if (lvPts) ptsPop(lvPts, "#overlay-root .ptsum", "level " + lvl); else if (rePts) ptsPop(rePts, "#overlay-root .ptsum", "re-pass");
 }
 // ---- 40 arcade screens: stop n uses its engine's hand-made level, made harder with knobs and changed layouts per level ----
 // tier 0..6: stops 1-5 start at tier 0, stops 6-10 at tier 3; +1 per level.
@@ -7073,7 +7095,10 @@ document.addEventListener("pointerdown", e => {
   const k = e.target.closest(".key"); if (!k) return;
   e.preventDefault(); audio(); press(k); keyAct(k.dataset.key);
 });
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches(".mapsvg .stop.passed")) { e.preventDefault(); audio(); startReplay(+e.target.dataset.stop); } });
 document.addEventListener("click", e => {
+  const stopEl = e.target.closest(".mapsvg .stop.passed");   // a landmark Rex has already passed: play it again (Joe-approved replay)
+  if (stopEl) { audio(); return void startReplay(+stopEl.dataset.stop); }
   const t = e.target.closest("[data-act], [data-tpop], [data-tpstop], [data-tplevel], #btn-pause"); if (!t) return;
   audio();
   if (t.id === "btn-pause") return G.D ? duelPause() : pauseMenu();
@@ -7093,12 +7118,13 @@ document.addEventListener("click", e => {
   if (a === "intro-replay") return replayIntro();
   if (a === "intro-skip") { if (INTRO) INTRO.finish(); return; }
   if (a === "ending-replay") { titleStarted = true; overlay(null); G.tp = null; if (!Progress.cur) Progress.loginGuest(); return introScreen("ending"); }
-  if (a === "title") { duelStop(); overlay(null); hold("pause", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; Voice.stop(); return titleScreen(); }
+  if (a === "title") { endReplay(); duelStop(); overlay(null); hold("pause", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; Voice.stop(); return titleScreen(); }
   if (a === "map") { clearTimeout(loseScreen.t); arcCleanup(); return mapScreen(); }
   if (a === "stop") { SFX.step(); return goStop(); }
   if (a === "mstart") { SFX.step(); syncFromJourney(); cine(null); return startRound(); }   // one tap on the story banner starts the math
   if (a === "go" || a === "again") { SFX.step(); return startRound(); }
   if (a === "arcade") return arcadeScreen();
+  if (a === "replay-start") { overlay(null); return void startReplay(+t.dataset.stop); }
   if (a === "next-journey" || a === "duel") { SFX.step(); return duelScreen(); }
   if (a === "duel-resume") { overlay(null); hold("pause", false); return; }
   if (a === "duel-home") { overlay(null); duelStop(); return introScreen("ending"); }
@@ -7162,7 +7188,7 @@ window.__FF = {
   answer(v, ms) { const c = G.cur; if (!c) return null; c.t0 = gnow() - (ms || 0); c.entry = String(v); submit(); return c.result || null; },
   solve(ms) { const c = G.cur; return c ? this.answer(E.answerOf(c.f, c.pos), ms) : null; },
   wrong(ms) { const c = G.cur; return c ? this.answer(E.answerOf(c.f, c.pos) + 1, ms) : null; },
-  get J() { return Progress.J; },
+  get J() { return Progress.J; }, get realJ() { return Progress.realJ; }, startReplay, endReplay, replayable, get replay() { return REPLAY; }, replayPts,
   FFCloud, showBoard, afterSignIn, signOut, accountScreen, boardRows, get SB() { return SB; },
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
   showMission, previewMission, closeMission, msnSong, get msn() { return msnOn; }, msnDraw: msnDrawScene, MSN_REX_SAYS, MSN_PETE_SAYS, MSN_PETE_GO, arcTestEnd, ARC_TEST_NEXT_MS, duelFit,
