@@ -492,10 +492,11 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 .opm-div { background:radial-gradient(ellipse at 50% 36%, #1a6a38, #0a2814 58%, #041008 100%); }
 .opmfx { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
 .opmstage { position:relative; z-index:5; isolation:isolate; width:min(920px, 100%); text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px; }
-.opmrex { width:clamp(96px, 16vh, 148px); height:clamp(96px, 16vh, 148px); margin:0 auto 2px; border-radius:50%; background:var(--rex) center / cover no-repeat; box-shadow:0 0 0 4px #fff3c4, 0 0 0 8px rgba(255,210,63,.55), 0 10px 24px rgba(0,0,0,.45); animation:opmRexIn .6s cubic-bezier(.2,1.4,.4,1) both, opmRexBounce 1s .6s ease-in-out infinite; }
-.opmsym { font-family:"Arcade MVM", monospace; font-weight:900; font-size:clamp(2.2rem, 8vw, 4.2rem); line-height:1; text-shadow:3px 3px 0 rgba(0,0,0,.55); animation:opmSymIn .5s .1s both; }
+.opmrex { width:clamp(150px, 33vh, 300px); height:auto; aspect-ratio:44 / 34; margin:0 auto -4px; image-rendering:crisp-edges; image-rendering:pixelated; display:block; filter:drop-shadow(0 6px 0 rgba(0,0,0,.35)); animation:opmHeadIn .45s both; }
+.opmgo:disabled { opacity:.55; cursor:default; }
+.opmsym { font-family:"Arcade MVM", monospace; font-weight:900; font-size:clamp(1.8rem, 6vw, 3.2rem); line-height:1; text-shadow:3px 3px 0 rgba(0,0,0,.55); animation:opmSymIn .5s .1s both; }
 .opm-add .opmsym { color:#ffd23f; } .opm-sub .opmsym { color:#c8f0ff; } .opm-mul .opmsym { color:#ff9aff; } .opm-div .opmsym { color:#b8ff7a; }
-.opmhead { font-family:"Arcade MVM", monospace; font-weight:900; font-size:clamp(1.85rem, 6.6vw, 4.3rem); line-height:1.05; letter-spacing:.04em; color:#fff8e0; text-shadow:3px 3px 0 rgba(0,0,0,.55), 0 0 22px rgba(255,210,63,.35); margin:2px 0; max-width:16em; animation:opmHeadIn .55s .15s both; }
+.opmhead { font-family:"Arcade MVM", monospace; font-weight:900; font-size:clamp(1.3rem, 4.4vw, 2.9rem); line-height:1.12; letter-spacing:.02em; color:#fff8e0; text-shadow:3px 3px 0 rgba(0,0,0,.55), 0 0 22px rgba(255,210,63,.35); margin:2px 0; max-width:16em; animation:opmHeadIn .55s .15s both; }
 .opm-add .opmhead { color:#ffe9a8; text-shadow:3px 3px 0 #4a1800, 0 0 22px rgba(255,140,40,.45); }
 .opm-sub .opmhead { color:#e8fbff; text-shadow:3px 3px 0 #042030, 0 0 22px rgba(120,220,255,.4); }
 .opm-mul .opmhead { color:#ffe0ff; text-shadow:3px 3px 0 #2a0040, 0 0 22px rgba(255,80,220,.4); }
@@ -523,7 +524,7 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 @keyframes opmBurst { 0% { transform:translate(-50%,-50%) scale(.2); opacity:0; } 40% { opacity:1; } 100% { transform:translate(calc(-50% + var(--dx,0px)), calc(-50% + var(--dy,0px))) scale(.4); opacity:0; } }
 @keyframes opmShare { to { transform:translate(var(--dx,0px), var(--dy,0px)) rotate(45deg); } }
 @media (orientation: landscape) and (max-height: 520px) {
-  .opmrex { width:68px; height:68px; } .opmhead { font-size:clamp(1.3rem, 8vh, 2.1rem); } .opmaward { font-size:clamp(1.7rem, 11vh, 2.8rem); } .opmsym { font-size:1.6rem; } .opmgo { min-height:48px; }
+  .opmrex { width:auto; height:22vh; } .opmhead { font-size:clamp(1.3rem, 8vh, 2.1rem); } .opmaward { font-size:clamp(1.7rem, 11vh, 2.8rem); } .opmsym { font-size:1.6rem; } .opmgo { min-height:48px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .opm, .opmrex, .opmsym, .opmhead, .opmsub, .opmaward, .opmgo { animation:none !important; }
@@ -531,6 +532,18 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 }
 
 
+
+/* portrait phones and iPads: "turn sideways" (Joe 2026-12-01: the game is landscape only; never shown on desktops or in landscape) */
+#rotate { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:24px; background:#1d2b53;
+  background-image:radial-gradient(circle at 50% 40%, #2a3f6b 0, #1d2b53 55%, #0d1430 100%); color:#f8ecc8; text-align:center; touch-action:none; }
+#rotate[hidden] { display:none; }
+#rotate .rotbox { max-width:560px; padding:28px 22px 26px; background:#14101c; border:6px solid #f8c83a; box-shadow:0 0 0 6px #14101c, 0 12px 0 6px rgba(0,0,0,.35); }
+#rotate .rotico { width:min(42vw, 220px); height:auto; display:block; margin:0 auto 18px; image-rendering:pixelated; }
+#rotate .rottab { transform-origin:32px 32px; animation:rotTurn 2.4s steps(1, end) infinite; }
+@keyframes rotTurn { 0%, 45% { transform:none; } 50%, 95% { transform:rotate(90deg); } 100% { transform:none; } }
+#rotate .rothead { font-family:"Arcade MVM", "Courier New", monospace; font-size:clamp(1.1rem, 5.2vw, 1.9rem); line-height:1.35; color:#f8c83a; text-shadow:3px 3px 0 #000; }
+#rotate .rotsub { margin-top:14px; font-family:"Arcade MVM", "Courier New", monospace; font-size:clamp(.62rem, 2.8vw, .95rem); line-height:1.7; color:#f8ecc8; }
+@media (prefers-reduced-motion: reduce) { #rotate .rottab { animation:none; transform:rotate(90deg); } }
 </style>
 </head>
 <body>
@@ -565,5 +578,6 @@ body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 </div>
 <div id="overlay-root"></div>
 <div id="cine"></div>
+<div id="rotate" role="alert" aria-live="assertive" hidden><div class="rotbox"><svg class="rotico" viewBox="-4 -2 72 64" shape-rendering="crispEdges" aria-hidden="true"><g class="rottab"><rect x="17" y="12" width="30" height="40" fill="#14101c"/><rect x="19" y="14" width="26" height="36" fill="#f8c83a"/><rect x="22" y="17" width="20" height="28" fill="#2160b8"/><rect x="22" y="37" width="20" height="8" fill="#4aae48"/><rect x="27" y="34" width="5" height="3" fill="#4aae48"/><rect x="30" y="46" width="4" height="2" fill="#14101c"/><rect x="25" y="20" width="5" height="2" fill="#f8ecc8"/></g><g fill="#14101c" transform="translate(1 1)"><rect x="12" y="12" width="4" height="4"/><rect x="12" y="16" width="4" height="4"/><rect x="16" y="8" width="4" height="4"/><rect x="16" y="12" width="4" height="4"/><rect x="20" y="8" width="4" height="4"/><rect x="24" y="4" width="4" height="4"/><rect x="24" y="8" width="4" height="4"/><rect x="28" y="4" width="4" height="4"/><rect x="32" y="4" width="4" height="4"/><rect x="36" y="4" width="4" height="4"/><rect x="40" y="4" width="4" height="4"/><rect x="40" y="8" width="4" height="4"/><rect x="44" y="8" width="4" height="4"/><rect x="48" y="8" width="4" height="4"/><rect x="48" y="12" width="4" height="4"/><rect x="52" y="12" width="4" height="4"/><rect x="52" y="16" width="4" height="4"/><rect x="52" y="20" width="4" height="4"/><rect x="56" y="20" width="4" height="4"/><rect x="48" y="20" width="4" height="4"/><rect x="52" y="20" width="4" height="4"/><rect x="56" y="20" width="4" height="4"/><rect x="60" y="20" width="4" height="4"/><rect x="64" y="20" width="4" height="4"/><rect x="52" y="24" width="4" height="4"/><rect x="56" y="24" width="4" height="4"/><rect x="60" y="24" width="4" height="4"/><rect x="56" y="28" width="4" height="4"/></g><g fill="#f8ecc8"><rect x="12" y="12" width="4" height="4"/><rect x="12" y="16" width="4" height="4"/><rect x="16" y="8" width="4" height="4"/><rect x="16" y="12" width="4" height="4"/><rect x="20" y="8" width="4" height="4"/><rect x="24" y="4" width="4" height="4"/><rect x="24" y="8" width="4" height="4"/><rect x="28" y="4" width="4" height="4"/><rect x="32" y="4" width="4" height="4"/><rect x="36" y="4" width="4" height="4"/><rect x="40" y="4" width="4" height="4"/><rect x="40" y="8" width="4" height="4"/><rect x="44" y="8" width="4" height="4"/><rect x="48" y="8" width="4" height="4"/><rect x="48" y="12" width="4" height="4"/><rect x="52" y="12" width="4" height="4"/><rect x="52" y="16" width="4" height="4"/><rect x="52" y="20" width="4" height="4"/><rect x="56" y="20" width="4" height="4"/><rect x="48" y="20" width="4" height="4"/><rect x="52" y="20" width="4" height="4"/><rect x="56" y="20" width="4" height="4"/><rect x="60" y="20" width="4" height="4"/><rect x="64" y="20" width="4" height="4"/><rect x="52" y="24" width="4" height="4"/><rect x="56" y="24" width="4" height="4"/><rect x="60" y="24" width="4" height="4"/><rect x="56" y="28" width="4" height="4"/></g></svg><div class="rothead">Turn your iPad sideways</div><div class="rotsub">Man vs. Math plays in landscape.<br>Rotate to keep going!</div></div></div>
 <script>
 "use strict";

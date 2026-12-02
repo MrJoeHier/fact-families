@@ -172,8 +172,8 @@ with sync_playwright() as p:
     drops = [(a, b) for a, b in zip(seen, seen[1:]) if b < a and b != 0]
     check(not drops, "points never went down during play (only a teacher Reset sets 0) %s" % drops[:3])
 
-    print("== iPad portrait + landscape: header chip, pop-up, arcade pill")
-    for name, w, h in (("ipad-portrait", 820, 1180), ("ipad-landscape", 1180, 820)):
+    print("== iPad landscape, two sizes: header chip, pop-up, arcade pill")
+    for name, w, h in (("ipad-landscape-small", 1024, 768), ("ipad-landscape", 1180, 820)):
         c2 = br.new_context(viewport={"width": w, "height": h}, has_touch=True, device_scale_factor=2); pg = c2.new_page(); boot(pg)
         pg.evaluate("__FF.Progress.earn(12350)")
         fresh_round(pg, 6)
@@ -226,9 +226,9 @@ with sync_playwright() as p:
     check(mid[1] is False and mid[2] == "play", "celebration waits: not shown mid-round")
     page.evaluate("__FF.endRound(true)")
     wait_for(page, "!!document.querySelector('.opm')", 4000)
-    check(page.evaluate("!!document.querySelector('.opm-add') && document.getElementById('opmhead').textContent") == "ADDITION MASTERED!", "after the round: ADDITION MASTERED! screen")
+    check(page.evaluate("!!document.querySelector('.opm-add') && document.getElementById('opmhead').textContent") == "ADDITION FACTS MASTERED!", "after the round: ADDITION FACTS MASTERED! screen")
     check("Every addition fact, all three ways!" in page.inner_text(".opmsub") and "+10,000" in page.inner_text("#opmaward"), "subline and +10,000 (count has finished; ANIM is off)")
-    check(page.locator(".opmgo").count() == 1 and page.locator(".opmrex").count() == 1, "Continue button and celebrating Rex")
+    check(page.locator(".opmgo").count() == 1 and page.evaluate("document.querySelector('.opmrex').tagName") == "CANVAS", "Continue button and pixel Rex (a canvas sprite, not the photo)")
     page.locator(".opmgo").click()
     wait_for(page, "!document.querySelector('.opm') && __FF.G.overlay === 'win'", 3000)
     check(page.evaluate("__FF.G.overlay") == "win", "Continue goes on to the usual round-passed card")
@@ -251,15 +251,28 @@ with sync_playwright() as p:
     print("== unique celebration preview (no points awarded)")
     page.evaluate("__FF.reset(); __FF.guest(); __FF.setAnim(1)")
     check(page.evaluate("__FF.points") == 0, "preview starts at 0 points")
-    for op, title, klass in (("add", "ADDITION MASTERED!", "opm-add"), ("sub", "SUBTRACTION MASTERED!", "opm-sub"),
-                              ("mul", "MULTIPLICATION MASTERED!", "opm-mul"), ("div", "DIVISION MASTERED!", "opm-div")):
+    songs = page.evaluate("['add','sub','mul','div'].map(op => { const s = __FF.opmSong(op); return [op, s.len, s.bpm, s.notes.length, s.drums.length, s.notes.map(n => n[0]).join(',')]; })")
+    check(all(9.0 <= x[1] <= 11.0 for x in songs), "each operation has its own ~10 s song (%s)" % [(x[0], x[1]) for x in songs])
+    check(len(set(x[5] for x in songs)) == 4 and len(set(x[2] for x in songs)) == 4, "the four songs are all different (melodies and tempos)")
+    page.evaluate("__FF.settings.sound = false")
+    check(page.evaluate("__FF.sfx.opMastery('add')") is None, "mute: the song does not play")
+    page.evaluate("__FF.settings.sound = true")
+    for op, title, klass in (("add", "ADDITION FACTS MASTERED!", "opm-add"), ("sub", "SUBTRACTION FACTS MASTERED!", "opm-sub"),
+                              ("mul", "MULTIPLICATION FACTS MASTERED!", "opm-mul"), ("div", "DIVISION FACTS MASTERED!", "opm-div")):
         page.evaluate("(op) => __FF.previewOpMastery(op)", op)
         wait_for(page, "!!document.querySelector('.opm')", 2000)
+        check(page.evaluate("document.querySelector('.opmgo').disabled"), "%s: Continue waits a short beat before it can be tapped" % op)
+        snap = "(() => { const c = document.querySelector('.opmrex'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0, n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) { n++; h = (h * 31 + i + d[i - 3]) % 1000000007; } return [n, h]; })()"
+        frames = []
+        for _ in range(5):
+            frames.append(page.evaluate(snap)); page.wait_for_timeout(330)
+        check(frames[0][0] > 100 and len(set(f[1] for f in frames)) >= 2, "%s: pixel Rex is drawn and dancing (frames change)" % op)
         wait_for(page, "document.getElementById('opmaward') && document.getElementById('opmaward').textContent === '+10,000'", 2500)
         page.wait_for_timeout(200)
         txt = page.inner_text(".opm")
         check(page.locator("." + klass).count() == 1 and title in txt and page.inner_text("#opmaward") == "+10,000", "%s preview: unique theme, headline, +10,000 (%s)" % (op, title))
         check(page.locator(".opmrex").count() == 1 and page.locator(".opmgo").count() == 1, "%s: Rex and Continue" % op)
+        check(wait_for(page, "__FF.opm && __FF.opm.ready && !document.querySelector('.opmgo').disabled", 2500), "%s: Continue is ready after the short delay" % op)
         check(page.evaluate("__FF.points") == 0 and page.evaluate("!(__FF.Progress.cur.points.paid && __FF.Progress.cur.points.paid['opm:' + '%s'])" % op), "%s preview does not award points" % op)
         page.screenshot(path=OUT + "opm-desktop-%s.png" % op)
         if op != "div":
@@ -267,6 +280,7 @@ with sync_playwright() as p:
             wait_for(page, "!document.querySelector('.opm')", 2000)
     # leave division open? close it
     if page.locator(".opm").count():
+        wait_for(page, "__FF.opm && __FF.opm.ready", 2500)
         page.keyboard.press("Enter")
         wait_for(page, "!document.querySelector('.opm')", 2000)
     check(page.locator(".opm").count() == 0, "Enter closes the celebration")
@@ -276,19 +290,23 @@ with sync_playwright() as p:
     wait_for(page, "!!document.querySelector('.opm')", 2000)
     check(page.evaluate("document.querySelector('.opm').classList.contains('still')") and page.inner_text("#opmaward") == "+10,000", "reduced motion: still class, +10,000 instantly")
     check(page.evaluate("document.querySelectorAll('.opmfx > *').length") == 0, "reduced motion: no flying pieces")
+    rm = page.evaluate("(() => { const c = document.querySelector('.opmrex'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; })()")
+    page.wait_for_timeout(600)
+    check(rm > 100 and page.evaluate("getComputedStyle(document.querySelector('.opmrex')).animationName") == "none", "reduced motion: one still pixel Rex victory pose")
     page.evaluate("__FF.closeOpMastery()"); page.emulate_media(reduced_motion="no-preference")
 
-    print("== iPad: addition celebration")
-    for name, w, h in (("ipad-portrait", 820, 1180), ("ipad-landscape", 1180, 820)):
-        c2 = br.new_context(viewport={"width": w, "height": h}, has_touch=True, device_scale_factor=2)
+    print("== iPad landscape, two sizes: addition celebration")
+    for name, w, h in (("ipad-landscape", 1180, 820), ("ipad-landscape-small", 1024, 768)):
+        c2 = br.new_context(viewport={"width": w, "height": h}, has_touch=True, is_mobile=True, device_scale_factor=2)
         pg = c2.new_page(); boot(pg)
         pg.evaluate("__FF.setAnim(1); __FF.previewOpMastery('add')")
         wait_for(pg, "!!document.querySelector('.opm')", 3000)
         wait_for(pg, "document.getElementById('opmaward') && document.getElementById('opmaward').textContent === '+10,000'", 2500)
         pg.wait_for_timeout(250)
         box = pg.evaluate("(() => { const s = document.querySelector('.opmstage').getBoundingClientRect(), b = document.querySelector('.opmgo').getBoundingClientRect(); return { fits: s.left >= 0 && s.right <= innerWidth + 1 && s.bottom <= innerHeight + 8, btn: b.width >= 100 && b.height >= 44 }; })()")
-        check("ADDITION MASTERED!" in pg.inner_text(".opmhead") and box["fits"] and box["btn"], "%s: headline fits, Continue is tappable (%s)" % (name, box))
+        check("ADDITION FACTS MASTERED!" in pg.inner_text(".opmhead") and box["fits"] and box["btn"], "%s: headline fits, Continue is tappable (%s)" % (name, box))
         pg.screenshot(path=OUT + "opm-%s-add.png" % name)
+        wait_for(pg, "!document.querySelector('.opmgo').disabled", 2500)
         pg.locator(".opmgo").tap(); wait_for(pg, "!document.querySelector('.opm')", 2000)
         c2.close()
 

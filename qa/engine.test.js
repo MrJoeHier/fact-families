@@ -149,8 +149,8 @@ t("journey: stop 10 level 4 -> end point 11 -> done; old saves start the new map
   assert.equal(j.stop, 11); E.nextJourney(j); assert(j.done);
   assert.deepEqual(E.upgradeJourney({ op: 2, stop: 5, phase: "math" }), E.newJourney());
 });
-t("stop plan: ops cycle add, sub, mul, div, mixed twice; mixed pool = all four ops", () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(E.opAtStop), ["add", "sub", "mul", "div", "mixed", "add", "sub", "mul", "div", "mixed"]);
+t("stop plan: add, sub, mul, div, mixed, add, sub, div (caves), mul (mountain), mixed; mixed pool = all four ops", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(E.opAtStop), ["add", "sub", "mul", "div", "mixed", "add", "sub", "div", "mul", "mixed"]);
   assert.equal(E.poolFor("mixed", 5).length, 196 * 3 + 169);
   assert.equal(E.poolFor("mixed", 10).length, E.OP_ORDER.reduce((n, op) => n + E.poolFor(op, 10).length, 0));
 });

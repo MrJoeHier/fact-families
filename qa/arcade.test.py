@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
 import os
 OUT = os.environ.get("OUT", "/tmp/ffqa/")
-SIZES = [("desktop", 1280, 800, False), ("ipad-landscape", 1180, 820, True), ("ipad-portrait", 820, 1180, True)]
+SIZES = [("desktop", 1280, 800, False), ("ipad-landscape", 1180, 820, True), ("ipad-landscape-small", 1024, 768, True)]
 if os.environ.get("ONLY"): SIZES = [s for s in SIZES if s[0] == os.environ["ONLY"]]
 fails = []
 def check(cond, msg):
@@ -76,10 +76,10 @@ with sync_playwright() as p:
         if size == "desktop":
             page.screenshot(path=OUT + "arcade-test-menu.png")
             page.locator(".card-arc").screenshot(path=OUT + "arcade-test-grid.png")
-        if size == "ipad-portrait":
-            page.screenshot(path=OUT + "arcade-test-menu-portrait.png")
+        if size == "ipad-landscape-small":
+            page.screenshot(path=OUT + "arcade-test-menu-ipad-small.png")
             page.evaluate("(() => { const c = document.querySelector('.card-arc'); if (c) { c.style.maxHeight = 'none'; c.style.overflow = 'visible'; } })()")
-            page.locator(".card-arc").screenshot(path=OUT + "arcade-test-grid-portrait.png")
+            page.locator(".card-arc").screenshot(path=OUT + "arcade-test-grid-ipad-small.png")
             page.evaluate("(() => { const c = document.querySelector('.card-arc'); if (c) { c.style.maxHeight = ''; c.style.overflow = ''; } })()")
         ev(page, "__FF.setAnim(0)")
         treasure0 = ev(page, "__FF.Progress.cur ? (__FF.Progress.cur.treasure || 0) : 0")

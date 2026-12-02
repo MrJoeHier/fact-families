@@ -1,12 +1,12 @@
 # Playwright QA: title screen (new art, tap-to-start narration, mute), arcade intro cutscene, final ending cutscene.
 # python3 qa/intro.test.py [base_url]   (env ONLY=desktop to run one size)
-import sys, os, functools
+import sys, time, os, functools
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
 import os
 OUT = os.environ.get("OUT", "/tmp/ffqa/")
-SIZES = [("desktop", 1280, 800, False), ("ipad-landscape", 1180, 820, True), ("ipad-portrait", 820, 1180, True)]
+SIZES = [("desktop", 1280, 800, False), ("ipad-landscape", 1180, 820, True), ("ipad-landscape-small", 1024, 768, True)]
 if os.environ.get("ONLY"): SIZES = [s for s in SIZES if s[0] == os.environ["ONLY"]]
 fails = []
 def check(cond, msg):
@@ -58,19 +58,25 @@ with sync_playwright() as p:
         check(ev(page, "__FF.voice.playing") is None, "no audio before the first tap")
         page.screenshot(path=OUT + "title-%s.png" % size)
         tap(page, touch, ".tveil")
-        check(wait_for(page, "__FF.voice.playing === 'title'", 5000), "tap -> Rex's narration plays")
+        check(wait_for(page, "__FF.introTheme.playing && !__FF.introTheme.loop", 3000) and ev(page, "__FF.voice.playing") is None, "tap -> the Man vs. Math theme starts first (title screen), Rex not yet")
+        t_theme = time.time()
+        check(wait_for(page, "__FF.voice.playing === 'title'", 9000), "then Rex's title narration plays ('Hi, I'm Rex Ranger...')")
+        lead = time.time() - t_theme
+        check(5.2 <= lead <= 7.5, "Rex's first line comes in about 6 s into the theme (%.1f s)" % lead)
+        check(ev(page, "__FF.introTheme.playing && __FF.introTheme.LEAD === 6 && __FF.introTheme.VOL === 0.18 && __FF.introTheme.LEAD_VOL === 0.5"), "theme keeps playing under Rex, ducked to 0.18 (0.5 on its own for the 6 s lead-in)")
         page.wait_for_timeout(600)
         check(not page.locator(".tveil").count(), "veil gone after the tap")
         page.screenshot(path=OUT + "title-%s-playing.png" % size)
         # mute stops it, unmute restores the setting
         tap(page, touch, ".tmute"); page.wait_for_timeout(200)
         check(ev(page, "__FF.voice.playing") is None and ev(page, "__FF.settings.sound") is False and page.inner_text(".tmute") == "🔇", "mute button stops the narration")
+        check(ev(page, "!__FF.introTheme.playing"), "mute stops the theme too")
         tap(page, touch, ".tmute"); page.wait_for_timeout(100)
         check(ev(page, "__FF.settings.sound") is True, "sound back on")
         if size == "desktop":   # narration ends by itself -> intro starts (first time on this device)
             ev(page, "__FF.titleScreen()"); page.wait_for_timeout(200)
             ev(page, "__FF.titleStart()")
-            check(wait_for(page, "__FF.G.screen === 'intro'", 26000), "narration finishes -> intro starts on its own")
+            check(wait_for(page, "__FF.G.screen === 'intro'", 32000), "theme lead-in + narration finish -> intro starts on its own")
         else:
             tap(page, touch, ".tstart")
             check(wait_for(page, "__FF.G.screen === 'intro'", 3000), "Play as Guest (first time) -> intro")
@@ -90,15 +96,15 @@ with sync_playwright() as p:
             check(wait_for(page, "__FF.intro && __FF.intro.phase === 'talk'", 1500), "tap during the walk jumps to the talking")
         check(wait_for(page, "__FF.voice.playing === 'mom1'", 4000), "Mom's voice: 'Hi Rex, how was school?'")
         check(wait_for(page, "document.getElementById('itext').textContent === 'Hi Rex, how was school?'", 5000) and page.inner_text("#iname") == "MOM", "Mom's line typed in the arcade text box")
-        check(ev(page, "!__FF.introTheme.playing && !__FF.introTheme.started"), "Man vs. Math theme stays off during Mom's first line")
+        check(ev(page, "!__FF.introTheme.playing"), "Man vs. Math theme is off in the Mom scene (it belongs to the title screen now)")
         page.wait_for_timeout(300); page.screenshot(path=OUT + "intro-%s-2-mom.png" % size)
         check(onscreen(page, "#introcv") and onscreen(page, "#ibox") and onscreen(page, ".iskip"), "scene, text box and Skip on screen")
         sk = skip_clear(page)
         check(sk.get("ok"), "Skip stays clear of the mute button during talking (%s)" % sk.get("why"))
         check(wait_for(page, "__FF.intro.line === 1", 6000), "auto-advances to Rex's answer")
         check(wait_for(page, "__FF.voice.playing === 'rex1'", 3000) and page.inner_text("#iname") == "REX", "Rex's voice + REX box")
-        check(wait_for(page, "__FF.introTheme.playing && !__FF.introTheme.loop", 3000), "quiet Man vs. Math theme starts with Rex and does not loop")
-        check(ev(page, "__FF.introTheme.VOL === 0.18 && __FF.introTheme.FADE === 1 && __FF.introTheme.SKIP_FADE === 0.4"), "theme volume is 0.18, fanfare fade is 1 s, Skip fade is 0.4 s")
+        page.wait_for_timeout(500)
+        check(ev(page, "!__FF.introTheme.playing && !__FF.introTheme.active"), "no theme under Rex's intro line (moved to the title screen)")
         page.wait_for_timeout(1500)
         def adv():
             if touch: page.touchscreen.tap(w / 2, h * 0.3)
@@ -117,19 +123,20 @@ with sync_playwright() as p:
         # replay from title: narration first, then the Mom scene; Skip
         ev(page, "__FF.setAnim(0); __FF.titleScreen()"); page.wait_for_timeout(300)
         tap(page, touch, ".tintro")
-        check(wait_for(page, "__FF.voice.playing === 'title'", 5000), "Replay Intro plays the title narration first")
+        check(wait_for(page, "__FF.introTheme.playing", 3000), "Replay Intro: the theme leads in on the title screen")
+        check(wait_for(page, "__FF.voice.playing === 'title'", 9000), "Replay Intro plays the title narration first")
         check(ev(page, "__FF.G.screen") == "title", "stays on the title while Rex introduces himself")
         ev(page, "__FF.voice.endNow()")
         check(wait_for(page, "__FF.G.screen === 'intro' && __FF.intro && __FF.intro.kind === 'intro'", 3000), "then the Mom scene starts")
         page.wait_for_timeout(200)
-        check(ev(page, "!__FF.introTheme.playing && !__FF.introTheme.started"), "theme does not play during the walk, only under Rex")
+        check(ev(page, "!__FF.introTheme.playing"), "the theme fades out as the Mom scene starts")
         sk = skip_clear(page)
         check(sk.get("ok"), "Skip is still clear on replay (%s)" % sk.get("why"))
         # jump to talking, wait until Rex (and the theme) have started, then Skip
         if touch: page.touchscreen.tap(w / 2, h * 0.3)
         else: page.keyboard.press("Space")
         check(wait_for(page, "__FF.intro && __FF.intro.phase === 'talk'", 2000), "tap jumps to the talking")
-        check(wait_for(page, "__FF.intro.line === 1 && __FF.introTheme.playing", 8000), "theme is playing under Rex before Skip")
+        check(wait_for(page, "__FF.intro.line === 1", 8000) and ev(page, "!__FF.introTheme.active"), "Rex's intro line, with no theme under it")
         tap(page, touch, ".iskip")
         check(ev(page, "__FF.G.screen") == "map" and ev(page, "__FF.voice.playing") is None, "Skip -> map, voice stopped")
         check(ev(page, "!__FF.introTheme.playing"), "theme begins fading as soon as Skip is pressed")
@@ -142,7 +149,7 @@ with sync_playwright() as p:
         page.locator('#overlay-root [data-act="ending-replay"]').click(); page.wait_for_timeout(300)
         check(ev(page, "__FF.G.screen") == "intro" and ev(page, "__FF.intro.kind") == "ending", "teacher 'Play ending' starts the ending")
         page.wait_for_timeout(1200); page.screenshot(path=OUT + "ending-%s-1-street.png" % size)
-        check(ev(page, "!__FF.introTheme.playing && !__FF.introTheme.started"), "ending cutscene does not play the intro theme")
+        check(ev(page, "!__FF.introTheme.playing && !__FF.introTheme.active"), "ending cutscene does not play the theme")
         adv()
         check(wait_for(page, "__FF.voice.playing === 'emom1'", 3000) and wait_for(page, "document.getElementById('itext').textContent === \"Rex, you're late for dinner!\"", 4000), "Mom: 'Rex, you're late for dinner!'")
         played = []

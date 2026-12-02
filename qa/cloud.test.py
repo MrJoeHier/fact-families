@@ -282,8 +282,8 @@ with sync_playwright() as p:
     check(not pg4.errs, "no page errors %s" % pg4.errs[:3])
     ctx4.close()
 
-    print("== iPad portrait + landscape: the board opens at the top")
-    for name, w, h in (("ipad-portrait", 820, 1180), ("ipad-landscape", 1180, 820)):
+    print("== iPad landscape, two sizes: the board opens at the top")
+    for name, w, h in (("ipad-landscape-small", 1024, 768), ("ipad-landscape", 1180, 820)):
         c2, pg = newpage(w, h, True); boot(pg)
         pg.evaluate("__FF.titleScreen()"); pg.locator("[data-act=signin]").tap()
         pg.fill("#acname", "Test A."); pg.fill("#acpass", "pass-alpha"); pg.locator("#acform button[type=submit]").tap()

@@ -35,8 +35,8 @@ const FFEngine = (() => {
   // ("0 × __ = 0", "__ × 0 = 0") are left out of form B (14 + 14 multiplication items).
   const OP_ORDER = ["add", "sub", "mul", "div"];
   const STOPS = 10, END_STOP = 11, FORM_B_FROM = 6;   // stops 1-5: form A; stops 6-10: form A + form B mix
-  // ONE Pirate Island map (Joe 2026-11-28): operations cycle Add, Sub, Mult, Div, Mixed twice; each stop has 4 arcade levels.
-  const STOP_OPS = ["add", "sub", "mul", "div", "mixed", "add", "sub", "mul", "div", "mixed"], LEVELS = 4;
+  // ONE Pirate Island map (Joe 2026-11-28): operations Add, Sub, Mult, Div, Mixed, Add, Sub, Div, Mult, Mixed (Joe 2026-12-01: 8 = division, 9 = multiplication); each stop has 4 arcade levels.
+  const STOP_OPS = ["add", "sub", "mul", "div", "mixed", "add", "sub", "div", "mul", "mixed"], LEVELS = 4;
   const opAtStop = stop => STOP_OPS[Math.min(STOPS, Math.max(1, stop)) - 1];
   const itemCache = {};
   function itemsFor(op, form) {

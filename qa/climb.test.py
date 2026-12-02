@@ -1,12 +1,12 @@
 # Playwright QA for the Climb arcade (stop 4 "Crow's Nest Climb": real journey flow, touch, pause, lives carry-over): python3 qa/climb.test.py [base_url]
-# desktop (keyboard) + iPad landscape/portrait (touch emulation, real multi-touch through CDP)
+# desktop (keyboard) + iPad landscape, two sizes (touch emulation; portrait now shows 'turn sideways', see rotate.test.py, real multi-touch through CDP)
 import sys, functools
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
 import os
 OUT = os.environ.get("OUT", "/tmp/ffqa/")
-SIZES = [("desktop", 1280, 800, False), ("ipad-landscape", 1180, 820, True), ("ipad-portrait", 820, 1180, True)]
+SIZES = [("desktop", 1280, 800, False), ("ipad-landscape", 1180, 820, True), ("ipad-landscape-small", 1024, 768, True)]
 fails = []
 def check(cond, msg):
     print(("  ok  " if cond else "  FAIL ") + msg)

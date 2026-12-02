@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
 import os
 OUT = os.environ.get("OUT", "/tmp/ffqa/")
-SIZES_ALL = [("ipad-portrait", 820, 1180, True), ("ipad-landscape", 1180, 820, True), ("iphone", 390, 844, True), ("iphone-landscape", 844, 390, True), ("desktop", 1440, 900, False)]
+SIZES_ALL = [("ipad-landscape-small", 1024, 768, True), ("ipad-landscape", 1180, 820, True), ("iphone-landscape", 844, 390, True), ("desktop", 1440, 900, False)]   # portrait shows "turn sideways" (rotate.test.py)
 SIZES = [x for x in SIZES_ALL if not os.environ.get("ONLY") or x[0] in os.environ["ONLY"].split(",")]
 fails = []
 def check(cond, msg):
@@ -265,10 +265,10 @@ with sync_playwright() as p:
             check("quest complete" in page.inner_text(".tstart").lower(), "title button: Continue · quest complete (saved on this device)")
             page.goto(BASE + "?debug=1"); page.wait_for_timeout(1500); page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.click(".tstart", force=True); page.wait_for_timeout(500)
             check(page.locator(".mdbg").count() == 1, "?debug=1 shows teacher button")
-        if name == "iphone":
+        if name == "iphone-landscape":
             page.evaluate("__FF.G.R.over = true; __FF.J.phase = 'arcade'; __FF.J.lives = 4; __FF.J.lastCarry = 2; __FF.J.stop = 2; __FF.arcadeScreen(true)"); page.wait_for_timeout(400)
             check(page.evaluate("__FF.arc.engine") == "runner" and fits(page, "#arcv"), "stop 2 arcade (Runner) fits the phone screen")
-            page.screenshot(path=OUT + "iphone-5-arcade.png")
+            page.screenshot(path=OUT + "iphone-landscape-5-arcade.png")
         check(not errs, "no page errors " + "; ".join(errs))
         ctx.close()
     b.close()

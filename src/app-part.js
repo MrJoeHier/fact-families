@@ -12,7 +12,7 @@ const DEBUG = /[?&]debug=1/.test(location.search);
 let ANIM = 1; // 0 in tests to skip animations
 
 /* ================= audio + haptics (copied synth from long division) ================= */
-let AC = null, master = null;
+let AC = null, master = null, toneOut = null;   // toneOut: a temporary bus (the mastery song) that tone()/noise() feed instead of master
 function audio() {
   if (!settings.sound) return null;
   try {
@@ -27,7 +27,7 @@ function tone(f, t0, dur, type, g, f2) {
   o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
   if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
   gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(g || 0.2, t + 0.012); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(gn); gn.connect(master); o.start(t); o.stop(t + dur + 0.05);
+  o.connect(gn); gn.connect(toneOut || master); o.start(t); o.stop(t + dur + 0.05);
 }
 function noise(t0, dur, g, freq) {
   const ac = audio(); if (!ac) return;
@@ -35,7 +35,7 @@ function noise(t0, dur, g, freq) {
   for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
   const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), gn = ac.createGain();
   src.buffer = buf; bp.type = "bandpass"; bp.frequency.value = freq || 2500; bp.Q.value = 0.8; gn.gain.value = g || 0.1;
-  src.connect(bp); bp.connect(gn); gn.connect(master); src.start(ac.currentTime + t0);
+  src.connect(bp); bp.connect(gn); gn.connect(toneOut || master); src.start(ac.currentTime + t0);
 }
 // Streak tones: C major from middle C4 up to C5 (notes 1–8), then chromatic half-steps from C5 to C6 (notes 8–20). Note 20 is C6. Past 20 the tone holds on C6, the resolving note — it does not wrap or drop. Same triangle timbre and gain throughout.
 const MAJOR8 = [0, 2, 4, 5, 7, 9, 11, 12];   // C D E F G A B C
@@ -46,6 +46,76 @@ function streakFreq(n) {
   else if (k >= 20) midi = 84;                     // C6 and hold
   else midi = 72 + (k - 8);                        // C#5 … B5 (notes 9–19)
   return 440 * Math.pow(2, (midi - 69) / 12);
+}
+/* ---- operation-mastery songs: about 10 s each, one character per operation ----
+   add: warm, rising build (C, F, G, Ab-Bb, then a run up to a big C chord)
+   sub: cool, peeling-away descending lines (A minor, G, F, E), then a bright turn to A major
+   mul: bold chord stabs that multiply (1, 2, 3, then 4 hits a beat), then big hits and a held chord
+   div: call (triangle) and response (sine) sharing each phrase, then both voices together
+   Returns { notes: [[Hz, t0, dur, type, gain]], drums: [[t0, dur, gain, bandpass Hz]], len, bpm }. */
+function nHz(nm) { const m = /^([A-G])([#b]?)(\d)$/.exec(nm), k = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
+  return Math.round(440 * Math.pow(2, (k + (+m[3] + 1) * 12 - 69) / 12) * 100) / 100; }
+const OPM_SONG = {};
+function opmSong(op) {
+  if (OPM_SONG[op]) return OPM_SONG[op];
+  const N = [], D = [], r3 = x => Math.round(x * 1000) / 1000;
+  const n = (nm, t, d, type, g) => N.push([nHz(nm), r3(t), r3(d), type, g]), dr = (t, d, g, f) => D.push([r3(t), r3(d), g, f]);
+  const chord = (nms, t, d, type, g) => nms.split(" ").forEach(x => n(x, t, d, type, g));
+  // an 8-bit tremolo roll so a final chord rings to the end of the song instead of dying away (re-struck every 0.14 s, fading)
+  const roll = (nms, t, d, type, g) => { const steps = Math.floor(d / 0.14); for (let k = 0; k < steps; k++) chord(nms, t + k * 0.14, 0.2, type, g * (1 - 0.75 * k / steps)); };
+  let bpm, b, len;
+  if (op === "sub") {
+    bpm = 126; b = 60 / bpm;
+    const runs = [["E5 D5 C5 B4 A4 G4 A4", "A2"], ["D5 C5 B4 A4 G4 F4 G4", "G2"], ["C5 B4 A4 G4 F4 E4 F4", "F2"], ["B4 A4 G#4 F#4 E4 D4 E4 G#4", "E2"]];
+    runs.forEach(([line, root], bar) => { const t0 = bar * 4 * b;
+      line.split(" ").forEach((x, i) => { n(x, t0 + i * b / 2, b * 0.5, "triangle", 0.09); n(x.replace(/\d$/, d => +d + 1), t0 + i * b / 2 + b / 4, b * 0.4, "sine", 0.025); });   // cool echo an octave up
+      n(root, t0, b * 1.9, "triangle", 0.1); n(root, t0 + 2 * b, b * 1.9, "triangle", 0.09);
+      for (let k = 0; k < 8; k++) dr(t0 + k * b / 2, 0.03, 0.025, 9000);
+      dr(t0 + b, 0.09, 0.06, 1800); dr(t0 + 3 * b, 0.09, 0.06, 1800); });
+    const T = 16 * b; ["A4", "C#5", "E5", "A5"].forEach((x, i) => n(x, T + i * b / 2, b * 0.55, "triangle", 0.11 + i * 0.01));
+    const H = T + 2 * b; chord("A3 E4 A4 C#5 E5", H, 1.55, "triangle", 0.075); roll("A4 C#5 E5", H + 0.3, 1.25, "triangle", 0.045); n("A2", H, 1.6, "triangle", 0.1);
+    ["A5", "C#6", "E6", "A6"].forEach((x, i) => n(x, H + 0.1 + i * 0.12, 0.5, "sine", 0.045)); dr(H, 1.0, 0.09, 6500);
+    len = H + 1.6;
+  } else if (op === "mul") {
+    bpm = 144; b = 60 / bpm;
+    const bars = [["C4 G4 C5", "C2", 1], ["Eb4 Bb4 Eb5", "Eb2", 2], ["F4 C5 F5", "F2", 3], ["G4 D5 G5", "G2", 4]];
+    bars.forEach(([ch, root, per], bar) => { const t0 = bar * 4 * b, step = b / per;
+      for (let k = 0; k < 4 * per; k++) chord(ch, t0 + k * step, Math.min(0.13, step * 0.8), "square", 0.03 + bar * 0.006);
+      for (let k = 0; k < 8; k++) n(k % 2 ? root.replace(/\d$/, d => +d + 1) : root, t0 + k * b / 2, b * 0.45, "triangle", 0.11);   // octave-jumping bass
+      for (let k = 0; k < 4; k++) dr(t0 + k * b, 0.1, 0.14, 120);
+      dr(t0 + b, 0.1, 0.07, 1500); dr(t0 + 3 * b, 0.1, 0.07, 1500); });
+    const T = 16 * b;
+    chord("C4 G4 C5 E5", T, 0.3, "square", 0.04); n("C2", T, 0.35, "triangle", 0.13); dr(T, 0.25, 0.1, 5000);
+    chord("E4 C5 E5 G5", T + 0.42, 0.3, "square", 0.04); n("E2", T + 0.42, 0.35, "triangle", 0.13); dr(T + 0.42, 0.25, 0.1, 5000);
+    const H = T + 0.84; chord("C4 E4 G4 C5 E5 G5", H, 2.2, "square", 0.033); roll("C4 G4 C5 E5", H + 0.3, 1.9, "square", 0.022); n("C2", H, 2.3, "triangle", 0.13); n("C3", H, 2.2, "triangle", 0.08);
+    ["C6", "E6", "G6", "C7", "G6", "C7"].forEach((x, i) => n(x, H + 0.15 + i * 0.16, 0.4, "sine", 0.045)); dr(H, 1.4, 0.11, 6000);
+    len = H + 2.3;
+  } else if (op === "div") {
+    bpm = 120; b = 60 / bpm;
+    const pairs = [["G4 A4 B4 D5", "D5 B4 A4 G4", "G2", "D3"], ["E4 F#4 G4 B4", "B4 G4 F#4 E4", "E2", "B2"], ["C5 D5 E5 G5", "G5 E5 D5 C5", "C3", "G3"], ["D5 E5 F#5 A5", "A5 F#5 E5 D5", "D3", "A3"]];
+    pairs.forEach(([call, resp, r1, r2], i) => { const t0 = i * 4 * b;
+      call.split(" ").forEach((x, k) => n(x, t0 + k * b / 2, k === 3 ? b * 0.9 : b * 0.45, "triangle", 0.11));            // the call
+      resp.split(" ").forEach((x, k) => n(x, t0 + 2 * b + k * b / 2, k === 3 ? b * 0.9 : b * 0.45, "sine", 0.12));       // the response
+      n(r1, t0, b * 1.9, "triangle", 0.09); n(r2, t0 + 2 * b, b * 1.9, "triangle", 0.08);
+      for (let k = 0; k < 4; k++) { dr(t0 + k * b, 0.03, 0.06, 1200); dr(t0 + k * b + b / 2, 0.02, 0.025, 7000); } });
+    const T = 16 * b; [["G4", "B4"], ["A4", "C5"], ["B4", "D5"]].forEach(([x, y], k) => { n(x, T + k * b / 2, b * 0.45, "triangle", 0.1); n(y, T + k * b / 2, b * 0.45, "sine", 0.1); });
+    const H = T + 1.5 * b; chord("G4 B4 D5 G5", H, 1.45, "triangle", 0.075); roll("G4 B4 D5", H + 0.3, 1.2, "triangle", 0.045); chord("B5 D6", H, 1.45, "sine", 0.06); n("G2", H, 1.5, "triangle", 0.1);
+    dr(H, 0.9, 0.08, 6000);
+    len = H + 1.5;
+  } else {   // add
+    bpm = 138; b = 60 / bpm;
+    const bars = [["C4 E4 G4 C5 E4 G4 C5 E5", "C3"], ["F4 A4 C5 F5 A4 C5 F5 A5", "F3"], ["G4 B4 D5 G5 B4 D5 G5 B5", "G3"], ["Ab4 C5 Eb5 Ab5 Bb4 D5 F5 Bb5", "Ab2 Bb2"]];
+    bars.forEach(([arp, roots], bar) => { const t0 = bar * 4 * b, rs = roots.split(" ");
+      arp.split(" ").forEach((x, i) => n(x, t0 + i * b / 2, b * 0.48, "triangle", 0.075 + bar * 0.008));
+      for (let k = 0; k < 4; k++) n(rs[rs.length > 1 ? k >> 1 : 0], t0 + k * b, b * 0.85, "triangle", 0.1);
+      for (let k = 0; k < 4; k++) { dr(t0 + k * b, 0.1, 0.12, 110); dr(t0 + k * b + b / 2, 0.035, 0.035 + bar * 0.008, 8000); }
+      if (bar === 3) for (let k = 0; k < 8; k++) dr(t0 + 2 * b + k * b / 4, 0.05, 0.03 + k * 0.008, 1800); });
+    const T = 16 * b; ["C5", "D5", "E5", "F5", "G5", "A5", "B5", "C6"].forEach((x, i) => n(x, T + i * b / 4, b * 0.3, "triangle", 0.09 + i * 0.006));
+    const H = T + 2 * b; chord("C4 E4 G4 C5 E5 G5", H, 2.1, "triangle", 0.07); roll("C4 E4 G4 C5", H + 0.3, 1.8, "triangle", 0.045); n("C3", H, 2.2, "triangle", 0.11);
+    ["C6", "E6", "G6", "C7"].forEach((x, i) => n(x, H + 0.12 + i * 0.13, 0.5, "sine", 0.05)); dr(H, 1.3, 0.1, 6000);
+    len = H + 2.2;
+  }
+  return (OPM_SONG[op] = { notes: N, drums: D, len: r3(len), bpm });
 }
 const SFX = {
   log: [],
@@ -68,39 +138,20 @@ const SFX = {
     tone(147, 0.62, 0.38, "square", 0.12, 98);
   },
   fanfare() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.26, "triangle", 0.16)); tone(1319, 0.36, 0.32, "sine", 0.08); tone(1568, 0.44, 0.4, "sine", 0.07); },
-  // Unique 8-bit stings for each operation-mastery celebration (Joe 2026-12-01). Mute is honored via tone()/audio().
-  // Kept as data so QA can render the same notes. Distinct from SFX.win / SFX.level.
-  opMasterySting: {
-    add: [   // rising major-key build-up
-      [261.63, 0.00, 0.16, "triangle", 0.11], [329.63, 0.11, 0.16, "triangle", 0.12], [392.00, 0.22, 0.16, "triangle", 0.13],
-      [523.25, 0.33, 0.18, "triangle", 0.14], [659.25, 0.46, 0.18, "triangle", 0.15], [783.99, 0.59, 0.20, "triangle", 0.16],
-      [1046.50, 0.74, 0.28, "triangle", 0.17],
-      [523.25, 0.90, 0.55, "triangle", 0.08], [659.25, 0.90, 0.55, "triangle", 0.09], [783.99, 0.90, 0.55, "triangle", 0.10], [1046.50, 0.90, 0.55, "triangle", 0.12],
-      [1318.51, 1.20, 0.28, "sine", 0.08], [1567.98, 1.32, 0.35, "sine", 0.07]
-    ],
-    sub: [   // descending, then a triumphant turn
-      [523.25, 0.00, 0.16, "triangle", 0.12], [493.88, 0.13, 0.16, "triangle", 0.11], [440.00, 0.26, 0.16, "triangle", 0.11],
-      [392.00, 0.39, 0.16, "triangle", 0.10], [329.63, 0.52, 0.18, "triangle", 0.10], [293.66, 0.68, 0.20, "triangle", 0.09],
-      [392.00, 0.92, 0.20, "triangle", 0.13], [523.25, 1.06, 0.22, "triangle", 0.14], [659.25, 1.22, 0.24, "triangle", 0.15],
-      [523.25, 1.36, 0.55, "triangle", 0.08], [659.25, 1.36, 0.55, "triangle", 0.09], [783.99, 1.36, 0.55, "triangle", 0.10], [1046.50, 1.36, 0.55, "triangle", 0.12]
-    ],
-    mul: [   // punchy bold chord hits, then a big resolve
-      [261.63, 0.00, 0.14, "triangle", 0.10], [392.00, 0.00, 0.14, "triangle", 0.10], [523.25, 0.00, 0.14, "triangle", 0.11],
-      [349.23, 0.20, 0.14, "triangle", 0.11], [523.25, 0.20, 0.14, "triangle", 0.12], [698.46, 0.20, 0.14, "triangle", 0.12],
-      [392.00, 0.40, 0.14, "triangle", 0.12], [587.33, 0.40, 0.14, "triangle", 0.13], [783.99, 0.40, 0.14, "triangle", 0.13],
-      [523.25, 0.68, 0.50, "triangle", 0.10], [659.25, 0.68, 0.50, "triangle", 0.11], [783.99, 0.68, 0.50, "triangle", 0.12], [1046.50, 0.68, 0.50, "triangle", 0.14],
-      [1318.51, 0.90, 0.22, "sine", 0.07], [1567.98, 1.02, 0.25, "sine", 0.06]
-    ],
-    div: [   // call (triangle) and response (sine), then both together
-      [523.25, 0.00, 0.16, "triangle", 0.13], [659.25, 0.16, 0.16, "triangle", 0.13], [783.99, 0.32, 0.20, "triangle", 0.14],
-      [783.99, 0.40, 0.16, "sine", 0.11], [1046.50, 0.56, 0.16, "sine", 0.11], [1318.51, 0.72, 0.22, "sine", 0.12],
-      [523.25, 1.00, 0.22, "triangle", 0.11], [783.99, 1.00, 0.22, "sine", 0.10],
-      [659.25, 1.18, 0.22, "triangle", 0.11], [1046.50, 1.18, 0.22, "sine", 0.10],
-      [783.99, 1.36, 0.28, "triangle", 0.11], [1318.51, 1.36, 0.28, "sine", 0.10],
-      [1046.50, 1.58, 0.45, "triangle", 0.12], [1567.98, 1.58, 0.45, "sine", 0.09]
-    ]
+  // Unique ~10 s 8-bit songs for each operation-mastery celebration (Joe 2026-12-01; built in opmSong below). Mute is honored
+  // via tone()/noise()/audio(). The notes are data (opmSong) so QA renders exactly what the game plays. Continue cuts the song off.
+  opMasterySong(op) { return opmSong(op); },
+  opMastery(op) {
+    SFX.opMasteryStop(); const ac = audio(); if (!ac) return null;
+    const sng = opmSong(op), bus = ac.createGain(); bus.gain.value = 1; bus.connect(master); toneOut = bus;
+    try { sng.notes.forEach(n => tone(n[0], n[1], n[2], n[3], n[4])); sng.drums.forEach(d => noise(d[0], d[1], d[2], d[3])); } finally { toneOut = null; }
+    SFX.opmBus = bus; return sng.len;
   },
-  opMastery(op) { (SFX.opMasterySting[op] || []).forEach(n => tone(n[0], n[1], n[2], n[3], n[4])); },
+  opMasteryStop() {
+    const bus = SFX.opmBus; SFX.opmBus = null; if (!bus) return;
+    try { const t = bus.context.currentTime; bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0.0001, t + 0.25); } catch (e) {}
+    setTimeout(() => { try { bus.disconnect(); } catch (e) {} }, 320);
+  },
   step() { tone(440, 0, 0.08, "triangle", 0.14); tone(659, 0.06, 0.13, "triangle", 0.14); },
   jump() { tone(330, 0, 0.12, "square", 0.06, 660); },
   bonus() { tone(988, 0, 0.07, "square", 0.05); tone(1319, 0.06, 0.09, "square", 0.05); },
@@ -324,12 +375,13 @@ const G = { screen: "title", op: "add", stop: 1, pool: null, poolKey: null, st: 
 const OP_HINT = { add: ["2 + 3 = ?", "? + 5 = 9"], sub: ["9 − 4 = ?", "9 − ? = 4"], mul: ["6 × 7 = ?", "7 × ? = 42"], div: ["42 ÷ 6 = ?", "? ÷ 6 = 7"], mixed: ["6 × 7 = ?", "9 − ? = 4"] };
 // Episodes (Joe-approved design): each operation journey is a themed episode of 10 stops + an end treasure.
 // 4 arcade engines are reused at every episode's stops in this order.
-// Final story plan (Joe 2026-11-30): 10 landmarks + the Rowboat Duel (stop 11, the end point). Ops still cycle Add, Sub, Mult, Div, Mixed twice (E.STOP_OPS).
+// Final story plan (Joe 2026-11-30): 10 landmarks + the Rowboat Duel (stop 11, the end point). Ops: Add, Sub, Mult, Div, Mixed, then Add, Sub, Div, Mult, Mixed (E.STOP_OPS).
+// Joe 2026-12-01: 8 = Crystal Caves = division (cave), 9 = Danger Mountain = multiplication (runner), so each op meets two different game types.
 const ENGINE_AT_STOP = ["crossing", "runner", "cave", "climb", "crossing", "runner", "climb", "cave", "runner", "crossing"];
 const ENGINE_INFO = { climb: { name: "Climb", like: "Donkey Kong style", c1: "#2a3f6b", c2: "#070d1c" }, crossing: { name: "Crossing", like: "Frogger style", c1: "#1d6b6b", c2: "#062020" },
   runner: { name: "Runner", like: "Pitfall style", c1: "#5d7a24", c2: "#141c06" }, cave: { name: "Treasure Cave", like: "Lode Runner style", c1: "#7a5a32", c2: "#1c1206" } };
 // ONE quest on ONE map (Joe 2026-11-28): chase Pirate Pete across Pirate Island and get the map and the Ruby Treasure back.
-// Stop n: math minute in E.opAtStop(n) (Add, Sub, Mult, Div, Mixed, twice), then 4 arcade levels of ENGINE_AT_STOP[n-1].
+// Stop n: math minute in E.opAtStop(n) (see E.STOP_OPS), then 4 arcade levels of ENGINE_AT_STOP[n-1].
 const EPISODES = [
   { op: "quest", name: "Pirate Island", end: "Rowboat Duel", endLine: "Rex caught up with Pete in his rowboat. Swords up!",
     stops: ["Port Town Chase", "Aboard the Black Factor", "The Treasure Hold", "Crow's Nest Climb", "Shipwreck Reef", "Skull Island", "Cliffs of Insanity", "Crystal Caves", "Danger Mountain", "Shark Lagoon"],
@@ -456,10 +508,10 @@ function ptsPop(n, at, label) {
 /* ================= operation-mastery celebration (Joe 2026-12-01: 10000, unique per operation) =================
    Points are awarded the moment the last fact (all three formats) is mastered. The screen waits for the next
    safe pause — after a math round or arcade/duel level ends — never mid-dodge. Preview does not award points. */
-const OPM = { add: { title: "ADDITION MASTERED!", sub: "Every addition fact, all three ways!", sym: "+" },
-  sub: { title: "SUBTRACTION MASTERED!", sub: "Every subtraction fact, all three ways!", sym: "−" },
-  mul: { title: "MULTIPLICATION MASTERED!", sub: "Every multiplication fact, all three ways!", sym: "×" },
-  div: { title: "DIVISION MASTERED!", sub: "Every division fact, all three ways!", sym: "÷" } };
+const OPM = { add: { title: "ADDITION FACTS MASTERED!", sub: "Every addition fact, all three ways!", sym: "+" },
+  sub: { title: "SUBTRACTION FACTS MASTERED!", sub: "Every subtraction fact, all three ways!", sym: "−" },
+  mul: { title: "MULTIPLICATION FACTS MASTERED!", sub: "Every multiplication fact, all three ways!", sym: "×" },
+  div: { title: "DIVISION FACTS MASTERED!", sub: "Every division fact, all three ways!", sym: "÷" } };
 let pendingOpMastery = [], opmOn = null, opmAfter = null;
 function reducedMotion() { try { return !ANIM || matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return !ANIM; } }
 function noteOpMastery() {
@@ -477,6 +529,7 @@ function flushOpMastery(then) {
 function afterSafe(then) { noteOpMastery(); if (!flushOpMastery(then)) then(); }
 function closeOpMastery() {
   const el = document.querySelector(".opm"); if (el) el.remove();
+  opmStopShow();
   const after = opmAfter; opmOn = null; opmAfter = null;
   if (pendingOpMastery.length) return showOpMastery(pendingOpMastery.shift(), after, false);
   if (after) after();
@@ -484,24 +537,79 @@ function closeOpMastery() {
 function showOpMastery(item, then, preview) {
   const op = typeof item === "string" ? item : item.op, n = (item && item.n) || E.OP_MASTERY_BONUS[op] || 10000;
   const meta = OPM[op] || OPM.add, still = reducedMotion();
-  opmAfter = then || opmAfter; opmOn = { op, n, preview: !!preview };
+  opmAfter = then || opmAfter; opmStopShow(); opmOn = { op, n, preview: !!preview, ready: false };
   const old = document.querySelector(".opm"); if (old) old.remove();
   if (typeof BGM !== "undefined" && BGM.stop) BGM.stop(80);
   const wrap = document.createElement("div");
   wrap.className = "opm opm-" + op + (still ? " still" : "");
   wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-labelledby", "opmhead");
   wrap.innerHTML = '<div class="opmfx" aria-hidden="true"></div><div class="opmstage">' +
-    '<div class="rexav opmrex" role="img" aria-label="Rex celebrating"></div>' +
+    '<canvas class="opmrex" width="' + OPM_CV.w + '" height="' + OPM_CV.h + '" role="img" aria-label="Pixel Rex doing a victory dance"></canvas>' +
     '<div class="opmsym">' + meta.sym + "</div>" +
     '<h1 class="opmhead" id="opmhead">' + esc(meta.title) + "</h1>" +
     '<p class="opmsub">' + esc(meta.sub) + "</p>" +
     '<div class="opmaward" id="opmaward">+' + (still ? fmtPts(n) : "0") + "</div>" +
-    '<button class="big primary opmgo" data-act="opm-go">Continue ▶</button></div>';
+    '<button class="big primary opmgo" data-act="opm-go" disabled>Continue ▶</button></div>';
   document.body.appendChild(wrap);
-  SFX.opMastery(op);
-  if (!still) { opmFx(op, wrap.querySelector(".opmfx")); opmCountUp(wrap.querySelector("#opmaward"), n); }
-  const go = wrap.querySelector(".opmgo"); if (go) setTimeout(() => { try { go.focus(); } catch (e) {} }, still ? 50 : 700);
+  const me = opmOn, songLen = SFX.opMastery(op) || opmSong(op).len;   // about 10 s; the dance and the effects run as long as the song
+  opmDance(wrap.querySelector(".opmrex"), op, still ? 0 : songLen);
+  if (!still) { opmCountUp(wrap.querySelector("#opmaward"), n); opmWaves(op, wrap.querySelector(".opmfx"), songLen, me); }
+  // Continue unlocks after a short beat (so a stray tap doesn't skip the moment); it always works after that, even mid-song
+  const go = wrap.querySelector(".opmgo");
+  setTimeout(() => { if (opmOn !== me || !go) return; me.ready = true; go.disabled = false; try { go.focus(); } catch (e) {} }, still ? 250 : OPM_GO_DELAY);
 }
+const OPM_GO_DELAY = 1500;
+// the effects repeat in waves for the length of the song, then stop on their final frame
+function opmWaves(op, layer, len, me) {
+  const waves = Math.max(1, Math.round(len / 3.3));
+  for (let i = 0; i < waves; i++) setTimeout(() => { if (opmOn !== me || !layer.isConnected) return; layer.innerHTML = ""; opmFx(op, layer); }, i * 3300);
+}
+/* ---- pixel Rex's victory dance (the arcade sprite, never the photo), beat-synced to the operation's song ----
+   Outfit hook: rexOutfit() picks an entry in REX_OUTFITS (palette overrides for the body sprite and the hat). There is no outfit
+   system yet, so it is always "default" (the classic explorer look); a future outfit picker only has to set settings.outfit. */
+const REX_OUTFITS = { default: {} };
+function rexOutfit() { const k = settings && settings.outfit; return REX_OUTFITS[k] ? k : "default"; }
+function paintRexOutfit(c, sprite, x, y, flip, outfit) {   // (x, y) = top-left of a 10-wide, 16-tall body, as ArcadeKit.paintRex
+  const K = ArcadeKit, o = REX_OUTFITS[outfit] || REX_OUTFITS.default, pal = Object.assign({}, K.REX_PAL, o.pal || {});
+  if (sprite === "cheer") K.spr(c, opmCheer(), x - 1, y - 4, flip, pal); else K.spr(c, K.SPR[sprite], x, y, flip, pal);
+  K.spr(c, K.SPR.hat, x - 2, y - 2, flip, Object.assign({}, K.PAL, o.hat || {}));
+}
+const OPM_CV = { w: 44, h: 34 };
+const OPM_STAR = { add: "#ffd23f", sub: "#9fe8ff", mul: "#ff8cff", div: "#b8ff7a" };
+// the victory pose: the arcade Rex with both arms thrown up above his hat (12 wide, 4 rows taller than "stand"; same head and legs)
+let OPM_CHEER = null;
+function opmCheer() {
+  if (OPM_CHEER) return OPM_CHEER; const T = ArcadeKit.SPR.stand, pad = r => "." + r + ".", rows = ["S..........S", "K..........K", ".K........K.", ".K........K."];
+  for (let i = 0; i < 8; i++) { const r = pad(T[i]).split(""); r[1] = "K"; r[10] = "K"; rows.push(r.join("")); }
+  rows.push(".KKKKKKKKKK.", "..KKKkKKKK..", "..KKkKKKK...", "...KKkKKK...");
+  return (OPM_CHEER = rows.concat(T.slice(12).map(pad)));
+}
+// 8-beat routine: [sprite, flip, dx, hop]; cheer = both arms up
+const OPM_MOVES = [["stand", 0, 0, 0], ["cheer", 0, 0, 2], ["walk", 0, -3, 0], ["walk", 1, 3, 0], ["jump", 0, 0, 5], ["cheer", 1, 0, 1], ["stand", 1, 0, 0], ["cheer", 0, 0, 4]];
+let opmDanceRaf = 0;
+function opmDance(cv, op, len) {
+  if (!cv) return; const c = cv.getContext("2d"), K = ArcadeKit, W = OPM_CV.w, H = OPM_CV.h, outfit = rexOutfit(), bpm = opmSong(op).bpm || 120, star = OPM_STAR[op] || "#ffd23f";
+  const floorY = H - 4, t0 = performance.now();
+  const frame = (t, done) => {
+    c.clearRect(0, 0, W, H);
+    // a little stage: spotlight glow and the floor
+    c.fillStyle = "rgba(255,255,255,0.08)"; for (let y = 2; y < floorY; y++) { const hw = Math.round(5 + (y - 2) * 0.42); c.fillRect(W / 2 - hw, y, hw * 2, 1); }
+    c.fillStyle = "#14101c"; c.fillRect(5, floorY, W - 10, 2); c.fillStyle = star; c.fillRect(6, floorY, W - 12, 1);
+    const beat = t * bpm / 60, k = Math.floor(beat), ph = beat - k, mv = done ? ["cheer", 0, 0, 0] : OPM_MOVES[k % OPM_MOVES.length];
+    const hop = done ? 0 : Math.round(mv[3] * Math.sin(Math.min(1, ph * 1.4) * Math.PI)), bob = done ? 0 : (ph < 0.5 ? 0 : 1);
+    const x = Math.round(W / 2 - 5 + mv[2]), y = floorY - 16 - hop + bob;
+    c.fillStyle = "rgba(0,0,0,0.35)"; const sw = Math.max(4, 8 - hop); c.fillRect(W / 2 - sw + mv[2], floorY - 1, sw * 2, 1);   // shadow
+    paintRexOutfit(c, mv[0], x, y, !!mv[1], outfit);
+    // sparkles that circle on the beat (or a still burst at the end)
+    for (let i = 0; i < 4; i++) { const a = (done ? 0.6 : beat * 0.9) + i * Math.PI / 2, rx = 16, ry = 7, sx = Math.round(W / 2 + Math.cos(a) * rx), sy = Math.round(floorY - 17 + Math.sin(a) * ry);
+      if (!done && ((k + i) % 2)) continue; c.fillStyle = star; c.fillRect(sx, sy - 1, 1, 3); c.fillRect(sx - 1, sy, 3, 1); c.fillStyle = "#fff"; c.fillRect(sx, sy, 1, 1); }
+  };
+  cancelAnimationFrame(opmDanceRaf);
+  if (!len) { frame(0, true); return; }   // reduced motion: one still victory pose
+  const tick = now => { if (!cv.isConnected) return; const t = Math.max(0, (now - t0) / 1000); frame(t, t >= len); if (t < len) opmDanceRaf = requestAnimationFrame(tick); };
+  opmDanceRaf = requestAnimationFrame(tick);
+}
+function opmStopShow() { cancelAnimationFrame(opmDanceRaf); opmDanceRaf = 0; SFX.opMasteryStop(); }
 function opmCountUp(el, n) {
   if (!el) return;
   const t0 = performance.now(), dur = 1000;
@@ -560,7 +668,7 @@ function opmFx(op, layer) {
     const groups = [[-1, -0.15], [1, -0.15], [-0.6, 0.45], [0.6, 0.45]];
     for (let g = 0; g < 4; g++) for (let k = 0; k < 6; k++) {
       const d = add("opmgem", "left:calc(50% - 7px);top:48%;animation:opmShare .85s " + (0.12 + g * 0.05 + k * 0.02) + "s cubic-bezier(.2,.8,.3,1) forwards");
-      d.style.setProperty("--dx", (groups[g][0] * 140 + (k % 3) * 16 - 16) + "px");
+      d.style.setProperty("--dx", (groups[g][0] * Math.max(140, W * 0.33) + (k % 3) * 16 - 16) + "px");   // groups land outside the text column
       d.style.setProperty("--dy", (groups[g][1] * 160 + Math.floor(k / 3) * 16) + "px");
     }
     for (let i = 0; i < 10; i++) {
@@ -587,11 +695,11 @@ function cine(html, type) {
   if (typeof IntroTheme !== "undefined") IntroTheme.stop(IntroTheme.SKIP_FADE * 1000);   // keep a short fade if Skip already started one
 }
 /* ================= voices (Rex narration + intro dialogue): mp3s decoded once, played through WebAudio after the first tap ================= */
-const AUDIO_VER = "20261201a";   // cache-bust so iPad/Safari pick up new clips (Rex now voiced by ElevenLabs "VALF - Young & Energetic")
+const AUDIO_VER = "20261201b";   // cache-bust so iPad/Safari pick up new clips (Rex now voiced by ElevenLabs "VALF - Young & Energetic")
 const vsrc = p => p + "?v=" + AUDIO_VER;
 const VOICE_SRC = { title: vsrc("assets/audio/narration-title.mp3"), mom1: vsrc("assets/audio/intro-mom1.mp3"), rex1: vsrc("assets/audio/intro-rex1.mp3"), mom2: vsrc("assets/audio/intro-mom2.mp3"), rex2: vsrc("assets/audio/intro-rex2.mp3"),
   emom1: vsrc("assets/audio/ending-mom1.mp3"), erex1: vsrc("assets/audio/ending-rex1.mp3"), emom2: vsrc("assets/audio/ending-mom2.mp3"), erex2: vsrc("assets/audio/ending-rex2.mp3") };
-const THEME_SRC = vsrc("assets/audio/intro-theme.mp3");   // opening of Long Division main-theme.mp3 (Joe's Man vs. Math theme); play once, no loop
+const THEME_SRC = vsrc("assets/audio/intro-theme.mp3");   // first 27 s of Long Division main-theme.mp3 (Joe's Man vs. Math theme), 3.5 s fade-out baked in; play once, no loop
 const Voice = (() => {
   const bufs = {}, loading = {}, log = []; let cur = null, gain = null, tok = 0;
   function load(k) {
@@ -621,13 +729,14 @@ const Voice = (() => {
   }
   return { load, play, stop, endNow, log, get playing() { return cur ? cur.k : null; }, preload() { Object.keys(VOICE_SRC).forEach(load); } };
 })();
-/* Quiet underscoring for Rex's intro lines only: a 22 s opening snippet of the Man vs. Math theme
-   (copied from Long Division assets/music/main-theme.mp3; that repo is never edited). Plays once after
-   the first tap has unlocked audio, at low volume under the voice, then fades out in 1 s when the
-   arcade fanfare begins. Never loops, and never plays on the ending, the title, or in the arcade. */
+/* The Man vs. Math theme under Rex's title narration (Joe 2026-12-01: moved from the Mom scene to the title screen).
+   The first tap starts the theme (that tap also unlocks iPad audio); Rex's "Hi, I'm Rex Ranger, and this is Man vs. Math."
+   comes in LEAD (6 s) into the track. The theme plays a little louder (LEAD_VOL) on its own, ducks to VOL under Rex, never
+   loops, and fades when the title is left (the intro, the map, a Skip). Never plays in the Mom scene, the ending or the arcade.
+   Copied from Long Division assets/music/main-theme.mp3; that repo is never edited. */
 const IntroTheme = (() => {
-  const VOL = 0.18, FADE = 1, SKIP_FADE = 0.4;   // 0.18 is about 1/5 of the voice gain; FADE is the fanfare fade; SKIP_FADE is Skip/Esc
-  let buf = null, loading = null, src = null, gain = null, playing = false, started = false, fading = false, want = false;
+  const VOL = 0.18, LEAD_VOL = 0.5, LEAD = 6, DUCK = 0.5, FADE = 1, SKIP_FADE = 0.4;   // VOL is about 1/5 of the voice gain
+  let buf = null, loading = null, src = null, gain = null, playing = false, started = false, fading = false, want = false, lineT = 0, tok = 0;
   function load() {
     if (buf) return Promise.resolve(buf);
     if (loading) return loading;
@@ -635,24 +744,31 @@ const IntroTheme = (() => {
     return (loading = fetch(THEME_SRC).then(r => r.arrayBuffer()).then(a => new Promise((res, rej) => ac.decodeAudioData(a, res, rej)))
       .then(bf => (buf = bf, bf)).catch(() => { loading = null; return null; }));
   }
-  function play() {
-    if (!settings.sound || started) return;
+  // opts.lead: seconds of theme before opts.onLine runs (Rex's first line); onLine also runs right away if the theme can't play
+  function play(opts) {
+    opts = opts || {}; const lead = opts.lead == null ? 0 : opts.lead, my = ++tok; let fired = false;
+    const line = () => { if (fired || my !== tok) return; fired = true; clearTimeout(lineT); if (opts.onLine) opts.onLine(); };
+    if (src) stop();
+    if (!settings.sound) return line();
     started = true; want = true; fading = false;
-    if (!audio()) { started = false; want = false; return; }
+    if (!audio()) { started = false; want = false; return line(); }
     load().then(bf => {
-      if (!bf || !want || !settings.sound || src) return;
-      const ac = audio(); if (!ac) return;
-      gain = ac.createGain(); gain.gain.value = 0.0001; gain.connect(master || ac.destination);
+      if (my !== tok) return;
+      if (!bf || !want || !settings.sound || src) return line();
+      const ac = audio(); if (!ac) return line();
+      gain = ac.createGain(); gain.connect(master || ac.destination);
       const s = src = ac.createBufferSource(); s.buffer = bf; s.loop = false; s.connect(gain);
       s.onended = () => { if (src === s) { try { s.disconnect(); } catch (e) {} src = null; playing = false; want = false; } };
-      const t = ac.currentTime;
-      gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(VOL, t + 0.12);
-      s.start(); playing = true;
+      const t = ac.currentTime, top = lead > 0 ? LEAD_VOL : VOL;
+      gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(top, t + 0.12);
+      if (lead > 0) { gain.gain.setValueAtTime(top, t + Math.max(0.2, lead - DUCK)); gain.gain.linearRampToValueAtTime(VOL, t + lead); }   // duck just before Rex speaks
+      s.start(t); playing = true;
+      if (lead > 0) lineT = setTimeout(line, lead * 1000); else line();
     });
   }
   function fadeOut(secs) {
     if (secs == null) secs = FADE;
-    want = false;
+    want = false; tok++; clearTimeout(lineT);
     if (!src || !gain) { playing = false; fading = false; return; }
     if (fading) return;
     fading = true;
@@ -667,18 +783,22 @@ const IntroTheme = (() => {
   }
   function stop(ms) {
     if (ms) return fadeOut(ms / 1000);
-    want = false; fading = false; playing = false;
+    want = false; fading = false; playing = false; tok++; clearTimeout(lineT);
     if (src) { const s = src; src = null; try { s.onended = null; s.stop(); s.disconnect(); } catch (e) {} }
     if (gain) { try { gain.gain.cancelScheduledValues(0); gain.gain.value = 0.0001; } catch (e) {} }
   }
   function reset() { stop(); started = false; fading = false; want = false; }
-  return { load, play, fadeOut, stop, reset, VOL, FADE, SKIP_FADE,
+  return { load, play, fadeOut, stop, reset, VOL, LEAD_VOL, LEAD, FADE, SKIP_FADE,
     get playing() { return !!(src && playing && !fading); },
     get fading() { return fading; },
     get started() { return started; },
     get active() { return !!src; },
     get loop() { return false; } };
 })();
+// Rex's title narration with the theme leading in: the theme starts on the tap, Rex says "Hi, I'm Rex Ranger..." 6 s in
+function titleNarration(after) {
+  IntroTheme.play({ lead: IntroTheme.LEAD, onLine: () => { if (G.screen === "title" && !G.overlay) Voice.play("title", after); } });
+}
 const introSeen = () => !!lget(LK.intro, 0);
 let titleStarted = false;
 function titlePlayLabel() {   // saved progress on this device -> "Continue · Landmark 4, level 2"
@@ -710,7 +830,7 @@ function titleMain() {
 function titleStart() {   // first tap: unlock audio, Rex tells the start of the story, then (first time on this device) the intro plays
   titleStarted = true; const v = document.querySelector(".tveil"); if (v) v.remove();
   audio(); Voice.preload(); IntroTheme.load();
-  Voice.play("title", () => { setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); }, 900); });
+  titleNarration(() => { setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); }, 900); });
 }
 function startGame() { Progress.loginGuest(); noteOpMastery(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
 /* ================= accounts (same Long Division accounts; OFF until the ff_ rules are published: see FFCloud) ================= */
@@ -840,7 +960,7 @@ function showBoard(o) {
 function replayIntro() {   // title narration, then the Mom scene — even if the intro was already seen
   titleStarted = true; overlay(null); G.tp = null; titleScreen();
   audio(); Voice.preload(); IntroTheme.load();
-  Voice.play("title", () => { setTimeout(() => { if (G.screen === "title" && !G.overlay) introScreen(); }, ANIM ? 600 : 0); });
+  titleNarration(() => { setTimeout(() => { if (G.screen === "title" && !G.overlay) introScreen(); }, ANIM ? 600 : 0); });
 }
 
 /* ================= arcade intro: little Rex walks home, Mom asks about school (typed text + voices) ================= */
@@ -883,8 +1003,6 @@ function introScreen(kind) {
     '<button class="iskip" data-act="intro-skip">Skip ▶▶</button><button class="tmute imute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="ihint">Tap or press Space to go on</div></div>', "intro");
   audio(); Voice.preload();
-  IntroTheme.reset();   // ending never uses the theme; intro starts it only when Rex speaks
-  if (!END) IntroTheme.load();
   const cv = document.getElementById("introcv"), b = cv.getContext("2d"), K = ArcadeKit, W = 256, H = 144;
   const I = INTRO = { kind, phase: "street", t: 0, x: -14, face: 1, inside: false, line: -1, shown: 0, cps: 0.55, dur: 0, voiceDone: true, wait: 0, done: false, raf: 0, L: [], acc: 0, last: performance.now(), door: 0, fade: 0, steps: 0 };
   const on = (t, ev, fn) => { t.addEventListener(ev, fn); I.L.push([t, ev, fn]); };
@@ -973,7 +1091,6 @@ function introScreen(kind) {
     box.hidden = false; box.className = "ibox " + L.who; document.getElementById("iname").textContent = L.who.toUpperCase();
     document.getElementById("itext").textContent = ""; document.getElementById("inext").classList.remove("show");
     I.cps = 0.6;   // characters per frame until the clip length is known (about 36 a second)
-    if (!END && L.who === "rex") IntroTheme.play();   // start once, on Rex's first line
     const my = i;
     Voice.play(L.v, () => { if (INTRO && INTRO.line === my) INTRO.voiceDone = true; }).then(d => {
       if (!INTRO || INTRO.line !== my) return; I.dur = d;
@@ -981,7 +1098,7 @@ function introScreen(kind) {
     });
   }
   function nextLine() { Voice.stop();
-    if (I.line + 1 < LINES.length) startLine(I.line + 1); else { I.phase = "cheer"; I.t = 0; document.getElementById("ibox").hidden = true; if (!END) IntroTheme.fadeOut(1); SFX.fanfare(); } }
+    if (I.line + 1 < LINES.length) startLine(I.line + 1); else { I.phase = "cheer"; I.t = 0; document.getElementById("ibox").hidden = true; SFX.fanfare(); } }
   function advance() {
     if (I.done) return;
     if (I.line < 0) { I.inside = true; I.phase = "talk"; I.x = 142; I.face = 1; I.fade = 0; I.door = 0; startLine(0); return; }   // tap during the walk: jump to the talking
@@ -1045,7 +1162,6 @@ function mapScreen(rexFrom) {
   else if (J.phase === "arcade") { info = "<b>Landmark " + J.stop + " · " + esc(MAP_LEG[J.stop - 1]) + "</b> arcade level " + (J.level || 1) + " of " + E.LEVELS + " · " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " waiting"; btn = '<button class="big primary" data-act="arcade">Continue to the arcade ▶</button>'; }
   else { info = "<b>Landmark " + J.stop + " · " + esc(MAP_LEG[J.stop - 1]) + "</b> · " + opName(G.op) + ((J.level || 1) > 1 ? " · arcade level " + J.level + " waiting" : ""); btn = '<button class="big primary" data-act="stop">Go to Landmark ' + J.stop + " ▶</button>"; }
   const conq = J.done ? "" : '<span class="mconq">Facts conquered ' + E.conquered(G.st, G.pool) + "/" + G.pool.length + "</span>";
-  G.mapWide = innerWidth >= innerHeight;
   const story = storyFor(J);
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk">' + esc(story.head) + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
   cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, E.END_STOP) + " · " + (J.stop > 10 ? "Face Pete" : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
@@ -1935,7 +2051,20 @@ setInterval(() => {
 }, 100);
 setInterval(syncMathClock, 20);   // the countdown tick is checked every 20 ms against the real remaining time, so it lands within a frame of each beat even if the 100 ms UI timer is throttled
 document.addEventListener("visibilitychange", () => { if (document.hidden && ARC) arcPause(true); if (document.hidden) { hold("hidden", true); if (G.R && !G.R.over && !G.overlay) pauseMenu(); if (G.D && !G.overlay) duelPause(); } else hold("hidden", false); });
-window.addEventListener("resize", () => { clearTimeout(fitEq.t); fitEq.t = setTimeout(() => { fitEq(); syncScene(); if (G.screen === "map" && !G.overlay) { const w = innerWidth >= innerHeight; if (w !== G.mapWide) mapScreen(); } }, 80); });
+// portrait on a phone or iPad: cover the game with "Turn your iPad sideways" and pause, like leaving the tab. Desktops (a fine mouse
+// pointer) never see it, whatever the window shape, and landscape never does either.
+const TOUCH_DEV = !!(window.matchMedia && (matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints > 1 && !matchMedia("(pointer: fine)").matches)));
+function rotateCheck() {
+  const el = document.getElementById("rotate"); if (!el) return;
+  const on = TOUCH_DEV && innerHeight > innerWidth * 1.05;
+  if (on === !el.hidden) return;
+  el.hidden = !on; document.documentElement.classList.toggle("rotblock", on);
+  if (on) { if (ARC) arcPause(true); hold("rotate", true); if (G.R && !G.R.over && !G.overlay) pauseMenu(); if (G.D && !G.overlay) duelPause(); }
+  else hold("rotate", false);
+}
+window.addEventListener("orientationchange", () => setTimeout(rotateCheck, 60));
+window.addEventListener("resize", rotateCheck);
+window.addEventListener("resize", () => { clearTimeout(fitEq.t); fitEq.t = setTimeout(() => { fitEq(); syncScene(); rotateCheck(); }, 80); });
 
 /* ================= input ================= */
 function press(el) { if (!el) return; el.classList.add("pressed"); setTimeout(() => el.classList.remove("pressed"), 90); }
@@ -1961,7 +2090,7 @@ document.addEventListener("click", e => {
   if (a === "signout") return signOut();
   if (a === "board") { const fromTP = G.overlay === "teacher"; if (fromTP) overlay(null); return showBoard().then(() => { if (fromTP) teacherPanel(); }); }   // from teacher tools: hide the panel, bring it back after
   if (a === "tveil") return titleStart();
-  if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) { Voice.stop(); BGM.stop(150); IntroTheme.stop(150); } else { audio(); if (INTRO && !INTRO.done && INTRO.kind === "intro" && INTRO.phase === "talk" && INTRO_LINES[INTRO.line] && INTRO_LINES[INTRO.line].who === "rex") { IntroTheme.reset(); IntroTheme.play(); } } $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); if (settings.sound && ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); return; }
+  if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) { Voice.stop(); BGM.stop(150); IntroTheme.stop(150); } else audio(); $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); if (settings.sound && ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); return; }
   if (a === "intro-replay") return replayIntro();
   if (a === "intro-skip") { if (INTRO) INTRO.finish(); return; }
   if (a === "ending-replay") { titleStarted = true; overlay(null); G.tp = null; if (!Progress.cur) Progress.loginGuest(); return introScreen("ending"); }
@@ -1997,12 +2126,12 @@ document.addEventListener("click", e => {
   if (a === "tp-jump") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); G.tp = null; return mapScreen(); }
   if (a === "tp-explode") { const op = E.opAtStop(G.tp.stop), st = Progress.opState(op); E.poolFor(op, G.tp.stop).forEach(f => { st.done[f.id] = 1; delete st.m[f.id]; delete st.w[f.id]; }); Progress.save(); toast("All facts at that stop exploded (review mode)"); noteOpMastery(); if (pendingOpMastery.length) { overlay(null); flushOpMastery(() => teacherPanel()); } return; }
   if (a === "tp-opm") { overlay(null); previewOpMastery(t.dataset.op, () => teacherPanel()); return; }
-  if (a === "opm-go") { closeOpMastery(); return; }
+  if (a === "opm-go") { if (opmOn && !opmOn.ready) return; closeOpMastery(); return; }
   if (a === "tp-reset") { if (!G.tpConfirm) { G.tpConfirm = true; return teacherPanel(); } G.tpConfirm = false; G.tp = null; Progress.resetAll(); toast("Progress erased"); return mapScreen(); }
 });
 document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (opmOn && (e.key === "Enter" || e.key === "Escape" || e.key === " ")) { e.preventDefault(); closeOpMastery(); return; }
+  if (opmOn && (e.key === "Enter" || e.key === "Escape" || e.key === " ")) { e.preventDefault(); if (opmOn.ready) closeOpMastery(); return; }
   audio();
   if ((G.screen === "climb" || G.screen === "intro") && !G.overlay) return;   // the arcade and the intro have their own keys
   if (G.overlay || G.screen !== "play") {
@@ -2032,7 +2161,12 @@ window.__FF = {
   get J() { return Progress.J; },
   FFCloud, showBoard, afterSignIn, signOut, accountScreen, boardRows, get SB() { return SB; },
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
-  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, get opm() { return opmOn; }, get pendingOpMastery() { return pendingOpMastery.slice(); },
+  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS,
+  // QA: render an operation's mastery song offline through the same tone()/noise() synth and master gain (for the .wav previews)
+  opmRender(op, sr) { sr = sr || 44100; const keep = [AC, master, settings.sound], len = Math.ceil((opmSong(op).len + 0.6) * sr);
+    AC = new OfflineAudioContext(2, len, sr); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); settings.sound = true;
+    try { SFX.opMastery(op); } finally { SFX.opmBus = null; } const ctx = AC; [AC, master, settings.sound] = keep;
+    return ctx.startRendering().then(b => [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))]); }, get opm() { return opmOn; }, get pendingOpMastery() { return pendingOpMastery.slice(); },
   jump(op, stop) { const J = Progress.J; Object.assign(J, { op: 0, stop, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); mapScreen(); },
   get arc() { return ARC; },
   get duel() { const D = G.D; return D && { lv: D.lv, p: D.p, phase: D.phase, anim: D.anim && D.anim.kind, run: D.run.slice(), stats: Object.assign({}, D.stats), lives: Progress.J.lives, cfg: duelCfg() }; },
@@ -2043,7 +2177,7 @@ window.__FF = {
   duelFinish() { let n = 0; while (G.D && G.D.anim && n++ < 2000) duelStep(); if (G.D) duelDraw(); },
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); const it = ARC_TEST_LIST.find(x => x[0] === eng) || ARC_TEST_LIST[0]; return arcScreen(it[0], key || it[1], true); },
   arcTestMenu, ARCADE_LAYOUTS,
-  voice: Voice, bgm: BGM, introTheme: IntroTheme, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
+  voice: Voice, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: ENGINE_AT_STOP.indexOf("climb") + 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,
@@ -2052,6 +2186,7 @@ window.__FF = {
 };
 titleScreen();
 { const m = DEBUG && /[?&]duel=([1-4])/.exec(location.search); if (m) setTimeout(() => window.__FF.duelLevel(+m[1]), 400); }   // QA preview: ?debug=1&duel=N opens a test duel (no points) at level N
+rotateCheck();
 if (FFCloud.enabled()) {
   FFCloud.onChange(() => { if (G.screen === "title" && !G.overlay) titleScreen(); });
   FFCloud.init().catch(() => {});

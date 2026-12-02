@@ -1,6 +1,6 @@
 # Landmark backdrops behind the math minute + the story map: python3 qa/scenes.test.py [base_url]   screenshots -> $OUT
 # Each stop 1-10 and the duel (11) gets its own scene; the fact board stays opaque and every text keeps its contrast
-# (board text >= 3:1 for the huge digits, pill text >= 4.5:1); desktop, iPad landscape and portrait (touch).
+# (board text >= 3:1 for the huge digits, pill text >= 4.5:1); desktop and two iPad landscape sizes (touch).
 # Map: old torn parchment with a compass rose; inked ship (Jolly Rogers, BLACK FACTOR), reef, Skull Island, Skull Rock, mountain and lagoon art; 11 stops in story order; labels never overlap each other.
 import sys, os, functools
 print = functools.partial(print, flush=True)
@@ -26,7 +26,7 @@ CONTRAST = r"""() => {
   return out; }"""
 with sync_playwright() as p:
     br = p.chromium.launch(channel="chrome", args=["--no-sandbox"])
-    for size, w, h, touch in (("desktop", 1280, 800, False), ("ipad-landscape", 1180, 820, True), ("ipad-portrait", 820, 1180, True)):
+    for size, w, h, touch in (("desktop", 1280, 800, False), ("ipad-landscape", 1180, 820, True), ("ipad-landscape-small", 1024, 768, True)):
         print("==", size)
         ctx = br.new_context(viewport={"width": w, "height": h}, has_touch=touch, device_scale_factor=1)
         page = ctx.new_page(); page.add_init_script("localStorage.setItem('ff.intro.v1', '1')"); errs = []

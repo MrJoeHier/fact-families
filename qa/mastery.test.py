@@ -1,11 +1,11 @@
 # Playwright QA for fact-color mastery: python3 qa/mastery.test.py [base_url]
-# env ONLY=desktop,ipad-portrait to run a subset
+# env ONLY=desktop,ipad-landscape-small to run a subset
 import os, sys
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
 import os
 OUT = os.environ.get("OUT", "/tmp/ffqa/")
-SIZES_ALL = [("desktop", 1440, 900, False), ("ipad-portrait", 820, 1180, True), ("ipad-landscape", 1180, 820, True)]
+SIZES_ALL = [("desktop", 1440, 900, False), ("ipad-landscape-small", 1024, 768, True), ("ipad-landscape", 1180, 820, True)]
 SIZES = [x for x in SIZES_ALL if not os.environ.get("ONLY") or x[0] in os.environ["ONLY"].split(",")]
 fails = []
 def check(cond, msg):

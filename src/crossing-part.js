@@ -518,7 +518,7 @@ const CrossingEngine = (() => {
             G.drawCaptain(px, cy + sink, walking || (stepping && ((t >> 3) & 1)) ? "run" : "stand", true); b.restore(); }
           if (t > T3 - 6 && t < T3 + 6) { b.fillStyle = "#e8f6ff"; for (let k = 0; k < 4; k++) b.fillRect(hx - 6 + k * 4, deckY - 4 - ((t - T3 + 6) >> 1), 2, 1); }   // a little puff of dust as the hatch shuts
           if (t > 10 && t < 70) G.bubble(Math.min(170, px), cy - 24, layout.capLine || "BLAST! A STOWAWAY!");
-          if (t > 110 && t < 160) G.bubble(Math.min(170, hx), cy - 30, "SEE YE BELOW!");
+          if (t > 110 && t < 160) G.bubble(Math.min(170, hx), cy - 30, "YE CAN'T CATCH ME!");
           return;
         }
         const cx = layout.captain.x + Math.max(0, t - 70) * 1.6;

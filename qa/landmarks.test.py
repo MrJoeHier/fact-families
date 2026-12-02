@@ -1,4 +1,4 @@
-# Landmarks 1-8 of the final story plan (Port Town Chase, Aboard the Black Factor, The Treasure Hold, Crow's Nest Climb, Shipwreck Reef, Skull Island, Cliffs of Insanity, Crystal Caves) + the campaign order.
+# Landmarks 1-9 of the final story plan (Joe 2026-12-01: 8 Crystal Caves = division, 9 Danger Mountain = multiplication) (Port Town Chase, Aboard the Black Factor, The Treasure Hold, Crow's Nest Climb, Shipwreck Reef, Skull Island, Cliffs of Insanity, Crystal Caves) + the campaign order.
 # python3 qa/landmarks.test.py [base_url]     env OUT=dir for screenshots (default /tmp/ffqa/)
 import sys, os, io, base64, json, functools
 print = functools.partial(print, flush=True)
@@ -14,7 +14,7 @@ def check(cond, msg):
 MAPLEG = ["Sneak across the harbor", "Board the Black Factor", "Creep below deck", "Climb to the crow's nest", "Swim to the wreck", "Follow the island trail", "Scale Skull Rock", "Dig through the crystal caves", "Race down Danger Mountain", "Hop across the lagoon"]
 NAMES = ["Port Town Chase", "Aboard the Black Factor", "The Treasure Hold", "Crow's Nest Climb", "Shipwreck Reef", "Skull Island", "Cliffs of Insanity", "Crystal Caves", "Danger Mountain", "Shark Lagoon"]
 ENGINES = ["crossing", "runner", "cave", "climb", "crossing", "runner", "climb", "cave", "runner", "crossing"]
-OPS = ["add", "sub", "mul", "div", "mixed", "add", "sub", "mul", "div", "mixed"]
+OPS = ["add", "sub", "mul", "div", "mixed", "add", "sub", "div", "mul", "mixed"]
 with sync_playwright() as p:
     br = p.chromium.launch(channel="chrome", args=["--no-sandbox"])
     ctx = br.new_context(viewport={"width": 1180, "height": 820}, has_touch=True, device_scale_factor=2)
@@ -52,7 +52,8 @@ with sync_playwright() as p:
     got = ev("""(() => { const out = []; for (let s = 1; s <= 10; s++) { const b = __FF.arcLevel(s, 1); out.push([b.engine, __FF.E.opAtStop(s)]); } return out; })()""")
     check(got == [[e, o] for e, o in zip(ENGINES, OPS)], "games + math per landmark: %s" % got)
     svg = ev("document.querySelector('.mapsvg').textContent")
-    check(all(all(w in svg for w in n.replace("'", "'").split()) for n in MAPLEG) and "Rowboat" not in svg and "RoboDuel" not in svg and page.locator(".mapsvg .stop").count() == 11, "map labels: the 10 voyage legs, no duel name, 11 stops")
+    check(not any(n in svg for n in MAPLEG) and "Rowboat" not in svg and "RoboDuel" not in svg and page.locator(".mapsvg .stop").count() == 11, "map: numbers only (no leg plaques, no duel name), 11 stops")
+    check("Sneak across the harbor" in page.inner_text("#cine"), "the leg's direction line is still in the map's info bar")
     page.wait_for_timeout(6500)
     check("Black Factor" in page.inner_text("#mstext") and "Port Town" in page.inner_text("#mstext"), "stop 1 story banner: Pete snatches the map in Port Town, the Black Factor")
     page.screenshot(path=OUT + "map-landmark-1.png")
