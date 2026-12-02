@@ -860,8 +860,8 @@ function goStop() {
 }
 function roundStartCard() {
   duelStop(); hold("menu", true); cine(null); G.R = null; G.cur = null; renderEq(); renderPips(); renderConq(); renderHeader(); setMsg("");
-  // the landmark, the two short rule lines (MAP_RULES), the facts counter and the buttons: no "Fact Run" title, goal line, answer-format example or fast-answer/explode explainer
-  overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + G.stop + "</div>" +
+  // the landmark, the two short rule lines (MAP_RULES), the facts counter and the buttons: no title, goal line, answer-format example or fast-answer/explode explainer
+  overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + Math.min(Progress.J.stop, E.END_STOP) + "</div>" +
     '<p class="pxrule">' + MAP_RULES.map(esc).join("<br>") + "</p>" +
     '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
     '<div class="btnrow"><button class="big primary" data-act="go">Go!</button><button class="big secondary" data-act="map">Map</button></div>', "start");

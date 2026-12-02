@@ -4105,7 +4105,7 @@ function mapSvg(opIdx, stopNow, rexFrom) {
   // stops
   P.forEach((p, i) => {
     const n = i + 1, end = n === mpE.END_STOP, passed = n < stopNow, cur = n === stopNow, fill = passed ? "#3fb04c" : cur || end ? MC.gold : "#f0e8d0";
-    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" transform="translate(' + p[0] + " " + p[1] + ')">';
+    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" transform="translate(' + p[0] + " " + p[1] + ')"><path class="hit" d="' + mpDisc(12) + '" fill="#000" fill-opacity="0"/>';
     if (cur) s += '<path class="ring" d="' + mpDisc(10) + '" fill="' + MC.gold + '" opacity=".55"/>';
     s += '<path d="' + mpDisc(8) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(6) + '" fill="' + fill + '"/><rect x="-16" y="-20" width="8" height="4" fill="#fff" opacity=".7"/><rect x="-20" y="-16" width="4" height="8" fill="#fff" opacity=".7"/>';
     if (end) {
@@ -5221,8 +5221,8 @@ function goStop() {
 }
 function roundStartCard() {
   duelStop(); hold("menu", true); cine(null); G.R = null; G.cur = null; renderEq(); renderPips(); renderConq(); renderHeader(); setMsg("");
-  // the landmark, the two short rule lines (MAP_RULES), the facts counter and the buttons: no "Fact Run" title, goal line, answer-format example or fast-answer/explode explainer
-  overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + G.stop + "</div>" +
+  // the landmark, the two short rule lines (MAP_RULES), the facts counter and the buttons: no title, goal line, answer-format example or fast-answer/explode explainer
+  overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + Math.min(Progress.J.stop, E.END_STOP) + "</div>" +
     '<p class="pxrule">' + MAP_RULES.map(esc).join("<br>") + "</p>" +
     '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
     '<div class="btnrow"><button class="big primary" data-act="go">Go!</button><button class="big secondary" data-act="map">Map</button></div>', "start");

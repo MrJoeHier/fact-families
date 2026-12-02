@@ -84,7 +84,7 @@ with sync_playwright() as p:
     shot("duel-out-of-lives.png")
     page.click('[data-act="stop"]'); page.wait_for_timeout(300)
     t = page.inner_text("#overlay-root")
-    check("Landmark 11" in t and "Get the same fact three times quickly." in t, "the math minute card is for landmark 11 (the duel) and shows the two rule lines")
+    check("landmark 11" in t.lower() and "get the same fact three times quickly." in t.lower(), "the math minute card is for landmark 11 (the duel) and shows the two rule lines (%s)" % t.replace("\n", " | ")[:160])
     page.click("text=Go!"); page.wait_for_timeout(300)
     for i in range(40):
         if ev("!__FF.G.R || __FF.G.R.over"): break

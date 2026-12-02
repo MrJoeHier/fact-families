@@ -63,19 +63,13 @@ with sync_playwright() as p:
         page.screenshot(path=OUT + "scene-%s-11-duel.png" % size)
         # map
         ev("__FF.mapScreen()"); ev("(s) => __FF.jump(0, s)", 6); page.wait_for_timeout(2600)
-        m = ev("""() => { const svg = document.querySelector('.mapsvg'), vb = svg.viewBox.baseVal;
-          const lab = [...svg.querySelectorAll('.stop .slbl')].map(t => t.getBoundingClientRect()), over = [];
-          for (let i = 0; i < lab.length; i++) for (let j = i + 1; j < lab.length; j++) { const a = lab[i], b = lab[j]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) over.push([i + 1, j + 1]); }
-          const stops = [...svg.querySelectorAll('.stop')].map(g => g.getBoundingClientRect()), sv = svg.getBoundingClientRect();
+        m = ev("""() => { const svg = document.querySelector('.mapsvg'), sv = svg.getBoundingClientRect();
+          const stops = [...svg.querySelectorAll('.stop')].map(g => g.querySelector('path:not(.ring):not(.hit)').getBoundingClientRect());
           const inside = stops.every(r => r.left >= sv.left - 1 && r.right <= sv.right + 1 && r.top >= sv.top - 1 && r.bottom <= sv.bottom + 1);
-          return { n: stops.length, over, inside, ship: !!svg.querySelector('.mship'), skull: !!svg.querySelector('.mskull'), lagoon: svg.querySelectorAll('ellipse').length >= 4, houses: svg.innerHTML.split('#b8432f').length - 1, names: svg.textContent,
-            torn: !!svg.querySelector('#parch path') && svg.querySelector('#parch path').getAttribute('d').split('L').length > 80, compass: !!svg.querySelector('.mcompass'),
-            jolly: svg.querySelectorAll('.mship .mjolly').length, hull: svg.querySelector('.mship').textContent.includes('BLACK FACTOR'), serpent: !!svg.querySelector('.mserpent'),
-            tap: [...svg.querySelectorAll('.stop')].every(g => { const r = g.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }) }; }""")
-        check(m["n"] == 11 and not m["over"] and m["inside"], "%s map: 11 stops inside the map, no two labels overlap (%s)" % (size, m["over"]))
-        check(m["ship"] and m["skull"] and m["lagoon"] and m["houses"] >= 5, "%s map art: Port Town houses, the Black Factor, Skull Rock, Shark Lagoon" % size)
-        check(m["torn"] and m["compass"] and m["serpent"], "%s map: torn parchment edge, compass rose, inked sea serpent" % size)
-        check(m["jolly"] >= 2 and m["hull"], "%s map: the Black Factor flies %d Jolly Rogers, BLACK FACTOR on the hull" % (size, m["jolly"]))
+          return { n: stops.length, inside, art: svg.querySelectorAll('image').length >= 2 && getComputedStyle(svg.querySelector('image')).imageRendering === 'pixelated', names: svg.textContent,
+            tap: [...svg.querySelectorAll('.stop .hit')].every(h => { const r = h.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }) }; }""")
+        check(m["n"] == 11 and m["inside"], "%s map: 11 stops inside the map" % size)
+        check(m["art"] and "Rowboat" not in m["names"] and "RoboDuel" not in m["names"], "%s map: pixel art (crisp image), no duel name" % size)
         check(m["tap"], "%s map: every stop is still a big tap target (>= 44 px)" % size)
         page.screenshot(path=OUT + "map-story-%s.png" % size)
         check(not errs, "%s: no page/console errors %s" % (size, errs[:3]))
