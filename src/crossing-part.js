@@ -562,40 +562,40 @@ const CROSSING_LAYOUTS = {
     title: "Port Town Street", hint: "DODGE THE WAGONS!", winLine: "ACROSS THE STREET!", capLine: "THE MAP BE MINE! TO ME SHIP!",
     skin: CROSSING_SKIN_STREET, goal: { type: "street" }, ground: "walk", top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 186, dy: 12 }, seed: 5,
     lanes: [
-      { row: 1, type: "road", kind: "carriage", dir: -1, speed: 0.42, len: 38, count: 2, spacing: 150, offset: 40 },
-      { row: 2, type: "road", kind: "chicken", dir: 1, speed: 0.6, len: 8, count: 3, spacing: 96, offset: 10 },
-      { row: 3, type: "road", kind: "wagon", dir: 1, speed: 0.34, len: 36, count: 2, spacing: 150, offset: 90 },
+      { row: 1, type: "road", kind: "carriage", dir: -1, speed: 0.42, len: 38, count: 3, spacing: 110, offset: 40 },
+      { row: 2, type: "road", kind: "chicken", dir: 1, speed: 0.6, len: 8, count: 4, spacing: 72, offset: 10 },
+      { row: 3, type: "road", kind: "wagon", dir: 1, speed: 0.34, len: 36, count: 3, spacing: 110, offset: 90 },
       { row: 4, type: "walk" },
-      { row: 5, type: "road", kind: "handcart", dir: -1, speed: 0.48, len: 18, count: 3, spacing: 96, offset: 30 },
-      { row: 6, type: "road", kind: "wagon", dir: 1, speed: 0.38, len: 36, count: 2, spacing: 150 },
-      { row: 7, type: "road", kind: "rbarrel", dir: -1, speed: 0.6, len: 10, count: 3, spacing: 96, offset: 50 },
+      { row: 5, type: "road", kind: "handcart", dir: -1, speed: 0.48, len: 18, count: 4, spacing: 72, offset: 30 },
+      { row: 6, type: "road", kind: "wagon", dir: 1, speed: 0.38, len: 36, count: 3, spacing: 110 },
+      { row: 7, type: "road", kind: "rbarrel", dir: -1, speed: 0.6, len: 10, count: 4, spacing: 72, offset: 50 },
       { row: 8, type: "walk" },
-      { row: 9, type: "road", kind: "handcart", dir: 1, speed: 0.4, len: 18, count: 3, spacing: 96, offset: 60 },
-      { row: 10, type: "road", kind: "carriage", dir: -1, speed: 0.34, len: 38, count: 2, spacing: 150, offset: 100 },
-      { row: 11, type: "road", kind: "chicken", dir: -1, speed: 0.5, len: 8, count: 3, spacing: 96, offset: 20 }
+      { row: 9, type: "road", kind: "handcart", dir: 1, speed: 0.4, len: 18, count: 4, spacing: 72, offset: 60 },
+      { row: 10, type: "road", kind: "carriage", dir: -1, speed: 0.34, len: 38, count: 3, spacing: 110, offset: 100 },
+      { row: 11, type: "road", kind: "chicken", dir: -1, speed: 0.5, len: 8, count: 4, spacing: 72, offset: 20 }
     ],
     coins: [{ row: 8, x: 40 }, { row: 4, x: 184 }, { row: 8, x: 168 }, { row: 4, x: 56 }],
-    knobs: { speedMul: 1 }
+    knobs: { speedMul: 1.2 }
   },
   // L2: the harbor. A stone quay with carts, then the first water: ride rowboats, logs and barrels, rest on the middle dock, then the far dock.
   harborDocks: {
     title: "Harbor Docks", hint: "RIDE THE BOATS + LOGS!", winLine: "ONTO THE DOCK!", capLine: "CATCH ME AT THE WHARF!",
     skin: CROSSING_SKIN_HARBOR, goal: { type: "dock" }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 186, dy: 12 }, seed: 11,
     lanes: [
-      { row: 1, type: "water", kind: "barrels", dir: 1, speed: 0.45, len: 32, count: 4, spacing: 72, offset: 20 },
-      { row: 2, type: "water", kind: "log", dir: -1, speed: 0.32, len: 64, count: 3, spacing: 112, offset: 40 },
-      { row: 3, type: "water", kind: "boat", dir: 1, speed: 0.4, len: 44, count: 3, spacing: 96, offset: 10 },
+      { row: 1, type: "water", kind: "barrels", dir: 1, speed: 0.45, len: 32, count: 4, spacing: 80, offset: 20 },
+      { row: 2, type: "water", kind: "log", dir: -1, speed: 0.32, len: 64, count: 3, spacing: 128, offset: 40 },
+      { row: 3, type: "water", kind: "boat", dir: 1, speed: 0.4, len: 44, count: 3, spacing: 110, offset: 10 },
       { row: 4, type: "pier" },
-      { row: 5, type: "water", kind: "log", dir: 1, speed: 0.3, len: 64, count: 3, spacing: 112 },
-      { row: 6, type: "water", kind: "boat", dir: -1, speed: 0.38, len: 44, count: 3, spacing: 96, offset: 30 },
-      { row: 7, type: "water", kind: "barrels", dir: 1, speed: 0.48, len: 32, count: 4, spacing: 72, offset: 50 },
+      { row: 5, type: "water", kind: "log", dir: 1, speed: 0.3, len: 64, count: 3, spacing: 128 },
+      { row: 6, type: "water", kind: "boat", dir: -1, speed: 0.38, len: 44, count: 3, spacing: 110, offset: 30 },
+      { row: 7, type: "water", kind: "barrels", dir: 1, speed: 0.48, len: 32, count: 4, spacing: 80, offset: 50 },
       { row: 8, type: "pier" },
-      { row: 9, type: "dock", kind: "handcart", dir: -1, speed: 0.5, len: 18, count: 3, spacing: 96, offset: 20 },
-      { row: 10, type: "dock", kind: "rbarrel", dir: 1, speed: 0.65, len: 10, count: 3, spacing: 96, offset: 30 },
-      { row: 11, type: "dock", kind: "wagon", dir: -1, speed: 0.42, len: 36, count: 2, spacing: 150, offset: 60 }
+      { row: 9, type: "dock", kind: "handcart", dir: -1, speed: 0.5, len: 18, count: 4, spacing: 72, offset: 20 },
+      { row: 10, type: "dock", kind: "rbarrel", dir: 1, speed: 0.65, len: 10, count: 4, spacing: 72, offset: 30 },
+      { row: 11, type: "dock", kind: "wagon", dir: -1, speed: 0.42, len: 36, count: 3, spacing: 100, offset: 60 }
     ],
     coins: [{ row: 8, x: 40 }, { row: 8, x: 184 }, { row: 5, lane: true, item: 1 }, { row: 4, x: 120 }],
-    knobs: { speedMul: 1.15 }
+    knobs: { speedMul: 1.45 }
   },
   // L3: the fish wharf. Broken piers (only the planks hold you) between waterways, and NEW: turtles that bob, then dive.
   fishWharf: {
@@ -615,7 +615,7 @@ const CROSSING_LAYOUTS = {
       { row: 11, type: "pier" }
     ],
     coins: [{ row: 11, x: 40 }, { row: 7, x: 184 }, { row: 3, x: 40 }, { row: 6, lane: true, item: 0 }],
-    knobs: { speedMul: 1.3 }
+    knobs: { speedMul: 1.5 }
   },
   // L4: out to Pete's ship, the Black Factor. NEW: swinging cargo nets (they hang from booms and swing side to side) and shark fins.
   // The goal is a curved ship: land on the flat deck; the curved bow and stern ends are too steep and Rex slips into the water.
@@ -636,7 +636,7 @@ const CROSSING_LAYOUTS = {
       { row: 11, type: "water", kind: "barrels", dir: -1, speed: 0.42, len: 32, count: 4, spacing: 72, offset: 30 }
     ],
     coins: [{ row: 8, x: 40 }, { row: 8, x: 168 }, { row: 4, x: 168 }, { row: 10, lane: true, item: 1 }],
-    knobs: { speedMul: 1.45 }
+    knobs: { speedMul: 1.65 }
   }
 };
 // the four Crossing levels in order (level 1..4 of every Crossing landmark); older keys kept as aliases
