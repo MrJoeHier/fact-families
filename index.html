@@ -3942,7 +3942,7 @@ Object.assign(CAVE_LAYOUTS, {
       "............S.",
       "............S.",
       "............S.",
-      ".$....G.....S$",
+      ".$..........S$",   // Joe 2026-12-02 pm (t185u: "almost impossible"): the top-row deckhand is gone (2 deckhands now, not 3)
       "#H####=#####H#",
       ".H......=...H.",
       ".H.$..G.=.$.H.",
@@ -3951,12 +3951,12 @@ Object.assign(CAVE_LAYOUTS, {
       "#H########..H.",   // Joe 2026-12-02 (t182u): was "#H####.###..H.": the gold above sat over a one-block pit Rex could not climb out of
       ".H....#.....H.",
       ".H.......C..H.",
-      ".HR.G...CC.$H.",
+      ".HR....GCC.$H.",   // the deckhand by Rex's start moved 3 tiles away
       "##############",
       "=============="
     ],
-    // Joe 2026-12-02 (a huge jump from L3): guardFrames 13 -> 15, wakeFrames 110 -> 150, napEvery 600 -> 460, napFrames 180 -> 230, holeFrames 330 -> 360
-    knobs: { guardFrames: 15, wakeFrames: 150, napEvery: 460, napFrames: 230, holeFrames: 360, winFrames: 430 } }
+    // Joe 2026-12-02 (a huge jump from L3), then pm "almost impossible": 2 deckhands (was 3), slower (guardFrames 15 -> 16), 3.3 s asleep at the start (wake 150 -> 200), naps more often and longer, holes last longer
+    knobs: { guardFrames: 16, wakeFrames: 200, napEvery: 380, napFrames: 270, holeFrames: 400, winFrames: 430 } }
 });
 const CAVE_BY_LEVEL = ["lowerHold", "crateStacks", "hammockRopes", "cargoMaze"];
 // ---- Crystal Caves (landmark 8): deep inside Skull Rock / Danger Mountain. Gorilla Guardians, cave bats, hard stone, the ruby chest.
