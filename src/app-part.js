@@ -1967,13 +1967,13 @@ function explode(done) {
    math minute (2 s or less = a mastery step, 3 explode a fact); a timeout leaves the fact's color alone. */
 const DUEL = { SPIN_SECS: 1, STRIKE_SECS: 2, CLASH_SECS: 3, FLIP_RUN: 3, FLIP_SECS: 5, BACK_LOSE: 3, FWD_WIN: 5, ANIM: 1 };
 const DUEL_LEVELS = [
-  { key: "rock", name: "The Flat Rock", SPIN_SECS: 1.0, STRIKE_SECS: 2.0, CLASH_SECS: 3.0, FLIP_SECS: 5.0, FWD_WIN: 5, ANIM: 1.0, water: true,
+  { key: "rock", name: "The Flat Rock", SPIN_SECS: 1.0, STRIKE_SECS: 2.0, CLASH_SECS: 3.0, FLIP_SECS: 5.0, FWD_WIN: 6, ANIM: 1.0, water: true,
     intro: "AVAST! YE'LL NEVER\nGET ME RUBIES!", runoff: "YE CAN'T\nCATCH ME!", knock: "off the flat rock" },
-  { key: "log", name: "The Fallen Log", SPIN_SECS: 0.9, STRIKE_SECS: 1.7, CLASH_SECS: 2.5, FLIP_SECS: 4.5, FWD_WIN: 6, ANIM: 0.9, water: true,
+  { key: "log", name: "The Fallen Log", SPIN_SECS: 0.85, STRIKE_SECS: 1.65, CLASH_SECS: 2.5, FLIP_SECS: 4.2, FWD_WIN: 6, ANIM: 0.9, water: true,
     intro: "THIS LOG BE\nSLIPPERY, LAD!", runoff: "CATCH ME\nIF YE CAN!", knock: "off the log" },
-  { key: "hill", name: "The Hilltop", SPIN_SECS: 0.8, STRIKE_SECS: 1.55, CLASH_SECS: 2.2, FLIP_SECS: 4.0, FWD_WIN: 7, ANIM: 0.8, water: false,
+  { key: "hill", name: "The Hilltop", SPIN_SECS: 0.7, STRIKE_SECS: 1.3, CLASH_SECS: 2.0, FLIP_SECS: 3.4, FWD_WIN: 6, ANIM: 0.8, water: false,
     intro: "KING OF THE\nHILL, THAT BE ME!", runoff: "TO ME\nROWBOAT!", knock: "off the hilltop" },
-  { key: "boat", name: "The Rowboat", SPIN_SECS: 0.75, STRIKE_SECS: 1.4, CLASH_SECS: 2.0, FLIP_SECS: 3.6, FWD_WIN: 8, ANIM: 0.7, water: true,
+  { key: "boat", name: "The Rowboat", SPIN_SECS: 0.55, STRIKE_SECS: 1.0, CLASH_SECS: 1.6, FLIP_SECS: 2.8, FWD_WIN: 6, ANIM: 0.7, water: true,
     intro: "LAST CHANCE,\nREX RANGER!" }
 ];
 const DUEL_N = DUEL_LEVELS.length;
@@ -1992,7 +1992,7 @@ const duelCfgFor = lv => Object.assign({}, DUEL, DUEL_LEVELS[Math.max(1, Math.mi
 const duelCfg = () => duelCfgFor(G.D ? G.D.lv : 1);
 const DUEL_W = 224, DUEL_H = 96, DUEL_DECK = 66;
 const DUEL_GAP = 14, DUEL_MISS = 3;   // each fighter stands DUEL_GAP px from the middle of the fight; a thrust's point stays DUEL_MISS px short of the other fighter (Joe 2026-12-02)
-// Joe 2026-12-02 pm (t191u, too easy): Pete needs 5 / 6 / 7 / 8 pushes on levels 1-4 (was 3 / 4 / 4 / 5). The arena doesn't grow: each level's track
+// Joe 2026-12-02 pm (t193u, too easy): Pete needs 6 pushes on every level (was 3 / 4 / 4 / 5), and the timings tighten (spin / strike / Pete strikes / flip: L2 0.85 / 1.65 / 2.5 / 4.2, L3 0.7 / 1.3 / 2.0 / 3.4, L4 0.55 / 1.0 / 1.6 / 2.8; L1 unchanged). The arena doesn't grow: each level's track
 // still runs from Rex's edge (x 48) to the same far end as before (x 144 / 160 / 160 / 176: the rock's, log's and hill's edges and the boat's bow), so the steps just get smaller.
 const DUEL_SPAN = [96, 112, 112, 128];
 function duelX(p, lv) { const li = Math.max(1, Math.min(DUEL_N, lv || (G.D && G.D.lv) || DUEL_N)) - 1; return 48 + (p + DUEL.BACK_LOSE) * DUEL_SPAN[li] / (DUEL.BACK_LOSE + DUEL_LEVELS[li].FWD_WIN); }   // middle of the fight at spot p (-3 .. FWD_WIN)
@@ -2410,7 +2410,7 @@ function duelDraw() {
     if (t < 40) { peteX += t * 0.8; peteY = DUEL_DECK - Math.round(Math.sin(Math.PI * t / 50) * 14) + Math.max(0, t - 25) * 0.6; rexSw = "out"; }
     else { peteShow = false; if (t < 120) duelSplash(b, peteX + 32, t - 40);
       const px = Math.min(DUEL_W - 12, peteX + 32), bob = (f >> 4) & 1; b.fillStyle = "#f1c27d"; b.fillRect(px - 3, 70 + bob, 7, 4); spr(b, S.cap.slice(0, 3), px - 7, 66 + bob, true);
-      if (t > 60 && t < 170) duelBubble(b, px - 30, 42, "BLAST! YE WIN THIS\nTIME, REX RANGER!"); }
+      if (t > 60 && t < 170) duelBubble(b, px - 30, 42, "BLAST AND BARNACLES!"); }
     if (t > 30) { const k = t - 30; spr(b, (f >> 2) & 1 ? S.parrot : S.parrot2, Math.round(peteX + 10 + k * 0.5), Math.round(44 - k * 0.35), true); }
     if (t > 170) { rexX = 96 + bx; rexSpr = S.stand; rexSw = "none"; const o = (f >> 4) & 1; b.fillStyle = "#d8b27a"; b.fillRect(Math.round(rexX) + 6 + o * 2, DUEL_DECK - 6, 1, 14); b.fillRect(Math.round(rexX) - 7 - o * 2, DUEL_DECK - 6, 1, 14); }
     if (t > 185 && t < 300) duelBubble(b, rexX + 10, DUEL_DECK - 22, "I GOT THE RUBY\nTREASURE!");
