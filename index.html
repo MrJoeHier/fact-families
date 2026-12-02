@@ -3978,7 +3978,7 @@ const Scenes = (() => {
    crystal cave and a real lagoon (an inlet closed off by a sandbar and a coral reef). It is scaled up 4x with nearest-neighbour and
    shown as an SVG <image> with image-rendering: pixelated. The numbered stops, trail and Rex marker are crisp SVG on a 4-unit grid.
    Joe 2026-12-01: numbers only (no name plaques), 5 out in open water (no raft), a crystal cave instead of pointy mountains with 8
-   on it, 9 on the downslope of Danger Mountain, an X marks the spot at the end, and one landscape map (portrait gets "turn sideways"). */
+   on it, 9 on the downslope of Danger Mountain, a checkered flag across the lagoon ends the trail (later: no ? badges; Skull Rock fronts a mountain range, 7 on its crown, 8 in the ruby cave, 9 on the peak, 10 at the lagoon edge), and one landscape map (portrait gets "turn sideways"). */
 const MAP_U = 4;
 const mpE = FFEngine, mpEsc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const MAP_RULES = ["Get the same fact three times quickly.", "Mastered facts will eventually explode."];
@@ -3995,16 +3995,16 @@ const MAP_BANDS = [0.075, 0.2, 0.34, 0.48, 0.62, 0.8];
 // the layout as fractions of the art grid: 400x225 (a 1600x900 map). The game is landscape only, so there is one map.
 const MAP_LAYOUT = {
   wide: { w: 400, h: 225,
-    // the route runs left to right: harbor, ship (stern, hold, crow's nest), open water, beach, Skull Rock, crystal cave, mountain slope, lagoon, X
-    stops: [[.12, .80], [.22, .68], [.29, .735], [.36, .51], [.48, .55], [.555, .66], [.645, .50], [.755, .44], [.865, .345], [.88, .61], [.935, .75]],
+    // the route: harbor, ship (stern, hold, crow's nest), open water, beach, then it zigzags up Skull Rock (7), down into the ruby crystal cave (8), up to the mountain top (9), down to the lagoon edge (10) and across the lagoon to the checkered flag
+    stops: [[.12, .80], [.22, .68], [.29, .735], [.36, .51], [.48, .55], [.555, .66], [.635, .32], [.80, .471], [.875, .195], [.88, .547], [.90, .911]],
     island: [[.53, .72], [.525, .66], [.545, .60], [.575, .565], [.55, .53], [.52, .49], [.53, .43], [.56, .37], [.60, .30], [.63, .22], [.69, .15], [.76, .115], [.82, .16], [.88, .12], [.95, .15], [.985, .24], [.975, .34], [.99, .44], [.985, .56], [.99, .68], [.975, .78], [.93, .85], [.88, .865], [.80, .85], [.75, .885], [.69, .84], [.65, .89], [.60, .83], [.565, .79]],
     mainland: [[-.03, .60], [.05, .585], [.09, .60], [.115, .64], [.135, .70], [.115, .75], [.075, .775], [.06, .80], [.085, .84], [.12, .87], [.15, .92], [.17, 1.02], [-.03, 1.02]],
     lagoon: [[.835, .90], [.835, .84], [.79, .80], [.76, .73], [.765, .63], [.80, .56], [.86, .52], [.92, .55], [.955, .62], [.96, .71], [.93, .79], [.895, .84], [.895, .90]],
     bars: [[[.70, .925], [.76, .905], [.815, .915], [.83, .945], [.77, .95], [.71, .95]], [[.90, .92], [.95, .905], [.995, .87], [1.02, .93], [.95, .955], [.905, .95]]],
-    // Danger Mountain is a big rounded hill (its peak top right), so stop 9 sits partway down its long slope toward the lagoon
-    pier: [.075, .80, .205], hills: [[.91, .15, 46, .72], [.755, .30, 16, .5], [.645, .43, 14, .5], [.60, .55, 16, .26], [.93, .55, 12, .26]],
-    rock: [.645, .385], crystal: [.755, .385], compass: [.075, .17], serpent: [.45, .24],
-    houses: [[.012, .66], [.043, .68], [.075, .66], [.02, .73], [.05, .75], [.03, .82], [.045, .90], [.09, .92], [.07, .72]], boat: [.895, .76] }
+    // Danger Mountain is a long range painted by hand (mpRange): Skull Rock is its front face at the left, the ruby cave is down at its foot, and stop 9 is on the highest snowy peak
+    pier: [.075, .80, .205], hills: [[.80, .30, 34, .3], [.60, .55, 16, .26], [.93, .55, 12, .26]],
+    rock: [.635, .409], crystal: [.775, .445], compass: [.075, .17], serpent: [.45, .24],
+    houses: [[.012, .66], [.043, .68], [.075, .66], [.02, .73], [.05, .75], [.03, .82], [.045, .90], [.09, .92], [.07, .72]], boat: [.82, .745] }
 };
 const MAP_ART = {};
 function mpHash(x, y, s) { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -4054,8 +4054,14 @@ function mpCrystalCave(c, cx, cy, seed) {
     const edge = !inside(x + 1, y) || !inside(x - 1, y) || !inside(x, y + 1) || !inside(x, y - 1), sh = x * 0.6 + y;
     c.fillStyle = edge ? MC.ink : sh < -14 ? "#9a8ac8" : sh < 2 ? "#6e5ea8" : "#4a3c80"; if (!edge && mpHash(x, y, seed) < 0.06) c.fillStyle = "#3a2e66"; c.fillRect(cx + x, cy + y, 1, 1); }
   // the cave mouth: a dark arch with a soft glow at the floor
-  for (let y = -2; y <= 12; y++) for (let x = -10; x <= 10; x++) { const inArch = y < 4 ? (x * x) / 100 + ((y - 4) * (y - 4)) / 36 <= 1 : Math.abs(x) <= 10; if (!inArch) continue;
-    const rim = Math.abs(x) >= 9 || (y < 4 && (x * x) / 64 + ((y - 4) * (y - 4)) / 25 > 1); c.fillStyle = rim ? MC.ink : (y > 8 ? "#2a1a50" : "#140a28"); c.fillRect(cx + x, cy + y, 1, 1); }
+  for (let y = -2; y <= 12; y++) for (let x = -15; x <= 15; x++) { const inArch = y < 4 ? (x * x) / 225 + ((y - 4) * (y - 4)) / 36 <= 1 : Math.abs(x) <= 15; if (!inArch) continue;
+    const rim = Math.abs(x) >= 14 || (y < 4 && (x * x) / 196 + ((y - 4) * (y - 4)) / 25 > 1); c.fillStyle = rim ? MC.ink : (y > 8 ? "#2a1a50" : "#140a28"); c.fillRect(cx + x, cy + y, 1, 1); }
+  // the ruby treasure glowing in the depths of the cave: a pink halo, a stone slab, and a big faceted ruby
+  for (let y = 0; y <= 12; y++) for (let x = -14; x <= 0; x++) { const d = Math.hypot((x + 8) * 0.8, y - 7); if (d < 7.5 && c.getImageData(cx + x, cy + y, 1, 1).data[0] < 60) { c.fillStyle = d < 5 ? "#5a1a58" : "#341446"; c.fillRect(cx + x, cy + y, 1, 1); } }
+  c.fillStyle = "#6e5ea8"; c.fillRect(cx - 14, cy + 11, 13, 2); c.fillStyle = "#9a8ac8"; c.fillRect(cx - 14, cy + 11, 13, 1);
+  { const RUBY = ["....XXXXX....", "..XXLLWRRXX..", ".XLLWLRRRRDX.", "XLLLLRRRRRRDX", "XLLRRRRRRRDDX", ".XLRRRRRRDDX.", "..XRRRRRDDX..", "...XRRRDDX...", "....XRRDX....", ".....XDX....."], RC = { X: "#6a0828", L: "#ff9ab8", W: "#ffffff", R: "#e0245e", D: "#a01040" };
+    RUBY.forEach((row, ry) => { for (let rx = 0; rx < row.length; rx++) { const ch = row[rx]; if (ch === ".") continue; c.fillStyle = RC[ch]; c.fillRect(cx - 15 + rx, cy + 1 + ry, 1, 1); } });
+    c.fillStyle = "#ffffff"; c.fillRect(cx - 15, cy + 1, 1, 3); c.fillRect(cx - 16, cy + 2, 3, 1); c.fillRect(cx - 3, cy + 5, 1, 1); c.fillRect(cx - 2, cy + 4, 1, 1); }
   // crystal clusters: pointed shards in cyan, pink, purple and white, each with a light face and a dark face
   const shards = [[-22, -2, 9, "#58f0f0", "#20a8c8"], [-17, -9, 13, "#c8a0ff", "#8a5ad8"], [-11, -14, 10, "#f06ac8", "#b03a90"], [-4, -17, 15, "#58f0f0", "#20a8c8"],
     [3, -15, 11, "#f8f0ff", "#b8a8e8"], [9, -14, 14, "#c8a0ff", "#8a5ad8"], [16, -9, 11, "#58f0f0", "#20a8c8"], [22, -3, 8, "#f06ac8", "#b03a90"], [-26, 6, 6, "#c8a0ff", "#8a5ad8"], [26, 6, 6, "#58f0f0", "#20a8c8"]];
@@ -4064,6 +4070,20 @@ function mpCrystalCave(c, cx, cy, seed) {
     c.fillStyle = "#ffffff"; c.fillRect(cx + dx, cy + dy - hh + 1, 1, 2); });
   [[-28, -14], [24, -18], [0, -25], [-14, -22], [30, -8]].forEach(([dx, dy], i) => { c.fillStyle = i % 2 ? "#ffffff" : "#bff8ff"; c.fillRect(cx + dx, cy + dy - 1, 1, 3); c.fillRect(cx + dx - 1, cy + dy, 3, 1); });
 }
+// Danger Mountain: a long hand-painted range running across the island, with snowy peaks (stop 9 sits on the tallest)
+const MP_PEAKS = [[262, 56, 1.05, 0], [291, 46, 1.0, 0.45], [322, 40, 1.0, 0.8], [350, 36, 0.95, 1], [381, 50, 1.05, 0.5]];   // x, top y, slope, snow
+const MP_RANGE = { x0: 236, x1: 392, base: 112 };
+function mpRangeBase(x) { const R = MP_RANGE; return R.base - Math.round(Math.max(0, 24 - (x - R.x0)) * 1.1) - Math.round(Math.max(0, 28 - (R.x1 - x)) * 1.25) + Math.round((mpHash(x >> 2, 9, 7) - 0.5) * 4); }
+function mpRangeAt(x) { let t = 1e9, k = 0; for (let j = 0; j < MP_PEAKS.length; j++) { const q = MP_PEAKS[j], y = q[1] + Math.abs(x - q[0]) * q[2] + (mpHash(x >> 1, j, 5) - 0.5) * 2.4; if (y < t) { t = y; k = j; } } return [Math.round(t), k]; }
+function mpRange(c) {
+  const R = MP_RANGE, top = x => (x < R.x0 || x > R.x1) ? 1e9 : mpRangeAt(x)[0], inside = (x, y) => x >= R.x0 && x <= R.x1 && y >= top(x) && y <= mpRangeBase(x);
+  for (let x = R.x0; x <= R.x1; x++) { const [yt, k] = mpRangeAt(x), q = MP_PEAKS[k], lit = x < q[0];
+    const yb = mpRangeBase(x); for (let y = yt; y <= yb; y++) { if (!inside(x, y)) continue; const d = y - yt, edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+      let col;
+      if (edge) col = MC.ink;
+      else if (q[3] && d < 3 + q[3] * 10 + ((x * 7) % 5 < 2 ? 3 : 0)) col = lit ? "#ffffff" : "#c4d0f0";
+      else { const strata = (y + (x >> 3)) % 9 === 0; col = lit ? (strata ? "#9a9ab4" : (y > yb - 7 ? "#8a8aa4" : "#b8b8d0")) : (strata ? "#4a4a64" : (y > yb - 7 ? "#585874" : "#6c6c8c")); if (mpHash(x, y, 41) < 0.05) col = lit ? "#a0a0bc" : "#5a5a78"; }
+      c.fillStyle = col; c.fillRect(x, y, 1, 1); } } }
 function mpBand(v) { let b = 0; for (let k = 0; k < MAP_BANDS.length; k++) if (v > MAP_BANDS[k]) b = k + 1; return b; }
 function mapPixelArt() {
   const key = "w"; if (MAP_ART[key]) return MAP_ART[key];
@@ -4105,22 +4125,24 @@ function mapPixelArt() {
   // coral reef: pink and orange coral along the sandbars (ringing the lagoon mouth)
   const coral = ["#f06ac8", "#ff8a3a", "#e8505a", "#ffd23f"];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (isWater[i] && dBar[i] > 0 && dBar[i] < 3.4 && mpHash(x, y, 21) < 0.34) { c.fillStyle = coral[Math.floor(mpHash(x, y, 22) * 4)]; c.fillRect(x, y, 1, 1); if (mpHash(x, y, 23) < 0.4) c.fillRect(x, y - 1, 1, 1); } }
-  // Skull Rock with its waterfall, and the crystal cave (landmark 8) where the pointy mountains used to be
+  mpRange(c);
+  // Skull Rock (front face of the range) with its waterfall, and the ruby crystal cave (landmark 8) at the mountain's foot
   { const rx = Math.round(L.rock[0] * w), ry = Math.round(L.rock[1] * h), sc = 1.5;
     const inside = (X, Y) => { const a = X / sc, b = Y / sc; return ((a * a) / 144 + ((b + 2) * (b + 2)) / 100 <= 1 && b <= 4) || (b > 3 && b <= 11 && Math.abs(a) <= 7); };
     for (let y = -19; y <= 18; y++) for (let x = -19; x <= 19; x++) { if (!inside(x, y)) continue; const edge = !inside(x + 1, y) || !inside(x - 1, y) || !inside(x, y + 1) || !inside(x, y - 1);
       c.fillStyle = edge ? MC.ink : (x + y < -7 ? "#c4c4d8" : x + y > 9 ? "#7a7a94" : "#a0a0b8"); c.fillRect(rx + x, ry + y, 1, 1); if (!edge && mpHash(x, y, 31) < 0.07) { c.fillStyle = "#8a8aa4"; c.fillRect(rx + x, ry + y, 1, 1); } }
     c.fillStyle = MC.ink; [[-10, -6], [9, -6]].forEach(([ex, ey]) => { c.fillRect(rx + ex - 3, ry + ey - 3, 7, 8); c.fillRect(rx + ex - 2, ry + ey - 4, 5, 10); });
     c.fillStyle = "#f8c83a"; c.fillRect(rx - 9, ry - 6, 1, 1); c.fillRect(rx + 10, ry - 6, 1, 1);   // a friendly gleam in each eye
-    c.fillStyle = MC.ink; c.fillRect(rx - 2, ry + 3, 5, 4); c.fillRect(rx - 1, ry + 2, 3, 1);
-    c.fillStyle = MC.ink; c.fillRect(rx - 10, ry + 8, 21, 1); c.fillRect(rx - 10, ry + 16, 21, 1);
-    for (let t = -8; t <= 8; t += 3) { c.fillStyle = "#f8f0dc"; c.fillRect(rx + t, ry + 9, 2, 7); c.fillStyle = MC.ink; c.fillRect(rx + t + 2, ry + 9, 1, 7); }
+    c.fillStyle = MC.ink; c.fillRect(rx - 2, ry + 3, 5, 4); c.fillRect(rx - 1, ry + 2, 3, 1);   // nose
+    // the mouth is a dark cave opening
+    for (let y = 8; y <= 17; y++) { const hw = Math.min(10, 5 + Math.round((y - 8) * 0.9)); for (let x = -hw; x <= hw; x++) { const rim = y === 8 || y === 17 || Math.abs(x) === hw; c.fillStyle = rim ? MC.ink : (y > 14 ? "#241640" : "#0a0612"); c.fillRect(rx + x, ry + y, 1, 1); } }
+    c.fillStyle = "#f8f0dc"; [-5, 0, 5].forEach(t => { c.fillRect(rx + t, ry + 9, 2, 2); });   // a few bone teeth at the top edge
     // the waterfall pouring from the skull's brow down the hillside
     for (let y = 0; y < 30; y++) { const x = rx - 23 + Math.round(Math.sin(y * 0.4)); c.fillStyle = y % 4 === 0 ? "#ffffff" : "#59c5ec"; c.fillRect(x, ry - 8 + y, 3, 1); c.fillStyle = "#2f8fd8"; c.fillRect(x + 3, ry - 8 + y, 1, 1); }
     c.fillStyle = "#d8f8f8"; c.fillRect(rx - 27, ry + 22, 11, 1); c.fillRect(rx - 25, ry + 23, 7, 1); }
   mpCrystalCave(c, Math.round(L.crystal[0] * w), Math.round(L.crystal[1] * h), 37);
   // trees and palms (kept clear of the stops and the sprites)
-  const clear = (x, y, r) => !nearStop(x, y, r) && Math.hypot(x - L.rock[0] * w, y - L.rock[1] * h) > 22 && Math.hypot(x - L.crystal[0] * w, (y - L.crystal[1] * h) * 1.3) > 36;
+  const clear = (x, y, r) => !nearStop(x, y, r) && !(x > MP_RANGE.x0 - 6 && x < MP_RANGE.x1 + 8 && y < MP_RANGE.base + 12) && Math.hypot(x - L.rock[0] * w, y - L.rock[1] * h) > 22 && Math.hypot(x - L.crystal[0] * w, (y - L.crystal[1] * h) * 1.3) > 36;
   for (let n = 0, put = 0; n < 4000 && put < 90; n++) { const x = 3 + Math.floor(rnd() * (w - 12)), y = 8 + Math.floor(rnd() * (h - 20)), i = y * w + x; if (!land[i]) continue;
     const b = bandOf[i], d = dWater[i];
     if (b === 0 && d > 2 && d < 6 && !nearStop(x, y, 18) && clear(x, y, 18) && x > w * 0.2 && rnd() < 0.5) { S("palm", x - 5, y - 7); put++; }
@@ -4202,17 +4224,25 @@ function mapSvg(opIdx, stopNow, rexFrom) {
   mpTrail(P).forEach(([x, y, leg]) => { const done = leg < stopNow; s += '<rect x="' + (x - 8) + '" y="' + (y - 8) + '" width="16" height="16" fill="' + MC.ink + '"/><rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" fill="' + (done ? MC.gold : "#fcfcfc") + '"/>'; });
   // stops
   P.forEach((p, i) => {
-    const n = i + 1, end = n === mpE.END_STOP, passed = n < stopNow, cur = n === stopNow, fill = passed ? "#3fb04c" : cur || end ? MC.gold : "#f0e8d0";
-    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" transform="translate(' + p[0] + " " + p[1] + ')"><path class="hit" d="' + mpDisc(12) + '" fill="#000" fill-opacity="0"/>';
+    const n = i + 1, end = n === mpE.END_STOP, passed = n < stopNow, cur = n === stopNow, fill = passed ? "#3fb04c" : cur ? MC.gold : "#f0e8d0";
+    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" transform="translate(' + p[0] + " " + p[1] + ')">';
+    if (end) {   // the last landmark: a checkered flag on a pole, planted on the spit of sand across the lagoon
+      const FX = 48, cell = 16, cols = 4, rows = 3, fy = -108, off = [0, 4, 4, 0];
+      s += '<path class="hit" transform="translate(28 -44)" d="' + mpDisc(14) + '" fill="#000" fill-opacity="0"/>';
+      if (cur) s += '<path class="ring" transform="translate(28 -44)" d="' + mpDisc(12) + '" fill="' + MC.gold + '" opacity=".4"/>';
+      s += '<path d="' + mpDisc(4) + '" transform="translate(' + (FX + 2) + ' 4)" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" transform="translate(' + (FX + 2) + ' 4)" fill="#f0d890"/>';   // the mound of sand the pole is planted in
+      s += '<rect x="' + (FX - 4) + '" y="-120" width="12" height="124" fill="' + MC.ink + '"/><rect x="' + FX + '" y="-116" width="4" height="116" fill="' + MC.cream + '"/><rect x="' + FX + '" y="-120" width="4" height="4" fill="' + MC.gold + '"/>';
+      let ink = "", sq = "";
+      for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) { const x = FX + 8 + c * cell, y = fy + r * cell + off[c];
+        ink += '<rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="' + (cell + 8) + '" height="' + (cell + 8) + '"/>'; sq += '<rect x="' + x + '" y="' + y + '" width="' + cell + '" height="' + cell + '" fill="' + ((r + c) % 2 ? MC.ink : "#ffffff") + '"/>'; }
+      s += '<g fill="' + MC.ink + '">' + ink + "</g>" + sq + "</g>";
+      return;
+    }
+    s += '<path class="hit" d="' + mpDisc(12) + '" fill="#000" fill-opacity="0"/>';
     if (cur) s += '<path class="ring" d="' + mpDisc(10) + '" fill="' + MC.gold + '" opacity=".55"/>';
     s += '<path d="' + mpDisc(8) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(6) + '" fill="' + fill + '"/><rect x="-16" y="-20" width="8" height="4" fill="#fff" opacity=".7"/><rect x="-20" y="-16" width="4" height="8" fill="#fff" opacity=".7"/>';
-    if (end) {   // the end of the trail: a big red X marks the spot (the ruby treasure)
-      const X = [[-20, -20], [-16, -16], [-12, -12], [-8, -8], [-4, -4], [0, 0], [4, 4], [8, 8], [12, 12], [16, 16]];
-      s += '<g fill="' + MC.ink + '">' + X.map(([x, y]) => '<rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="12" height="12"/><rect x="' + (-x - 8) + '" y="' + (y - 4) + '" width="12" height="12"/>').join("") + "</g>" +
-        '<g fill="#e0245e">' + X.map(([x, y]) => '<rect x="' + x + '" y="' + y + '" width="4" height="4"/><rect x="' + (-x - 4) + '" y="' + y + '" width="4" height="4"/>').join("") + "</g>";
-    } else if (passed) s += '<g fill="#fff" transform="translate(0 -4)">' + [[-12, 0], [-8, 4], [-4, 8], [0, 4], [4, 0], [8, -4], [12, -8]].map(([x, y]) => '<rect x="' + x + '" y="' + y + '" width="8" height="8"/>').join("") + "</g>";
+    if (passed) s += '<g fill="#fff" transform="translate(0 -4)">' + [[-12, 0], [-8, 4], [-4, 8], [0, 4], [4, 0], [8, -4], [12, -8]].map(([x, y]) => '<rect x="' + x + '" y="' + y + '" width="8" height="8"/>').join("") + "</g>";
     else s += '<text y="' + (n > 9 ? 8 : 12) + '" text-anchor="middle" class="snum" fill="' + MC.ink + '" style="font-size:' + (n > 9 ? 16 : 24) + 'px">' + n + "</text>";
-    if (n >= mpE.FORM_B_FROM && !end) s += '<g transform="translate(24 -24)"><path d="' + mpDisc(4) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" fill="#e0782a"/><text y="6" text-anchor="middle" class="sq">?</text></g>';
     s += "</g>";
   });
   // Rex marker: a small pixel Rex hopping along the route (never a photo)
