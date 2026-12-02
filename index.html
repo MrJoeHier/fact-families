@@ -4741,6 +4741,16 @@ function noise(t0, dur, g, freq) {
   src.buffer = buf; bp.type = "bandpass"; bp.frequency.value = freq || 2500; bp.Q.value = 0.8; gn.gain.value = g || 0.1;
   src.connect(bp); bp.connect(gn); gn.connect(toneOut || master); src.start(ac.currentTime + t0);
 }
+// a band of noise whose center sweeps f0 -> f1 (a swish / whoosh); 8-bit style, same graph as noise()
+function noiseSweep(t0, dur, g, f0, f1, q) {
+  const ac = audio(); if (!ac) return;
+  const len = Math.max(1, Math.floor(ac.sampleRate * dur)), buf = ac.createBuffer(1, len, ac.sampleRate), data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1);
+  const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), gn = ac.createGain(), t = ac.currentTime + t0;
+  src.buffer = buf; bp.type = "bandpass"; bp.Q.value = q || 1.4; bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(g, t + dur * 0.35); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(bp); bp.connect(gn); gn.connect(toneOut || master); src.start(t);
+}
 // Streak tones: C major from middle C4 up to C5 (notes 1–8), then chromatic half-steps from C5 to C6 (notes 8–20). Note 20 is C6. Past 20 the tone holds on C6, the resolving note — it does not wrap or drop. Same triangle timbre and gain throughout.
 const MAJOR8 = [0, 2, 4, 5, 7, 9, 11, 12];   // C D E F G A B C
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);   // exact equal temperament (A4 = 440 Hz); the jingles below use it too instead of rounded whole-Hz numbers
@@ -4882,8 +4892,16 @@ const SFX = {
   bump() { tone(140, 0, 0.06, "square", 0.05); },
   // duel moves (Joe 2026-12-02 "add sound to the spins and flips"): a rising whoosh for the spin, a boing-up-and-land for the flip,
   // and a heavy downward whoosh for Pete's leaping lunge when the timer runs out. tone()/noise() stay silent when sound is off.
-  spin() { SFX.log.push("spin"); tone(300, 0, 0.34, "triangle", 0.11, 1250); tone(600, 0.04, 0.3, "sine", 0.05, 1900); noise(0, 0.32, 0.05, 3200); },
-  flip() { SFX.log.push("flip"); tone(240, 0, 0.2, "square", 0.06, 820); tone(820, 0.2, 0.2, "square", 0.05, 360); tone(1047, 0.42, 0.14, "triangle", 0.09); tone(1568, 0.48, 0.16, "triangle", 0.06); },
+  // Joe 2026-12-02 pm (t190u): the duel has its own 8-bit sounds and never plays the math streak tones.
+  // clash: two bright metallic clangs (noise + inharmonic square partials); swish: Rex's strike (a fast noise sweep up); Rex pushed back: the plain bump;
+  // spin: a rising whirl (triangle + noise sweep up) ending in a sparkle; flip: a boing, a quick square arpeggio up, then a falling whoosh and a thud on landing.
+  clang() { SFX.log.push("clang"); [0, 0.12].forEach((t, i) => { noise(t, 0.2, 0.12, 6200); noise(t, 0.09, 0.1, 3800); tone(1760 - i * 120, t, 0.16, "square", 0.05); tone(2637 - i * 160, t, 0.12, "square", 0.04); tone(3322, t, 0.08, "triangle", 0.05); }); },
+  swish() { SFX.log.push("swish"); noiseSweep(0, 0.22, 0.17, 700, 5200, 1.6); tone(1400, 0, 0.12, "triangle", 0.03, 2600); },
+  spin() { SFX.log.push("spin"); noiseSweep(0, 0.85, 0.15, 500, 4600, 1.2); tone(260, 0, 0.85, "triangle", 0.11, 1500); tone(390, 0.1, 0.75, "square", 0.025, 2200);
+    [2093, 2637, 3136, 4186].forEach((f, i) => tone(f, 0.86 + i * 0.045, 0.1, "square", 0.05)); },
+  flip() { SFX.log.push("flip"); tone(180, 0, 0.2, "triangle", 0.16, 640); tone(360, 0, 0.12, "square", 0.04, 900);
+    [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.12 + i * 0.07, 0.09, "square", 0.05));
+    noiseSweep(0.6, 0.5, 0.13, 4200, 400, 1.1); tone(1568, 0.58, 0.55, "triangle", 0.05, 220); tone(120, 1.12, 0.1, "square", 0.08, 70); noise(1.12, 0.06, 0.06, 500); },
   lunge() { SFX.log.push("lunge"); noise(0, 0.22, 0.08, 1400); tone(520, 0, 0.26, "sawtooth", 0.045, 150); tone(110, 0.24, 0.12, "square", 0.06); },
   clomp() { tone(110, 0, 0.09, "triangle", 0.2, 70); noise(0, 0.06, 0.08, 400); },   // Pete's boots on the ladder (heard, not seen)
   whack() { noise(0, 0.08, 0.09, 3000); tone(700, 0, 0.08, "triangle", 0.07, 1100); },   // the mop swishes a barrel away
@@ -6778,6 +6796,9 @@ function duelStep() {   // one 60 fps frame: animations and their follow-ups
   if (a.kind === "enter" && (a.t === 10 || a.t === 24 || a.t === 38 || a.t === 52)) SFX.step();
   if (a.kind === "enter" && a.t === 64) SFX.level();
   if (a.t === 1 && a.kind === "spin") SFX.spin();
+  if (a.t === 1 && a.kind === "rex") SFX.swish();
+  if (a.t === 1 && a.kind === "clash") SFX.clang();
+  if (a.t === 1 && a.kind === "pete") { SFX.log.push("bump"); SFX.bump(); }
   if (a.t === 1 && a.kind === "flip") SFX.flip();
   if (a.t === 1 && a.kind === "timeout") SFX.lunge();
   if (a.t >= a.dur) { D.anim = null; if (a.done) a.done(); }
@@ -6802,7 +6823,7 @@ function duelSubmit() {
   const t = secs.toFixed(1) + " s";
   setMsg(!ok ? "✗ The answer is " + E.answerOf(c.f, c.pos) + ". Pete strikes!" : move === "flip" ? "🤸 Flip! 3 in a row, fast! Pete steps back. (" + t + ")" : move === "spin" ? "🌀 Spin move! " + t + " · Pete steps back." :
     move === "rex" ? "⚔️ Strike! " + t + " · Pete steps back." : move === "clash" ? "🛡️ Clash! " + t + " · under " + C.STRIKE_SECS + " s pushes Pete back." : "Too slow (" + t + ") · Pete strikes!", ok && move !== "pete" && move !== "clash" ? "quick" : ok ? "good" : "bad");
-  if (ok) SFX.quick(D.run.length || 1); else { SFX.buzz(); haptic([30, 40, 30]); }
+  if (!ok) haptic([30, 40, 30]);   // the duel has its own move sounds (played as each move starts); no math streak tones or buzzer here
   if (g.exploded) { D.stats.conquered++; SFX.boom(); renderConq(); explode(() => {}); Progress.earn(E.PTS.EXPLODE, null, "#plaque", "explode"); noteOpMastery(); }
   const mp = E.duelPoints(move); if (mp) Progress.earn(mp, null, "#duelcv", DUEL_LABEL[move].replace("!", "").toLowerCase());
   duelMove(move);
@@ -6811,7 +6832,7 @@ function duelTimeout() {   // no answer in time: Pete strikes; the fact keeps it
   const c = G.cur, D = G.D; if (!c || !D) return;
   D.stats.answers++; D.stats.timeouts++; D.run = [];
   if (!c.review && G.st.bag) G.st.bag.splice(Math.floor(G.rng() * (G.st.bag.length + 1)), 0, c.f.id);
-  c.fixed = String(E.answerOf(c.f, c.pos)); c.entry = ""; renderEq(); flashPlaque("no"); SFX.buzz();
+  c.fixed = String(E.answerOf(c.f, c.pos)); c.entry = ""; renderEq(); flashPlaque("no");   // (Pete's lunge brings its own sound)
   setMsg("⏰ Too slow! The answer is " + E.answerOf(c.f, c.pos) + ". Pete strikes!", "bad");
   duelMove("timeout");
 }

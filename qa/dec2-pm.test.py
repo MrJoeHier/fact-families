@@ -91,7 +91,13 @@ with sync_playwright() as p:
     page.screenshot(path=OUT + "dec2pm-A-lm11-story.png")
     print("== A4 duel: spin and flip really fire in normal play (real keyboard, real clock)")
     ev("__FF.reset(); __FF.guest(); __FF.duelLevel(1)"); page.wait_for_timeout(300)
-    for i in range(80):
+    check(ev("__FF.duel.anim") == "intro" and ev("__FF.G.D.anim.dur") == 230, "duel level 1 opens with the intro held 2 s longer (230 frames, was 110)")
+    ev("__FF.duelLevel(2)"); page.wait_for_timeout(100)
+    check(ev("__FF.G.D.anim.kind") == "enter" and ev("__FF.G.D.anim.dur") == 270, "later duel levels open with 270 frames (was 150)")
+    ev("__FF.reset(); __FF.guest(); __FF.duelLevel(1)"); page.wait_for_timeout(1000)
+    page.keyboard.press("Space"); page.wait_for_timeout(300)
+    check(ev("__FF.duel.phase") == "fight", "Space skips the opening")
+    for i in range(150):
         if ev("__FF.duel && __FF.duel.phase") == "fight" and ev("!!__FF.cur()"): break
         page.wait_for_timeout(100)
     moves = []
