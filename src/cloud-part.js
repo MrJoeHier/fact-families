@@ -85,11 +85,18 @@ const FFCloud = (() => {
   const OPS = ["add", "sub", "mul", "div"];
   function factsOf(rec) { let n = 0; OPS.forEach(op => { const st = rec && rec.pools && rec.pools[op]; if (st && st.done) n += Object.keys(st.done).length; }); return Math.min(FACTS_MAX, n); }
   const pointsOf = rec => Math.max(0, Math.floor((rec && rec.points && rec.points.total) || 0));
-  // board position: beating Pete (done) ranks top, then landmark, then arcade level
-  function posOf(rec) { const j = (rec && rec.journey) || {}; return j.done ? 1000 : (Math.max(1, Math.min(END_STOP, j.stop | 0 || 1)) * 10 + Math.max(1, Math.min(4, j.level | 0 || 1))); }
+  // board position uses the FURTHEST spot ever reached (journey.best, never goes down; going back to replay a landmark never lowers rank):
+  // beating Pete (done) ranks top, then landmark, then arcade level. Older saves without best use where Rex stands.
+  const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v | 0 || lo));
+  function bestOf(rec) {
+    const j = (rec && rec.journey) || {}, b = j.best && typeof j.best === "object" ? j.best : j;
+    return { stop: b.done ? END_STOP : clampN(b.stop, 1, END_STOP), level: clampN(b.level, 1, 4), done: !!b.done };
+  }
+  const bestPosOf = b => b.done ? 1000 : b.stop * 10 + b.level;
+  function posOf(rec) { return bestPosOf(bestOf(rec)); }
   function rowOf(rec, name) {
-    const j = (rec && rec.journey) || {};
-    return { name: String(name || "Player").slice(0, 16), stop: j.done ? END_STOP : Math.max(1, Math.min(END_STOP, j.stop | 0 || 1)), level: Math.max(1, Math.min(4, j.level | 0 || 1)), done: !!j.done,
+    const b = bestOf(rec);
+    return { name: String(name || "Player").slice(0, 16), stop: b.stop, level: b.level, done: b.done,
       points: Math.min(1e8, pointsOf(rec)), facts: factsOf(rec), reach: Math.round((rec && rec.reach) || (rec && rec.ts) || Date.now()), ts: Math.round((rec && rec.ts) || Date.now()) };
   }
   function cmpRows(a, b) {
@@ -105,7 +112,8 @@ const FFCloud = (() => {
     if (!guest) return acct;
     if (!acct) return JSON.parse(JSON.stringify(guest));
     const out = JSON.parse(JSON.stringify(acct)), g = guest;
-    if (posOf(g) > posOf(acct)) out.journey = JSON.parse(JSON.stringify(g.journey));
+    if (posOf(g) > posOf(acct) && g.journey) out.journey = JSON.parse(JSON.stringify(g.journey));
+    { const ba = bestOf(acct), bg = bestOf(g), top = bestPosOf(bg) > bestPosOf(ba) ? bg : ba; if (out.journey) out.journey.best = { stop: top.stop, level: top.level, done: top.done }; }   // furthest reached = the max of both, wherever Rex stands now
     out.pools = out.pools || {};
     OPS.forEach(op => {
       const a = out.pools[op], b = g.pools && g.pools[op]; if (!b) return;
@@ -136,7 +144,7 @@ const FFCloud = (() => {
   const C = {
     enabled, EMU, get live() { return FF_CLOUD_LIVE; }, get gated() { return GATED; }, get preview() { return PREVIEW; }, boardVisible() { return enabled() && (!GATED || (C.ready && C.teacher && !!allowedUser())); }, ready: false, down: false, teacher: false, name: "", board: {},
     normUser, userEmail, cleanNick, badWords, accountUser, accountUserCandidates, prettyAccountName, nameFromUser, checkAccountName, authErr, okBoardName,
-    factsOf, pointsOf, posOf, rowOf, cmpRows, rankRows, mergeRecs, touchReach, hasProgress, FACTS_MAX,
+    factsOf, pointsOf, posOf, bestOf, rowOf, cmpRows, rankRows, mergeRecs, touchReach, hasProgress, FACTS_MAX,
     onChange(cb) { listeners.add(cb); return () => listeners.delete(cb); },
     emit() { listeners.forEach(cb => { try { cb(); } catch (e) {} }); },
     init() {

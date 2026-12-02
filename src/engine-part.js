@@ -149,10 +149,38 @@ const FFEngine = (() => {
     return { base: BASE_LIVES, time: t, strength: s, total: BASE_LIVES + t + s };
   }
   // ---- journey: one Pirate Island map, stops 1-10 (11 = the end), 4 arcade levels per stop ----
-  // j = { v: 3, op: 0, stop: 1..11, level: 1..4, phase: "math" | "arcade", lives, carry, done }
-  function newJourney() { return { v: 3, op: 0, stop: 1, level: 1, phase: "math", lives: 0, carry: 0, done: false }; }
+  // j = { v: 3, op: 0, stop: 1..11, level: 1..4, phase: "math" | "arcade", lives, carry, done, best: { stop, level, done } }
+  // stop / level / phase / lives / carry / done = where Rex stands NOW (the last level played, or the next one once it is passed). A player may tap any
+  // landmark already reached and play from there. best = the FURTHEST spot ever reached (never goes down): it decides which landmarks can be tapped,
+  // the scoreboard row and ranking, and best.done = Pete was beaten once.
+  function newJourney() { return { v: 3, op: 0, stop: 1, level: 1, phase: "math", lives: 0, carry: 0, done: false, best: { stop: 1, level: 1, done: false } }; }
+  const bestPos = b => (b && b.done) ? 1000 : (Math.max(1, Math.min(END_STOP, (b && b.stop) | 0 || 1)) * 10 + Math.max(1, Math.min(LEVELS, (b && b.level) | 0 || 1)));
+  const spotOf = j => ({ stop: Math.max(1, Math.min(END_STOP, j.stop | 0 || 1)), level: Math.max(1, Math.min(LEVELS, j.level | 0 || 1)), done: !!j.done });
+  // raise j.best to the current spot when the current spot is further (teacher-jump journeys never move it); old saves start with best = current
+  function touchBest(j) {
+    if (!j) return j;
+    if (!j.best || typeof j.best !== "object") { j.best = j.done ? { stop: END_STOP, level: LEVELS, done: true } : spotOf(j); return j; }
+    j.best = { stop: Math.max(1, Math.min(END_STOP, j.best.stop | 0 || 1)), level: Math.max(1, Math.min(LEVELS, j.best.level | 0 || 1)), done: !!j.best.done };
+    if (j.tp) return j;
+    const c = spotOf(j);
+    if (c.done) { j.best = { stop: END_STOP, level: LEVELS, done: true }; return j; }
+    if (!j.best.done && bestPos(c) > bestPos(j.best)) j.best = { stop: c.stop, level: c.level, done: false };
+    return j;
+  }
+  // may a player move to this landmark? only ones already reached (never further than best); the one Rex stands on is not a move
+  function canMoveTo(j, stop) {
+    if (!j || !Number.isInteger(stop) || stop < 1 || stop > END_STOP) return false;
+    touchBest(j); if (j.stop === stop) return false;
+    return j.best.done || stop <= j.best.stop;
+  }
+  // move Rex to a reached landmark: the math minute comes first, lives left over from where he stood carry on to the next minute won
+  function moveTo(j, stop) {
+    if (!canMoveTo(j, stop)) return false;
+    const left = j.phase === "arcade" ? (j.lives || 0) : (j.carry || 0);
+    j.carry = left; j.lives = 0; j.lastCarry = 0; j.phase = "math"; j.level = 1; j.stop = stop; j.done = false; return true;
+  }
   // older saves (one journey per operation) start over on the new map; facts already conquered are kept
-  function upgradeJourney(j) { if (!(j && j.v === 3)) return newJourney(); if (j.phase === "arcade" && !(j.lives > 0)) j.phase = "math"; return j; }
+  function upgradeJourney(j) { if (!(j && j.v === 3)) return newJourney(); if (j.phase === "arcade" && !(j.lives > 0)) j.phase = "math"; return touchBest(j); }
   // passed a math round: lives earned in it are added to any leftover lives carried from the last landmark
   function mathPassed(j, earned) { j.lastCarry = j.carry || 0; j.lives = earned.total + j.lastCarry; j.carry = 0; j.phase = "arcade"; return j; }
   // lost a life in the arcade; at 0 lives it's back to a math minute at the same stop; the arcade level reached is kept
@@ -228,7 +256,7 @@ const FFEngine = (() => {
   }
   return { QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
     SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, STOP_OPS, LEVELS, opAtStop, mixedState, upgradeJourney, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
-    autoCheck, newJourney, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
+    autoCheck, newJourney, bestPos, touchBest, canMoveTo, moveTo, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
     OP_FIRST_BONUS, firstWayPool, opFirstMastered, awardFirstWay, remaining, eligible, formAId, formReady, conquered, livesFor, PTS, OP_MASTERY_BONUS, opMasteryPool, opMastered, awardOpMastery, awardDueOpMastery, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };
 })();
 /*ENGINE-END*/

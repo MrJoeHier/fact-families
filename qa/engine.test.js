@@ -286,4 +286,24 @@ t("first way: once per operation for form A only (pay key opm1:): add/sub 2,500,
   assert.deepEqual(E.awardDueOpMastery(rec3), [{ op: "add", n: 2500, kind: "first" }]);
 });
 
+t("journey.best: furthest reached never decreases; moving back is allowed only up to best (Joe 2026-12-02)", () => {
+  const j = E.newJourney(); assert.deepEqual(j.best, { stop: 1, level: 1, done: false });
+  j.stop = 5; j.level = 3; E.touchBest(j); assert.deepEqual(j.best, { stop: 5, level: 3, done: false });
+  assert.equal(E.moveTo(j, 2), true); assert.deepEqual([j.stop, j.level, j.phase, j.lives], [2, 1, "math", 0]); assert.deepEqual(j.best, { stop: 5, level: 3, done: false }, "going back never lowers best");
+  assert.equal(E.canMoveTo(j, 2), false, "not where Rex already stands"); assert.equal(E.canMoveTo(j, 6), false, "never past best"); assert.equal(E.canMoveTo(j, 5), true);
+  assert.equal(E.canMoveTo(j, 0), false); assert.equal(E.canMoveTo(j, 99), false); assert.equal(E.canMoveTo(j, 2.5), false);
+  // lives in the arcade carry on to the next math minute; carry already waiting stays
+  const k = E.newJourney(); k.stop = 4; k.phase = "arcade"; k.lives = 3; E.touchBest(k); E.moveTo(k, 1); assert.deepEqual([k.carry, k.lives, k.phase], [3, 0, "math"]);
+  E.moveTo(k, 3); assert.equal(k.carry, 3);
+  // playing forward past best raises it
+  E.mathPassed(k, { total: 2 }); k.level = 1; k.stop = 3; E.arcadeBeat(Object.assign(k, { level: 4 })); E.touchBest(k); assert.deepEqual(k.best, { stop: 4, level: 1, done: false });
+  // beating Pete is sticky; a finished player can go back
+  const d = E.newJourney(); d.stop = 11; d.done = true; E.touchBest(d); assert.deepEqual(d.best, { stop: 11, level: 4, done: true });
+  assert.equal(E.moveTo(d, 3), true); assert.deepEqual([d.stop, d.done, d.best.done], [3, false, true]); assert.equal(E.canMoveTo(d, 11), true);
+  // teacher-jump journeys never raise best; old saves start with best = current
+  const t = E.newJourney(); t.tp = 1; t.stop = 9; E.touchBest(t); assert.equal(t.best.stop, 1);
+  assert.deepEqual(E.upgradeJourney({ v: 3, op: 0, stop: 6, level: 2, phase: "math", lives: 0, carry: 0, done: false }).best, { stop: 6, level: 2, done: false });
+  assert.equal(E.bestPos({ stop: 6, level: 2 }), 62); assert.equal(E.bestPos({ done: true }), 1000);
+});
+
 console.log(n + " tests passed");

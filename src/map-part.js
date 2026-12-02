@@ -242,16 +242,17 @@ function mpTrail(P) {   // points along the smooth route, snapped to the 4-unit 
       if (acc >= 44) { acc = 0; out.push([Math.round(q[0] / 4) * 4, Math.round(q[1] / 4) * 4, i + 1]); } } }
   return out;
 }
-function mapSvg(opIdx, stopNow, rexFrom) {
+function mapSvg(opIdx, stopNow, rexFrom, bestStop) {
+  bestStop = Math.max(stopNow, bestStop || 0);   // landmarks up to the furthest one ever reached are green; tapping any of them (except where Rex stands) moves him there
   const Ly = mapLayout(), W = Ly.w * MAP_U, H = Ly.h * MAP_U, P = Ly.px.map(p => [p[0] * MAP_U, p[1] * MAP_U]), u = MAP_U, R = 8 * u;
   let s = '<svg class="mapsvg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" aria-label="Journey map">' +
     '<image href="' + mapPixelArt() + '" width="' + W + '" height="' + H + '" style="image-rendering:pixelated"/>';
   // the route: pixel dots from stop to stop (gold once walked)
-  mpTrail(P).forEach(([x, y, leg]) => { const done = leg < stopNow; s += '<rect x="' + (x - 8) + '" y="' + (y - 8) + '" width="16" height="16" fill="' + MC.ink + '"/><rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" fill="' + (done ? MC.gold : "#fcfcfc") + '"/>'; });
+  mpTrail(P).forEach(([x, y, leg]) => { const done = leg < bestStop; s += '<rect x="' + (x - 8) + '" y="' + (y - 8) + '" width="16" height="16" fill="' + MC.ink + '"/><rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" fill="' + (done ? MC.gold : "#fcfcfc") + '"/>'; });
   // stops
   P.forEach((p, i) => {
-    const n = i + 1, end = n === mpE.END_STOP, passed = n < stopNow, cur = n === stopNow, fill = passed ? "#3fb04c" : cur ? MC.gold : "#f0e8d0";
-    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '"' + (passed && !end ? ' role="button" tabindex="0" aria-label="Play landmark ' + n + ' again"' : "") + ' transform="translate(' + p[0] + " " + p[1] + ')">';
+    const n = i + 1, end = n === mpE.END_STOP, passed = n <= bestStop && n !== stopNow, cur = n === stopNow, fill = passed ? "#3fb04c" : cur ? MC.gold : "#f0e8d0";
+    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '"' + (passed ? ' role="button" tabindex="0" aria-label="Go to landmark ' + n + '"' : "") + ' transform="translate(' + p[0] + " " + p[1] + ')">';
     if (end) {   // the last landmark: a checkered flag on a pole, planted on the spit of sand across the lagoon
       const FX = 48, cell = 16, cols = 4, rows = 3, fy = -108, off = [0, 4, 4, 0];
       s += '<path class="hit" transform="translate(28 -44)" d="' + mpDisc(14) + '" fill="#000" fill-opacity="0"/>';

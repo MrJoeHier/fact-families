@@ -823,10 +823,38 @@ const FFEngine = (() => {
     return { base: BASE_LIVES, time: t, strength: s, total: BASE_LIVES + t + s };
   }
   // ---- journey: one Pirate Island map, stops 1-10 (11 = the end), 4 arcade levels per stop ----
-  // j = { v: 3, op: 0, stop: 1..11, level: 1..4, phase: "math" | "arcade", lives, carry, done }
-  function newJourney() { return { v: 3, op: 0, stop: 1, level: 1, phase: "math", lives: 0, carry: 0, done: false }; }
+  // j = { v: 3, op: 0, stop: 1..11, level: 1..4, phase: "math" | "arcade", lives, carry, done, best: { stop, level, done } }
+  // stop / level / phase / lives / carry / done = where Rex stands NOW (the last level played, or the next one once it is passed). A player may tap any
+  // landmark already reached and play from there. best = the FURTHEST spot ever reached (never goes down): it decides which landmarks can be tapped,
+  // the scoreboard row and ranking, and best.done = Pete was beaten once.
+  function newJourney() { return { v: 3, op: 0, stop: 1, level: 1, phase: "math", lives: 0, carry: 0, done: false, best: { stop: 1, level: 1, done: false } }; }
+  const bestPos = b => (b && b.done) ? 1000 : (Math.max(1, Math.min(END_STOP, (b && b.stop) | 0 || 1)) * 10 + Math.max(1, Math.min(LEVELS, (b && b.level) | 0 || 1)));
+  const spotOf = j => ({ stop: Math.max(1, Math.min(END_STOP, j.stop | 0 || 1)), level: Math.max(1, Math.min(LEVELS, j.level | 0 || 1)), done: !!j.done });
+  // raise j.best to the current spot when the current spot is further (teacher-jump journeys never move it); old saves start with best = current
+  function touchBest(j) {
+    if (!j) return j;
+    if (!j.best || typeof j.best !== "object") { j.best = j.done ? { stop: END_STOP, level: LEVELS, done: true } : spotOf(j); return j; }
+    j.best = { stop: Math.max(1, Math.min(END_STOP, j.best.stop | 0 || 1)), level: Math.max(1, Math.min(LEVELS, j.best.level | 0 || 1)), done: !!j.best.done };
+    if (j.tp) return j;
+    const c = spotOf(j);
+    if (c.done) { j.best = { stop: END_STOP, level: LEVELS, done: true }; return j; }
+    if (!j.best.done && bestPos(c) > bestPos(j.best)) j.best = { stop: c.stop, level: c.level, done: false };
+    return j;
+  }
+  // may a player move to this landmark? only ones already reached (never further than best); the one Rex stands on is not a move
+  function canMoveTo(j, stop) {
+    if (!j || !Number.isInteger(stop) || stop < 1 || stop > END_STOP) return false;
+    touchBest(j); if (j.stop === stop) return false;
+    return j.best.done || stop <= j.best.stop;
+  }
+  // move Rex to a reached landmark: the math minute comes first, lives left over from where he stood carry on to the next minute won
+  function moveTo(j, stop) {
+    if (!canMoveTo(j, stop)) return false;
+    const left = j.phase === "arcade" ? (j.lives || 0) : (j.carry || 0);
+    j.carry = left; j.lives = 0; j.lastCarry = 0; j.phase = "math"; j.level = 1; j.stop = stop; j.done = false; return true;
+  }
   // older saves (one journey per operation) start over on the new map; facts already conquered are kept
-  function upgradeJourney(j) { if (!(j && j.v === 3)) return newJourney(); if (j.phase === "arcade" && !(j.lives > 0)) j.phase = "math"; return j; }
+  function upgradeJourney(j) { if (!(j && j.v === 3)) return newJourney(); if (j.phase === "arcade" && !(j.lives > 0)) j.phase = "math"; return touchBest(j); }
   // passed a math round: lives earned in it are added to any leftover lives carried from the last landmark
   function mathPassed(j, earned) { j.lastCarry = j.carry || 0; j.lives = earned.total + j.lastCarry; j.carry = 0; j.phase = "arcade"; return j; }
   // lost a life in the arcade; at 0 lives it's back to a math minute at the same stop; the arcade level reached is kept
@@ -902,7 +930,7 @@ const FFEngine = (() => {
   }
   return { QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
     SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, STOP_OPS, LEVELS, opAtStop, mixedState, upgradeJourney, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
-    autoCheck, newJourney, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
+    autoCheck, newJourney, bestPos, touchBest, canMoveTo, moveTo, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
     OP_FIRST_BONUS, firstWayPool, opFirstMastered, awardFirstWay, remaining, eligible, formAId, formReady, conquered, livesFor, PTS, OP_MASTERY_BONUS, opMasteryPool, opMastered, awardOpMastery, awardDueOpMastery, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };
 })();
 /*ENGINE-END*/
@@ -4491,16 +4519,17 @@ function mpTrail(P) {   // points along the smooth route, snapped to the 4-unit 
       if (acc >= 44) { acc = 0; out.push([Math.round(q[0] / 4) * 4, Math.round(q[1] / 4) * 4, i + 1]); } } }
   return out;
 }
-function mapSvg(opIdx, stopNow, rexFrom) {
+function mapSvg(opIdx, stopNow, rexFrom, bestStop) {
+  bestStop = Math.max(stopNow, bestStop || 0);   // landmarks up to the furthest one ever reached are green; tapping any of them (except where Rex stands) moves him there
   const Ly = mapLayout(), W = Ly.w * MAP_U, H = Ly.h * MAP_U, P = Ly.px.map(p => [p[0] * MAP_U, p[1] * MAP_U]), u = MAP_U, R = 8 * u;
   let s = '<svg class="mapsvg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" aria-label="Journey map">' +
     '<image href="' + mapPixelArt() + '" width="' + W + '" height="' + H + '" style="image-rendering:pixelated"/>';
   // the route: pixel dots from stop to stop (gold once walked)
-  mpTrail(P).forEach(([x, y, leg]) => { const done = leg < stopNow; s += '<rect x="' + (x - 8) + '" y="' + (y - 8) + '" width="16" height="16" fill="' + MC.ink + '"/><rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" fill="' + (done ? MC.gold : "#fcfcfc") + '"/>'; });
+  mpTrail(P).forEach(([x, y, leg]) => { const done = leg < bestStop; s += '<rect x="' + (x - 8) + '" y="' + (y - 8) + '" width="16" height="16" fill="' + MC.ink + '"/><rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" fill="' + (done ? MC.gold : "#fcfcfc") + '"/>'; });
   // stops
   P.forEach((p, i) => {
-    const n = i + 1, end = n === mpE.END_STOP, passed = n < stopNow, cur = n === stopNow, fill = passed ? "#3fb04c" : cur ? MC.gold : "#f0e8d0";
-    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '"' + (passed && !end ? ' role="button" tabindex="0" aria-label="Play landmark ' + n + ' again"' : "") + ' transform="translate(' + p[0] + " " + p[1] + ')">';
+    const n = i + 1, end = n === mpE.END_STOP, passed = n <= bestStop && n !== stopNow, cur = n === stopNow, fill = passed ? "#3fb04c" : cur ? MC.gold : "#f0e8d0";
+    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '"' + (passed ? ' role="button" tabindex="0" aria-label="Go to landmark ' + n + '"' : "") + ' transform="translate(' + p[0] + " " + p[1] + ')">';
     if (end) {   // the last landmark: a checkered flag on a pole, planted on the spit of sand across the lagoon
       const FX = 48, cell = 16, cols = 4, rows = 3, fy = -108, off = [0, 4, 4, 0];
       s += '<path class="hit" transform="translate(28 -44)" d="' + mpDisc(14) + '" fill="#000" fill-opacity="0"/>';
@@ -4614,11 +4643,18 @@ const FFCloud = (() => {
   const OPS = ["add", "sub", "mul", "div"];
   function factsOf(rec) { let n = 0; OPS.forEach(op => { const st = rec && rec.pools && rec.pools[op]; if (st && st.done) n += Object.keys(st.done).length; }); return Math.min(FACTS_MAX, n); }
   const pointsOf = rec => Math.max(0, Math.floor((rec && rec.points && rec.points.total) || 0));
-  // board position: beating Pete (done) ranks top, then landmark, then arcade level
-  function posOf(rec) { const j = (rec && rec.journey) || {}; return j.done ? 1000 : (Math.max(1, Math.min(END_STOP, j.stop | 0 || 1)) * 10 + Math.max(1, Math.min(4, j.level | 0 || 1))); }
+  // board position uses the FURTHEST spot ever reached (journey.best, never goes down; going back to replay a landmark never lowers rank):
+  // beating Pete (done) ranks top, then landmark, then arcade level. Older saves without best use where Rex stands.
+  const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v | 0 || lo));
+  function bestOf(rec) {
+    const j = (rec && rec.journey) || {}, b = j.best && typeof j.best === "object" ? j.best : j;
+    return { stop: b.done ? END_STOP : clampN(b.stop, 1, END_STOP), level: clampN(b.level, 1, 4), done: !!b.done };
+  }
+  const bestPosOf = b => b.done ? 1000 : b.stop * 10 + b.level;
+  function posOf(rec) { return bestPosOf(bestOf(rec)); }
   function rowOf(rec, name) {
-    const j = (rec && rec.journey) || {};
-    return { name: String(name || "Player").slice(0, 16), stop: j.done ? END_STOP : Math.max(1, Math.min(END_STOP, j.stop | 0 || 1)), level: Math.max(1, Math.min(4, j.level | 0 || 1)), done: !!j.done,
+    const b = bestOf(rec);
+    return { name: String(name || "Player").slice(0, 16), stop: b.stop, level: b.level, done: b.done,
       points: Math.min(1e8, pointsOf(rec)), facts: factsOf(rec), reach: Math.round((rec && rec.reach) || (rec && rec.ts) || Date.now()), ts: Math.round((rec && rec.ts) || Date.now()) };
   }
   function cmpRows(a, b) {
@@ -4634,7 +4670,8 @@ const FFCloud = (() => {
     if (!guest) return acct;
     if (!acct) return JSON.parse(JSON.stringify(guest));
     const out = JSON.parse(JSON.stringify(acct)), g = guest;
-    if (posOf(g) > posOf(acct)) out.journey = JSON.parse(JSON.stringify(g.journey));
+    if (posOf(g) > posOf(acct) && g.journey) out.journey = JSON.parse(JSON.stringify(g.journey));
+    { const ba = bestOf(acct), bg = bestOf(g), top = bestPosOf(bg) > bestPosOf(ba) ? bg : ba; if (out.journey) out.journey.best = { stop: top.stop, level: top.level, done: top.done }; }   // furthest reached = the max of both, wherever Rex stands now
     out.pools = out.pools || {};
     OPS.forEach(op => {
       const a = out.pools[op], b = g.pools && g.pools[op]; if (!b) return;
@@ -4665,7 +4702,7 @@ const FFCloud = (() => {
   const C = {
     enabled, EMU, get live() { return FF_CLOUD_LIVE; }, get gated() { return GATED; }, get preview() { return PREVIEW; }, boardVisible() { return enabled() && (!GATED || (C.ready && C.teacher && !!allowedUser())); }, ready: false, down: false, teacher: false, name: "", board: {},
     normUser, userEmail, cleanNick, badWords, accountUser, accountUserCandidates, prettyAccountName, nameFromUser, checkAccountName, authErr, okBoardName,
-    factsOf, pointsOf, posOf, rowOf, cmpRows, rankRows, mergeRecs, touchReach, hasProgress, FACTS_MAX,
+    factsOf, pointsOf, posOf, bestOf, rowOf, cmpRows, rankRows, mergeRecs, touchReach, hasProgress, FACTS_MAX,
     onChange(cb) { listeners.add(cb); return () => listeners.delete(cb); },
     emit() { listeners.forEach(cb => { try { cb(); } catch (e) {} }); },
     init() {
@@ -5095,9 +5132,6 @@ function normRec(r) {
   if ((r.map || 1) < 2) { r.coins = {}; r.map = 2; r.ts = Date.now(); }
   return r;
 }
-// REPLAY (Joe-approved 2026-12-02): tap a passed landmark on the map to play its math minute and its 4 arcade levels again. While it runs, Progress.J is a throw-away journey
-// object (never saved), so the real journey (stop / level / phase / lives / carry) is untouched; leaving to the map or title drops it.
-let REPLAY = null;
 const Progress = {
   cur: null, mode: "guest", db: LocalDB, name: "Guest",
   loginGuest() {
@@ -5124,8 +5158,8 @@ const Progress = {
     const snap = this.snapshot();
     return FFCloud.saveMine(snap, { skipBoard: !!(snap.journey && snap.journey.tp) }).then(() => true, e => { console.warn("save queued", e); return false; });
   },
-  get J() { return REPLAY ? REPLAY.J : this.cur.journey; },
-  get realJ() { return this.cur.journey; },
+  get J() { return this.cur.journey; },
+  get best() { return E.touchBest(this.cur.journey).best; },   // the furthest spot ever reached (never goes down)
   opState(op) {
     const r = this.cur; if (!r.pools[op]) r.pools[op] = E.newState(op);
     const st = r.pools[op];   // mixed stops: own shuffle bag, mastery read/written in each operation's state
@@ -5134,7 +5168,9 @@ const Progress = {
   },
   stopStats(op, stop) { const k = op + "-" + stop; return this.cur.stats[k] || (this.cur.stats[k] = { rounds: 0, wins: 0, losses: 0, arcadeWins: 0 }); },
   save() {
-    if (!this.cur || DUELT) return;   // (an Arcade Test duel keeps everything in memory only and restores the real save when it ends) this.cur.ts = Date.now();
+    if (!this.cur || DUELT) return;   // (an Arcade Test duel keeps everything in memory only and restores the real save when it ends)
+    this.cur.ts = Date.now();
+    if (this.cur.journey) E.touchBest(this.cur.journey);
     if (!(this.cur.journey && this.cur.journey.tp)) FFCloud.touchReach(this.cur, this.cur.ts);
     this.db.save(this.snapshot());
   },
@@ -5792,7 +5828,7 @@ function titlePlayLabel() {   // saved progress on this device -> "Continue · L
   return "Continue · Landmark " + j.stop + ", level " + (j.level || 1);
 }
 function titleScreen() {
-  endReplay(); arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
+  arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
   cine('<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.title + ')"></div><img class="hero" src="' + ASSETS.title + '" alt="Young Rex Ranger on a pirate beach, with Pirate Pete and his parrot on the Black Factor under its Jolly Roger, and a chest of rubies"><div class="tgrad"></div>' +
     (titleStarted ? "" : attractVeil()) +
     '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
@@ -6218,16 +6254,15 @@ function introScreen(kind) {
 }
 
 /* ================= journey map: see map-part.js (8-bit pixel art) ================= */
-function replayable(stop) { const R = Progress.cur && Progress.cur.journey; return !!R && Number.isInteger(stop) && stop >= 1 && stop <= E.STOPS && (R.done ? true : stop < R.stop); }
-const REPLAY_PCT = 0.1;   // re-passing an arcade level pays 10% of its level points: 20 / 40 / 60 / 80
+// Joe 2026-12-02 (t184u): a landmark Rex has already reached can be tapped on the map. That moves Rex there (his current spot) and starts its math minute;
+// lives work as in any level and he stays wherever he last played. Never further than Progress.best.
+const REPLAY_PCT = 0.1;   // re-passing a level that was already paid pays 10% of its level points: 20 / 40 / 60 / 80 ("re-pass points")
 const replayPts = lv => Math.floor(E.levelPoints(lv) * REPLAY_PCT);
-function startReplay(stop) {
-  if (!replayable(stop)) return false;
-  const R = Progress.cur.journey;
-  REPLAY = { stop, finished: false, J: { v: 3, op: R.op || 0, stop, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false, replay: true } };
-  SFX.step(); syncFromJourney(); goStop(); return true;
+function canMove(stop) { return !!Progress.cur && E.canMoveTo(Progress.cur.journey, stop); }
+function moveToLandmark(stop) {
+  if (!canMove(stop)) return false;
+  E.moveTo(Progress.cur.journey, stop); Progress.save(); SFX.step(); syncFromJourney(); goStop(); return true;
 }
-function endReplay() { if (!REPLAY) return; REPLAY = null; if (Progress.cur) syncFromJourney(); }
 // footsteps for Rex's walk along the map trail: one soft step every ~0.19 s for the length of the slide, then silence; only when there is a walk (ANIM 0 = none); sound/mute is honoured by tone()
 const MAP_STEP_MS = 190;
 function mapWalkSteps(m) {
@@ -6238,7 +6273,6 @@ function mapWalkSteps(m) {
 }
 function mapScreen(rexFrom) {
   if (pendingOpMastery.length && !opmOn) return flushOpMastery(() => mapScreen(rexFrom));
-  if (REPLAY) REPLAY = null;   // the map is always the real journey
   duelStop(); arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null; clearTimeout(loseScreen.t);
   const J = Progress.J; syncFromJourney();
   // a landmark (the duel too) with no lives starts at its math minute; leftover lives stay in carry until that minute is won
@@ -6255,7 +6289,7 @@ function mapScreen(rexFrom) {
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk"><span>' + esc(story.head) + (J.carry ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + "</span>" + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
   cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, E.END_STOP) + " · " + (J.stop > 10 ? "Face Pete" : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
     (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + (FFCloud.boardVisible() ? '<button class="marc mtrophy" data-act="board" aria-label="Scoreboard">🏆</button>' : "") + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
-    '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom) + '</div>' + (J.done ? "" : '<p class="mrules">' + MAP_RULES.map(esc).join("<br>") + "</p>") + (J.done || J.stop > 1 ? '<p class="mhint">Tap a green landmark to play it again</p>' : "") + '<div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
+    '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom, Progress.best.done ? E.END_STOP : Progress.best.stop) + '</div>' + (J.done ? "" : '<p class="mrules">' + MAP_RULES.map(esc).join("<br>") + "</p>") + (Progress.best.done || Progress.best.stop > 1 ? '<p class="mhint">Tap a green landmark to play it again</p>' : "") + '<div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
     // gentle zoom toward Rex's stop
@@ -6298,8 +6332,8 @@ function roundStartCard() {
   duelStop(); hold("menu", true); cine(null); G.R = null; G.cur = null; renderEq(); renderPips(); renderConq(); renderHeader(); setMsg("");
   // the landmark, the two short rule lines (MAP_RULES), the facts counter and the buttons: no title, goal line, answer-format example or fast-answer/explode explainer
   const carry = Progress.J.carry || 0;
-  overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + Math.min(Progress.J.stop, E.END_STOP) + (REPLAY ? " · Play again" : "") + "</div>" +
-    (REPLAY ? '<p class="replnote">' + esc(stopName(0, REPLAY.stop)) + ": a math minute, then the 4 arcade levels. Your place on the map does not change.</p>" : "") +
+  overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + Math.min(Progress.J.stop, E.END_STOP) + "</div>" +
+    (Progress.J.stop < (Progress.best.done ? E.END_STOP : Progress.best.stop) ? '<p class="replnote">You have been here before. Arcade levels you already passed pay 20 / 40 / 60 / 80 re-pass points.</p>' : "") +
     '<p class="pxrule">' + MAP_RULES.map(esc).join("<br>") + "</p>" +
     (carry ? '<div class="carry big-carry">Carried over: ' + carry + " " + (carry === 1 ? "life" : "lives") + "</div>" : "") +
     '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
@@ -6405,7 +6439,7 @@ function ptsHtml(R) {   // this round's points on the win card
 function winCard(l) {
   hold("menu", true); SFX.win(); confetti(innerWidth / 2, innerHeight / 3, 60);
   const R = G.R;
-  overlay('<div class="rexav"></div><div class="kick">' + opName(G.op) + " · Landmark " + G.stop + (REPLAY ? " · Play again" : "") + "</div><h1>Round passed!</h1>" +
+  overlay('<div class="rexav"></div><div class="kick">' + opName(G.op) + " · Landmark " + G.stop + "</div><h1>Round passed!</h1>" +
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
     livesHtml(l, R.carry) + ptsHtml(R) + '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
     '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(Progress.J.stop === E.END_STOP ? "the Rowboat Duel" : stopName(Progress.J.op, G.stop)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>', "win");
@@ -6519,8 +6553,8 @@ function arcScreen(eng, key, test) {
       arcCleanup(); if (test) return arcTestEnd(true, st);
       const from = J.stop, lv = J.level || 1; Progress.stopStats(E.opAtStop(from), from).arcadeWins++;
       const lvPts = Progress.earn(E.levelPoints(lv), "lv:" + from + "-" + lv, false);
-      const rePts = REPLAY && !lvPts ? Progress.earn(replayPts(lv), null, false) : 0;   // already paid once: a re-pass pays 10% each time (first-time points stay once-only)
-      if (REPLAY && lv >= E.LEVELS) { REPLAY.finished = true; J.phase = "math"; J.lives = 0; } else E.arcadeBeat(J);
+      const rePts = !lvPts ? Progress.earn(replayPts(lv), null, false) : 0;   // already paid once: a re-pass pays 10% each time (first-time points stay once-only)
+      E.arcadeBeat(J);
       Progress.save(); Progress.sync(); afterSafe(() => arcWinCard(eng, layout, st, from, lvPts, rePts));
     }
   });
@@ -6534,15 +6568,14 @@ function arcScreen(eng, key, test) {
 function climbScreen(layout) { return arcScreen("climb", Object.keys(CLIMB_LAYOUTS).find(k => CLIMB_LAYOUTS[k] === layout) || "harborHeist", false); }
 function arcWinCard(eng, layout, st, from, lvPts, rePts) {
   hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 70);
-  const J = Progress.J, rp = REPLAY, sameStop = rp ? !rp.finished : J.stop === from, last = !rp && J.stop === E.END_STOP;
-  const lvl = rp ? (rp.finished ? E.LEVELS : J.level - 1) : sameStop ? J.level - 1 : E.LEVELS;
-  overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + from + " · Level " + lvl + " of " + E.LEVELS + "</div><h1>" + (sameStop ? "Level " + lvl + " cleared!" : esc(stopName(0, from)) + (rp ? " played again!" : " cleared!")) + "</h1>" +
-    "<p>" + (rp ? (sameStop ? "Nice! On to level " + J.level + " of " + esc(stopName(0, from)) + "." : "All 4 levels done. You are still at Landmark " + Math.min(Progress.realJ.stop, E.END_STOP) + " on the map.") : sameStop ? "Pete is still ahead! On to level " + J.level + " of " + esc(stopName(0, from)) + "." : esc(layout.cardText || ARC_CARD[eng])) + "</p>" +
+  const J = Progress.J, sameStop = J.stop === from, last = J.stop === E.END_STOP;
+  const lvl = sameStop ? J.level - 1 : E.LEVELS;
+  overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + from + " · Level " + lvl + " of " + E.LEVELS + "</div><h1>" + (sameStop ? "Level " + lvl + " cleared!" : esc(stopName(0, from)) + " cleared!") + "</h1>" +
+    "<p>" + (sameStop ? "Pete is still ahead! On to level " + J.level + " of " + esc(stopName(0, from)) + "." : esc(layout.cardText || ARC_CARD[eng])) + "</p>" +
     '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span>" + (Progress.noPoints ? "<span><b>" + st.score + "</b>score</span>" : "") + "<span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
-    (!rp && !sameStop && J.carry ? '<div class="carry big-carry">' + J.carry + " " + (J.carry === 1 ? "life" : "lives") + " carry over to the next landmark</div>" : "") +
+    (!sameStop && J.carry ? '<div class="carry big-carry">' + J.carry + " " + (J.carry === 1 ? "life" : "lives") + " carry over to the next landmark</div>" : "") +
     (Progress.noPoints ? "" : '<div class="ptsum">' + (lvPts ? "<span>Level " + lvl + " passed <b>+" + fmtPts(lvPts) + "</b></span>" : rePts ? '<span class="repass">Level ' + lvl + " again · <b>+" + fmtPts(rePts) + "</b> re-pass points</span>" : "<span>Level " + lvl + " already paid</span>") + '<span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
     '<div class="btnrow">' + (sameStop ? '<button class="big primary" data-act="arc-nextlevel">Level ' + J.level + " ▶</button>" + '<button class="big secondary" data-act="map">Map</button>'
-      : rp ? '<button class="big primary" data-act="map">Back to the map ▶</button><button class="big secondary" data-act="replay-start" data-stop="' + from + '">Play it again</button>'
       : '<button class="big primary" data-act="arc-next" data-from="' + from + '">' + (last ? "To the Rowboat Duel ▶" : "Follow the map ▶") + "</button>") + "</div>", "arcwin");
   if (lvPts) ptsPop(lvPts, "#overlay-root .ptsum", "level " + lvl); else if (rePts) ptsPop(rePts, "#overlay-root .ptsum", "re-pass");
 }
@@ -6977,7 +7010,7 @@ function duelSubmit() {
     move === "rex" ? "⚔️ Strike! " + t + " · Pete steps back." : move === "clash" ? "🛡️ Clash! " + t + " · under " + C.STRIKE_SECS + " s pushes Pete back." : "Too slow (" + t + ") · Pete strikes!", ok && move !== "pete" && move !== "clash" ? "quick" : ok ? "good" : "bad");
   if (!ok) haptic([30, 40, 30]);   // the duel has its own move sounds (played as each move starts); no math streak tones or buzzer here
   if (g.exploded) { D.stats.conquered++; SFX.boom(); renderConq(); explode(() => {}); Progress.earn(E.PTS.EXPLODE, null, "#plaque", "explode"); noteOpMastery(); }
-  const mp = E.duelPoints(move); if (mp) Progress.earn(mp, null, "#duelcv", DUEL_LABEL[move].replace("!", "").toLowerCase());
+  const mp = Progress.best.done ? 0 : E.duelPoints(move); if (mp) Progress.earn(mp, null, "#duelcv", DUEL_LABEL[move].replace("!", "").toLowerCase());
   duelMove(move);
 }
 function duelTimeout() {   // no answer in time: Pete strikes; the fact keeps its color and goes back into the bag
@@ -7327,10 +7360,10 @@ document.addEventListener("pointerdown", e => {
   const k = e.target.closest(".key"); if (!k) return;
   e.preventDefault(); audio(); press(k); keyAct(k.dataset.key);
 });
-document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches(".mapsvg .stop.passed")) { e.preventDefault(); audio(); startReplay(+e.target.dataset.stop); } });
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches(".mapsvg .stop.passed")) { e.preventDefault(); audio(); moveToLandmark(+e.target.dataset.stop); } });
 document.addEventListener("click", e => {
   const stopEl = e.target.closest(".mapsvg .stop.passed");   // a landmark Rex has already passed: play it again (Joe-approved replay)
-  if (stopEl) { audio(); return void startReplay(+stopEl.dataset.stop); }
+  if (stopEl) { audio(); return void moveToLandmark(+stopEl.dataset.stop); }
   const t = e.target.closest("[data-act], [data-tpop], [data-tpstop], [data-tplevel], #btn-pause"); if (!t) return;
   audio();
   if (t.id === "btn-pause") return G.D ? duelPause() : pauseMenu();
@@ -7351,13 +7384,12 @@ document.addEventListener("click", e => {
   if (a === "intro-replay") return replayIntro();
   if (a === "intro-skip") { if (INTRO) INTRO.finish(); return; }
   if (a === "ending-replay") { titleStarted = true; overlay(null); G.tp = null; if (!Progress.cur) Progress.loginGuest(); return introScreen("ending"); }
-  if (a === "title") { endReplay(); duelStop(); overlay(null); hold("pause", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; return titleScreen(); }
+  if (a === "title") { duelStop(); overlay(null); hold("pause", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; return titleScreen(); }
   if (a === "map") { clearTimeout(loseScreen.t); arcCleanup(); return mapScreen(); }
   if (a === "stop") { SFX.step(); return goStop(); }
   if (a === "mstart") { SFX.step(); syncFromJourney(); cine(null); return startRound(); }   // one tap on the story banner starts the math
   if (a === "go" || a === "again") { SFX.step(); return startRound(); }
   if (a === "arcade") return arcadeScreen();
-  if (a === "replay-start") { overlay(null); return void startReplay(+t.dataset.stop); }
   if (a === "next-journey" || a === "duel") { SFX.step(); return duelScreen(); }
   if (a === "duel-resume") { overlay(null); hold("pause", false); return; }
   if (a === "duel-home") { overlay(null); duelStop(); return introScreen("ending"); }
@@ -7422,7 +7454,7 @@ window.__FF = {
   answer(v, ms) { const c = G.cur; if (!c) return null; c.t0 = gnow() - (ms || 0); c.entry = String(v); submit(); return c.result || null; },
   solve(ms) { const c = G.cur; return c ? this.answer(E.answerOf(c.f, c.pos), ms) : null; },
   wrong(ms) { const c = G.cur; return c ? this.answer(E.answerOf(c.f, c.pos) + 1, ms) : null; },
-  get J() { return Progress.J; }, get realJ() { return Progress.realJ; }, startReplay, endReplay, replayable, get replay() { return REPLAY; }, replayPts,
+  get J() { return Progress.J; }, get best() { return Progress.best; }, moveToLandmark, canMove, replayPts,
   FFCloud, showBoard, afterSignIn, signOut, accountScreen, boardRows, get SB() { return SB; },
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
   showMission, previewMission, closeMission, msnSong, get msn() { return msnOn; }, msnDraw: msnDrawScene, MSN_REX_SAYS, MSN_PETE_SAYS, MSN_PETE_GO, arcTestEnd, ARC_TEST_NEXT_MS, duelFit,
@@ -7432,7 +7464,7 @@ window.__FF = {
     AC = new OfflineAudioContext(2, len, sr); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); settings.sound = true;
     try { SFX.opMastery(op); } finally { SFX.opmBus = null; } const ctx = AC; [AC, master, settings.sound] = keep;
     return ctx.startRendering().then(b => [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))]); }, get opm() { return opmOn; }, get pendingOpMastery() { return pendingOpMastery.slice(); },
-  jump(op, stop) { const J = Progress.J; Object.assign(J, { op: 0, stop, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false }); Progress.save(); mapScreen(); },
+  jump(op, stop) { const J = Progress.J; Object.assign(J, { op: 0, stop, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false, best: { stop: Math.min(stop, E.END_STOP), level: 1, done: false } }); Progress.save(); mapScreen(); },   // QA: put the save at exactly this spot (best too)
   get arc() { return ARC; },
   get duel() { const D = G.D; return D && { lv: D.lv, p: D.p, phase: D.phase, anim: D.anim && D.anim.kind, run: D.run.slice(), stats: Object.assign({}, D.stats), lives: Progress.J.lives, cfg: duelCfg(), dbg: D.dbg }; },
   duelScreen, duelStop, DUEL, DUEL_LEVELS, duelCfgFor, duelMoveFor, duelX,
