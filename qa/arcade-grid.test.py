@@ -74,7 +74,7 @@ with sync_playwright() as p:
     load(page)
     open_menu(page)
     picks = page.locator(".arclev")
-    check(ev(page, "__FF.G.overlay") == "arctest" and picks.count() == 40, "40 level buttons")
+    check(ev(page, "__FF.G.overlay") == "arctest" and picks.count() == 44, "44 level buttons (10 landmarks x 4 + the duel x 4)")
     tunes = ev(page, """(() => {
       const T = __FF.bgm.TUNES;
       return Object.fromEntries(['climb','crossing','runner','cave','intro'].map(k => [k, {
@@ -129,15 +129,16 @@ with sync_playwright() as p:
     page.add_init_script("localStorage.setItem('ff.intro.v1', '1')")
     load(page)
     open_menu(page)
-    check(picks.count() == 40 if False else page.locator(".arclev").count() == 40, "40 buttons on a small iPad in landscape")
+    check(page.locator(".arclev").count() == 44, "44 buttons on a small iPad in landscape")
     # wrap-friendly tap size on the last row (may need a scroll)
-    last = page.locator('.arclev[data-stop="10"][data-level="4"]')
+    last = page.locator('.arclev[data-stop="11"][data-level="4"]')
     last.scroll_into_view_if_needed()
     box = last.bounding_box()
     check(box and box["height"] >= 48 and box["width"] >= 48 and box["y"] + box["height"] <= 1180 + 1, "last level button is on-screen and tappable (%sx%s at y=%s)" % (int(box["width"]) if box else 0, int(box["height"]) if box else 0, int(box["y"]) if box else -1))
     page.screenshot(path=OUT + "arcade-test-menu-ipad-small.png")
     page.evaluate("(() => { const c = document.querySelector('.card-arc'); if (c) { c.style.maxHeight = 'none'; c.style.overflow = 'visible'; } })()")
     page.locator(".card-arc").screenshot(path=OUT + "arcade-test-grid-ipad-small.png")
+    page.evaluate("(() => { const c = document.querySelector('.card-arc'); if (c) { c.style.maxHeight = ''; c.style.overflow = ''; } })()")   # (the grid is one row taller now: give the card its scroll back so Title stays reachable)
     print("  shot qa/arcade-test-grid-ipad-small.png")
     # Title from the Arcade Test menu
     page.locator('#overlay-root [data-act="title"]').click(); page.wait_for_timeout(300)

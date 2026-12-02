@@ -42,17 +42,16 @@ with sync_playwright() as p:
     check(lanes == [[1, 6], [5, 6], [1, 6], [1, 4]], "crab row nearest the beach (row, count) per level: L1 1/6 (was 3), L2 5/6 (was 3), L3 1/6 (was 3), L4 1/4 (was 2): %s" % lanes)
     check(ev("Object.keys(__FF.ARCADE_LAYOUTS.crossing).filter(k => k.startsWith('lagoon')).every(k => !__FF.ARCADE_LAYOUTS.crossing[k].lanes.some(l => l.kind === 'crab'))"), "Shark Lagoon (landmark 10) has no crabs, so the note is about Shipwreck Reef")
 
-    print("== 3 LM6.3 Rope Bridges: the monkey and the birds stay; the coconut just obeys gravity")
-    lay = ev("(() => { const b = __FF.arcLevel(6, 3), L = __FF.ARCADE_LAYOUTS[b.engine][b.layout]; return L.screens.map(s => [(s.monkeys || []).length, (s.barrels || {}).kind || '']); })()")
+    print("== 3 LM6.2 Rope Bridges (was 6.3): the monkey and the birds stay; the coconut just obeys gravity")
+    lay = ev("(() => { const b = __FF.arcLevel(6, 2), L = __FF.ARCADE_LAYOUTS[b.engine][b.layout]; return L.screens.map(s => [(s.monkeys || []).length, (s.barrels || {}).kind || '']); })()")
     check(lay[0] == [1, "coconut"] and lay[2][1] == "bird" and lay[3][1] == "bird", "screen 1 has the coconut monkey, the bridge screens have birds (%s)" % lay)
-    ev(START_ARC, [6, 3]); ev("__FF.arc.rex.inv = 1e9")
+    ev(START_ARC, [6, 2]); ev("__FF.arc.rex.inv = 1e9")
     log = ev("""() => { const a = __FF.arc, out = []; for (let i = 0; i < 520; i++) { a.steps(1); const b = a.barrelList()[0]; out.push(b && b.live ? [b.x, b.y, b.vx || 0, b.vy, b.rest || 0, a.rex.x] : null); } return out; }""")
     live = []
     for r in log:   # the first coconut only (the monkey throws more later)
         if r: live.append(r)
         elif live: break
-    xs_fall = [r[0] for r in live if r[2] == 0 and r[4] == 0]
-    check(len(live) > 60 and xs_fall and max(xs_fall) - min(xs_fall) < 0.01, "it drops straight down from the monkey (no sideways drift while falling)")
+    check(len(live) > 60 and live[0][2] != 0, "(Dec 2 pm) it is THROWN sideways from the monkey (vx %.2f at the start), then bounces and rolls" % live[0][2])
     rolling = [r for r in live if r[2] != 0]
     sg = set(1 if r[2] > 0 else -1 for r in rolling)
     dec = all(abs(rolling[i + 1][2]) <= abs(rolling[i][2]) + 1e-9 for i in range(len(rolling) - 1))
