@@ -192,11 +192,11 @@ with sync_playwright() as p:
             wait_play()
             page.evaluate("(() => { const a = __FF.arc; a.holdHazards(true); a.rex.inv = 0; a.teleport(1, 65); })()")   # drop into the open hold
             for i in range(40):
-                if page.evaluate("__FF.G.screen") != "climb": break
+                if page.evaluate("__FF.G.overlay") == "arclose": break
                 page.wait_for_timeout(200)
-            page.wait_for_timeout(400)
-            check(page.evaluate("__FF.G.screen") == "lose" and page.evaluate("[__FF.J.phase, __FF.J.stop, __FF.J.level, __FF.J.carry]") == ["math", 2, 3, 0], "out of lives on level 3 -> math at stop 2, level 3 waits, nothing carried")
-            page.wait_for_timeout(2100); page.click("#cine .again"); page.wait_for_timeout(300)
+            page.wait_for_timeout(200)
+            check(page.evaluate("__FF.G.overlay") == "arclose" and "Pete got away" in page.inner_text("#overlay-root") and page.evaluate("[__FF.J.phase, __FF.J.stop, __FF.J.level, __FF.J.carry]") == ["math", 2, 3, 0], "out of lives on level 3 -> math at stop 2, level 3 waits, nothing carried")
+            page.click('#overlay-root [data-act="stop"]'); page.wait_for_timeout(300)
             check(page.evaluate("__FF.G.overlay") == "start" and "landmark 2" in page.inner_text("#overlay-root").lower(), "one tap back to a landmark-2 math round")
             page.click("text=Go!"); page.wait_for_timeout(300); finish_round(page, 1000)
             page.click("text=To Aboard the Black Factor"); page.wait_for_timeout(400)

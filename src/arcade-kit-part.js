@@ -4,7 +4,7 @@
    Each engine supplies hooks; every level is a data object (layout + skin + knobs). */
 const ArcadeKit = (() => {
   const W = 224, H = 256;
-  const BASE_KNOBS = { readyFrames: 75, dieFrames: 110, invulnFrames: 60, winFrames: 270, overFrames: 100, coinPoints: 500, jumpPoints: 100 };
+  const BASE_KNOBS = { readyFrames: 75, dieFrames: 110, invulnFrames: 60, winFrames: 270, overFrames: 84, coinPoints: 500, jumpPoints: 100 };
   const PAL = { H: "#6b3e1f", S: "#f1c27d", B: "#3b2412", E: "#1a1a1a", K: "#c8b273", k: "#9c8a52", G: "#5d7a3a", P: "#6b5232", O: "#3a2a1a",
     T: "#1d1d24", W: "#f2f2f2", R: "#c0392b", Y: "#f3c65a", N: "#2c3e6b", L: "#151519", l: "#8a8fa0", g: "#3fae49", y: "#ffd23f", e: "#e74c3c",
     o: "#c98a12", h: "#ff4d6d", b: "#2f6fb0", w: "#9fd3ff", r: "#8a1f14", u: "#3b5ea8", d: "#7a4a22", D: "#4a2a10", c: "#d9a066", s: "#5b5b66" };
@@ -62,6 +62,38 @@ const ArcadeKit = (() => {
     return ctx;
   }
 
+  // Big yellow "PETE GOT AWAY!" in the 5x5 pixel font, drawn on the frozen 224-wide playfield
+  // the instant the last life is lost (scale 3, two lines). A short white flash, then the letters.
+  // t is frames since the loss. H defaults to the arcade field height.
+  function drawAwayTitle(b, W, t, H) {
+    H = H || 256;
+    if (t < 10) { b.fillStyle = "rgba(255,255,255," + (0.5 * (1 - t / 10)).toFixed(3) + ")"; b.fillRect(0, 0, W, H); }
+    const lines = ["PETE GOT", "AWAY!"], scale = 3, pitch = 5 * scale + 2, lh = 5 * scale + 6;
+    const totalH = lines.length * lh, y0 = Math.round((H - totalH) / 2) - 2;
+    const wob = t > 6 ? Math.round(Math.sin(t / 5) * 1) : 0;
+    b.fillStyle = "rgba(0,0,0,.62)"; b.fillRect(2, y0 - 8, W - 4, totalH + 16);
+    function paint(text, y, color, ox, oy) {
+      const w = text.length * pitch - 2, x = Math.round((W - w) / 2) + wob + (ox || 0);
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], g = GLYPH5[ch]; if (ch === " " || g == null) continue;
+        for (let k = 0; k < 25; k++) if (g & (1 << k)) b.fillRect(x + i * pitch + (k % 5) * scale + (ox || 0), y + Math.floor(k / 5) * scale + (oy || 0), scale, scale);
+      }
+    }
+    lines.forEach((line, i) => {
+      const y = y0 + i * lh;
+      b.fillStyle = "#3a0a06"; paint(line, y, "#3a0a06", 2, 2);
+      b.fillStyle = "#c1121f"; paint(line, y, "#c1121f", 1, 1);
+      b.fillStyle = "#ffd23f"; paint(line, y, "#ffd23f", 0, 0);
+    });
+  }
+  // Copy the pixel buffer to the page canvas; a brief shake on the last-life beat (t < 16).
+  function blitShake(ctx, buf, canvas, t, on) {
+    ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const sh = on && t < 16 ? (8 - t / 2) : 0;
+    const ox = sh ? Math.round(Math.sin(t * 2.1) * sh) : 0, oy = sh ? Math.round(Math.cos(t * 2.7) * sh) : 0;
+    ctx.drawImage(buf, ox, oy, canvas.width, canvas.height);
+  }
+
   // hooks: { knobs, rex (object, x = center, y = feet), init(), update() -> during play, respawn(), drawWorld(b), drawFront(b),
   //          drawWin(b, t), hud(b) -> extra HUD, coinIcon, coinTotal(), api (extra methods) }
   function makeGame(canvas, layout, opts, hooks) {
@@ -83,8 +115,11 @@ const ArcadeKit = (() => {
     G.die = (kind, fromX, text) => {
       if (S.mode !== "play") return;
       S.lives = Math.max(0, S.lives - 1); S.deaths++; S.dieKind = kind; S.dieText = text || { hit: "BONK!", splash: "SPLASH!", fall: "OOPS!", time: "TIME!" }[kind] || "";
-      sfx(kind === "splash" ? "splash" : "hit");
       rex.dx0 = rex.x; rex.dy0 = rex.y; rex.hop = 0; rex.hvx = fromX != null && fromX > rex.x ? -0.6 : 0.6; rex.hvy = kind === "hit" ? -2.2 : kind === "fall" ? 0 : -1;
+      if (S.lives === 0) {   // last life: freeze the playfield, sting + big yellow letters this frame (no dying anim, no hit cue)
+        sfx("finalLose"); G.setMode("over"); opts.onLifeLost && opts.onLifeLost(S.lives, G.stats()); return;
+      }
+      sfx(kind === "splash" ? "splash" : "hit");
       G.setMode("dying"); opts.onLifeLost && opts.onLifeLost(S.lives, G.stats());
     };
     G.win = () => { if (S.mode === "play") G.setMode("win"); };
@@ -170,10 +205,10 @@ const ArcadeKit = (() => {
       if (hooks.hud) hooks.hud(b);
       const sc = String(RP ? opts.hudScore() : S.score).padStart(6, "0"); b.font = font; b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
       if (S.mode === "ready" && !(K.introFrames && !S.deaths && S.t < K.introFrames - 75)) { G.centerText(layout.title.toUpperCase(), 120, "#ffd23f"); G.centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) G.centerText(layout.hint, 148, "#9fd3ff", "s"); }
-      if (S.mode === "over") G.centerText("PETE GOT AWAY!", 128, "#ffd23f");
+      if (S.mode === "over") drawAwayTitle(b, W, S.t, H);
       if (S.mode === "win" && S.t > K.winFrames - 110) { G.centerText("STAGE CLEAR!", 128, "#ffd23f"); G.centerText(layout.winLine || "WELL DONE, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); G.centerText("PAUSED", 128, "#fff"); }
-      ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(buf, 0, 0, canvas.width, canvas.height);
+      blitShake(ctx, buf, canvas, S.t, S.mode === "over");
     }
     let raf = 0, last = 0, acc = 0, alive = true;
     function loop(ts) {
@@ -226,6 +261,6 @@ const ArcadeKit = (() => {
     if (t > 10 || t <= 0) return null;
     return t > 5 ? "s" + Math.ceil(t) : "h" + (Math.ceil(t * 2) / 2);
   }
-  return { countdownBeat, W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
+  return { countdownBeat, W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, drawAwayTitle, blitShake, FINAL_OVER_FRAMES: 84, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
 })();
 /*KIT-END*/

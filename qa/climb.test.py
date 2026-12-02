@@ -142,9 +142,9 @@ with sync_playwright() as p:
         # --- out of lives -> back to math at the same stop
         ev(page, "__FF.climb(1)"); wait_for(page, "__FF.arc.S.mode === 'play'"); calm(page)
         ev(page, "__FF.arc.rex.inv = 0; __FF.arc.spawnBallAt(__FF.arc.rex.x + 8, 0, -1)")
-        check(wait_for(page, "__FF.G.screen === 'lose'", 6000) and "Pete got away" in page.inner_text("#cine"), "last life lost -> Pete got away")
+        check(wait_for(page, "__FF.G.overlay === 'arclose'", 6000) and "Pete got away" in page.inner_text("#overlay-root"), "last life lost -> Pete got away retry card")
         check(ev(page, "[__FF.J.stop, __FF.J.phase]") == [4, "math"] and ev(page, "__FF.arc") is None, "back to math at stop 4, game cleaned up")
-        page.wait_for_timeout(2200); page.click("#cine .again"); page.wait_for_timeout(300)
+        page.click('#overlay-root [data-act="stop"]'); page.wait_for_timeout(300)
         check(ev(page, "__FF.G.overlay") == "start", "one tap back to the stop 4 math round")
         # --- teacher menu: Play arcade for this landmark
         page.keyboard.press("Escape") if False else None

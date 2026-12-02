@@ -84,6 +84,7 @@ Then visit `http://127.0.0.1:8000/`.
 - `python3 qa/levels-ramp.test.py http://127.0.0.1:PORT/`
 - `python3 qa/cave-levels.test.py http://127.0.0.1:PORT/`
 - `python3 qa/duel.test.py http://127.0.0.1:PORT/`
+- `python3 qa/final-life.test.py http://127.0.0.1:PORT/` (last-life sting, music stop, yellow letters on the frozen arcade, no illustrated lose picture)
 - `python3 qa/points.test.py http://127.0.0.1:PORT/` (points rules, pop-ups, screenshots)
 - `python3 qa/scenes.test.py http://127.0.0.1:PORT/` (backdrops, contrast, map art)
 - `python3 qa/pirate-ship.test.py http://127.0.0.1:PORT/` (Jolly Rogers and dark, bigger sails wherever the Black Factor appears)

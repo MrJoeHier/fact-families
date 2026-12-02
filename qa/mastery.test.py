@@ -114,8 +114,9 @@ with sync_playwright() as p:
             page.screenshot(path=OUT + "lose-math-strength.png")
             ev(page, "__FF.mapScreen(); __FF.jump(0, 2); __FF.J.phase = 'arcade'; __FF.J.lives = 1"); page.wait_for_timeout(200)
             ev(page, "__FF.arcadeLost()")
-            page.wait_for_timeout(900)
-            check(ev(page, "__FF.G.screen") == "lose" and "Pete got away" in page.inner_text("#cine"), "arcade out of lives: Pete got away")
+            page.wait_for_timeout(400)
+            check(ev(page, "__FF.G.overlay") == "arclose" and "Pete got away" in page.inner_text("#overlay-root"), "arcade out of lives: retry card (no illustrated picture)")
+            check(page.evaluate("!document.querySelector('#cine:not([hidden]) .cscreen.lose')"), "illustrated Pete-got-away picture screen is not shown")
             page.screenshot(path=OUT + "lose-arcade.png")
             ev(page, "__FF.mapScreen()")
             # sprite shots in all 4 games

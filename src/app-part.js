@@ -48,6 +48,7 @@ function streakFreq(n) {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 const SFX = {
+  log: [],
   key() { tone(700, 0, 0.05, "triangle", 0.08); },
   tick(n) { tone(streakFreq(n), 0, 0.13, "triangle", 0.16); },
   quick(n) { SFX.tick(n); },
@@ -55,16 +56,26 @@ const SFX = {
   boom() { noise(0, 0.5, 0.35, 500); noise(0, 0.25, 0.2, 2400); tone(220, 0, 0.45, "sine", 0.25, 50); [1047, 1319, 1568].forEach((f, i) => tone(f, 0.12 + i * 0.06, 0.2, "triangle", 0.09)); },
   win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.32, "triangle", 0.17)); tone(1568, 0.38, 0.45, "sine", 0.07); },
   level() { [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.28, "triangle", 0.17)); tone(1047, 0.72, 0.7, "sine", 0.1); tone(1319, 0.72, 0.7, "sine", 0.07); },
-  lose() { [392, 330, 392, 523].forEach((f, i) => tone(f, i * 0.12, 0.22, "triangle", 0.09)); },   // a little "oh well" that ends up, not a scary descent
+  lose() { SFX.log.push("lose"); [392, 330, 392, 523].forEach((f, i) => tone(f, i * 0.12, 0.22, "triangle", 0.09)); },   // a little "oh well" that ends up, not a scary descent
+  // last-life arcade sting: classic descending 8-bit "doo doo doo" wah-wah, clearly not the regular hit cue
+  finalLose() {
+    SFX.log.push("finalLose");
+    [[392, 277], [311, 220], [247, 165]].forEach((pair, i) => {
+      const t0 = i * 0.2;
+      tone(pair[0], t0, 0.26, "square", 0.18, pair[1]);
+      tone(pair[0] / 2, t0, 0.26, "triangle", 0.08, pair[1] / 2);
+    });
+    tone(147, 0.62, 0.38, "square", 0.12, 98);
+  },
   fanfare() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.26, "triangle", 0.16)); tone(1319, 0.36, 0.32, "sine", 0.08); tone(1568, 0.44, 0.4, "sine", 0.07); },
   step() { tone(440, 0, 0.08, "triangle", 0.14); tone(659, 0.06, 0.13, "triangle", 0.14); },
   jump() { tone(330, 0, 0.12, "square", 0.06, 660); },
   bonus() { tone(988, 0, 0.07, "square", 0.05); tone(1319, 0.06, 0.09, "square", 0.05); },
   coin() { tone(1319, 0, 0.06, "square", 0.07); tone(1760, 0.06, 0.16, "square", 0.07); },
-  hit() { tone(523, 0, 0.12, "square", 0.08, 262); tone(392, 0.12, 0.12, "square", 0.08, 196); tone(262, 0.24, 0.3, "square", 0.08, 98); },
+  hit() { SFX.log.push("hit"); tone(523, 0, 0.12, "square", 0.08, 262); tone(392, 0.12, 0.12, "square", 0.08, 196); tone(262, 0.24, 0.3, "square", 0.08, 98); },
   throw() { noise(0, 0.12, 0.08, 700); tone(120, 0, 0.12, "sine", 0.12, 70); },
   hop() { tone(520, 0, 0.06, "square", 0.05, 780); },
-  splash() { noise(0, 0.35, 0.12, 900); tone(300, 0, 0.25, "sine", 0.08, 90); },
+  splash() { SFX.log.push("splash"); noise(0, 0.35, 0.12, 900); tone(300, 0, 0.25, "sine", 0.08, 90); },
   squawk() { tone(880, 0, 0.07, "square", 0.07, 1320); tone(1568, 0.08, 0.06, "square", 0.06, 980); tone(1174, 0.14, 0.1, "square", 0.05, 700); },  // Pete's parrot, playful
   tock() { tone(880, 0, 0.04, "square", 0.05); tone(1320, 0.03, 0.05, "sine", 0.04); },  // last-seconds clock tick (Crossing)
   clockTick(urgent) { // the countdown tick (math minute + arcade timers): a punchy click, ~2.2x louder than before (Joe 2026-12-01; earlier 0.12/0.10, last 5 s 0.16/0.15); master gain .55 so it never clips
@@ -975,12 +986,12 @@ function arcadeScreen() {
   mapScreen();   // no arcade here (quest complete)
 }
 function arcadeLost() {
-  hold("menu", true); SFX.lose();
-  cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.loseArcade + ')"></div><img class="cv" src="' + ASSETS.loseArcade + '" alt="Pirate Pete sails away with the map; young Rex is dripping wet on the shore">' +
-    '<div class="ylose long">PETE GOT AWAY!</div><div class="lreason">Pete got away this time! Back to your math at Landmark ' + Progress.J.stop + " to earn more lives.</div>" +
-    '<button class="again primary" data-act="stop">Math round ▶</button><button class="lquit" data-act="map">Map</button></div>', "lose");
-  clearTimeout(loseScreen.t);
-  loseScreen.t = setTimeout(() => { $$("#cine .again, #cine .lquit").forEach(b => b.classList.add("show")); }, 2000 * ANIM);
+  // retry card only: the illustrated lose-arcade picture is intentionally skipped (asset stays in the repo).
+  // The sting and big yellow "PETE GOT AWAY!" already played on the frozen arcade screen.
+  hold("menu", true); cine(null);
+  overlay('<div class="rexav"></div><div class="kick">Landmark ' + Progress.J.stop + '</div><h1>Out of lives!</h1>' +
+    "<p>Pete got away this time! Back to your math at Landmark " + Progress.J.stop + " to earn more lives.</p>" +
+    '<div class="btnrow"><button class="big primary" data-act="stop">Math round ▶</button><button class="big secondary" data-act="map">Map</button></div>', "arclose");
 }
 function loseScreen(reason) {
   hold("menu", true); G.cur = null; SFX.lose(); haptic([60, 40, 60]);
@@ -1043,6 +1054,7 @@ const ARC_TEST_LIST = [
   ["cave", "shipsHold", "The Treasure Hold", "Treasure Cave · like Lode Runner", "Grab all the gold, dig holes to trap the deckhands and rats, take the exit ladder."]
 ];
 function arcSfx(n) {
+  if (n === "finalLose") { BGM.stop(0); SFX.finalLose(); haptic([60, 40, 80, 40, 80]); return; }
   const f = { jump: SFX.jump, bonus: SFX.bonus, coin: SFX.coin, hit: SFX.hit, throw: SFX.throw, win: SFX.level, hop: SFX.hop, splash: SFX.splash, squawk: SFX.squawk, tock: () => SFX.clockTick(false), tock2: () => SFX.clockTick(true), grab: SFX.grab, dig: SFX.dig, trap: SFX.trap, exit: SFX.exit, bump: SFX.bump, step: SFX.step, clomp: SFX.clomp, whack: SFX.whack, crash: SFX.crash }[n];
   if (f) f(); if (n === "hit" || n === "splash") haptic([40, 30, 40]);
 }
@@ -1168,7 +1180,7 @@ function arcTestMenu() {
 }
 function arcTestEnd(won, st) {
   const t = ARCT || { eng: "climb", key: "harborHeist" }, layout = ARCADE_LAYOUTS[t.eng][t.key];
-  hold("menu", true); if (won) confetti(innerWidth / 2, innerHeight / 3, 60); else SFX.lose();
+  hold("menu", true); if (won) confetti(innerWidth / 2, innerHeight / 3, 60);
   overlay('<div class="rexav"></div><div class="kick">Arcade Test · ' + esc(layout.title) + "</div><h1>" + (won ? esc(layout.title) + " cleared!" : "Out of lives") + "</h1>" +
     "<p>" + (won ? esc(layout.cardText || ARC_CARD[t.eng]) : "In the real game this sends Rex back to the math round for this landmark.") + "</p>" +
     '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (t.eng === "cave" ? "gold" : "coins") + "</span><span><b>" + st.score + "</b>score</span></div>" +
@@ -1375,7 +1387,7 @@ function duelStep() {   // one 60 fps frame: animations and their follow-ups
   D.f++; if (D.drip > 0) D.drip--;
   const a = D.anim; if (!a) return;
   a.t++;
-  if (a.kind === "lose" && a.t === 40) SFX.splash();
+  if (a.kind === "lose" && a.t === 40 && !D.finalAway) SFX.splash();
   if (a.kind === "win" && a.t === 40) SFX.splash();
   if (a.t >= a.dur) { D.anim = null; if (a.done) a.done(); }
 }
@@ -1424,8 +1436,10 @@ function duelMove(move) {
 }
 function duelLose() {   // Rex goes over the side with a big splash; Pete laughs; Rex climbs back in dripping and loses a life
   const D = G.D; D.phase = "lose"; D.stats.splashes++; G.cur = null; renderEq();
-  setMsg("Splash! Rex went over the side.", "bad");
-  duelAnim("lose", 230, () => {
+  const last = Progress.J.lives === 1;
+  if (last) { BGM.stop(0); SFX.finalLose(); haptic([60, 40, 80, 40, 80]); D.finalAway = true; }
+  setMsg(last ? "Pete got away this time!" : "Splash! Rex went over the side.", "bad");
+  duelAnim("lose", last ? 84 : 230, () => {
     const J = Progress.J; E.arcadeLoseLife(J); Progress.save(); duelHeader();
     if (J.phase === "math") return duelOut();
     D.p = 0; D.from = 0; D.run = []; D.drip = 240; D.phase = "restart";
@@ -1433,9 +1447,9 @@ function duelLose() {   // Rex goes over the side with a big splash; Pete laughs
     duelAnim("restart", 80, () => { D.phase = "fight"; duelNext(); });
   });
 }
-function duelOut() {   // out of lives: a math minute earns more, then the duel starts over
-  duelStop(); hold("menu", true); SFX.lose();
-  overlay('<div class="rexav"></div><div class="kick">Rowboat Duel · Landmark ' + E.END_STOP + '</div><h1>Out of lives!</h1><p>Pete won this time. A math minute earns more lives, then the duel starts over.</p>' +
+function duelOut() {   // out of lives: a math minute earns more, then the duel starts over (sting already played on the last life)
+  duelStop(); hold("menu", true);
+  overlay('<div class="rexav"></div><div class="kick">Rowboat Duel · Landmark ' + E.END_STOP + '</div><h1>Out of lives!</h1><p>Pete got away this time. A math minute earns more lives, then the duel starts over.</p>' +
     '<div class="btnrow"><button class="big primary" data-act="stop">Math round ▶</button><button class="big secondary" data-act="map">Map</button></div>', "duelout");
 }
 function duelWin() {   // Pete tumbles into the lagoon; Rex rows home with the ruby treasure
@@ -1512,7 +1526,9 @@ function duelDraw() {
     else { peteDx = at < hit ? -4 * Math.sin(Math.PI * at / hit) : 0; peteSw = at < hit + 0.2 ? "out" : "up"; rexSw = at > hit * 0.8 && at < hit + 0.3 ? "low" : "up"; labelCol = "#ff8a6a"; }
   }
   let rexX = cx - 9 + rexDx, peteX = cx + 9 + peteDx;
-  if (a && a.kind === "lose") {   // over the side: up, over the end and into the water; Pete laughs; Rex climbs back
+  if (a && a.kind === "lose" && D.finalAway) {   // last life: freeze the playfield and stamp the big yellow letters
+    rexX = duelX(-DUEL.BACK_LOSE) - 9; peteX = duelX(-DUEL.BACK_LOSE) + 9; rexSpr = S.jump; rexSw = "low"; peteSw = "out";
+  } else if (a && a.kind === "lose") {   // over the side: up, over the end and into the water; Pete laughs; Rex climbs back
     const t = a.t; rexX = duelX(-DUEL.BACK_LOSE) - 9; peteX = duelX(-DUEL.BACK_LOSE) + 9;
     if (t < 40) { rexX -= t * 0.7; rexY = DUEL_DECK - Math.round(Math.sin(Math.PI * t / 50) * 16) + Math.max(0, t - 25) * 0.6; rexSpr = S.jump; rexFlip = (t >> 3) & 1; rexSw = "low"; }
     else if (t < 170) { rexShow = false; duelSplash(b, rexX - 28, t - 40); if (t > 100) { b.fillStyle = "#f1c27d"; b.fillRect(Math.round(rexX) - 32, 72, 8, 3); spr(b, S.hat, Math.round(rexX) - 35, 69, false); } }
@@ -1544,6 +1560,7 @@ function duelDraw() {
   const lives = Progress.J.lives; for (let i = 0; i < Math.min(lives, 8); i++) spr(b, S.heart, 3 + i * 9, 2, false);
   if (lives > 8) { b.font = ArcadeKit.fontS; b.fillStyle = "#fff"; b.fillText("+" + (lives - 8), 76, 8); }
   for (let s = -DUEL.BACK_LOSE; s <= DUEL.FWD_WIN; s++) { const x = 140 + (s + DUEL.BACK_LOSE) * 9; b.fillStyle = s === D.p ? "#ffd23f" : s < 0 ? "#ff8a6a" : s > 0 ? "#9ff07a" : "#ffffff"; b.fillRect(x, 3, s === D.p ? 6 : 4, s === D.p ? 5 : 4); }
+  if (D.finalAway) ArcadeKit.drawAwayTitle(b, DUEL_W, a && a.kind === "lose" ? a.t : 0, DUEL_H);
 }
 
 /* ================= main loop ================= */
@@ -1657,7 +1674,7 @@ window.__FF = {
   duelFinish() { let n = 0; while (G.D && G.D.anim && n++ < 2000) duelStep(); if (G.D) duelDraw(); },
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); const it = ARC_TEST_LIST.find(x => x[0] === eng) || ARC_TEST_LIST[0]; return arcScreen(it[0], key || it[1], true); },
   arcTestMenu, ARCADE_LAYOUTS,
-  voice: Voice, bgm: BGM, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
+  voice: Voice, bgm: BGM, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: ENGINE_AT_STOP.indexOf("climb") + 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,

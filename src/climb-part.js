@@ -29,7 +29,7 @@ const ClimbEngine = (() => {
     rexSpeed: 1.0, climbSpeed: 0.75, jumpV: -2.45, gravity: 0.14, ladderGrab: 5, hitR: 3.3,
     ballSpeed: 0.8, ballFallVX: 0.5, ballLadderSpeed: 1.0, ladderChance: 0.25, maxBalls: 5,
     throwEvery: 165, throwJitter: 45, firstThrow: 100, windup: 24,
-    readyFrames: 75, dieFrames: 110, invulnFrames: 60, winFrames: 270, overFrames: 100,
+    readyFrames: 75, dieFrames: 110, invulnFrames: 60, winFrames: 270, overFrames: 84,
     jumpPoints: 100, coinPoints: 500, bounceEvery: 0, bounceH: 20, bouncePeriod: 46,
     barrelEvery: 0, mopFrames: 420, mopReach: 13, mopPoints: 300, gullEvery: 0, gullFirst: 150, gullSpeed: 0.85, sailPush: 0.5, sway: 0, swayPeriod: 300,
     crumbleFrames: 120, crumbleBack: 300, cocoEvery: 0, sprayPush: 0.9, sprayWarn: 40, introFrames: 0
@@ -313,7 +313,11 @@ const ClimbEngine = (() => {
       });
     }
     function die(bl) {
-      S.lives = Math.max(0, S.lives - 1); S.deaths++; sfx("hit");
+      S.lives = Math.max(0, S.lives - 1); S.deaths++;
+      if (S.lives === 0) {   // last life: freeze, sting + big yellow letters this frame (no dying anim, no hit cue)
+        sfx("finalLose"); setMode("over"); opts.onLifeLost && opts.onLifeLost(S.lives, stats()); return;
+      }
+      sfx("hit");
       rex.state = "hurt"; rex.baseY = rex.y; rex.hop = 0; rex.hvx = bl && bl.x > rex.x ? -0.6 : 0.6; rex.hvy = -2.2;
       setMode("dying"); opts.onLifeLost && opts.onLifeLost(S.lives, stats());
     }
@@ -465,10 +469,10 @@ const ClimbEngine = (() => {
       if (introOn && S.t > 15) bubbleRex(layout.intro);
       if (S.mode === "win" && layout.rexLine && layout.capExit !== "crowsNest" && S.t > 100 && S.t < K.winFrames - 112) bubbleRex(layout.rexLine);
       if (S.mode === "ready" && !(introOn && S.t < K.introFrames - 75)) { centerText(layout.title.toUpperCase(), 120, "#ffd23f"); centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) centerText(layout.hint, 148, "#9fd3ff", "s"); }
-      if (S.mode === "over") centerText("PETE GOT AWAY!", 128, "#ffd23f");
+      if (S.mode === "over") ArcadeKit.drawAwayTitle(b, W, S.t, H);
       if (S.mode === "win" && S.t > K.winFrames - 110) { centerText("STAGE CLEAR!", 128, "#ffd23f"); centerText(layout.winLine || "AFTER HIM, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); centerText("PAUSED", 128, "#fff"); }
-      ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(buf, 0, 0, canvas.width, canvas.height);
+      ArcadeKit.blitShake(ctx, buf, canvas, S.t, S.mode === "over");
     }
     // fixed-timestep loop (60 updates per second)
     let raf = 0, last = 0, acc = 0, alive = true;
