@@ -663,24 +663,24 @@ Object.assign(CLIMB_LAYOUTS, {
   lowerRigging: Object.assign(climbCopy("harborHeist"), {
     title: "Lower Rigging", hint: "CLIMB! GRAB THE MOP TO SWISH BARRELS", skin: mastSkin({}), mapItem: null, capHasMap: true, capExit: "climb",
     capLine: "COME AND GET ME, LANDLUBBER!", mop: { floor: 2, x: 168 },
-    knobs: { ballSpeed: 0.6, throwEvery: 220, throwJitter: 40, ladderChance: 0.1, maxBalls: 3, firstThrow: 150, barrelEvery: 2, mopFrames: 480 } }),
+    knobs: { ballSpeed: 0.8, throwEvery: 150, throwJitter: 40, ladderChance: 0.2, maxBalls: 5, firstThrow: 100, barrelEvery: 2, mopFrames: 480 } }),
   // L2 Broken Ratlines: snapped rope ladders, and barrels start dropping down the ladders
   brokenRatlines: Object.assign(climbCopy("brokenLadders"), {
     title: "Broken Ratlines", hint: "SNAPPED LADDERS CAN'T BE CLIMBED!", skin: mastSkin({ sky: ["#3f4b5c", "#4b586b", "#59677a", "#6d7a8a", "#808c98"], rain: 18 }),
     mapItem: null, capHasMap: true, capExit: "climb", capLine: "HIGHER AND HIGHER!", mop: { floor: 2, x: 120 },
-    knobs: { ballSpeed: 0.8, throwEvery: 170, throwJitter: 40, ladderChance: 0.4, maxBalls: 4, firstThrow: 110, barrelEvery: 2 } }),
+    knobs: { ballSpeed: 0.95, throwEvery: 125, throwJitter: 40, ladderChance: 0.5, maxBalls: 6, firstThrow: 80, barrelEvery: 2 } }),
   // L3 Yardarm Gaps: jump the gaps while seagulls swoop and loose sails push Rex sideways
   yardarmGaps: Object.assign(climbCopy("gapBeams"), {
     title: "Yardarm Gaps", hint: "JUMP THE GAPS! WATCH THE GULLS", skin: mastSkin({ sky: ["#343e4c", "#3e4858", "#4a5566", "#5a6676", "#6c7886"], rain: 40, lightning: 520 }),
     mapItem: null, capHasMap: true, capExit: "climb", capLine: "THE CROW'S NEST BE MINE!", mop: { floor: 4, x: 186 },
     sails: [{ floor: 3, x1: 6, x2: 78, dir: 1, period: 230 }, { floor: 6, x1: 154, x2: 220, dir: -1, period: 260, phase: 100 }],
-    knobs: { ballSpeed: 0.9, throwEvery: 150, throwJitter: 35, ladderChance: 0.3, maxBalls: 5, firstThrow: 100, barrelEvery: 2, gullEvery: 380, gullFirst: 220 } }),
+    knobs: { ballSpeed: 1.05, throwEvery: 110, throwJitter: 35, ladderChance: 0.4, maxBalls: 6, firstThrow: 75, barrelEvery: 2, gullEvery: 280, gullFirst: 150 } }),
   // L4 The Crow's Nest: full storm, the mast sways so the yardarms tilt back and forth; Pete waits in the crow's nest
   crowsNestTop: Object.assign(climbCopy("bounceDeck"), {
     title: "The Crow's Nest", hint: "THE MAST IS SWAYING! HOLD ON!", skin: mastSkin({ sky: ["#22283a", "#2c3346", "#363e52", "#424b60", "#50596e"], cloud: "#1c2230", cloud2: "#2a3142", rain: 70, lightning: 300 }),
     mapItem: null, capHasMap: true, capExit: "crowsNest", capLine: "YE'LL NEVER CATCH ME!", winLine: "TO SHIPWRECK REEF!", rexLine: "WHO'S STEERING THE SHIP?", crashLine: "WE'VE HIT A REEF!",
     mop: { floor: 3, x: 112 }, captain: { x: 112, floor: 7, dir: -1 }, mastX: 112,
-    knobs: { ballSpeed: 0.95, throwEvery: 140, throwJitter: 30, ladderChance: 0.32, maxBalls: 5, firstThrow: 90, barrelEvery: 2, bounceEvery: 0, gullEvery: 480, gullFirst: 260, sway: 5, swayPeriod: 280, winFrames: 600 } })
+    knobs: { ballSpeed: 1.1, throwEvery: 100, throwJitter: 30, ladderChance: 0.4, maxBalls: 7, firstThrow: 70, barrelEvery: 2, bounceEvery: 0, gullEvery: 320, gullFirst: 160, sway: 5, swayPeriod: 280, winFrames: 600 } })
 });
 CLIMB_LAYOUTS.crowsNestTop.floors[7] = { x1: 56, x2: 168, yl: 78, yr: 78, flow: -1 };
 CLIMB_LAYOUTS.crowsNestTop.ladders = CLIMB_LAYOUTS.crowsNestTop.ladders.map(L => L.b === 7 ? (L.broken ? Object.assign(L, { x: 152 }) : Object.assign(L, { x: 66 })) : L);
