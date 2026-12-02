@@ -30,12 +30,22 @@ with sync_playwright() as p:
         print("  %2d  %-10s %8.2f Hz" % (i, name, f))
     check(len(freqs) == 25, "logged 25 frequencies")
     for i in range(20):
-        check(abs(freqs[i] - expected[i]) < 0.4, "note %d is %s (%.2f Hz), got %.2f" % (i+1, NAMES[i], expected[i], freqs[i]))
-    check(abs(freqs[7] - hz(72)) < 0.4, "note 8 is C5 (523.25 Hz)")
-    check(abs(freqs[19] - hz(84)) < 0.4, "note 20 is C6 (1046.50 Hz)")
+        check(abs(freqs[i] - expected[i]) < 0.001, "note %d is %s (%.2f Hz), got %.2f" % (i+1, NAMES[i], expected[i], freqs[i]))
+    check(abs(freqs[7] - hz(72)) < 0.001, "note 8 is C5 (523.25 Hz)")
+    check(abs(freqs[19] - hz(84)) < 0.001, "note 20 is C6 (1046.50 Hz)")
     check(all(freqs[i] > freqs[i-1] for i in range(1, 20)), "notes 1–20 strictly ascend")
-    check(all(abs(freqs[i] - hz(84)) < 0.4 for i in range(20, 25)), "notes 21–25 hold at C6")
+    check(all(abs(freqs[i] - hz(84)) < 0.001 for i in range(20, 25)), "notes 21–25 hold at C6")
 
+    # the real audio graph (Joe 2026-12-02 pm: the top note sounded flat): every oscillator a streak tone creates is the exact pitch, 0 detune, 0 cents off
+    page.evaluate("""() => { window.__osc = []; const O = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { const o = O.call(this), sv = o.frequency.setValueAtTime.bind(o.frequency);
+      o.frequency.setValueAtTime = (v, t) => { __osc.push({ f: v, type: o.type, detune: o.detune.value, ramp: false }); return sv(v, t); };
+      const rp = o.frequency.exponentialRampToValueAtTime.bind(o.frequency); o.frequency.exponentialRampToValueAtTime = (v, t) => { __osc[__osc.length - 1].ramp = true; return rp(v, t); }; return o; }; }""")
+    import math
+    for n in range(1, 26):
+        page.evaluate("n => { __osc.length = 0; __FF.sfx.tick(n); }", n)
+        oscs = page.evaluate("__osc"); want = hz(MIDIS[min(n, 20) - 1])
+        cents = [1200 * math.log2(o["f"] / want) for o in oscs]
+        check(oscs and all(abs(c) < 0.01 for c in cents) and all(o["detune"] == 0 and not o["ramp"] for o in oscs), "streak %d plays %d oscillator(s) %s at %.3f Hz, max %.4f cents off, no detune, no glide" % (n, len(oscs), "/".join(o["type"] for o in oscs), want, max(abs(c) for c in cents)))
     # a miss (or a new round) returns to the starting note
     page.evaluate("__FF.reset(); __FF.guest(); __FF.setAnim(0); __FF.jump(0, 1)")
     page.wait_for_timeout(200)
