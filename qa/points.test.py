@@ -263,9 +263,12 @@ with sync_playwright() as p:
         wait_for(page, "!!document.querySelector('.opm')", 2000)
         check(page.evaluate("document.querySelector('.opmgo').disabled"), "%s: Continue waits a short beat before it can be tapped" % op)
         snap = "(() => { const c = document.querySelector('.opmrex'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0, n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) { n++; h = (h * 31 + i + d[i - 3]) % 1000000007; } return [n, h]; })()"
-        page.bring_to_front(); frames = []
-        for _ in range(9):
-            frames.append(page.evaluate(snap)); page.wait_for_timeout(350)
+        # bring the tab forward and wait for the first dance frame (the canvas is blank until its first animation frame), then sample until the pose changes
+        page.bring_to_front(); wait_for(page, snap + "[0] > 100", 2000)
+        frames = [page.evaluate(snap)]
+        for _ in range(12):
+            page.wait_for_timeout(300); frames.append(page.evaluate(snap))
+            if len(set(f[1] for f in frames)) >= 2: break
         check(max(f[0] for f in frames) > 100 and len(set(f[1] for f in frames)) >= 2, "%s: pixel Rex is drawn and dancing (frames change)" % op)
         wait_for(page, "document.getElementById('opmaward') && document.getElementById('opmaward').textContent === '+10,000'", 2500)
         page.wait_for_timeout(200)

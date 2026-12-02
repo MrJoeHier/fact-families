@@ -16,7 +16,8 @@
 const CaveEngine = (() => {
   const { W, H, spr, seeded, clamp, makeGame } = ArcadeKit;
   const T = 16, COLS = 14, ROWS = 15, Y0 = 16;
-  const DEFAULT_KNOBS = { rexFrames: 8, climbFrames: 9, fallFrames: 6, guardFrames: 14, guardFall: 8, digFrames: 14, holeFrames: 330, refillFrames: 50,
+  // turnHold: a short left/right tap only turns Rex to face that way (so he can dig in tight spots); holding it this many frames, or a second tap, walks
+  const DEFAULT_KNOBS = { turnHold: 9, rexFrames: 8, climbFrames: 9, fallFrames: 6, guardFrames: 14, guardFall: 8, digFrames: 14, holeFrames: 330, refillFrames: 50,
     trapFrames: 140, wakeFrames: 100, trapPoints: 75, winFrames: 250, ratFrames: 11, napEvery: 0, napFrames: 200, batFrames: 18 };
   const SP = {
     guard: ["..eeeeee..", ".eeeeeeee.", ".eSSSSSSe.", "..SESSES..", "..SSSSSS..", "...SSSS...", "..WbWbWbW.", ".SWbWbWbWS",
@@ -107,7 +108,7 @@ const CaveEngine = (() => {
   }
   function create(canvas, layout, opts) {
     const P = parse(layout), grid = P.grid, gold = P.gold, exitCells = P.exit;
-    const rex = { c: 0, r: 0, tc: 0, tr: 0, p: 1, frames: 8, mv: null, face: 1, anim: 0, inv: 0, digT: 0, x: 0, y: 0, kind: "rex" };
+    const rex = { c: 0, r: 0, tc: 0, tr: 0, p: 1, frames: 8, mv: null, face: 1, anim: 0, inv: 0, digT: 0, x: 0, y: 0, kind: "rex" }, held = { left: 0, right: 0 }; let turnKey = null;
     let G, holes = new Map(), exitOpen = false, guards = [], guardsOn = true, playT = 0, peteWin = null, rubyOpen = false;
     const key = (c, r) => c + "," + r;
     const tile = (c, r) => (c < 0 || c >= COLS || r >= ROWS) ? "=" : r < 0 ? "." : grid[r][c];
@@ -125,7 +126,7 @@ const CaveEngine = (() => {
     function begin(e, c, r, frames, mv) { e.tc = c; e.tr = r; e.p = 0; e.frames = frames; e.mv = mv; if (c !== e.c) e.face = c > e.c ? 1 : -1; }
     function advance(e) { if (e.p >= 1) return false; e.p = Math.min(1, e.p + 1 / e.frames); e.anim++; if (e.p >= 1) { e.c = e.tc; e.r = e.tr; return true; } return false; }
     function resetEntities() {
-      Object.assign(rex, { c: P.rex.c, r: P.rex.r, tc: P.rex.c, tr: P.rex.r, p: 1, mv: null, face: 1, digT: 0 }); px(rex);
+      Object.assign(rex, { c: P.rex.c, r: P.rex.r, tc: P.rex.c, tr: P.rex.r, p: 1, mv: null, face: 1, digT: 0 }); px(rex); held.left = held.right = 0; turnKey = null;
       guards = P.guards.map((s, i) => ({ c: s.c, r: s.r, tc: s.c, tr: s.r, p: 1, frames: 14, mv: null, face: -1, anim: 0, trap: 0, home: s, id: i, x: 0, y: 0, poof: 0,
         kind: s.kind || "deckhand", dir: i % 2 ? 1 : -1, nap: 0, awake: -90 * i }));
       guards.forEach(px); holes = new Map(); playT = 0;
@@ -207,6 +208,7 @@ const CaveEngine = (() => {
             G.fx("spark", g.c * T + 8, Y0 + g.r * T + 8); G.fx("text", g.c * T + 8, Y0 + g.r * T, "POOF!"); Object.assign(g, { c: g.home.c, r: g.home.r, tc: g.home.c, tr: g.home.r, p: 1, trap: 0, poof: 60 }); } });
         }
       }
+      held.left = inp.left ? held.left + 1 : 0; held.right = inp.right ? held.right + 1 : 0; if (turnKey && !held[turnKey]) turnKey = null;
       if (inp.jumpQ > 0) { inp.jumpQ = 0; dig(rex.face); }
       if (rex.digT > 0) rex.digT--;
       else if (rex.p < 1) { if (advance(rex)) collect(); }
@@ -215,7 +217,13 @@ const CaveEngine = (() => {
         if (!supported(rex, rex.c, rex.r) && !isSolid(rex.c, rex.r + 1)) begin(rex, rex.c, rex.r + 1, K.fallFrames, "fall");
         else {
           const order = (isLadder(rex.c, rex.r) || isRope(rex.c, rex.r) || isLadder(rex.c, rex.r + 1)) ? ["up", "down", "left", "right"] : ["left", "right", "up", "down"];
-          for (const d of order) if (inp[d]) { const m = rexMoveFor(d); if (m) { begin(rex, m[0], m[1], m[2], m[3]); if (d === "left" || d === "right") rex.face = d === "left" ? -1 : 1; break; } }
+          for (const d of order) if (inp[d]) {
+            if (d === "left" || d === "right") {   // facing the other way: a short tap just turns him; keep holding (or tap again) to walk
+              const fd = d === "left" ? -1 : 1, hold = K.turnHold || 0;
+              if (rex.face !== fd && held[d] < hold) { rex.face = fd; turnKey = d; break; }
+              if (turnKey === d && held[d] < hold) break;   // still the same tap that turned him: wait for a hold before walking
+            }
+            const m = rexMoveFor(d); if (m) { begin(rex, m[0], m[1], m[2], m[3]); if (d === "left" || d === "right") rex.face = d === "left" ? -1 : 1; break; } }
         }
       }
       px(rex);
@@ -391,9 +399,9 @@ const CaveEngine = (() => {
         // search-bot helpers: step without drawing, rewindable snapshots, and the grid rules
         tick(n) { for (let i = 0; i < n; i++) g2.stepOnly(); },
         snapshot() { return { S: Object.assign({}, g2.S, { fx: [] }), rex: Object.assign({}, rex), guards: guards.map(q => Object.assign({}, q)), holes: [...holes.values()].map(h => Object.assign({}, h)),
-          gold: gold.map(q => q.got), exitOpen, rubyOpen, playT, guardsOn, input: Object.assign({}, g2.input) }; },
+          gold: gold.map(q => q.got), exitOpen, rubyOpen, playT, guardsOn, input: Object.assign({}, g2.input), held: Object.assign({}, held), turnKey }; },
         restore(sn) { Object.assign(g2.S, sn.S, { fx: [] }); Object.assign(rex, sn.rex); guards = sn.guards.map(q => Object.assign({}, q)); holes = new Map(sn.holes.map(h => [key(h.c, h.r), Object.assign({}, h)]));
-          sn.gold.forEach((v, i) => { gold[i].got = v; }); exitOpen = sn.exitOpen; rubyOpen = !!sn.rubyOpen; playT = sn.playT; guardsOn = sn.guardsOn; Object.assign(g2.input, sn.input); },
+          sn.gold.forEach((v, i) => { gold[i].got = v; }); exitOpen = sn.exitOpen; rubyOpen = !!sn.rubyOpen; playT = sn.playT; guardsOn = sn.guardsOn; Object.assign(g2.input, sn.input); if (sn.held) Object.assign(held, sn.held); turnKey = sn.turnKey || null; },
         rules: { tile, diggable, isSolid, isLadder, isRope, holeOpen, supported: (c, r) => supported({}, c, r), COLS, ROWS }
       })
     };
@@ -495,7 +503,7 @@ Object.assign(CAVE_LAYOUTS, {
     ],
     knobs: { guardFrames: 14, wakeFrames: 120, napEvery: 520, napFrames: 200, holeFrames: 340 } },
   // L4 Cargo Maze: dead ends, a hidden trapdoor into the gold vault, 3 deckhands. Then Pete's footsteps go up the ladder.
-  cargoMaze: { title: "Cargo Maze", hint: "FIND THE TRAPDOOR!", trapText: "GRUMBLE!", footsteps: true, footLine: "FOOTSTEPS!\nPETE'S CLIMBING THE MAST!",
+  cargoMaze: { title: "Cargo Maze", hint: "FIND THE TRAPDOOR IN THE FLOOR!", trapText: "GRUMBLE!", footsteps: true, footLine: "FOOTSTEPS!\nPETE'S CLIMBING THE MAST!",
     winLine: "UP THE MAST AFTER HIM!", skin: CAVE_SKIN_TREASURE,
     map: [
       "............S.",
@@ -514,7 +522,8 @@ Object.assign(CAVE_LAYOUTS, {
       "##############",
       "=============="
     ],
-    knobs: { guardFrames: 13, wakeFrames: 110, napEvery: 600, napFrames: 180, holeFrames: 330, winFrames: 430 } }
+    // Joe 2026-12-02 (a huge jump from L3): guardFrames 13 -> 15, wakeFrames 110 -> 150, napEvery 600 -> 460, napFrames 180 -> 230, holeFrames 330 -> 360
+    knobs: { guardFrames: 15, wakeFrames: 150, napEvery: 460, napFrames: 230, holeFrames: 360, winFrames: 430 } }
 });
 const CAVE_BY_LEVEL = ["lowerHold", "crateStacks", "hammockRopes", "cargoMaze"];
 // ---- Crystal Caves (landmark 8): deep inside Skull Rock / Danger Mountain. Gorilla Guardians, cave bats, hard stone, the ruby chest.
@@ -525,7 +534,7 @@ const CAVE_SKIN_CRYSTAL = { scene: "crystal", clear: "#0c0818", wall: "#1a1030",
   stem: "#d8e8c8", cap: "#5af0a0", capHi: "#c8ffe0", pool: "#2a6a9a", poolHi: "#8fe0ff" };
 Object.assign(CAVE_LAYOUTS, {
   // L1 Glowing Tunnels: dirt and hard-stone shelves, 1 Gorilla Guardian. Dig down through the dirt for the buried gold.
-  glowTunnels: { title: "Glowing Tunnels", hint: "STONE CAN'T BE DUG! DIG THE DIRT", intro: "WATCH OUT FOR THE\nGORILLA GUARDIANS!", trapText: "GRUMBLE!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
+  glowTunnels: { title: "Glowing Tunnels", hint: "STONE CAN'T BE DUG! DIG THE DIRT", intro: "WATCH OUT FOR THE\nGORILLA GUARDIANS!", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
     map: [
       "..........S...",
       "..........S...",
@@ -545,7 +554,7 @@ Object.assign(CAVE_LAYOUTS, {
     ],
     knobs: { guardFrames: 17, wakeFrames: 170, napEvery: 420, napFrames: 260, holeFrames: 380, introFrames: 230 } },
   // L2 Crisscross Tunnels: ladders that switch sides, ropes over the bat runs, 1 gorilla and 2 bats
-  crissCross: { title: "Crisscross Tunnels", hint: "BATS! KEEP OUT OF THEIR WAY", trapText: "GRUMBLE!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
+  crissCross: { title: "Crisscross Tunnels", hint: "BATS! KEEP OUT OF THEIR WAY", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
     map: [
       ".S............",
       ".S............",
@@ -565,7 +574,7 @@ Object.assign(CAVE_LAYOUTS, {
     ],
     knobs: { guardFrames: 16, wakeFrames: 150, napEvery: 480, napFrames: 220, holeFrames: 360, batFrames: 20 } },
   // L3 The Crystal Room: a sealed room of gold. Dig in from above, dig down through its floor, climb out. 2 gorillas.
-  crystalRoom: { title: "The Crystal Room", hint: "DIG IN, DIG DOWN, CLIMB OUT!", trapText: "GRUMBLE!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
+  crystalRoom: { title: "The Crystal Room", hint: "DIG IN, DIG DOWN! MIND THE BAT!", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
     map: [
       "............S.",
       "............S.",
@@ -577,15 +586,16 @@ Object.assign(CAVE_LAYOUTS, {
       ".H=........=H.",
       ".H=.$....$.=H.",
       ".H===##=====H.",
-      ".H...$..$...H.",
+      ".H...$.B$...H.",
       "#H#########=H#",
       ".H..........H.",
       ".H.R.$...G..H.",
       "=============="
     ],
-    knobs: { guardFrames: 15, wakeFrames: 130, napEvery: 520, napFrames: 200, holeFrames: 360 } },
+    // Joe 2026-12-02 (L3 easier than L2): + a bat on the lower gold row, guardFrames 15 -> 14, wakeFrames 130 -> 115, napEvery 520 -> 560, batFrames 20
+    knobs: { guardFrames: 14, wakeFrames: 115, napEvery: 560, napFrames: 200, holeFrames: 360, batFrames: 20 } },
   // L4 The Ruby Chamber: dig down two floors to the ruby treasure chest; crystal steps light up to climb out. 2 gorillas and a bat.
-  rubyChamber: { title: "The Ruby Chamber", hint: "DIG DOWN TO THE RUBY TREASURE!", trapText: "GRUMBLE!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL, rubyEnding: true,
+  rubyChamber: { title: "The Ruby Chamber", hint: "DIG DOWN TO THE RUBY TREASURE!", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL, rubyEnding: true,
     winLine: "CATCH THAT PIRATE PETE!",
     map: [
       "......S.......",

@@ -198,6 +198,16 @@ const ArcadeKit = (() => {
         if (f.type === "text") { b.font = fontS; b.fillStyle = "#000"; b.fillText(f.text, f.x - 9, f.y - f.t / 3 + 1); b.fillStyle = "#ffd23f"; b.fillText(f.text, f.x - 10, f.y - f.t / 3); }
         else { b.fillStyle = "#fff6c8"; for (let i = 0; i < 6; i++) { const a = i * 1.05, d = f.t / 2; b.fillRect(Math.round(f.x + Math.cos(a) * d), Math.round(f.y + Math.sin(a) * d), 1, 1); } }
       });
+      // hooks.tilt() (radians): the playfield is drawn tipped (e.g. the Danger Mountain mud slide runs downhill), the HUD stays level.
+      // Looks only: positions and hits don't change. Scaled up a little so no corner shows.
+      const tl = hooks.tilt ? hooks.tilt() : 0;
+      if (tl) {
+        if (!G.tiltBuf) { G.tiltBuf = document.createElement("canvas"); G.tiltBuf.width = W; G.tiltBuf.height = H; }
+        const tc = G.tiltBuf.getContext("2d"); tc.clearRect(0, 0, W, H); tc.drawImage(buf, 0, 0);
+        b.fillStyle = (layout.skin && layout.skin.sky && layout.skin.sky[0]) || "#0b1020"; b.fillRect(0, 0, W, H);
+        const sc = Math.cos(Math.abs(tl)) + (Math.max(W, H) / Math.min(W, H)) * Math.sin(Math.abs(tl)) + 0.01;
+        b.save(); b.translate(W / 2, H / 2); b.rotate(tl); b.scale(sc, sc); b.drawImage(G.tiltBuf, -W / 2, -H / 2); b.restore();
+      }
       // HUD
       b.fillStyle = "rgba(0,0,0,.72)"; b.fillRect(0, 0, W, 13); b.font = font;
       spr(b, SPR.heart, 3, 3, false); b.fillStyle = "#fff"; b.fillText("x" + S.lives, 12, 10);

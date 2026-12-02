@@ -383,8 +383,9 @@ with sync_playwright() as p:
     T8 = ["Glowing Tunnels", "Crisscross Tunnels", "The Crystal Room", "The Ruby Chamber"]
     for lv in (1, 2, 3, 4):
         open_level(8, lv)
+        # Joe 2026-12-02: The Crystal Room (L3) gets a bat so it is harder than Crisscross (L2)
         info = ev("(() => { const a = __FF.arc, L = a.layout; return { title: L.title, scene: L.skin.scene, gorillas: a.guards().filter(g => g.kind === 'gorilla').length, bats: a.guards().filter(g => g.kind === 'bat').length, ruby: a.gold.filter(g => g.ruby).length}; })()")
-        check(info["title"] == T8[lv - 1] + " %d/4" % lv and info["scene"] == "crystal" and info["gorillas"] == [1, 1, 2, 2][lv - 1] and info["bats"] == [0, 2, 0, 1][lv - 1] and info["ruby"] == (1 if lv == 4 else 0),
+        check(info["title"] == T8[lv - 1] + " %d/4" % lv and info["scene"] == "crystal" and info["gorillas"] == [1, 1, 2, 2][lv - 1] and info["bats"] == [0, 2, 1, 1][lv - 1] and info["ruby"] == (1 if lv == 4 else 0),
               "level %d is %s in the crystal caves (%s)" % (lv, T8[lv - 1], info))
         ev("() => { const a = __FF.arc; a.rex.inv = 9999; a.tick(200); }"); canvas("L8-crystal-caves-%s.png" % LV8[lv - 1])
     # Gorilla Guardians fall into dug holes, grumble and climb back out
@@ -392,7 +393,7 @@ with sync_playwright() as p:
     r = ev("""(() => { const a = __FF.arc, g = a.guards()[0]; a.teleport(5, 5); a.rex.face = -1; a.tick(200); const dug = a.pressDig(-1); a.tick(16); a.placeGuard(0, 4, 5);
       let trapped = false, out = false, n = 0; a.rex.inv = 9999;
       while (n++ < 900) { a.tick(1); if (g.trap > 0) trapped = true; if (trapped && g.trap <= 0 && g.r === 5) { out = true; break; } } return { dug, trapped, out, mode: a.S.mode }; })()""")
-    check(r["dug"] and r["trapped"] and r["out"], "Gorilla Guardian drops into a dug hole (GRUMBLE!) and climbs back out (%s)" % r)
+    check(r["dug"] and r["trapped"] and r["out"], "Gorilla Guardian drops into a dug hole (BOO HOO HOO!) and climbs back out (%s)" % r)
     open_level(8, 1); ev("() => { const a = __FF.arc, g = a.guards()[0]; a.teleport(5, 5); a.rex.face = -1; a.tick(200); a.pressDig(-1); a.tick(16); a.placeGuard(0, 4, 5); a.rex.inv = 9999; let n = 0; while (!(g.trap > 0) && n++ < 400) a.tick(1); a.tick(10); }")
     canvas("L8-crystal-caves-gorilla-grumble.png")
     # hard stone can't be dug, dirt can

@@ -108,22 +108,45 @@ const ClimbEngine = (() => {
   }
   // Skull Rock at sunset: the mossy grey skull face, a waterfall pouring down one side into a pool, jungle far below
   function cliffScene(c, layout, floors, r) {
-    const sk = layout.skin, fr = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, fx = sk.fallX == null ? 200 : sk.fallX;
-    c.fillStyle = "#ffe6a8"; c.beginPath(); c.arc(40, 40, 11, 0, 7); c.fill();   // low sun
+    // skin.height 0..3 = how far up Skull Rock this level is (Joe 2026-12-02: each level its own backdrop, a sense of going higher):
+    // 0 the foot of the cliff in the jungle, 1 above the treetops, 2 up in the clouds, 3 (or unset) the top: the skull's face itself
+    const sk = layout.skin, fr = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, fx = sk.fallX == null ? 200 : sk.fallX, ht = sk.height == null ? 3 : sk.height;
+    c.fillStyle = sk.sun || "#ffe6a8"; c.beginPath(); c.arc(40, [22, 30, 36, 40][ht], 11, 0, 7); c.fill();   // the sun sinks lower as Rex climbs into the evening
     for (let i = 0; i < 8; i++) { const x = Math.floor(r() * W), y = 20 + Math.floor(r() * 40), w = 26 + Math.floor(r() * 30); fr(x - w / 2, y, w, 3, sk.cloud); fr(x - w / 3, y - 2, w * 0.6, 2, sk.cloud); }
-    // the rock: a tall rounded skull, wider at the top, with a jaw at the bottom
-    for (let y = 18; y < 250; y++) { const u = (y - 18) / 232, half = 96 - Math.max(0, (u - 0.62) * 70) + Math.sin(y / 9) * 2 - (u < 0.08 ? (0.08 - u) * 400 : 0), cx = 102;
-      fr(Math.round(cx - half), y, Math.round(half * 2), 1, (y >> 3) & 1 ? sk.rock : sk.rock2); }
+    // the rock: at the top a tall rounded skull, wider at the top, with a jaw at the bottom; lower down a rough wall of rock
+    for (let y = 18; y < 250; y++) { const u = (y - 18) / 232, cx = 102,
+        half = ht === 3 ? 96 - Math.max(0, (u - 0.62) * 70) + Math.sin(y / 9) * 2 - (u < 0.08 ? (0.08 - u) * 400 : 0) : 70 + Math.sin(y / 7 + ht) * 3 + Math.sin(y / 23) * 3;
+      const x0 = ht === 3 ? Math.round(cx - half) : Math.round(130 - half);   // lower down the rock is a wall on the right, with the view out to the left
+      fr(x0, y, Math.round(half * 2) + (ht === 3 ? 0 : 30), 1, (y >> 3) & 1 ? sk.rock : sk.rock2); }
+    if (ht < 3) {   // the view out to the left: the horizon drops away as Rex climbs (jungle -> treetops below -> sea and clouds far below)
+      const hz = [150, 172, 196][ht];
+      if (ht === 0) { fr(0, 120, 62, 130, "#3f7a38"); for (let x = -4; x < 62; x += 11) { fr(x, 110 + ((x * 7) % 14), 14, 20, "#356b30"); fr(x + 4, 130, 4, 120, "#5a3b20"); } }
+      else { fr(0, hz, 62, 250 - hz, sk.sea); fr(0, hz, 62, 2, sk.foam); fr(0, hz + 6, 50, 1, sk.foam);
+        for (let x = 0; x < 62; x += 9) fr(x, hz - 4 - ((x * 3) % 5), 9, 5 + ((x * 3) % 5), ht === 1 ? "#3f7a38" : "#5f7f70");   // the island's jungle, far below
+        if (ht === 2) for (let x = -6; x < 62; x += 16) { fr(x, hz + 18 + ((x * 5) % 9), 20, 6, "#f4eef0"); fr(x + 4, hz + 16 + ((x * 5) % 9), 12, 2, "#fff"); } }
+    }
     for (let k = 0; k < 70; k++) { const x = 10 + Math.floor(r() * 184), y = 24 + Math.floor(r() * 220); fr(x, y, 3 + Math.floor(r() * 6), 2, r() < 0.5 ? sk.rockDark : sk.rockLight); }
-    for (let k = 0; k < 22; k++) { const x = 12 + Math.floor(r() * 180), y = 30 + Math.floor(r() * 210); fr(x, y, 6 + Math.floor(r() * 8), 3, sk.moss); fr(x + 2, y + 3, 1, 3 + Math.floor(r() * 6), sk.mossDark); }
-    // eye caves and nose (faint: the ledges are in front of them)
-    [[58, 34], [124, 34]].forEach(([ex, ey]) => { fr(ex, ey, 26, 14, sk.eye); fr(ex + 3, ey - 3, 20, 3, sk.eye); fr(ex + 2, ey + 14, 22, 2, sk.rockDark); });
-    fr(96, 56, 8, 8, sk.eye); fr(98, 64, 4, 2, sk.eye);
+    for (let k = 0; k < [34, 26, 16, 22][ht]; k++) { const x = 12 + Math.floor(r() * 180), y = 30 + Math.floor(r() * 210); fr(x, y, 6 + Math.floor(r() * 8), 3, sk.moss); fr(x + 2, y + 3, 1, 3 + Math.floor(r() * 6), sk.mossDark); }
+    if (ht === 3) {   // eye caves and nose (faint: the ledges are in front of them)
+      [[58, 34], [124, 34]].forEach(([ex, ey]) => { fr(ex, ey, 26, 14, sk.eye); fr(ex + 3, ey - 3, 20, 3, sk.eye); fr(ex + 2, ey + 14, 22, 2, sk.rockDark); });
+      fr(96, 56, 8, 8, sk.eye); fr(98, 64, 4, 2, sk.eye);
+    }
     // hanging vines on the rock face
     for (let v = 0; v < 7; v++) { const vx = 16 + v * 27 + Math.floor(r() * 8), len = 30 + Math.floor(r() * 50), vy = 20 + Math.floor(r() * 120); for (let y = vy; y < vy + len; y += 2) fr(vx + Math.round(Math.sin(y / 8) * 1.5), y, 1, 2, sk.mossDark); }
-    // the waterfall + mist pool
-    fr(fx, 14, 20, 236, sk.fall); fr(fx + 3, 14, 2, 236, sk.fallHi); fr(fx + 12, 14, 1, 236, sk.fallHi); fr(fx - 4, 14, 4, 236, sk.rockDark); fr(fx + 20, 14, 4, 236, sk.rockDark);
-    fr(0, 238, W, 12, sk.jungle); for (let x = 0; x < W; x += 7) fr(x, 234 + (x % 3), 6, 4, sk.jungle);
+    // the waterfall (at the top it pours over the lip of the rock; at the foot it crashes into a misty pool)
+    const fTop = ht === 3 ? 24 : 14; fr(fx, fTop, 20, 250 - fTop, sk.fall); fr(fx + 3, fTop, 2, 250 - fTop, sk.fallHi); fr(fx + 12, fTop, 1, 250 - fTop, sk.fallHi); fr(fx - 4, 14, 4, 236, sk.rockDark); fr(fx + 20, 14, 4, 236, sk.rockDark);
+    if (ht === 3) { fr(fx - 6, fTop - 4, 32, 4, sk.rockDark); fr(fx - 2, fTop - 2, 24, 2, sk.fallHi); }
+    if (ht === 0) {   // the foot of the cliff: jungle trees, ferns and the waterfall's pool
+      fr(0, 230, W, 20, sk.jungle); for (let x = 0; x < W; x += 7) fr(x, 226 + (x % 3), 6, 4, sk.jungle);
+      [6, 60, 150].forEach(tx => { fr(tx, 196, 7, 40, "#5a3b20"); fr(tx - 9, 186, 25, 12, "#2f6a2c"); fr(tx - 5, 180, 17, 7, "#3f8a34"); });
+      fr(fx - 8, 236, 36, 8, sk.sea); for (let k = 0; k < 6; k++) fr(fx - 6 + k * 6, 230 + (k & 1) * 2, 4, 3, sk.foam);
+    } else if (ht === 1) {   // above the treetops: the jungle canopy is below Rex now
+      for (let x = -6; x < W; x += 13) { const hh = 6 + ((x * 7) % 9); fr(x, 250 - hh, 14, hh, (x >> 3) & 1 ? "#3f7a38" : "#356b30"); fr(x + 3, 248 - hh, 8, 2, "#4f9444"); }
+    } else {          // up in the clouds: cloud tops below the ledges, and far off the sea
+      fr(0, 244, W, 6, sk.sea); for (let x = -10; x < W; x += 18) { const hh = 8 + ((x * 5 + ht * 7) % 10); fr(x, 250 - hh, 22, hh, "#f4eef0"); fr(x + 4, 248 - hh, 14, 3, "#ffffff"); }
+      if (ht === 3) for (let x = -4; x < W; x += 15) fr(x, 236 + ((x * 3) % 5), 17, 6, "rgba(255,240,240,.85)");
+    }
+    if (ht >= 1) [[30, 70], [150, 96], [176, 62]].slice(0, ht + 0).forEach(([bx, by]) => { fr(bx, by, 2, 1, "#2a2620"); fr(bx + 2, by + 1, 2, 1, "#2a2620"); fr(bx + 4, by, 2, 1, "#2a2620"); });   // seabirds gliding below the peak
     if (layout.caveMouth) {   // the skull's mouth: a dark cave on the goal ledge, with rocky teeth
       const g = floors[layout.goalFloor], mx = layout.caveMouth.x, gy = Math.round(g.y(Math.max(g.x1, Math.min(g.x2, mx))));
       for (let y = gy - 26; y < gy; y++) { const w = Math.round(14 * Math.sqrt(Math.max(0, 1 - ((gy - y) / 26 - 1) ** 2 * 0)) * Math.min(1, (y - gy + 27) / 8)); fr(mx - w, y, w * 2, 1, sk.eye); }
@@ -446,15 +469,30 @@ const ClimbEngine = (() => {
       if (sk.lightning && (f0 % sk.lightning < 4 || (f0 % sk.lightning > 8 && f0 % sk.lightning < 11))) { b.fillStyle = "rgba(255,255,255,.28)"; b.fillRect(0, 13, W, H - 13); }
       // Crow's Nest ending: Rex alone up top, the mast sways, and then CRASH! The ship hits a reef.
       if (S.mode === "win" && layout.capExit === "crowsNest") {
-        const t = S.t, ramp = Math.min(1, Math.max(0, (t - 170) / 40)), fade = t > CRASH_T + 40 ? Math.max(0, 1 - (t - CRASH_T - 40) / 60) : 1;
-        const ang = Math.sin((t - 170) / 13) * 0.05 * ramp * fade + (t >= CRASH_T ? 0.04 * Math.min(1, (t - CRASH_T) / 8) * fade : 0);
+        // CRASH! the ship jolts, then tips all the way over onto its side and the sea rushes in (sets up Shipwreck Reef)
+        const t = S.t, ramp = Math.min(1, Math.max(0, (t - 170) / 40)), TIP0 = CRASH_T + 24, TIP1 = CRASH_T + 120, TIP = K.tipAngle || 1.45;
+        const u = Math.min(1, Math.max(0, (t - TIP0) / (TIP1 - TIP0))), ease = u * u * (3 - 2 * u);
+        const sway = t < TIP0 ? Math.sin((t - 170) / 13) * 0.05 * ramp : 0;
+        const ang = sway + (t >= CRASH_T ? 0.04 * Math.min(1, (t - CRASH_T) / 8) + (TIP - 0.04) * ease : 0);
         const shake = t >= CRASH_T && t < CRASH_T + 36 ? ((t * 7) % 5 - 2) * 2 : 0;
-        if (ang || shake) { const rc = rot.getContext("2d"); rc.clearRect(0, 0, W, H); rc.drawImage(buf, 0, 0); b.fillStyle = sk.sky[0]; b.fillRect(0, 0, W, H);
-          b.save(); b.translate(112 + shake, 250 + (shake ? shake / 2 : 0)); b.rotate(ang); b.drawImage(rot, -112, -250); b.restore(); }
+        if (ang || shake) { const rc = rot.getContext("2d"); rc.clearRect(0, 0, W, H); rc.drawImage(buf, 0, 0);
+          for (let i = 0; i < sk.sky.length; i++) { b.fillStyle = sk.sky[i]; b.fillRect(0, Math.floor(i * H / sk.sky.length), W, Math.ceil(H / sk.sky.length) + 1); }
+          const py = 250 - 110 * ease, sc = 1 - 0.2 * ease;   // the pivot climbs to mid-screen as she rolls, so the whole capsized ship stays in view
+          b.save(); b.translate(112 + shake, py + (shake ? shake / 2 : 0)); b.rotate(ang); b.scale(sc, sc); b.drawImage(rot, -112, -py); b.restore(); }
+        if (t >= CRASH_T) {   // the sea and the reef: the water rises as the ship rolls over
+          const sea = Math.round(H - 8 - 52 * ease), f2 = S.frame;
+          b.fillStyle = sk.sea || "#2a5d8f"; b.fillRect(0, sea, W, H - sea); b.fillStyle = "rgba(255,255,255,.75)";
+          for (let x = -8; x < W; x += 16) b.fillRect(x + ((f2 >> 2) % 16), sea + ((x >> 4) & 1), 9, 2);
+          b.fillStyle = "#3a3a44"; [[30, 9], [74, 6], [176, 11], [206, 7]].forEach(([rx, rh]) => { b.fillRect(rx - 6, sea - rh + 4, 12, rh); b.fillRect(rx - 3, sea - rh, 6, 4); });
+          if (t < CRASH_T + 60 || ease > 0) { b.fillStyle = "rgba(255,255,255,.8)"; for (let i = 0; i < 6; i++) b.fillRect(120 + i * 11 - Math.round(ease * 40), sea - 4 - ((f2 + i * 5) % 8), 3, 3); }   // spray where the hull hits the water
+        }
         if (t >= CRASH_T && t < CRASH_T + 5) { b.fillStyle = "rgba(255,255,255,.7)"; b.fillRect(0, 0, W, H); }
         if (t > 150 && t < CRASH_T - 10) bubbleRex(layout.rexLine || "WHO'S STEERING THE SHIP?");
         if (t >= CRASH_T && t < CRASH_T + 60) { b.font = font; const sc = 1 + Math.min(1, (t - CRASH_T) / 10); b.save(); b.translate(112, 104); b.scale(sc, sc); b.fillStyle = "#000"; b.fillText("CRASH!", -22, 1); b.fillStyle = "#ff8a3d"; b.fillText("CRASH!", -23, 0); b.restore(); }
-        if (t >= CRASH_T + 40 && t < K.winFrames - 115) bubbleRex(layout.crashLine || "WE'VE HIT A REEF!");
+        if (t >= CRASH_T + 40 && t < K.winFrames - 115) {   // Rex has tipped away with the ship, so his line is a banner at the top
+          const line = layout.crashLine || "WE'VE HIT A REEF!"; b.font = font; const w = Math.ceil(b.measureText(line).width) + 12, x0 = Math.round((W - w) / 2);
+          b.fillStyle = "#fff"; b.fillRect(x0, 30, w, 15); b.fillStyle = "#000"; b.fillRect(x0, 30, w, 1); b.fillRect(x0, 44, w, 1); b.fillRect(x0, 30, 1, 15); b.fillRect(x0 + w - 1, 30, 1, 15); b.fillText(line, x0 + 6, 41);
+        }
       }
       S.fx.forEach(f => {
         if (f.type === "text") { b.font = fontS; b.fillStyle = "#000"; b.fillText(f.text, f.x - 9, f.y - f.t / 3 + 1); b.fillStyle = "#ffd23f"; b.fillText(f.text, f.x - 10, f.y - f.t / 3); }
@@ -651,8 +689,9 @@ Object.assign(CLIMB_LAYOUTS, {
       { x1: 0, x2: 196, yl: 110, yr: 118 }, { x1: 0, x2: 152, yl: 78, yr: 78, flow: 1 }],
     ladders: [{ x: 186, a: 0, b: 1 }, { x: 30, a: 1, b: 2 }, { x: 112, a: 1, b: 2 }, { x: 72, a: 2, b: 3 }, { x: 180, a: 2, b: 3 }, { x: 36, a: 3, b: 4 }, { x: 150, a: 3, b: 4 }, { x: 132, a: 4, b: 5 }],
     coins: [{ level: 1, x: 214 }, { level: 2, x: 8 }, { level: 3, x: 188 }, { level: 4, x: 184, h: 17 }],
-    start: { x: 14 }, captain: { x: 18, dir: 1 },
-    knobs: { ballSpeed: 0.58, throwEvery: 220, throwJitter: 40, ladderChance: 0.12, maxBalls: 3, firstThrow: 160, introFrames: 220 } }),
+    start: { x: 14 }, captain: { x: 18, dir: 1 }, skin: cliffSkin({ height: 0, sky: ["#4f8fd0", "#6fa6d8", "#93bedf", "#bcd6de", "#e2e2c8"], cloud: "rgba(255,255,255,.7)" }),
+    // Joe 2026-12-02 even out the levels: ballSpeed 0.58 -> 0.66, throwEvery 220 -> 195, ladderChance 0.12 -> 0.16
+    knobs: { ballSpeed: 0.66, throwEvery: 195, throwJitter: 40, ladderChance: 0.16, maxBalls: 3, firstThrow: 160, introFrames: 220 } }),
   // L2 Broken Cliff Face: cracked ledges crumble if Rex stands on them for 2 seconds (they grow back), snapped vines
   brokenCliff: cliffLayout({
     title: "Broken Cliff Face", hint: "CRACKED LEDGES CRUMBLE! KEEP MOVING", capExit: "climb", capLine: "THE ROCK BE CRUMBLIN'!",
@@ -661,8 +700,8 @@ Object.assign(CLIMB_LAYOUTS, {
     ladders: [{ x: 24, a: 0, b: 1 }, { x: 100, a: 1, b: 2 }, { x: 180, a: 1, b: 2, broken: true }, { x: 150, a: 2, b: 3 }, { x: 40, a: 2, b: 3, broken: true },
       { x: 180, a: 3, b: 4 }, { x: 60, a: 3, b: 4 }, { x: 96, a: 4, b: 5 }],
     coins: [{ level: 1, x: 188 }, { level: 2, x: 24 }, { level: 3, x: 188 }, { level: 4, x: 188 }],
-    start: { x: 10 }, captain: { x: 180, dir: -1 },
-    knobs: { ballSpeed: 0.78, throwEvery: 175, throwJitter: 40, ladderChance: 0.25, maxBalls: 4, firstThrow: 120 } }),
+    start: { x: 10 }, captain: { x: 180, dir: -1 }, skin: cliffSkin({ height: 1, sky: ["#5a6fb0", "#7f88c0", "#b0a0b8", "#e0b890", "#f4d29a"] }),
+    knobs: { ballSpeed: 0.8, throwEvery: 168, throwJitter: 40, ladderChance: 0.25, maxBalls: 4, firstThrow: 120 } }),   // ballSpeed 0.78 -> 0.8, throwEvery 175 -> 168
   // L3 Beside the Waterfall: gaps to jump, coconuts that bounce unpredictably, and spray that pushes Rex back down the vines by the falls
   besideFalls: cliffLayout({
     title: "Beside the Waterfall", hint: "SPRAY PUSHES! COCONUTS BOUNCE!", capExit: "climb", capLine: "COCONUTS FOR YE!",
@@ -671,7 +710,7 @@ Object.assign(CLIMB_LAYOUTS, {
     ladders: [{ x: 186, a: 0, b: 1 }, { x: 40, a: 1, b: 2 }, { x: 150, a: 1, b: 2, broken: true }, { x: 184, a: 2, b: 3 }, { x: 40, a: 3, b: 4 }, { x: 120, a: 4, b: 5 }],
     spray: [{ x: 186, period: 260, on: 70 }, { x: 184, period: 240, on: 60, phase: 120 }],
     coins: [{ level: 1, x: 24 }, { level: 2, x: 190 }, { level: 3, x: 24 }, { level: 4, x: 190, h: 17 }],
-    start: { x: 14 }, captain: { x: 18, dir: 1 },
+    start: { x: 14 }, captain: { x: 18, dir: 1 }, skin: cliffSkin({ height: 2, sky: ["#4a3a72", "#7a4c7e", "#b8687a", "#e8946a", "#f6c27a"] }),
     knobs: { ballSpeed: 0.85, throwEvery: 150, throwJitter: 35, ladderChance: 0.3, maxBalls: 5, firstThrow: 100, cocoEvery: 2, bounceH: 18, bouncePeriod: 44 } }),
   // L4 Up to the Skull: boulders, bouncing coconuts, a crumbly ledge and the spray, all together. Pete runs into the cave in the skull's mouth.
   upToSkull: cliffLayout({
@@ -683,8 +722,9 @@ Object.assign(CLIMB_LAYOUTS, {
       { x: 184, a: 3, b: 4 }, { x: 66, a: 4, b: 5 }, { x: 160, a: 4, b: 5, broken: true }],
     spray: [{ x: 184, period: 250, on: 60, phase: 60 }],
     coins: [{ level: 1, x: 100 }, { level: 2, x: 190 }, { level: 3, x: 10 }, { level: 4, x: 30 }],
-    start: { x: 10 }, captain: { x: 140, dir: -1 },
-    knobs: { ballSpeed: 0.92, throwEvery: 140, throwJitter: 30, ladderChance: 0.3, maxBalls: 5, firstThrow: 90, cocoEvery: 3, bounceH: 18, bouncePeriod: 44, winFrames: 330 } })
+    start: { x: 10 }, captain: { x: 140, dir: -1 }, skin: cliffSkin({ height: 3 }),
+    // Joe 2026-12-02 (most of the landmark's time was this level): ballSpeed 0.92 -> 0.86, throwEvery 140 -> 152, maxBalls 5 -> 4, cocoEvery 3 -> 4
+    knobs: { ballSpeed: 0.86, throwEvery: 152, throwJitter: 30, ladderChance: 0.3, maxBalls: 4, firstThrow: 90, cocoEvery: 4, bounceH: 18, bouncePeriod: 44, winFrames: 330 } })
 });
 const CLIFF_BY_LEVEL = ["mossyLedges", "brokenCliff", "besideFalls", "upToSkull"];
 /*CLIMB-END*/

@@ -56,7 +56,7 @@ BOT_JS = r"""
       if (a.S.deaths > deaths0 || a.S.mode === "dying" || a.S.mode === "over") continue;
       const acts = st.acts.concat([ai]);
       if (a.S.mode === "win") return { acts, segs: k + 1 };
-      const r = a.rex, key = [r.c, r.r, r.tc, r.tr, Math.round(r.p * 3), r.digT > 0 ? 1 : 0, a.gold.map(g => g.got ? 1 : 0).join(""),
+      const r = a.rex, key = [r.c, r.r, r.tc, r.tr, r.face, Math.round(r.p * 3), r.digT > 0 ? 1 : 0, a.gold.map(g => g.got ? 1 : 0).join(""),
         a.holes().map(q => q.c + ":" + q.r).sort().join(","), a.guards().map(g => g.c + ":" + g.r + ":" + g.tc + ":" + g.tr + ":" + (g.trap > 0 ? 1 : 0)).join(",")].join("|");
       if (seen.has(key)) continue; seen.add(key);
       next.push({ sn: a.snapshot(), acts, h: h() });

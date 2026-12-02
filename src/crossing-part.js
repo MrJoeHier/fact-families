@@ -661,13 +661,13 @@ Object.assign(CROSSING_LAYOUTS, {
       { row: 5, type: "sand" },
       { row: 6, type: "sand", kind: "crab", dir: 1, speed: 0.42, len: 13, count: 3, spacing: 90, offset: 40 },
       { row: 7, type: "sand", kind: "crab", dir: -1, speed: 0.38, len: 13, count: 2, spacing: 120, offset: 70 },
-      { row: 8, type: "sand" },
+      { row: 8, type: "sand", kind: "crab", dir: 1, speed: 0.34, len: 13, count: 2, spacing: 112, offset: 20 },   // Joe 2026-12-02 too easy: was a plain sandbar
       { row: 9, type: "water", kind: "crates", dir: 1, speed: 0.34, len: 32, count: 4, spacing: 72, offset: 20 },
       { row: 10, type: "water", kind: "plank", dir: -1, speed: 0.3, len: 60, count: 3, spacing: 104, offset: 50 },
       { row: 11, type: "water", kind: "crates", dir: 1, speed: 0.3, len: 32, count: 4, spacing: 72, offset: 0 }
     ],
     coins: [{ row: 8, x: 40 }, { row: 5, x: 184 }, { row: 10, lane: true, item: 1 }, { row: 1, x: 120 }],
-    knobs: { speedMul: 1.0, timeLimit: 30, introFrames: 200 }
+    knobs: { speedMul: 1.05, timeLimit: 30, introFrames: 200 }   // speedMul 1.0 -> 1.05
   }),
   // L2: tide flats. Sandbars rise out of the water and the tide covers them again: watch for the creeping foam.
   reefTideFlats: Object.assign({}, REEF_BASE, {
@@ -682,17 +682,17 @@ Object.assign(CROSSING_LAYOUTS, {
       { row: 7, type: "water", kind: "plank", dir: 1, speed: 0.32, len: 60, count: 3, spacing: 104, offset: 10 },
       { row: 8, type: "tide", spans: [[0, 72], [104, 200]], tide: { period: 300, warn: 60, wet: 85, phase: 0 } },
       { row: 9, type: "water", kind: "crates", dir: -1, speed: 0.36, len: 32, count: 4, spacing: 72, offset: 40 },
-      { row: 10, type: "sand" },
+      { row: 10, type: "sand", kind: "crab", dir: -1, speed: 0.4, len: 13, count: 2, spacing: 112, offset: 60 },   // was a plain sandbar
       { row: 11, type: "water", kind: "plank", dir: 1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 40 }
     ],
     coins: [{ row: 10, x: 40 }, { row: 6, x: 184 }, { row: 2, x: 40 }, { row: 7, lane: true, item: 0 }],
-    knobs: { speedMul: 1.1, timeLimit: 30 }
+    knobs: { speedMul: 1.15, timeLimit: 30 }   // speedMul 1.1 -> 1.15
   }),
   // L3: the wreckage field. Broken hull pieces tilt and bubble, then sink; pink jellyfish drift through the water.
   reefWreckField: Object.assign({}, REEF_BASE, {
     title: "Wreckage Field", hint: "BUBBLES = SINKING! MIND THE JELLIES!", winLine: "THROUGH THE WRECKAGE!", noCaptain: true, seed: 47,
     lanes: [
-      { row: 1, type: "sand" },
+      { row: 1, type: "sand", kind: "crab", dir: -1, speed: 0.5, len: 13, count: 3, spacing: 84, offset: 50 },   // Joe 2026-12-02: the row before the beach had no hazard
       { row: 2, type: "water", kind: "crates", dir: -1, speed: 0.4, len: 32, count: 4, spacing: 72, offset: 10 },
       { row: 3, type: "water", kind: "wreck", dir: 1, speed: 0.34, len: 48, count: 3, spacing: 104, offset: 20, dive: { items: [0, 2], period: 340, warn: 70, under: 80, phase: [0, 170] } },
       { row: 4, type: "water", kind: "plank", dir: -1, speed: 0.32, len: 60, count: 3, spacing: 104, offset: 40, fins: { kind: "jelly", dir: 1, speed: 0.25, len: 10, count: 1, spacing: 260, offset: 60 } },
@@ -705,13 +705,13 @@ Object.assign(CROSSING_LAYOUTS, {
       { row: 11, type: "water", kind: "wreck", dir: 1, speed: 0.3, len: 48, count: 3, spacing: 104, offset: 30, dive: { items: [1], period: 360, warn: 70, under: 80, phase: [0] } }
     ],
     coins: [{ row: 9, x: 40 }, { row: 1, x: 184 }, { row: 5, x: 24 }, { row: 6, lane: true, item: 0 }],
-    knobs: { speedMul: 1.2, timeLimit: 30 }
+    knobs: { speedMul: 1.25, timeLimit: 30 }   // speedMul 1.2 -> 1.25
   }),
   // L4: the surf zone. Big waves foam up, then sweep a whole lane; ride the sea turtles in to Skull Island's beach.
   reefSurf: Object.assign({}, REEF_BASE, {
     title: "The Surf Zone", hint: "FOAM = BIG WAVE! RIDE THE TURTLES!", winLine: "SKULL ISLAND!", capLine: "SEE YE IN THE JUNGLE!", rexWinLine: "PIRATE BOOT PRINTS!", bootPrints: true, seed: 53, captain: { x: 112, dy: 12 },
     lanes: [
-      { row: 1, type: "sand", wave: { period: 330, warn: 80, dur: 36, phase: 250 } },
+      { row: 1, type: "sand", kind: "crab", dir: 1, speed: 0.45, len: 13, count: 2, spacing: 112, offset: 30, wave: { period: 330, warn: 80, dur: 36, phase: 250 } },   // + crabs (the wave alone left the row empty most of the time)
       { row: 2, type: "water", kind: "seaturtle", dir: -1, speed: 0.34, len: 34, count: 3, spacing: 88, offset: 20 },
       { row: 3, type: "water", kind: "plank", dir: 1, speed: 0.36, len: 60, count: 3, spacing: 104, offset: 40, wave: { period: 360, warn: 80, dur: 36, phase: 60 } },
       { row: 4, type: "sand", kind: "crab", dir: -1, speed: 0.5, len: 13, count: 3, spacing: 84, offset: 10 },
@@ -724,7 +724,7 @@ Object.assign(CROSSING_LAYOUTS, {
       { row: 11, type: "water", kind: "seaturtle", dir: 1, speed: 0.3, len: 34, count: 3, spacing: 88, offset: 10 }
     ],
     coins: [{ row: 9, x: 184 }, { row: 6, x: 40 }, { row: 1, x: 120 }, { row: 8, lane: true, item: 1 }],
-    knobs: { speedMul: 1.25, timeLimit: 30 }
+    knobs: { speedMul: 1.3, timeLimit: 30 }   // speedMul 1.25 -> 1.3
   })
 });
 const REEF_BY_LEVEL = ["reefWreckage", "reefTideFlats", "reefWreckField", "reefSurf"];
