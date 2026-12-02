@@ -80,6 +80,7 @@ with sync_playwright() as p:
         gain = pts(pg) - before
         txt = pg.inner_text("#overlay-root")
         check(gain == rep and ("%d re-pass points" % rep) in txt, "%s re-pass pays %d (10%% of the level) and says '%d re-pass points' (+%d)" % (nm, rep, rep, gain))
+        check(ev("(() => { const e = document.querySelector('.repass'); return e ? getComputedStyle(e).color : ''; })()") == 'rgb(31, 107, 42)', "the re-pass line is dark green and readable on the card (%s)" % ev("(() => { const e = document.querySelector('.repass'); return e ? getComputedStyle(e).color + ' ' + getComputedStyle(e).opacity : ''; })()"))
         if lv == 2:
             pg.wait_for_timeout(1500); check(ev("document.querySelectorAll('.ptpop').length") <= 1, "one +40 pop-up, not a pile (%d)" % ev("document.querySelectorAll('.ptpop').length")); pg.screenshot(path=OUT + "replay-repass-card.png")
         check(snap(pg) == J0, "%s: the real journey is unchanged" % nm)
