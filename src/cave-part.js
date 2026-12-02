@@ -552,7 +552,7 @@ Object.assign(CAVE_LAYOUTS, {
       "..$........H..",
       "=============="
     ],
-    knobs: { guardFrames: 17, wakeFrames: 170, napEvery: 420, napFrames: 260, holeFrames: 380, introFrames: 230 } },
+    knobs: { guardFrames: 15, wakeFrames: 140, napEvery: 540, napFrames: 200, holeFrames: 360, introFrames: 230 } },   // Joe 2026-12-02 pm (t185u): LM8 L1-3 too easy; the old L4 difficulty is now L2, L1 a bit easier than that, L3 a bit harder, L4 harder still
   // L2 Crisscross Tunnels: ladders that switch sides, ropes over the bat runs, 1 gorilla and 2 bats
   crissCross: { title: "Crisscross Tunnels", hint: "BATS! KEEP OUT OF THEIR WAY", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
     map: [
@@ -572,7 +572,7 @@ Object.assign(CAVE_LAYOUTS, {
       "###########=##",
       "=============="
     ],
-    knobs: { guardFrames: 16, wakeFrames: 150, napEvery: 480, napFrames: 220, holeFrames: 360, batFrames: 20 } },
+    knobs: { guardFrames: 14, wakeFrames: 120, napEvery: 600, napFrames: 180, holeFrames: 340, batFrames: 20 } },
   // L3 The Crystal Room: a sealed room of gold. Dig in from above, dig down through its floor, climb out. 2 gorillas.
   crystalRoom: { title: "The Crystal Room", hint: "DIG IN, DIG DOWN! MIND THE BAT!", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
     map: [
@@ -593,7 +593,7 @@ Object.assign(CAVE_LAYOUTS, {
       "=============="
     ],
     // Joe 2026-12-02 (L3 easier than L2): + a bat on the lower gold row, guardFrames 15 -> 14, wakeFrames 130 -> 115, napEvery 520 -> 560, batFrames 20
-    knobs: { guardFrames: 14, wakeFrames: 115, napEvery: 560, napFrames: 200, holeFrames: 360, batFrames: 20 } },
+    knobs: { guardFrames: 13, wakeFrames: 100, napEvery: 700, napFrames: 160, holeFrames: 330, batFrames: 18 } },
   // L4 The Ruby Chamber: dig down two floors to the ruby treasure chest; crystal steps light up to climb out. 2 gorillas and a bat.
   rubyChamber: { title: "The Ruby Chamber", hint: "DIG DOWN TO THE RUBY TREASURE!", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL, rubyEnding: true,
     winLine: "CATCH THAT PIRATE PETE!",
@@ -614,7 +614,7 @@ Object.assign(CAVE_LAYOUTS, {
       ".H.=..K..U=.H.",
       "=============="
     ],
-    knobs: { guardFrames: 14, wakeFrames: 120, napEvery: 600, napFrames: 180, holeFrames: 340, batFrames: 20, winFrames: 640 } }
+    knobs: { guardFrames: 12, wakeFrames: 85, napEvery: 800, napFrames: 140, holeFrames: 320, batFrames: 16, winFrames: 640 } }
 });
 const CRYSTAL_BY_LEVEL = ["glowTunnels", "crissCross", "crystalRoom", "rubyChamber"];
 /*CAVE-END*/

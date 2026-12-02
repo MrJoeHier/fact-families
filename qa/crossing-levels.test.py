@@ -34,7 +34,7 @@ PLAN_JS = r"""
         if (!hop) {
           const g = a.groundOk(row, x, clk); if (g !== "ok") dead = true;
           else if (row === 0 && landed) win = true;
-          else { const l = lane(row); if (l && l.type === "water") { x += a.carry(row, x, clk); const pl = a.platformAt(row, x, clk); if (!pl || pl.head || x < K.edgeKill || x > W - K.edgeKill) dead = true; } }
+          else { const l = lane(row); if (l && l.type === "water") { x += a.carry(row, x, clk); const pl = a.platformAt(row, x, clk); if (!pl || pl.head || x < K.edgeKill || x > W - K.edgeKill) dead = true; else if (landed && l.leap && a.leapH(row, pl.i, clk) > 3) dead = true; } }   // (Dec 2 pm: landing on a dolphin that is in the air = splash)
         }
         if (!dead && !win) { const hr = hop ? Math.round(hop.fr + (hop.tr - hop.fr) * hop.t / K.hopFrames) : row; if (a.hazardAt(hr, x, clk) != null) dead = true; }
         if (dead) continue;

@@ -657,35 +657,35 @@ Object.assign(RUNNER_LAYOUTS, {
     title: "Jungle Trail", hint: "SSS! = VIPER! JUMP IT WHEN COILED", winLine: "DOWN THE MOUNTAIN!", intro: "GOT TO CATCH THAT\nPIRATE PETE!", introKind: "prints",
     rexWinLine: "ROCKS AHEAD!", skin: RUNNER_SKIN_MOUNT,
     screens: [
-      { vipers: [{ x: 120, period: 170 }], crates: [{ x: 172, w: 18, h: 8 }], coins: [{ x: 80, y: 164 }, { x: 181, y: 158 }] },
-      { holes: [{ x1: 96, x2: 116 }], vipers: [{ x: 166, period: 160, phase: 60 }], coins: [{ x: 106, y: 164 }, { x: 200, y: 164 }] },
-      { vipers: [{ x: 70, period: 150 }, { x: 156, period: 150, phase: 75 }], barrels: { kind: "boulder", count: 1, speed: 0.5 }, coins: [{ x: 40, y: 164 }, { x: 112, y: 164 }] },
+      { vipers: [{ x: 50, period: 150 }, { x: 120, period: 170, phase: 60 }], crates: [{ x: 172, w: 18, h: 8 }], coins: [{ x: 80, y: 164 }, { x: 181, y: 158 }] },
+      { holes: [{ x1: 96, x2: 116 }], vipers: [{ x: 56, period: 150 }, { x: 166, period: 150, phase: 60 }], coins: [{ x: 106, y: 164 }, { x: 200, y: 164 }] },
+      { vipers: [{ x: 70, period: 150 }, { x: 156, period: 150, phase: 75 }], barrels: { kind: "boulder", count: 2, speed: 0.7 }, coins: [{ x: 40, y: 164 }, { x: 112, y: 164 }] },
       { holes: [{ x1: 64, x2: 168 }], ropes: [{ px: 116, py: 46, len: 128, amp: 0.6, period: 175 }], coins: [{ x: 40, y: 164 }, { x: 196, y: 164 }], goal: { x: 206 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 120, barrelGap: 230, barrelJitter: 40, introFrames: 190 }
+    knobs: { speedMul: 1.15, timeLimit: 120, barrelGap: 150, barrelJitter: 40, introFrames: 190 }
   },
   // L2 Rocky Slope: boulders rolling down, and falling rocks (watch for the shadow, then the rock drops)
   rockySlope: {
     title: "Rocky Slope", hint: "SHADOW = FALLING ROCK! JUMP BOULDERS", winLine: "OFF THE ROCKY SLOPE!", rexWinLine: "A CANYON!", skin: RUNNER_SKIN_ROCKY,
     screens: [
-      { barrels: { kind: "boulder", count: 1, speed: 0.7 }, falls: [{ x: 120, period: 200 }], coins: [{ x: 70, y: 164 }, { x: 150, y: 164 }] },
+      { barrels: { kind: "boulder", count: 1, speed: 0.7 }, falls: [{ x: 90, period: 170 }, { x: 170, period: 170, phase: 85 }], coins: [{ x: 70, y: 164 }, { x: 150, y: 164 }] },
       { crates: [{ x: 60, w: 16, h: 10 }], falls: [{ x: 110, period: 180, phase: 40 }, { x: 166, period: 180, phase: 130 }], coins: [{ x: 110, y: 164 }, { x: 200, y: 164 }] },
-      { holes: [{ x1: 90, x2: 112 }], barrels: { kind: "boulder", count: 2, speed: 0.75 }, coins: [{ x: 101, y: 164 }, { x: 180, y: 164 }] },
+      { holes: [{ x1: 90, x2: 112 }], falls: [{ x: 60, period: 160 }, { x: 150, period: 160, phase: 80 }], barrels: { kind: "boulder", count: 3, speed: 0.9 }, coins: [{ x: 101, y: 164 }, { x: 180, y: 164 }] },
       { crates: [{ x: 150, w: 16, h: 12 }], falls: [{ x: 70, period: 170 }, { x: 120, period: 170, phase: 85 }], barrels: { kind: "boulder", count: 1, speed: 0.75 }, coins: [{ x: 40, y: 164 }, { x: 95, y: 164 }], goal: { x: 206 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 115, barrelGap: 190 }
+    knobs: { speedMul: 1.2, timeLimit: 115, barrelGap: 120 }
   },
   // L3 Canyon Crossing: swaying rope bridges over deep gaps (missing planks), vipers waiting on the far side
   canyonCrossing: {
     title: "Canyon Crossing", hint: "MIND THE GAPS! ROCKS AND VIPERS!", winLine: "ACROSS THE CANYON!", rexWinLine: "A MUD SLIDE!", skin: RUNNER_SKIN_CANYON,
     screens: [
       // Joe 2026-12-02 (L3 easier than L2): + a boulder and a falling rock on screen 1, the bridge gap 100-116 -> 98-118, + a falling rock on screen 4, timeLimit 110 -> 105
-      { vipers: [{ x: 150, period: 160 }], falls: [{ x: 96, period: 190, phase: 30 }], barrels: { kind: "boulder", count: 1, speed: 0.75 }, coins: [{ x: 80, y: 164 }, { x: 196, y: 164 }] },
-      { holes: [{ x1: 28, x2: 196 }], bridges: [{ x1: 28, x2: 196, sag: 9, period: 150, gaps: [[98, 118]] }], coins: [{ x: 60, y: 168 }, { x: 108, y: 166 }] },
-      { holes: [{ x1: 90, x2: 200 }], bridges: [{ x1: 90, x2: 200, sag: 10, period: 140, phase: 40, gaps: [[124, 140], [164, 178]] }], vipers: [{ x: 50, period: 150, phase: 40 }], coins: [{ x: 50, y: 164 }, { x: 152, y: 168 }] },
-      { holes: [{ x1: 30, x2: 120 }], bridges: [{ x1: 30, x2: 120, sag: 8, period: 130, gaps: [[70, 84]] }], vipers: [{ x: 160, period: 140, phase: 20 }], falls: [{ x: 136, period: 180, phase: 90 }], coins: [{ x: 77, y: 168 }, { x: 190, y: 164 }], goal: { x: 206 } }
+      { vipers: [{ x: 150, period: 150 }], falls: [{ x: 96, period: 170, phase: 30 }], barrels: { kind: "boulder", count: 2, speed: 0.9 }, coins: [{ x: 80, y: 164 }, { x: 196, y: 164 }] },
+      { holes: [{ x1: 28, x2: 196 }], bridges: [{ x1: 28, x2: 196, sag: 9, period: 150, gaps: [[98, 118]] }], falls: [{ x: 60, period: 170 }, { x: 170, period: 170, phase: 85 }], coins: [{ x: 60, y: 168 }, { x: 108, y: 166 }] },
+      { holes: [{ x1: 90, x2: 200 }], bridges: [{ x1: 90, x2: 200, sag: 10, period: 140, phase: 40, gaps: [[124, 140], [164, 178]] }], vipers: [{ x: 50, period: 140, phase: 40 }], falls: [{ x: 70, period: 160, phase: 50 }], coins: [{ x: 50, y: 164 }, { x: 152, y: 168 }] },
+      { holes: [{ x1: 30, x2: 120 }], bridges: [{ x1: 30, x2: 120, sag: 8, period: 130, gaps: [[70, 84]] }], vipers: [{ x: 160, period: 140, phase: 20 }], falls: [{ x: 136, period: 160, phase: 90 }, { x: 60, period: 160, phase: 10 }], coins: [{ x: 77, y: 168 }, { x: 190, y: 164 }], goal: { x: 206 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 105 }
+    knobs: { speedMul: 1.25, timeLimit: 105, barrelGap: 120 }
   },
   // L4 The Mud Slide: Rex slides down the muddy slope and can't stop (right = faster, left = brake); jump the rocks and logs,
   // all the way to the lagoon shore, just as Pete rows away with the rubies
@@ -693,12 +693,12 @@ Object.assign(RUNNER_LAYOUTS, {
     title: "The Mud Slide", hint: "WHEEE! NO STOPPING! JUMP ROCKS!", winLine: "ON TO SHARK LAGOON!", capLine: "SO LONG, LAD!\nTHE RUBIES BE MINE!", rexWinLine: "HE'S GETTING AWAY!", boatExit: true,
     skin: RUNNER_SKIN_MUD,
     screens: [
-      { mud: true, crates: [{ x: 110, w: 14, h: 7 }], coins: [{ x: 70, y: 164 }, { x: 170, y: 164 }] },
-      { mud: true, crates: [{ x: 150, w: 14, h: 8 }], barrels: { kind: "log", count: 1, speed: 0.5 }, coins: [{ x: 90, y: 164 }, { x: 196, y: 164 }] },
-      { mud: true, holes: [{ x1: 100, x2: 124 }], crates: [{ x: 50, w: 14, h: 7 }], barrels: { kind: "log", count: 1, speed: 0.5 }, coins: [{ x: 112, y: 164 }, { x: 180, y: 164 }] },
-      { mud: true, crates: [{ x: 70, w: 14, h: 7 }], coins: [{ x: 40, y: 164 }, { x: 120, y: 164 }], goal: { x: 170 }, boat: { x: 204 } }
+      { mud: true, crates: [{ x: 110, w: 14, h: 7 }], falls: [{ x: 60, period: 170 }], coins: [{ x: 70, y: 164 }, { x: 170, y: 164 }] },
+      { mud: true, crates: [{ x: 150, w: 14, h: 8 }], falls: [{ x: 80, period: 160, phase: 40 }], barrels: { kind: "log", count: 2, speed: 0.6 }, coins: [{ x: 90, y: 164 }, { x: 196, y: 164 }] },
+      { mud: true, holes: [{ x1: 100, x2: 124 }], crates: [{ x: 50, w: 14, h: 7 }], falls: [{ x: 160, period: 160, phase: 80 }], barrels: { kind: "log", count: 2, speed: 0.6 }, coins: [{ x: 112, y: 164 }, { x: 180, y: 164 }] },
+      { mud: true, crates: [{ x: 70, w: 14, h: 7 }], falls: [{ x: 120, period: 150 }], coins: [{ x: 40, y: 164 }, { x: 120, y: 164 }], goal: { x: 170 }, boat: { x: 204 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 100, barrelGap: 200, slideSpeed: 1.7, winFrames: 340 }
+    knobs: { speedMul: 1.3, timeLimit: 100, barrelGap: 120, slideSpeed: 1.7, winFrames: 340 }
   }
 });
 const MOUNTAIN_BY_LEVEL = ["mountainTrail", "rockySlope", "canyonCrossing", "mudSlide"];

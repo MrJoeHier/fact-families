@@ -1927,7 +1927,7 @@ const CLIFF_BY_LEVEL = ["mossyLedges", "brokenCliff", "besideFalls", "upToSkull"
      tide         - tide flats: sandbar spans[] that the tide covers and uncovers (tide { period, warn, wet, phase });
                     standing on a span when the water is in = SPLASH; outside the spans = SPLASH
      water kinds  - crates, plank, seaturtle (ride them); wreck = hull pieces that tilt, then sink (uses dive like turtles: GLUG)
-     fins.kind    - "jelly": drifting jellyfish instead of shark fins (soft BOOP and a splash)
+     fins.kind    - "jelly": drifting jellyfish instead of shark fins (soft BOOP and a splash); "crab": a crab crawling over the rocks (SNAP, a bump)
      wave         - any lane: { period, warn, dur, phase }: a big wave foams in (warning), then sweeps the whole lane (WHOOSH)
      goal "beach" - palm-tree beach (whole row safe); layout.startDeck "wreck" draws the tilted wreck you start on
    Shark Lagoon adds: kind "rock" (still rocks, speed 0), "lily" (drifting lily pads), "dolphin" (leap { period, dur, stagger }:
@@ -2193,6 +2193,7 @@ const CrossingEngine = (() => {
           const pl = platformAt(rex.row, rex.x);
           if (!pl) return G.die("splash", null, l.dive ? "GLUG!" : null);
           if (pl.head) return G.die("splash", null, "CHOMP!");
+          if (landed && l.leap && leapH(l, pl.i) > 3) return G.die("splash", null);   // Joe 2026-12-02 pm: landing on a dolphin that is up in the air = into the water (once aboard, its leaps are fine)
           if (rex.x < K.edgeKill || rex.x > W - K.edgeKill) return G.die("splash", null);
         }
       }
@@ -2201,7 +2202,8 @@ const CrossingEngine = (() => {
         const hl = laneAt(rex.hop ? Math.round(rex.hop.fr + (rex.hop.tr - rex.hop.fr) * rex.hop.t / K.hopFrames) : rex.row) || laneAt(rex.row);
         if (hl && hl.wave && waveState(hl) === "sweep") return G.die("splash", null, "WHOOSH!");
         if (hl && hl.fins && hl.fins.kind === "jelly") return G.die("splash", null, "BOOP!");
-        if (hl && hl.fins && hl.fins.kind === "shark") return G.die("splash", null, "SPLASH!");   // a shark fin swims by: splash, never a bite
+        if (hl && hl.fins && hl.fins.kind === "shark") return G.die("splash", null, "SPLASH!");
+        if (hl && hl.fins && hl.fins.kind === "crab") return G.die("hit", hz, "SNAP!");   // Joe 2026-12-02 pm: crabs crawl across the lagoon rocks   // a shark fin swims by: splash, never a bite
         return G.die("hit", hz, laneAt(rex.row) && laneAt(rex.row).fins ? "BUMP!" : "BONK!");
       }
       if (!rex.hop) coins.forEach((c, i) => { if (!c.got && c.row === rex.row && Math.abs(coinPos(c) - rex.x) < 9) { c.got = true; G.coin(rex.x, rex.y - 12, i); } });
@@ -2656,39 +2658,39 @@ Object.assign(CROSSING_LAYOUTS, {
     title: "Mangrove Roots", hint: "HOP THE ROCKS! MIND THE FINS!", winLine: "ACROSS THE ROOTS!", seed: 61,
     intro: "HE'S GETTING AWAY!\nHOP ACROSS THE LAGOON!",
     lanes: [
-      { row: 1, type: "water", kind: "lily", dir: 1, speed: 0.3, len: 30, count: 4, spacing: 64, offset: 10 },
-      { row: 2, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 30 },
+      { row: 1, type: "water", kind: "lily", dir: 1, speed: 0.3, len: 30, count: 4, spacing: 64, offset: 10, fins: { kind: "shark", dir: -1, speed: 0.3, len: 10, count: 1, spacing: 300, offset: 30 } },
+      { row: 2, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 30, fins: { kind: "crab", dir: 1, speed: 0.35, len: 13, count: 1, spacing: 300, offset: 80 } },
       { row: 3, type: "water", kind: "log", dir: -1, speed: 0.3, len: 60, count: 3, spacing: 104, offset: 20, fins: { kind: "shark", dir: 1, speed: 0.25, len: 10, count: 1, spacing: 300, offset: 100 } },
       { row: 4, type: "roots" },
-      { row: 5, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 14 },
-      { row: 6, type: "water", kind: "lily", dir: -1, speed: 0.32, len: 30, count: 4, spacing: 64, offset: 30 },
+      { row: 5, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 14, fins: { kind: "crab", dir: -1, speed: 0.35, len: 13, count: 1, spacing: 300, offset: 200 } },
+      { row: 6, type: "water", kind: "lily", dir: -1, speed: 0.32, len: 30, count: 4, spacing: 64, offset: 30, fins: { kind: "shark", dir: 1, speed: 0.32, len: 10, count: 1, spacing: 300, offset: 120 } },
       { row: 7, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 38 },
       { row: 8, type: "roots" },
       { row: 9, type: "water", kind: "log", dir: 1, speed: 0.28, len: 64, count: 3, spacing: 112, offset: 40, fins: { kind: "shark", dir: -1, speed: 0.22, len: 10, count: 1, spacing: 300, offset: 200 } },
-      { row: 10, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 22 },
-      { row: 11, type: "water", kind: "lily", dir: 1, speed: 0.28, len: 30, count: 4, spacing: 64, offset: 0 }
+      { row: 10, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 22, fins: { kind: "crab", dir: 1, speed: 0.35, len: 13, count: 1, spacing: 300, offset: 10 } },
+      { row: 11, type: "water", kind: "lily", dir: 1, speed: 0.28, len: 30, count: 4, spacing: 64, offset: 0, fins: { kind: "shark", dir: -1, speed: 0.3, len: 10, count: 1, spacing: 300, offset: 200 } }
     ],
     coins: [{ row: 8, x: 40 }, { row: 4, x: 184 }, { row: 6, lane: true, item: 1 }, { row: 2, lane: true, item: 3 }],
-    knobs: { speedMul: 1.2, timeLimit: 30, introFrames: 200 }
+    knobs: { speedMul: 1.3, timeLimit: 30, introFrames: 200 }
   }),
   // L2: the mangrove channel. Log gators (ride the back, the head end snaps) and dolphins that leap in arcs, carrying Rex with them.
   lagoonChannel: Object.assign({}, LAGOON_BASE, {
     title: "Mangrove Channel", hint: "GATOR HEADS SNAP! RIDE DOLPHINS!", winLine: "THROUGH THE CHANNEL!", seed: 67,
     lanes: [
       { row: 1, type: "water", kind: "dolphin", dir: -1, speed: 0.5, len: 32, count: 3, spacing: 88, offset: 20, leap: { period: 210, dur: 50, stagger: 70 } },
-      { row: 2, type: "water", kind: "log", dir: 1, speed: 0.32, len: 64, count: 3, spacing: 112, offset: 30, gators: [0, 2] },
+      { row: 2, type: "water", kind: "log", dir: 1, speed: 0.32, len: 64, count: 3, spacing: 112, offset: 30, gators: [0, 1, 2] },
       { row: 3, type: "water", kind: "lily", dir: -1, speed: 0.32, len: 30, count: 4, spacing: 64, offset: 40, fins: { kind: "shark", dir: 1, speed: 0.3, len: 10, count: 1, spacing: 300, offset: 60 } },
       { row: 4, type: "roots" },
       { row: 5, type: "water", kind: "dolphin", dir: 1, speed: 0.55, len: 32, count: 3, spacing: 88, offset: 10, leap: { period: 190, dur: 46, stagger: 60 } },
-      { row: 6, type: "water", kind: "log", dir: -1, speed: 0.34, len: 64, count: 3, spacing: 112, offset: 50, gators: [1] },
-      { row: 7, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 26 },
+      { row: 6, type: "water", kind: "log", dir: -1, speed: 0.34, len: 64, count: 3, spacing: 112, offset: 50, gators: [1, 2] },
+      { row: 7, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 26, fins: { kind: "crab", dir: -1, speed: 0.45, len: 13, count: 2, spacing: 150, offset: 40 } },
       { row: 8, type: "roots" },
-      { row: 9, type: "water", kind: "log", dir: 1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 10, gators: [0, 2] },
+      { row: 9, type: "water", kind: "log", dir: 1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 10, gators: [0, 1, 2] },
       { row: 10, type: "water", kind: "dolphin", dir: -1, speed: 0.48, len: 32, count: 3, spacing: 88, offset: 40, leap: { period: 220, dur: 50, stagger: 80 } },
-      { row: 11, type: "water", kind: "lily", dir: 1, speed: 0.3, len: 30, count: 4, spacing: 64, offset: 20 }
+      { row: 11, type: "water", kind: "lily", dir: 1, speed: 0.3, len: 30, count: 4, spacing: 64, offset: 20, fins: { kind: "shark", dir: -1, speed: 0.38, len: 10, count: 1, spacing: 300, offset: 60 } }
     ],
     coins: [{ row: 8, x: 184 }, { row: 4, x: 40 }, { row: 5, lane: true, item: 1 }, { row: 7, lane: true, item: 2 }],
-    knobs: { speedMul: 1.3, timeLimit: 30 }
+    knobs: { speedMul: 1.4, timeLimit: 30 }
   }),
   // L3: the open lagoon. Whirlpools pull Rex sideways along whatever he rides; turtles dive faster.
   lagoonOpen: Object.assign({}, LAGOON_BASE, {
@@ -2700,14 +2702,14 @@ Object.assign(CROSSING_LAYOUTS, {
       { row: 4, type: "water", kind: "log", dir: -1, speed: 0.34, len: 64, count: 3, spacing: 112, offset: 50, whirl: [{ x: 60, w: 34, pull: 0.25 }], fins: { kind: "shark", dir: 1, speed: 0.32, len: 10, count: 1, spacing: 300, offset: 160 } },
       { row: 5, type: "water", kind: "turtles", dir: -1, speed: 0.38, len: 46, count: 3, spacing: 112, offset: 30, dive: { items: [1], period: 240, warn: 50, under: 70, phase: [60] } },
       { row: 6, type: "roots" },
-      { row: 7, type: "water", kind: "lily", dir: 1, speed: 0.34, len: 30, count: 4, spacing: 64, offset: 10, whirl: [{ x: 160, w: 36, pull: 0.22 }] },
+      { row: 7, type: "water", kind: "lily", dir: 1, speed: 0.34, len: 30, count: 4, spacing: 64, offset: 10, whirl: [{ x: 160, w: 36, pull: 0.22 }], fins: { kind: "shark", dir: -1, speed: 0.4, len: 10, count: 1, spacing: 300, offset: 100 } },
       { row: 8, type: "water", kind: "turtles", dir: 1, speed: 0.4, len: 46, count: 3, spacing: 112, offset: 70, dive: { items: [0, 2], period: 230, warn: 50, under: 66, phase: [40, 155] } },
-      { row: 9, type: "water", kind: "log", dir: -1, speed: 0.32, len: 64, count: 3, spacing: 112, offset: 20, gators: [1] },
+      { row: 9, type: "water", kind: "log", dir: -1, speed: 0.32, len: 64, count: 3, spacing: 112, offset: 20, gators: [0, 1, 2] },
       { row: 10, type: "water", kind: "dolphin", dir: 1, speed: 0.5, len: 32, count: 3, spacing: 88, offset: 60, leap: { period: 210, dur: 50, stagger: 70 } },
-      { row: 11, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 30 }
+      { row: 11, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 30, fins: { kind: "crab", dir: 1, speed: 0.55, len: 13, count: 3, spacing: 100, offset: 10 } }
     ],
     coins: [{ row: 6, x: 40 }, { row: 6, x: 184 }, { row: 7, lane: true, item: 2 }, { row: 11, lane: true, item: 4 }],
-    knobs: { speedMul: 1.4, timeLimit: 32 }
+    knobs: { speedMul: 1.5, timeLimit: 32 }
   }),
   // L4: catch Pete. Everything at once, and the last lane is Pete's rowboat rocking back and forth: land in it to start the duel.
   lagoonCatchPete: Object.assign({}, LAGOON_BASE, {
@@ -2716,18 +2718,18 @@ Object.assign(CROSSING_LAYOUTS, {
     lanes: [
       { row: 1, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 34, fins: { kind: "shark", dir: -1, speed: 0.34, len: 10, count: 1, spacing: 300, offset: 40 } },
       { row: 2, type: "water", kind: "dolphin", dir: -1, speed: 0.52, len: 32, count: 3, spacing: 88, offset: 10, leap: { period: 200, dur: 48, stagger: 66 } },
-      { row: 3, type: "water", kind: "log", dir: 1, speed: 0.34, len: 64, count: 3, spacing: 112, offset: 40, gators: [0, 2] },
+      { row: 3, type: "water", kind: "log", dir: 1, speed: 0.34, len: 64, count: 3, spacing: 112, offset: 40, gators: [0, 1, 2] },
       { row: 4, type: "roots" },
       { row: 5, type: "water", kind: "turtles", dir: -1, speed: 0.4, len: 46, count: 3, spacing: 112, offset: 20, dive: { items: [0, 2], period: 240, warn: 50, under: 70, phase: [0, 120] } },
       { row: 6, type: "water", kind: "lily", dir: 1, speed: 0.36, len: 30, count: 4, spacing: 64, offset: 30, whirl: [{ x: 96, w: 36, pull: 0.24 }] },
-      { row: 7, type: "water", kind: "log", dir: -1, speed: 0.34, len: 64, count: 3, spacing: 112, offset: 60, gators: [1], fins: { kind: "shark", dir: 1, speed: 0.34, len: 10, count: 1, spacing: 300, offset: 120 } },
+      { row: 7, type: "water", kind: "log", dir: -1, speed: 0.34, len: 64, count: 3, spacing: 112, offset: 60, gators: [0, 1, 2], fins: { kind: "shark", dir: 1, speed: 0.34, len: 10, count: 1, spacing: 300, offset: 120 } },
       { row: 8, type: "roots" },
       { row: 9, type: "water", kind: "dolphin", dir: 1, speed: 0.5, len: 32, count: 3, spacing: 88, offset: 50, leap: { period: 220, dur: 50, stagger: 74 } },
-      { row: 10, type: "water", kind: "lily", dir: -1, speed: 0.34, len: 30, count: 4, spacing: 64, offset: 0, whirl: [{ x: 150, w: 34, pull: 0.24 }] },
-      { row: 11, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 18 }
+      { row: 10, type: "water", kind: "lily", dir: -1, speed: 0.34, len: 30, count: 4, spacing: 64, offset: 0, whirl: [{ x: 150, w: 34, pull: 0.24 }], fins: { kind: "shark", dir: 1, speed: 0.45, len: 10, count: 1, spacing: 300, offset: 150 } },
+      { row: 11, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 18, fins: { kind: "crab", dir: -1, speed: 0.7, len: 13, count: 3, spacing: 100, offset: 60 } }
     ],
     coins: [{ row: 8, x: 40 }, { row: 4, x: 184 }, { row: 1, lane: true, item: 2 }, { row: 9, lane: true, item: 1 }],
-    knobs: { speedMul: 1.5, timeLimit: 34, winFrames: 300 }
+    knobs: { speedMul: 1.6, timeLimit: 34, winFrames: 300 }
   })
 });
 const LAGOON_BY_LEVEL = ["lagoonRoots", "lagoonChannel", "lagoonOpen", "lagoonCatchPete"];
@@ -3391,35 +3393,35 @@ Object.assign(RUNNER_LAYOUTS, {
     title: "Jungle Trail", hint: "SSS! = VIPER! JUMP IT WHEN COILED", winLine: "DOWN THE MOUNTAIN!", intro: "GOT TO CATCH THAT\nPIRATE PETE!", introKind: "prints",
     rexWinLine: "ROCKS AHEAD!", skin: RUNNER_SKIN_MOUNT,
     screens: [
-      { vipers: [{ x: 120, period: 170 }], crates: [{ x: 172, w: 18, h: 8 }], coins: [{ x: 80, y: 164 }, { x: 181, y: 158 }] },
-      { holes: [{ x1: 96, x2: 116 }], vipers: [{ x: 166, period: 160, phase: 60 }], coins: [{ x: 106, y: 164 }, { x: 200, y: 164 }] },
-      { vipers: [{ x: 70, period: 150 }, { x: 156, period: 150, phase: 75 }], barrels: { kind: "boulder", count: 1, speed: 0.5 }, coins: [{ x: 40, y: 164 }, { x: 112, y: 164 }] },
+      { vipers: [{ x: 50, period: 150 }, { x: 120, period: 170, phase: 60 }], crates: [{ x: 172, w: 18, h: 8 }], coins: [{ x: 80, y: 164 }, { x: 181, y: 158 }] },
+      { holes: [{ x1: 96, x2: 116 }], vipers: [{ x: 56, period: 150 }, { x: 166, period: 150, phase: 60 }], coins: [{ x: 106, y: 164 }, { x: 200, y: 164 }] },
+      { vipers: [{ x: 70, period: 150 }, { x: 156, period: 150, phase: 75 }], barrels: { kind: "boulder", count: 2, speed: 0.7 }, coins: [{ x: 40, y: 164 }, { x: 112, y: 164 }] },
       { holes: [{ x1: 64, x2: 168 }], ropes: [{ px: 116, py: 46, len: 128, amp: 0.6, period: 175 }], coins: [{ x: 40, y: 164 }, { x: 196, y: 164 }], goal: { x: 206 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 120, barrelGap: 230, barrelJitter: 40, introFrames: 190 }
+    knobs: { speedMul: 1.15, timeLimit: 120, barrelGap: 150, barrelJitter: 40, introFrames: 190 }
   },
   // L2 Rocky Slope: boulders rolling down, and falling rocks (watch for the shadow, then the rock drops)
   rockySlope: {
     title: "Rocky Slope", hint: "SHADOW = FALLING ROCK! JUMP BOULDERS", winLine: "OFF THE ROCKY SLOPE!", rexWinLine: "A CANYON!", skin: RUNNER_SKIN_ROCKY,
     screens: [
-      { barrels: { kind: "boulder", count: 1, speed: 0.7 }, falls: [{ x: 120, period: 200 }], coins: [{ x: 70, y: 164 }, { x: 150, y: 164 }] },
+      { barrels: { kind: "boulder", count: 1, speed: 0.7 }, falls: [{ x: 90, period: 170 }, { x: 170, period: 170, phase: 85 }], coins: [{ x: 70, y: 164 }, { x: 150, y: 164 }] },
       { crates: [{ x: 60, w: 16, h: 10 }], falls: [{ x: 110, period: 180, phase: 40 }, { x: 166, period: 180, phase: 130 }], coins: [{ x: 110, y: 164 }, { x: 200, y: 164 }] },
-      { holes: [{ x1: 90, x2: 112 }], barrels: { kind: "boulder", count: 2, speed: 0.75 }, coins: [{ x: 101, y: 164 }, { x: 180, y: 164 }] },
+      { holes: [{ x1: 90, x2: 112 }], falls: [{ x: 60, period: 160 }, { x: 150, period: 160, phase: 80 }], barrels: { kind: "boulder", count: 3, speed: 0.9 }, coins: [{ x: 101, y: 164 }, { x: 180, y: 164 }] },
       { crates: [{ x: 150, w: 16, h: 12 }], falls: [{ x: 70, period: 170 }, { x: 120, period: 170, phase: 85 }], barrels: { kind: "boulder", count: 1, speed: 0.75 }, coins: [{ x: 40, y: 164 }, { x: 95, y: 164 }], goal: { x: 206 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 115, barrelGap: 190 }
+    knobs: { speedMul: 1.2, timeLimit: 115, barrelGap: 120 }
   },
   // L3 Canyon Crossing: swaying rope bridges over deep gaps (missing planks), vipers waiting on the far side
   canyonCrossing: {
     title: "Canyon Crossing", hint: "MIND THE GAPS! ROCKS AND VIPERS!", winLine: "ACROSS THE CANYON!", rexWinLine: "A MUD SLIDE!", skin: RUNNER_SKIN_CANYON,
     screens: [
       // Joe 2026-12-02 (L3 easier than L2): + a boulder and a falling rock on screen 1, the bridge gap 100-116 -> 98-118, + a falling rock on screen 4, timeLimit 110 -> 105
-      { vipers: [{ x: 150, period: 160 }], falls: [{ x: 96, period: 190, phase: 30 }], barrels: { kind: "boulder", count: 1, speed: 0.75 }, coins: [{ x: 80, y: 164 }, { x: 196, y: 164 }] },
-      { holes: [{ x1: 28, x2: 196 }], bridges: [{ x1: 28, x2: 196, sag: 9, period: 150, gaps: [[98, 118]] }], coins: [{ x: 60, y: 168 }, { x: 108, y: 166 }] },
-      { holes: [{ x1: 90, x2: 200 }], bridges: [{ x1: 90, x2: 200, sag: 10, period: 140, phase: 40, gaps: [[124, 140], [164, 178]] }], vipers: [{ x: 50, period: 150, phase: 40 }], coins: [{ x: 50, y: 164 }, { x: 152, y: 168 }] },
-      { holes: [{ x1: 30, x2: 120 }], bridges: [{ x1: 30, x2: 120, sag: 8, period: 130, gaps: [[70, 84]] }], vipers: [{ x: 160, period: 140, phase: 20 }], falls: [{ x: 136, period: 180, phase: 90 }], coins: [{ x: 77, y: 168 }, { x: 190, y: 164 }], goal: { x: 206 } }
+      { vipers: [{ x: 150, period: 150 }], falls: [{ x: 96, period: 170, phase: 30 }], barrels: { kind: "boulder", count: 2, speed: 0.9 }, coins: [{ x: 80, y: 164 }, { x: 196, y: 164 }] },
+      { holes: [{ x1: 28, x2: 196 }], bridges: [{ x1: 28, x2: 196, sag: 9, period: 150, gaps: [[98, 118]] }], falls: [{ x: 60, period: 170 }, { x: 170, period: 170, phase: 85 }], coins: [{ x: 60, y: 168 }, { x: 108, y: 166 }] },
+      { holes: [{ x1: 90, x2: 200 }], bridges: [{ x1: 90, x2: 200, sag: 10, period: 140, phase: 40, gaps: [[124, 140], [164, 178]] }], vipers: [{ x: 50, period: 140, phase: 40 }], falls: [{ x: 70, period: 160, phase: 50 }], coins: [{ x: 50, y: 164 }, { x: 152, y: 168 }] },
+      { holes: [{ x1: 30, x2: 120 }], bridges: [{ x1: 30, x2: 120, sag: 8, period: 130, gaps: [[70, 84]] }], vipers: [{ x: 160, period: 140, phase: 20 }], falls: [{ x: 136, period: 160, phase: 90 }, { x: 60, period: 160, phase: 10 }], coins: [{ x: 77, y: 168 }, { x: 190, y: 164 }], goal: { x: 206 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 105 }
+    knobs: { speedMul: 1.25, timeLimit: 105, barrelGap: 120 }
   },
   // L4 The Mud Slide: Rex slides down the muddy slope and can't stop (right = faster, left = brake); jump the rocks and logs,
   // all the way to the lagoon shore, just as Pete rows away with the rubies
@@ -3427,12 +3429,12 @@ Object.assign(RUNNER_LAYOUTS, {
     title: "The Mud Slide", hint: "WHEEE! NO STOPPING! JUMP ROCKS!", winLine: "ON TO SHARK LAGOON!", capLine: "SO LONG, LAD!\nTHE RUBIES BE MINE!", rexWinLine: "HE'S GETTING AWAY!", boatExit: true,
     skin: RUNNER_SKIN_MUD,
     screens: [
-      { mud: true, crates: [{ x: 110, w: 14, h: 7 }], coins: [{ x: 70, y: 164 }, { x: 170, y: 164 }] },
-      { mud: true, crates: [{ x: 150, w: 14, h: 8 }], barrels: { kind: "log", count: 1, speed: 0.5 }, coins: [{ x: 90, y: 164 }, { x: 196, y: 164 }] },
-      { mud: true, holes: [{ x1: 100, x2: 124 }], crates: [{ x: 50, w: 14, h: 7 }], barrels: { kind: "log", count: 1, speed: 0.5 }, coins: [{ x: 112, y: 164 }, { x: 180, y: 164 }] },
-      { mud: true, crates: [{ x: 70, w: 14, h: 7 }], coins: [{ x: 40, y: 164 }, { x: 120, y: 164 }], goal: { x: 170 }, boat: { x: 204 } }
+      { mud: true, crates: [{ x: 110, w: 14, h: 7 }], falls: [{ x: 60, period: 170 }], coins: [{ x: 70, y: 164 }, { x: 170, y: 164 }] },
+      { mud: true, crates: [{ x: 150, w: 14, h: 8 }], falls: [{ x: 80, period: 160, phase: 40 }], barrels: { kind: "log", count: 2, speed: 0.6 }, coins: [{ x: 90, y: 164 }, { x: 196, y: 164 }] },
+      { mud: true, holes: [{ x1: 100, x2: 124 }], crates: [{ x: 50, w: 14, h: 7 }], falls: [{ x: 160, period: 160, phase: 80 }], barrels: { kind: "log", count: 2, speed: 0.6 }, coins: [{ x: 112, y: 164 }, { x: 180, y: 164 }] },
+      { mud: true, crates: [{ x: 70, w: 14, h: 7 }], falls: [{ x: 120, period: 150 }], coins: [{ x: 40, y: 164 }, { x: 120, y: 164 }], goal: { x: 170 }, boat: { x: 204 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 100, barrelGap: 200, slideSpeed: 1.7, winFrames: 340 }
+    knobs: { speedMul: 1.3, timeLimit: 100, barrelGap: 120, slideSpeed: 1.7, winFrames: 340 }
   }
 });
 const MOUNTAIN_BY_LEVEL = ["mountainTrail", "rockySlope", "canyonCrossing", "mudSlide"];
@@ -3991,7 +3993,7 @@ Object.assign(CAVE_LAYOUTS, {
       "..$........H..",
       "=============="
     ],
-    knobs: { guardFrames: 17, wakeFrames: 170, napEvery: 420, napFrames: 260, holeFrames: 380, introFrames: 230 } },
+    knobs: { guardFrames: 15, wakeFrames: 140, napEvery: 540, napFrames: 200, holeFrames: 360, introFrames: 230 } },   // Joe 2026-12-02 pm (t185u): LM8 L1-3 too easy; the old L4 difficulty is now L2, L1 a bit easier than that, L3 a bit harder, L4 harder still
   // L2 Crisscross Tunnels: ladders that switch sides, ropes over the bat runs, 1 gorilla and 2 bats
   crissCross: { title: "Crisscross Tunnels", hint: "BATS! KEEP OUT OF THEIR WAY", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
     map: [
@@ -4011,7 +4013,7 @@ Object.assign(CAVE_LAYOUTS, {
       "###########=##",
       "=============="
     ],
-    knobs: { guardFrames: 16, wakeFrames: 150, napEvery: 480, napFrames: 220, holeFrames: 360, batFrames: 20 } },
+    knobs: { guardFrames: 14, wakeFrames: 120, napEvery: 600, napFrames: 180, holeFrames: 340, batFrames: 20 } },
   // L3 The Crystal Room: a sealed room of gold. Dig in from above, dig down through its floor, climb out. 2 gorillas.
   crystalRoom: { title: "The Crystal Room", hint: "DIG IN, DIG DOWN! MIND THE BAT!", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
     map: [
@@ -4032,7 +4034,7 @@ Object.assign(CAVE_LAYOUTS, {
       "=============="
     ],
     // Joe 2026-12-02 (L3 easier than L2): + a bat on the lower gold row, guardFrames 15 -> 14, wakeFrames 130 -> 115, napEvery 520 -> 560, batFrames 20
-    knobs: { guardFrames: 14, wakeFrames: 115, napEvery: 560, napFrames: 200, holeFrames: 360, batFrames: 20 } },
+    knobs: { guardFrames: 13, wakeFrames: 100, napEvery: 700, napFrames: 160, holeFrames: 330, batFrames: 18 } },
   // L4 The Ruby Chamber: dig down two floors to the ruby treasure chest; crystal steps light up to climb out. 2 gorillas and a bat.
   rubyChamber: { title: "The Ruby Chamber", hint: "DIG DOWN TO THE RUBY TREASURE!", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL, rubyEnding: true,
     winLine: "CATCH THAT PIRATE PETE!",
@@ -4053,7 +4055,7 @@ Object.assign(CAVE_LAYOUTS, {
       ".H.=..K..U=.H.",
       "=============="
     ],
-    knobs: { guardFrames: 14, wakeFrames: 120, napEvery: 600, napFrames: 180, holeFrames: 340, batFrames: 20, winFrames: 640 } }
+    knobs: { guardFrames: 12, wakeFrames: 85, napEvery: 800, napFrames: 140, holeFrames: 320, batFrames: 16, winFrames: 640 } }
 });
 const CRYSTAL_BY_LEVEL = ["glowTunnels", "crissCross", "crystalRoom", "rubyChamber"];
 /*CAVE-END*/
