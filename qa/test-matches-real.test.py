@@ -66,7 +66,8 @@ with sync_playwright() as p:
     check(got[1] == ENGS, "game by landmark: %s" % ENGS)
     page.evaluate("__FF.mapScreen()"); page.click(".marc[data-act=arctest]"); page.wait_for_timeout(100)
     btns = page.evaluate("() => [...document.querySelectorAll('.arclev')].map(b => [+b.dataset.stop, +b.dataset.level, b.dataset.eng])")
-    check(len(btns) == 40 and all(ENGS[s - 1] == e for s, lv, e in btns) and [(s, lv) for s, lv, e in btns] == [(s, lv) for s in range(1, 11) for lv in range(1, 5)], "Arcade Test menu: 40 buttons, one per landmark and level, each tagged with that landmark's game")
+    duel_btns = [b for b in btns if b[0] == 11]; btns = [b for b in btns if b[0] <= 10]
+    check(len(btns) == 40 and all(ENGS[s - 1] == e for s, lv, e in btns) and [(s, lv) for s, lv, e in btns] == [(s, lv) for s in range(1, 11) for lv in range(1, 5)] and [(s, lv) for s, lv, e in duel_btns] == [(11, lv) for lv in range(1, 5)], "Arcade Test menu: 40 buttons, one per landmark and level, each tagged with that landmark's game, plus the 4 duel levels (LM11, Dec 2 pm)")
     tpl = page.evaluate("() => { __FF.arcCleanup(); __FF.mapScreen(); __FF.G.tp = null; __FF.teacherPanel(); return [...document.querySelectorAll('[data-tpstop]')].slice(0, 10).map(b => b.textContent.replace(/\\s/g, '')); }")
     sym = {"add": "+", "sub": "−", "mul": "×", "div": "÷", "mixed": "mix"}
     check(tpl == [str(i + 1) + sym[OPS[i]] for i in range(10)], "Teacher Jump's landmark buttons show the same ops (%s)" % tpl)

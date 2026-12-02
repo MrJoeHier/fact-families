@@ -131,7 +131,7 @@ with sync_playwright() as p:
         open_level(3, lv); ev("() => { const a = __FF.arc; a.steps(200); }")
         canvas("L3-treasure-hold-%s.png" % LV3[lv - 1])
         info = ev("[__FF.arc.layout.title, __FF.arc.guards().filter(g => g.kind !== 'rat').length, __FF.arc.guards().filter(g => g.kind === 'rat').length, __FF.arc.layout.skin.scene]")
-        check(info[0] == ["The Lower Hold", "Crate Stacks", "Hammock Ropes", "Cargo Maze"][lv - 1] + " %d/4" % lv and info[1] == [1, 1, 2, 3][lv - 1] and info[2] == [1, 1, 0, 0][lv - 1] and info[3] == "hold",
+        check(info[0] == ["The Lower Hold", "Crate Stacks", "Hammock Ropes", "Cargo Maze"][lv - 1] + " %d/4" % lv and info[1] == [1, 1, 2, 2][lv - 1] and info[2] == [1, 1, 0, 0][lv - 1] and info[3] == "hold",
               "Treasure Hold level %d: %s (deckhands, rats)" % (lv, info))
     for lv in (1, 2, 3, 4):
         open_level(4, lv); ev("() => { const a = __FF.arc; a.steps(330); }")
@@ -226,12 +226,12 @@ with sync_playwright() as p:
 
     # ---- 4d. landmark 6: Skull Island ----
     print("== Skull Island")
-    LV6 = ["1-jungle-path", "2-river-crossing", "3-rope-bridges", "4-boar-charge"]; SHOT6 = [2, 2, 1, 3]
+    LV6 = ["1-river-crossing", "2-rope-bridges", "3-jungle-gauntlet", "4-boar-charge"]; SHOT6 = [2, 2, 1, 3]
     for lv in (1, 2, 3, 4):
         open_level(6, lv); ev("(sc) => { const a = __FF.arc; a.teleport(sc, 20); a.tick(100); }", SHOT6[lv - 1])
         canvas("L6-skull-island-%s.png" % LV6[lv - 1])
         info = ev("[__FF.arc.layout.title, __FF.arc.layout.skin.scene, __FF.arc.layout.screens.length]")
-        check(info == [["Jungle Path", "River Crossing", "Rope Bridges", "Boar Charge"][lv - 1] + " %d/4" % lv, ["jungle", "river", "bridge", "ruins"][lv - 1], 4], "Skull Island level %d: %s" % (lv, info))
+        check(info == [["River Crossing", "Rope Bridges", "Jungle Gauntlet", "Boar Charge"][lv - 1] + " %d/4" % lv, ["river", "bridge", "jungle", "ruins"][lv - 1], 4], "Skull Island level %d: %s" % (lv, info))
     # every coin can be reached (search bot with hazards held, starting from the left of the coin's screen), and none by just running the trail
     COIN_BOT = r"""(i) => { const a = __FF.arc, c = a.coinList[i]; a.holdHazards(true); a.clearBarrels(); a.coinList.forEach(q => { q.got = false; }); a.S.coins = 0; a.S.lives = 99;
       a.teleport(c.scr, 8); a.rex.inv = 999; const ACTS = [[], ["right"], ["left"], ["right", "jump"], ["jump"], ["left", "jump"]];
@@ -257,14 +257,14 @@ with sync_playwright() as p:
         check(walked == [], "Skull Island level %d: running straight along the trail collects no coins %s" % (lv, walked))
     B = "__FF.arc.snapshot().barrels"
     # quicksand: Rex wades at less than half speed and jumps lower, and it never costs a life
-    open_level(6, 2)
+    open_level(6, 1)
     r = ev("""() => { const a = __FF.arc; a.holdHazards(true); a.teleport(0, 40); a.input.right = true; a.tick(20); const v1 = a.rex.x; a.tick(20); const fast = a.rex.x - v1; a.input.right = false;
       a.teleport(0, 90); a.input.right = true; a.tick(1); const q0 = a.rex.x; a.tick(20); const slow = a.rex.x - q0; a.input.right = false; const inQ = a.rex.quick;
       a.teleport(0, 30); a.pressJump(); let top1 = 999; for (let k = 0; k < 40; k++) { a.tick(1); top1 = Math.min(top1, a.rex.y); }
       a.teleport(0, 110); a.tick(1); a.pressJump(); let top2 = 999; for (let k = 0; k < 40; k++) { a.tick(1); top2 = Math.min(top2, a.rex.y); }
       a.teleport(0, 110); a.tick(1); return { fast: +fast.toFixed(1), slow: +slow.toFixed(1), inQ, jump: Math.round(a.DECK - top1), qjump: Math.round(a.DECK - top2), mode: a.S.mode }; }""")
     canvas("L6-skull-island-quicksand.png")
-    check(r["inQ"] and r["slow"] < r["fast"] * 0.5 and r["qjump"] < r["jump"] and r["mode"] == "play", "quicksand slows Rex and makes him jump lower, no life lost (%s)" % r)
+    check(r["inQ"] and r["slow"] < r["fast"] * 0.5 and r["qjump"] == 0 and r["jump"] > 10 and r["mode"] == "play", "quicksand slows Rex and he cannot jump in it (Dec 2 pm, was: jumps lower), no life lost (%s)" % r)
     # drifting logs on the river carry Rex; missing them = SPLASH
     open_level(6, 2)
     r = ev("""() => { const a = __FF.arc; a.holdHazards(true); a.teleport(2, 20); const fl = a.layout.screens[2].floats[0];

@@ -253,7 +253,9 @@ with sync_playwright() as p:
             page.click('[data-act="stop"]'); page.wait_for_timeout(400); page.click("text=Go!"); page.wait_for_timeout(300)
             finish_round(page, 1000)
             check(page.evaluate("[__FF.J.phase, __FF.J.lives > 0]") == ["arcade", True] and "To the Rowboat Duel" in page.inner_text("#overlay-root"), "the duel's math minute earns its lives")
-            page.click("text=To the Rowboat Duel"); page.wait_for_timeout(2400)
+            page.click("text=To the Rowboat Duel")
+            try: page.wait_for_function("__FF.duel && __FF.duel.phase === 'fight'", timeout=9000)   # (Dec 2 pm: the opening words stay up 2 s longer)
+            except Exception: pass
             check(page.evaluate("__FF.duel && __FF.duel.phase") == "fight", "the Rowboat Duel starts")
             page.screenshot(path=OUT + "desktop-15-rowboat-duel.png")
             page.evaluate("""() => { __FF.duelManual(true); let n = 0; while (__FF.duel && __FF.duel.phase !== 'done' && n++ < 40) { if (__FF.duel.phase === 'fight' && __FF.cur()) __FF.solve(500); __FF.duelFinish(); } }""")
