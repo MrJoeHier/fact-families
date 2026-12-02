@@ -512,6 +512,17 @@ const OPM = { add: { title: "ADDITION FACTS MASTERED!", sub: "Every addition fac
   sub: { title: "SUBTRACTION FACTS MASTERED!", sub: "Every subtraction fact, all three ways!", sym: "−" },
   mul: { title: "MULTIPLICATION FACTS MASTERED!", sub: "Every multiplication fact, all three ways!", sym: "×" },
   div: { title: "DIVISION FACTS MASTERED!", sub: "Every division fact, all three ways!", sym: "÷" } };
+// Joe 2026-12-02 (he calls the three formats "ways"): two celebrations per operation.
+//   "first": every fact mastered in the FIRST WAY only (form A, "2 + 2 = __"), +2,000 once (pay key opm1:<op>)
+//   "family": all three ways, +10,000 once (pay key opm:<op>), now worded "FACT FAMILY COMPLETE" with the whole family on screen
+// If both come due together the first way is shown first, then the family. Sample numbers form a real fact family (5 - 2 = 3, 2 x 3 = 6, 6 / 2 = 3).
+const OPM_WORD = { add: "ADDITION", sub: "SUBTRACTION", mul: "MULTIPLICATION", div: "DIVISION" };
+const OPM_EQ = { add: ["2 + 2 = __", "__ + 2 = 4", "2 + __ = 4"], sub: ["5 − 2 = __", "__ − 2 = 3", "5 − __ = 3"], mul: ["2 × 3 = __", "__ × 3 = 6", "2 × __ = 6"], div: ["6 ÷ 2 = __", "__ ÷ 2 = 3", "6 ÷ __ = 3"] };
+function opmMeta(op, kind) {
+  const m = OPM[op] || OPM.add, w = OPM_WORD[op] || OPM_WORD.add, eq = OPM_EQ[op] || OPM_EQ.add;
+  return kind === "first" ? { title: w + " FACTS MASTERED!", label: "First way:", eqs: eq.slice(0, 1), sym: m.sym }
+    : { title: w + " FACT FAMILY COMPLETE!", label: "Every way:", eqs: eq, sym: m.sym };
+}
 let pendingOpMastery = [], opmOn = null, opmAfter = null;
 function reducedMotion() { try { return !ANIM || matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return !ANIM; } }
 function noteOpMastery() {
@@ -535,19 +546,21 @@ function closeOpMastery() {
   if (after) after();
 }
 function showOpMastery(item, then, preview) {
-  const op = typeof item === "string" ? item : item.op, n = (item && item.n) || E.OP_MASTERY_BONUS[op] || 10000;
-  const meta = OPM[op] || OPM.add, still = reducedMotion();
-  opmAfter = then || opmAfter; opmStopShow(); opmOn = { op, n, preview: !!preview, ready: false };
+  const op = typeof item === "string" ? item : item.op, kind = (item && item.kind) === "first" ? "first" : "family";
+  const n = (item && item.n) || (kind === "first" ? E.OP_FIRST_BONUS : E.OP_MASTERY_BONUS[op]) || 10000;
+  const meta = opmMeta(op, kind), still = reducedMotion();
+  opmAfter = then || opmAfter; opmStopShow(); opmOn = { op, n, kind, preview: !!preview, ready: false };
   const old = document.querySelector(".opm"); if (old) old.remove();
   if (typeof BGM !== "undefined" && BGM.stop) BGM.stop(80);
   const wrap = document.createElement("div");
-  wrap.className = "opm opm-" + op + (still ? " still" : "");
+  wrap.className = "opm opm-" + op + " opm-" + kind + (still ? " still" : "");
   wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-labelledby", "opmhead");
   wrap.innerHTML = '<div class="opmfx" aria-hidden="true"></div><div class="opmstage">' +
     '<canvas class="opmrex" width="' + OPM_CV.w + '" height="' + OPM_CV.h + '" role="img" aria-label="Pixel Rex doing a victory dance"></canvas>' +
     '<div class="opmsym">' + meta.sym + "</div>" +
     '<h1 class="opmhead" id="opmhead">' + esc(meta.title) + "</h1>" +
-    '<p class="opmsub">' + esc(meta.sub) + "</p>" +
+    '<p class="opmsub">' + esc(meta.label) + "</p>" +
+    '<div class="opmeqs" aria-label="' + esc(meta.eqs.join(", ").replace(/__/g, "blank")) + '">' + meta.eqs.map(q => "<div>" + esc(q).replace("__", '<span class="opmblank">__</span>') + "</div>").join("") + "</div>" +
     '<div class="opmaward" id="opmaward">+' + (still ? fmtPts(n) : "0") + "</div>" +
     '<button class="big primary opmgo" data-act="opm-go" disabled>Continue ▶</button></div>';
   document.body.appendChild(wrap);
@@ -676,7 +689,7 @@ function opmFx(op, layer) {
     }
   }
 }
-function previewOpMastery(op, then) { showOpMastery(op, then || opmAfter, true); }
+function previewOpMastery(op, then, kind) { showOpMastery({ op, kind: kind === "first" ? "first" : "family" }, then || opmAfter, true); }
 
 /* ================= overlays + full screens ================= */
 function overlay(html, type) {
@@ -1191,8 +1204,10 @@ function teacherPanel() {
     '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🎬 Play ending</button>' + (FFCloud.boardVisible() ? '<button class="big secondary" data-act="board">🏆 Scoreboard' + (FFCloud.teacher ? " (manage)" : "") + "</button>" : "") + '<button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives and carry-over start at 0. A jump turns points off on this device until Reset.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
-    '<p style="font-size:.82rem;margin-top:10px">Preview the all-facts-mastered celebration (does not award points):</p>' +
-    '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + "</button>").join("") + "</div>" +
+    '<p style="font-size:.82rem;margin-top:10px">Preview the first-way celebration (+2,000, form A only; does not award points):</p>' +
+    '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm1" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · first way</button>").join("") + "</div>" +
+    '<p style="font-size:.82rem;margin-top:10px">Preview the fact-family-complete celebration (all three ways, +10,000; does not award points):</p>' +
+    '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · family</button>").join("") + "</div>" +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
 }
 
@@ -2153,6 +2168,7 @@ document.addEventListener("click", e => {
   if (a === "tp-jump") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); G.tp = null; return mapScreen(); }
   if (a === "tp-explode") { const op = E.opAtStop(G.tp.stop), st = Progress.opState(op); E.poolFor(op, G.tp.stop).forEach(f => { st.done[f.id] = 1; delete st.m[f.id]; delete st.w[f.id]; }); Progress.save(); toast("All facts at that stop exploded (review mode)"); noteOpMastery(); if (pendingOpMastery.length) { overlay(null); flushOpMastery(() => teacherPanel()); } return; }
   if (a === "tp-opm") { overlay(null); previewOpMastery(t.dataset.op, () => teacherPanel()); return; }
+  if (a === "tp-opm1") { overlay(null); previewOpMastery(t.dataset.op, () => teacherPanel(), "first"); return; }
   if (a === "opm-go") { if (opmOn && !opmOn.ready) return; closeOpMastery(); return; }
   if (a === "tp-reset") { if (!G.tpConfirm) { G.tpConfirm = true; return teacherPanel(); } G.tpConfirm = false; G.tp = null; Progress.resetAll(); toast("Progress erased"); return mapScreen(); }
 });

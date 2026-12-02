@@ -250,20 +250,40 @@ t("op mastery: all three formats required; +10000 once per operation (Joe 2026-1
   assert.equal(rec.points.total, 10000);
   assert.equal(rec.points.paid["opm:add"], 1);
   assert.equal(E.awardOpMastery(rec, "add"), 0, "never twice");
+  // the first way (form A only) was finished too, so its own 2,000 is due once (Joe 2026-12-02), listed as "first"
+  assert.deepEqual(E.awardDueOpMastery(rec), [{ op: "add", n: 2000, kind: "first" }]);
+  assert.equal(rec.points.total, 12000); assert.equal(rec.points.paid["opm1:add"], 1);
   assert.equal(E.awardDueOpMastery(rec).length, 0);
   // other operations are independent
   E.opMasteryPool("sub").forEach(f => { rec.pools.sub.done[f.id] = 1; });
   assert.equal(E.awardOpMastery(rec, "sub"), 10000);
-  assert.equal(rec.points.total, 20000);
+  assert.equal(rec.points.total, 22000);
   assert.equal(rec.points.paid["opm:sub"], 1);
   assert.equal(E.awardOpMastery(rec, "mul"), 0, "mul not yet complete");
   E.opMasteryPool("mul").forEach(f => { rec.pools.mul.done[f.id] = 1; });
   E.opMasteryPool("div").forEach(f => { rec.pools.div.done[f.id] = 1; });
   const got = E.awardDueOpMastery(rec);
-  assert.deepEqual(got.map(x => x.op).sort(), ["div", "mul"]);
-  assert.equal(got[0].n, 10000);
-  assert.equal(rec.points.total, 40000);
+  assert.deepEqual(got.map(x => x.op + ":" + x.kind + ":" + x.n), ["sub:first:2000", "mul:first:2000", "mul:family:10000", "div:first:2000", "div:family:10000"], "first way, then the family, per operation");
+  assert.equal(rec.points.total, 22000 + 2000 + 2000 + 10000 + 2000 + 10000);
   assert.equal(E.awardDueOpMastery(rec).length, 0, "all four stay paid after a reload-style second pass");
+});
+t("first way: +2,000 once per operation for form A only (pay key opm1:), before the family, never double-paid", () => {
+  assert.equal(E.OP_FIRST_BONUS, 2000);
+  const rec = { pools: { add: E.newState("add"), sub: E.newState("sub"), mul: E.newState("mul"), div: E.newState("div") }, points: { total: 0, paid: {} } };
+  const A = E.itemsFor("mul", "A"); A.slice(0, -1).forEach(f => { rec.pools.mul.done[f.id] = 1; });
+  assert.equal(E.opFirstMastered(rec.pools.mul, "mul"), false, "one fact short"); assert.equal(E.awardFirstWay(rec, "mul"), 0);
+  assert.equal(E.firstWayPool("mul").length, 196); assert(E.firstWayPool("mul").every(f => f.form === "A"));
+  rec.pools.mul.done[A[A.length - 1].id] = 1;
+  assert.equal(E.awardFirstWay(rec, "mul"), 2000); assert.equal(rec.points.paid["opm1:mul"], 1); assert.equal(E.awardFirstWay(rec, "mul"), 0, "never twice");
+  assert.equal(rec.points.total, 2000, "the family bonus is not paid for form A alone"); assert.equal(rec.points.paid["opm:mul"], undefined);
+  // all three ways in the same moment: the first way is listed first, then the family; both paid once
+  const rec2 = { pools: { add: E.newState("add"), sub: E.newState("sub"), mul: E.newState("mul"), div: E.newState("div") }, points: { total: 0, paid: {} } };
+  E.opMasteryPool("sub").forEach(f => { rec2.pools.sub.done[f.id] = 1; });
+  const got = E.awardDueOpMastery(rec2); assert.deepEqual(got, [{ op: "sub", n: 2000, kind: "first" }, { op: "sub", n: 10000, kind: "family" }]);
+  assert.equal(rec2.points.total, 12000); assert.equal(E.awardDueOpMastery(rec2).length, 0);
+  // a kid who already got the 10,000 earlier gets just the 2,000 first-way celebration the first time it is checked
+  const rec3 = { pools: { add: E.newState("add") }, points: { total: 10000, paid: { "opm:add": 1 } } }; E.opMasteryPool("add").forEach(f => { rec3.pools.add.done[f.id] = 1; });
+  assert.deepEqual(E.awardDueOpMastery(rec3), [{ op: "add", n: 2000, kind: "first" }]);
 });
 
 console.log(n + " tests passed");

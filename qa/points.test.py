@@ -206,7 +206,7 @@ with sync_playwright() as p:
       const got = E.awardDueOpMastery(__FF.Progress.cur);
       return { n: got.length, mastered: E.opMastered(st, 'add'), pts: __FF.points, a: E.itemsFor('add','A').length, ab: E.opMasteryPool('add').length };
     }""")
-    check(a_only["n"] == 0 and a_only["mastered"] is False and a_only["pts"] == 0 and a_only["a"] == 196 and a_only["ab"] == 588, "form A only (early landmarks) does not award (%s)" % a_only)
+    check(a_only["n"] == 1 and a_only["mastered"] is False and a_only["pts"] == 2000 and a_only["a"] == 196 and a_only["ab"] == 588, "form A only earns just the 2,000 first-way bonus, not the 10,000 family (%s)" % a_only)
     # last fact mastered mid-round: points go up now, the celebration waits for the end of the round
     page.evaluate("""() => {
       __FF.reset(); __FF.guest(); __FF.setAnim(0);
@@ -222,14 +222,18 @@ with sync_playwright() as p:
     before = pts(page)
     page.evaluate("__FF.solve(500)")
     mid = page.evaluate("[__FF.points, !!document.querySelector('.opm'), __FF.G.screen, !!__FF.Progress.cur.points.paid['opm:add']]")
-    check(mid[0] == before + 100 + 300 + 10000 and mid[3] is True, "the moment the last fact explodes: +100 +300 +10,000 and the pay key is set (%s, before=%d)" % (mid, before))
+    check(mid[0] == before + 100 + 300 + 2000 + 10000 and mid[3] is True and page.evaluate("!!__FF.Progress.cur.points.paid['opm1:add']"), "the moment the last fact explodes: +100 +300 +2,000 (first way, already complete) +10,000 (family) and both pay keys are set (%s, before=%d)" % (mid, before))
     check(mid[1] is False and mid[2] == "play", "celebration waits: not shown mid-round")
     page.evaluate("__FF.endRound(true)")
     wait_for(page, "!!document.querySelector('.opm')", 4000)
-    check(page.evaluate("!!document.querySelector('.opm-add') && document.getElementById('opmhead').textContent") == "ADDITION FACTS MASTERED!", "after the round: ADDITION FACTS MASTERED! screen")
-    check("Every addition fact, all three ways!" in page.inner_text(".opmsub") and "+10,000" in page.inner_text("#opmaward"), "subline and +10,000 (count has finished; ANIM is off)")
+    check(page.evaluate("!!document.querySelector('.opm-add.opm-first') && document.getElementById('opmhead').textContent") == "ADDITION FACTS MASTERED!", "after the round the FIRST WAY comes first: ADDITION FACTS MASTERED!")
+    check(page.inner_text(".opmsub") == "First way:" and page.inner_text(".opmeqs").split() == ["2", "+", "2", "=", "__"] and "+2,000" in page.inner_text("#opmaward"), "First way: / 2 + 2 = __ / +2,000 (count has finished; ANIM is off)")
     check(page.locator(".opmgo").count() == 1 and page.evaluate("document.querySelector('.opmrex').tagName") == "CANVAS", "Continue button and pixel Rex (a canvas sprite, not the photo)")
-    page.locator(".opmgo").click()
+    wait_for(page, "__FF.opm && __FF.opm.ready", 2500); page.locator(".opmgo").click()
+    wait_for(page, "!!document.querySelector('.opm-add.opm-family')", 3000)
+    check(page.evaluate("document.getElementById('opmhead').textContent") == "ADDITION FACT FAMILY COMPLETE!" and page.inner_text(".opmsub") == "Every way:" and "+10,000" in page.inner_text("#opmaward"), "then the family: ADDITION FACT FAMILY COMPLETE! / Every way: / +10,000")
+    check(page.locator(".opmeqs > div").all_inner_texts() == ["2 + 2 = __", "__ + 2 = 4", "2 + __ = 4"], "the whole family: 2 + 2 = __, __ + 2 = 4, 2 + __ = 4")
+    wait_for(page, "__FF.opm && __FF.opm.ready", 2500); page.locator(".opmgo").click()
     wait_for(page, "!document.querySelector('.opm') && __FF.G.overlay === 'win'", 3000)
     check(page.evaluate("__FF.G.overlay") == "win", "Continue goes on to the usual round-passed card")
     # reload: points persist, never awarded twice, no second celebration
@@ -257,11 +261,15 @@ with sync_playwright() as p:
     page.evaluate("__FF.settings.sound = false")
     check(page.evaluate("__FF.sfx.opMastery('add')") is None, "mute: the song does not play")
     page.evaluate("__FF.settings.sound = true")
-    for op, title, klass in (("add", "ADDITION FACTS MASTERED!", "opm-add"), ("sub", "SUBTRACTION FACTS MASTERED!", "opm-sub"),
-                              ("mul", "MULTIPLICATION FACTS MASTERED!", "opm-mul"), ("div", "DIVISION FACTS MASTERED!", "opm-div")):
-        page.evaluate("(op) => __FF.previewOpMastery(op)", op)
+    CASES = []
+    for kind in ("first", "family"):
+        for op, word, eq1, eq3 in (("add", "ADDITION", "2 + 2 = __", ["2 + 2 = __", "__ + 2 = 4", "2 + __ = 4"]), ("sub", "SUBTRACTION", "5 − 2 = __", ["5 − 2 = __", "__ − 2 = 3", "5 − __ = 3"]),
+                                    ("mul", "MULTIPLICATION", "2 × 3 = __", ["2 × 3 = __", "__ × 3 = 6", "2 × __ = 6"]), ("div", "DIVISION", "6 ÷ 2 = __", ["6 ÷ 2 = __", "__ ÷ 2 = 3", "6 ÷ __ = 3"])):
+            CASES.append((kind, op, word + (" FACTS MASTERED!" if kind == "first" else " FACT FAMILY COMPLETE!"), "opm-" + op, "First way:" if kind == "first" else "Every way:", [eq1] if kind == "first" else eq3, "+2,000" if kind == "first" else "+10,000"))
+    for ci, (kind, op, title, klass, label, eqs, award) in enumerate(CASES):
+        page.evaluate("([op, k]) => __FF.previewOpMastery(op, null, k)", [op, kind])
         wait_for(page, "!!document.querySelector('.opm')", 2000)
-        check(page.evaluate("document.querySelector('.opmgo').disabled"), "%s: Continue waits a short beat before it can be tapped" % op)
+        check(page.evaluate("document.querySelector('.opmgo').disabled"), "%s %s: Continue waits a short beat before it can be tapped" % (kind, op))
         snap = "(() => { const c = document.querySelector('.opmrex'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0, n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) { n++; h = (h * 31 + i + d[i - 3]) % 1000000007; } return [n, h]; })()"
         # bring the tab forward and wait for the first dance frame (the canvas is blank until its first animation frame), then sample until the pose changes
         page.bring_to_front(); wait_for(page, snap + "[0] > 100", 2000)
@@ -269,16 +277,18 @@ with sync_playwright() as p:
         for _ in range(12):
             page.wait_for_timeout(300); frames.append(page.evaluate(snap))
             if len(set(f[1] for f in frames)) >= 2: break
-        check(max(f[0] for f in frames) > 100 and len(set(f[1] for f in frames)) >= 2, "%s: pixel Rex is drawn and dancing (frames change)" % op)
-        wait_for(page, "document.getElementById('opmaward') && document.getElementById('opmaward').textContent === '+10,000'", 2500)
+        check(max(f[0] for f in frames) > 100 and len(set(f[1] for f in frames)) >= 2, "%s %s: pixel Rex is drawn and dancing (frames change)" % (kind, op))
+        wait_for(page, "document.getElementById('opmaward') && document.getElementById('opmaward').textContent === '%s'" % award, 2500)
         page.wait_for_timeout(200)
         txt = page.inner_text(".opm")
-        check(page.locator("." + klass).count() == 1 and title in txt and page.inner_text("#opmaward") == "+10,000", "%s preview: unique theme, headline, +10,000 (%s)" % (op, title))
+        check(page.locator("." + klass + ".opm-" + kind).count() == 1 and page.inner_text("#opmhead") == title and page.inner_text("#opmaward") == award, "%s %s preview: unique theme, headline, %s (%s)" % (kind, op, award, title))
+        check(page.inner_text(".opmsub") == label and page.locator(".opmeqs > div").all_inner_texts() == eqs, "%s %s: '%s' and the sample equation(s) %s" % (kind, op, label, eqs))
+        check(page.locator(".opmblank").count() == len(eqs) and "all three ways" not in txt, "%s %s: a blank in every equation, old wording gone" % (kind, op))
         check(page.locator(".opmrex").count() == 1 and page.locator(".opmgo").count() == 1, "%s: Rex and Continue" % op)
-        check(wait_for(page, "__FF.opm && __FF.opm.ready && !document.querySelector('.opmgo').disabled", 2500), "%s: Continue is ready after the short delay" % op)
-        check(page.evaluate("__FF.points") == 0 and page.evaluate("!(__FF.Progress.cur.points.paid && __FF.Progress.cur.points.paid['opm:' + '%s'])" % op), "%s preview does not award points" % op)
-        page.screenshot(path=OUT + "opm-desktop-%s.png" % op)
-        if op != "div":
+        check(wait_for(page, "__FF.opm && __FF.opm.ready && !document.querySelector('.opmgo').disabled", 2500), "%s %s: Continue is ready after the short delay" % (kind, op))
+        check(page.evaluate("__FF.points") == 0 and page.evaluate("!(__FF.Progress.cur.points.paid && (__FF.Progress.cur.points.paid['opm:%s'] || __FF.Progress.cur.points.paid['opm1:%s']))" % (op, op)), "%s %s preview does not award points" % (kind, op))
+        page.screenshot(path=OUT + "opm-desktop-%s-%s.png" % (kind, op))
+        if ci != len(CASES) - 1:
             page.evaluate("__FF.closeOpMastery()")
             wait_for(page, "!document.querySelector('.opm')", 2000)
     # leave division open? close it
@@ -292,6 +302,8 @@ with sync_playwright() as p:
     page.evaluate("__FF.setAnim(1); __FF.previewOpMastery('mul')")
     wait_for(page, "!!document.querySelector('.opm')", 2000)
     check(page.evaluate("document.querySelector('.opm').classList.contains('still')") and page.inner_text("#opmaward") == "+10,000", "reduced motion: still class, +10,000 instantly")
+    page.evaluate("__FF.closeOpMastery(); __FF.previewOpMastery('mul', null, 'first')"); wait_for(page, "!!document.querySelector('.opm-first')", 2000)
+    check(page.evaluate("document.querySelector('.opm').classList.contains('still')") and page.inner_text("#opmaward") == "+2,000" and page.evaluate("document.querySelectorAll('.opmfx > *').length") == 0, "reduced motion: the first-way screen is still, +2,000 instantly, no flying pieces")
     check(page.evaluate("document.querySelectorAll('.opmfx > *').length") == 0, "reduced motion: no flying pieces")
     rm = page.evaluate("(() => { const c = document.querySelector('.opmrex'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; })()")
     page.wait_for_timeout(600)
@@ -307,11 +319,45 @@ with sync_playwright() as p:
         wait_for(pg, "document.getElementById('opmaward') && document.getElementById('opmaward').textContent === '+10,000'", 2500)
         pg.wait_for_timeout(250)
         box = pg.evaluate("(() => { const s = document.querySelector('.opmstage').getBoundingClientRect(), b = document.querySelector('.opmgo').getBoundingClientRect(); return { fits: s.left >= 0 && s.right <= innerWidth + 1 && s.bottom <= innerHeight + 8, btn: b.width >= 100 && b.height >= 44 }; })()")
-        check("ADDITION FACTS MASTERED!" in pg.inner_text(".opmhead") and box["fits"] and box["btn"], "%s: headline fits, Continue is tappable (%s)" % (name, box))
+        check("ADDITION FACT FAMILY COMPLETE!" in pg.inner_text(".opmhead") and box["fits"] and box["btn"], "%s: headline fits, Continue is tappable (%s)" % (name, box))
         pg.screenshot(path=OUT + "opm-%s-add.png" % name)
         wait_for(pg, "!document.querySelector('.opmgo').disabled", 2500)
         pg.locator(".opmgo").tap(); wait_for(pg, "!document.querySelector('.opm')", 2000)
+        pg.evaluate("__FF.previewOpMastery('div', null, 'first')"); wait_for(pg, "document.getElementById('opmaward') && document.getElementById('opmaward').textContent === '+2,000'", 2500); pg.wait_for_timeout(250)
+        box = pg.evaluate("(() => { const s = document.querySelector('.opmstage').getBoundingClientRect(), b = document.querySelector('.opmgo').getBoundingClientRect(); return { fits: s.left >= 0 && s.right <= innerWidth + 1 && s.bottom <= innerHeight + 8 && s.top >= -1, btn: b.width >= 100 && b.height >= 44 }; })()")
+        check(box["fits"] and box["btn"], "%s: the first-way screen fits and Continue is tappable (%s)" % (name, box))
+        pg.screenshot(path=OUT + "opm-%s-first-div.png" % name)
         c2.close()
+
+    print("== first way: +2,000 once per operation (pay key opm1:), first way before the family, teacher previews")
+    page.evaluate("__FF.reset(); __FF.guest(); __FF.setAnim(0)")
+    r = page.evaluate("""() => { const E = __FF.E, st = __FF.Progress.opState('sub'); E.itemsFor('sub', 'A').forEach(f => { st.done[f.id] = 1; });
+      const a = __FF.noteOpMastery().map(x => x.kind + ':' + x.op + ':' + x.n), p1 = __FF.points, b = __FF.noteOpMastery().length, c = E.awardDueOpMastery(__FF.Progress.cur).length;
+      return { a, p1, b, c, p2: __FF.points, paid: Object.keys(__FF.Progress.cur.points.paid).filter(k => k.startsWith('opm')), pending: __FF.pendingOpMastery.length }; }""")
+    check(r["a"] == ["first:sub:2000"] and r["p1"] == 2000 and r["b"] == 0 and r["c"] == 0 and r["p2"] == 2000 and r["paid"] == ["opm1:sub"] and r["pending"] == 1, "form A of subtraction mastered: +2,000 once, pay key opm1:sub, no family bonus, a second check adds nothing (%s)" % r)
+    page.evaluate("__FF.flushOpMastery(() => {})"); wait_for(page, "!!document.querySelector('.opm-first.opm-sub')", 2000)
+    check("SUBTRACTION FACTS MASTERED!" in page.inner_text("#opmhead") and "First way:" in page.inner_text(".opmsub") and page.inner_text(".opmeqs") == "5 − 2 = __" and page.inner_text("#opmaward") == "+2,000", "the real (not preview) first-way screen shows 5 − 2 = __ and +2,000")
+    wait_for(page, "__FF.opm && __FF.opm.ready", 2500); page.locator(".opmgo").click(); wait_for(page, "!document.querySelector('.opm')", 2000)
+    page.reload(); page.wait_for_timeout(800); page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove()); __FF.setAnim(0); __FF.guest()")
+    check(page.evaluate("__FF.points") == 2000 and page.evaluate("__FF.noteOpMastery().length") == 0 and page.evaluate("__FF.points") == 2000, "after a reload the 2,000 is still there and is never paid again")
+    # finishing the first way and all three ways in the same moment: first way, then family, no double pay
+    r = page.evaluate("""() => { __FF.reset(); __FF.guest(); const E = __FF.E, st = __FF.Progress.opState('mul'); E.opMasteryPool('mul').forEach(f => { st.done[f.id] = 1; });
+      const a = __FF.noteOpMastery().map(x => x.kind + ':' + x.op + ':' + x.n); return { a, pts: __FF.points, again: __FF.noteOpMastery().length, pts2: __FF.points }; }""")
+    check(r["a"] == ["first:mul:2000", "family:mul:10000"] and r["pts"] == 12000 and r["again"] == 0 and r["pts2"] == 12000, "all three ways at once: first way then family, 2,000 + 10,000 = 12,000, no double pay (%s)" % r)
+    page.evaluate("__FF.flushOpMastery(() => {})"); wait_for(page, "!!document.querySelector('.opm-first.opm-mul')", 2000)
+    seq = [page.inner_text("#opmhead")]; wait_for(page, "__FF.opm && __FF.opm.ready", 2500); page.locator(".opmgo").click(); wait_for(page, "!!document.querySelector('.opm-family.opm-mul')", 3000)
+    seq.append(page.inner_text("#opmhead")); eqs3 = page.locator(".opmeqs > div").all_inner_texts()
+    wait_for(page, "__FF.opm && __FF.opm.ready", 2500); page.locator(".opmgo").click(); wait_for(page, "!document.querySelector('.opm')", 2000)
+    check(seq == ["MULTIPLICATION FACTS MASTERED!", "MULTIPLICATION FACT FAMILY COMPLETE!"] and eqs3 == ["2 × 3 = __", "__ × 3 = 6", "2 × __ = 6"], "shown in order, first way then family (%s)" % seq)
+    merge = page.evaluate("""() => { const E = __FF.E, guest = __FF.Progress.snapshot(), acct = { pools: { add: E.newState('add') }, points: { total: 500, paid: {} }, journey: E.newJourney(), coins: {}, stats: {}, treasure: 0 };
+      const m = __FF.FFCloud.mergeRecs(acct, guest); return { paid1: !!(m.points.paid && m.points.paid['opm1:mul']), paid: !!(m.points.paid && m.points.paid['opm:mul']), again: E.awardDueOpMastery(m).length }; }""")
+    check(merge["paid1"] and merge["paid"] and merge["again"] == 0, "signing in (guest merge) keeps both pay keys, so neither bonus is paid twice (%s)" % merge)
+    # the teacher panel has a first-way preview next to every existing family preview
+    page.evaluate("__FF.teacherPanel()"); wait_for(page, "!!document.querySelector('[data-act=\"tp-opm\"]')", 2000)
+    check(page.locator('[data-act="tp-opm1"]').count() == 4 and page.locator('[data-act="tp-opm"]').count() == 4, "teacher panel: 4 first-way and 4 family preview buttons")
+    page.locator('[data-act="tp-opm1"][data-op="div"]').click(); wait_for(page, "!!document.querySelector('.opm-first.opm-div')", 2000)
+    check(page.inner_text("#opmhead") == "DIVISION FACTS MASTERED!" and page.inner_text(".opmeqs") == "6 ÷ 2 = __" and page.evaluate("__FF.points") == 12000, "teacher first-way preview for division opens and awards nothing")
+    page.evaluate("__FF.closeOpMastery()")
 
     check(not errs, "no page errors %s" % errs[:3])
     br.close()

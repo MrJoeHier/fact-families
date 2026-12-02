@@ -194,9 +194,24 @@ const FFEngine = (() => {
     if (!st || !opMastered(st, op)) return 0;
     return addPoints(rec, OP_MASTERY_BONUS[op] || 0, "opm:" + op);
   }
+  // Joe 2026-12-02: +2,000 once per operation when every fact is mastered in the FIRST WAY only (form A, "2 + 2 = __"). Pay key "opm1:add".
+  const OP_FIRST_BONUS = 2000;
+  function firstWayPool(op) { return poolFor(op, 1); }   // landmarks 1-5 are form A only
+  function opFirstMastered(st, op) {
+    if (!st || !st.done) return false;
+    const pool = firstWayPool(op);
+    for (let i = 0; i < pool.length; i++) if (!st.done[pool[i].id]) return false;
+    return pool.length > 0;
+  }
+  function awardFirstWay(rec, op) {
+    const st = rec && rec.pools && rec.pools[op];
+    if (!st || !opFirstMastered(st, op)) return 0;
+    return addPoints(rec, OP_FIRST_BONUS, "opm1:" + op);
+  }
+  // both celebrations can come due in the same moment: for each operation the first way is listed before the whole family, each paid once
   function awardDueOpMastery(rec) {
     const got = [];
-    OP_ORDER.forEach(op => { const n = awardOpMastery(rec, op); if (n) got.push({ op, n }); });
+    OP_ORDER.forEach(op => { const f = awardFirstWay(rec, op); if (f) got.push({ op, n: f, kind: "first" }); const n = awardOpMastery(rec, op); if (n) got.push({ op, n, kind: "family" }); });
     return got;
   }
   function answerPoints(correct, firstTry, secs) { if (!correct || !firstTry) return 0; return secs <= QUICK_SECS ? PTS.QUICK : secs <= SLOW_SECS ? PTS.OK : 0; }
@@ -214,6 +229,6 @@ const FFEngine = (() => {
   return { QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
     SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, STOP_OPS, LEVELS, opAtStop, mixedState, upgradeJourney, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
     autoCheck, newJourney, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
-    remaining, eligible, formAId, formReady, conquered, livesFor, PTS, OP_MASTERY_BONUS, opMasteryPool, opMastered, awardOpMastery, awardDueOpMastery, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };
+    OP_FIRST_BONUS, firstWayPool, opFirstMastered, awardFirstWay, remaining, eligible, formAId, formReady, conquered, livesFor, PTS, OP_MASTERY_BONUS, opMasteryPool, opMastered, awardOpMastery, awardDueOpMastery, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };
 })();
 /*ENGINE-END*/
