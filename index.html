@@ -2335,12 +2335,15 @@ const CrossingEngine = (() => {
         R(2, y + 7, 9, 5, "#e2533a"); R(3, y + 6, 7, 1, "#f07a5a"); R(4, y + 4, 1, 2, "#e2533a"); R(8, y + 4, 1, 2, "#e2533a"); R(4, y + 3, 1, 1, "#1a1a1a"); R(8, y + 3, 1, 1, "#1a1a1a");
         R(0, y + 5 - clw, 2, 3, "#e2533a"); R(11, y + 5 - clw, 2, 3, "#e2533a"); R(0, y + 4 - clw, 1, 1, "#f07a5a"); R(12, y + 4 - clw, 1, 1, "#f07a5a");
         for (let k = 0; k < 3; k++) { R(2 + k * 2 + leg, y + 12, 1, 2, "#b03a24"); R(7 + k * 2 - leg, y + 12, 1, 2, "#b03a24"); }
-      } else if (kind === "jelly") {   // a drifting pink jellyfish: soft dome, wiggly tentacles
-        const bob = (f >> 4) & 1, w = (f >> 2) & 1;
-        b.fillStyle = "rgba(255,170,220,0.85)"; b.fillRect(x + 1, y + 3 + bob, 8, 5); b.fillRect(x + 2, y + 2 + bob, 6, 1);
-        b.fillStyle = "#ffe3f3"; b.fillRect(x + 3, y + 3 + bob, 2, 1); b.fillStyle = "#c2569a"; b.fillRect(x + 1, y + 7 + bob, 8, 1);
-        b.fillStyle = "#e79ac9"; for (let k = 0; k < 4; k++) b.fillRect(x + 2 + k * 2 + ((k + w) & 1), y + 8 + bob, 1, 3 + (k & 1));
-        b.fillStyle = "#1a1a1a"; b.fillRect(x + 3, y + 5 + bob, 1, 1); b.fillRect(x + 6, y + 5 + bob, 1, 1);
+      } else if (kind === "jelly") {   // a drifting pink jellyfish: Joe 2026-12-02 pm "make the octopus more visible": a bright solid dome with a dark outline, white eyes and a pulsing white ring
+        const bob = (f >> 4) & 1, w = (f >> 2) & 1, pulse = (f >> 3) & 1;
+        b.fillStyle = pulse ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.3)"; b.fillRect(x - 3, y + 1 + bob, 16, 1); b.fillRect(x - 3, y + 14 + bob, 16, 1); b.fillRect(x - 4, y + 2 + bob, 1, 12); b.fillRect(x + 13, y + 2 + bob, 1, 12);
+        b.fillStyle = "#fff0fa"; b.fillRect(x, y + 1 + bob, 10, 8); b.fillRect(x + 1, y + bob, 8, 1);
+        b.fillStyle = "#ff4fa8"; b.fillRect(x + 1, y + 2 + bob, 8, 6); b.fillRect(x + 2, y + 1 + bob, 6, 1);
+        b.fillStyle = "#ffd0ec"; b.fillRect(x + 2, y + 2 + bob, 3, 1); b.fillStyle = "#b0207a"; b.fillRect(x + 1, y + 7 + bob, 8, 1);
+        b.fillStyle = "#fff0fa"; for (let k = 0; k < 4; k++) b.fillRect(x + 1 + k * 2 + ((k + w) & 1), y + 9 + bob, 2, 4 + (k & 1));
+        b.fillStyle = "#ff7ac0"; for (let k = 0; k < 4; k++) b.fillRect(x + 1 + k * 2 + ((k + w) & 1), y + 9 + bob, 1, 3 + (k & 1));
+        b.fillStyle = "#fff"; b.fillRect(x + 2, y + 4 + bob, 2, 2); b.fillRect(x + 6, y + 4 + bob, 2, 2); b.fillStyle = "#1a1a1a"; b.fillRect(x + 3, y + 5 + bob, 1, 1); b.fillRect(x + 7, y + 5 + bob, 1, 1);
       }
     }
     // Pete's rowboat: Pete at the back end with the ruby chest, rowing (f = frame) or standing, swords up (f = null, the win scene)
@@ -2569,38 +2572,38 @@ Object.assign(CROSSING_LAYOUTS, {
     intro: "WE HIT A REEF!\nHOP TO THE BEACH!",
     lanes: [
       { row: 1, type: "sand", kind: "crab", dir: -1, speed: 0.36, len: 13, count: 6, spacing: 40, offset: 10 },   // Joe 2026-12-02: the last crab row (just before the beach) doubled: 3 -> 6 crabs, smaller safe gaps
-      { row: 2, type: "water", kind: "plank", dir: 1, speed: 0.3, len: 60, count: 3, spacing: 104, offset: 30 },
-      { row: 3, type: "water", kind: "crates", dir: -1, speed: 0.36, len: 32, count: 4, spacing: 72, offset: 10 },
-      { row: 4, type: "water", kind: "plank", dir: 1, speed: 0.28, len: 64, count: 3, spacing: 112, offset: 60 },
+      { row: 2, type: "water", kind: "plank", dir: 1, speed: 0.3, len: 60, count: 3, spacing: 120, offset: 30 },
+      { row: 3, type: "water", kind: "crates", dir: -1, speed: 0.36, len: 32, count: 4, spacing: 84, offset: 10 },
+      { row: 4, type: "water", kind: "plank", dir: 1, speed: 0.28, len: 64, count: 3, spacing: 128, offset: 60 },
       { row: 5, type: "sand" },
-      { row: 6, type: "sand", kind: "crab", dir: 1, speed: 0.42, len: 13, count: 3, spacing: 90, offset: 40 },
+      { row: 6, type: "sand", kind: "crab", dir: 1, speed: 0.46, len: 13, count: 5, spacing: 64, offset: 40 },
       { row: 7, type: "sand", kind: "crab", dir: -1, speed: 0.38, len: 13, count: 2, spacing: 120, offset: 70 },
       { row: 8, type: "sand", kind: "crab", dir: 1, speed: 0.34, len: 13, count: 2, spacing: 112, offset: 20 },   // Joe 2026-12-02 too easy: was a plain sandbar
-      { row: 9, type: "water", kind: "crates", dir: 1, speed: 0.34, len: 32, count: 4, spacing: 72, offset: 20 },
-      { row: 10, type: "water", kind: "plank", dir: -1, speed: 0.3, len: 60, count: 3, spacing: 104, offset: 50 },
-      { row: 11, type: "water", kind: "crates", dir: 1, speed: 0.3, len: 32, count: 4, spacing: 72, offset: 0 }
+      { row: 9, type: "water", kind: "crates", dir: 1, speed: 0.34, len: 32, count: 4, spacing: 84, offset: 20 },
+      { row: 10, type: "water", kind: "plank", dir: -1, speed: 0.3, len: 60, count: 3, spacing: 120, offset: 50 },
+      { row: 11, type: "water", kind: "crates", dir: 1, speed: 0.3, len: 32, count: 4, spacing: 84, offset: 0 }
     ],
     coins: [{ row: 8, x: 40 }, { row: 5, x: 184 }, { row: 10, lane: true, item: 1 }, { row: 1, x: 120 }],
-    knobs: { speedMul: 1.05, timeLimit: 30, introFrames: 200 }   // speedMul 1.0 -> 1.05
+    knobs: { speedMul: 1.25, timeLimit: 30, introFrames: 200 }   // speedMul 1.0 -> 1.05
   }),
   // L2: tide flats. Sandbars rise out of the water and the tide covers them again: watch for the creeping foam.
   reefTideFlats: Object.assign({}, REEF_BASE, {
     title: "Tide Flats", hint: "FOAM MEANS THE TIDE IS COMING!", winLine: "ACROSS THE FLATS!", noCaptain: true, seed: 43,
     lanes: [
-      { row: 1, type: "water", kind: "plank", dir: -1, speed: 0.32, len: 60, count: 3, spacing: 104, offset: 20 },
+      { row: 1, type: "water", kind: "plank", dir: -1, speed: 0.32, len: 60, count: 3, spacing: 120, offset: 20, fins: { dir: 1, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 150 } },
       { row: 2, type: "tide", spans: [[8, 80], [112, 168], [184, 216]], tide: { period: 300, warn: 60, wet: 80, phase: 40 } },
-      { row: 3, type: "water", kind: "crates", dir: 1, speed: 0.38, len: 32, count: 4, spacing: 72, offset: 30 },
+      { row: 3, type: "water", kind: "crates", dir: 1, speed: 0.38, len: 32, count: 4, spacing: 84, offset: 30, fins: { dir: -1, speed: 0.55, len: 10, count: 1, spacing: 300, offset: 40 } },
       { row: 4, type: "tide", spans: [[0, 64], [96, 176]], tide: { period: 320, warn: 60, wet: 90, phase: 190 } },
       { row: 5, type: "sand", kind: "crab", dir: -1, speed: 0.45, len: 13, count: 6, spacing: 42, offset: 20 },   // Joe 2026-12-02: the crab row nearest the beach (row 1 here is planks) doubled 3 -> 6
       { row: 6, type: "tide", spans: [[24, 104], [136, 224]], tide: { period: 280, warn: 55, wet: 80, phase: 110 } },
-      { row: 7, type: "water", kind: "plank", dir: 1, speed: 0.32, len: 60, count: 3, spacing: 104, offset: 10 },
+      { row: 7, type: "water", kind: "plank", dir: 1, speed: 0.32, len: 60, count: 3, spacing: 120, offset: 10, fins: { dir: -1, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 220 } },
       { row: 8, type: "tide", spans: [[0, 72], [104, 200]], tide: { period: 300, warn: 60, wet: 85, phase: 0 } },
-      { row: 9, type: "water", kind: "crates", dir: -1, speed: 0.36, len: 32, count: 4, spacing: 72, offset: 40 },
+      { row: 9, type: "water", kind: "crates", dir: -1, speed: 0.36, len: 32, count: 4, spacing: 84, offset: 40, fins: { dir: 1, speed: 0.55, len: 10, count: 1, spacing: 300, offset: 90 } },
       { row: 10, type: "sand", kind: "crab", dir: -1, speed: 0.4, len: 13, count: 2, spacing: 112, offset: 60 },   // was a plain sandbar
       { row: 11, type: "water", kind: "plank", dir: 1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 40 }
     ],
     coins: [{ row: 10, x: 40 }, { row: 6, x: 184 }, { row: 2, x: 40 }, { row: 7, lane: true, item: 0 }],
-    knobs: { speedMul: 1.15, timeLimit: 30 }   // speedMul 1.1 -> 1.15
+    knobs: { speedMul: 1.35, timeLimit: 30 }   // speedMul 1.1 -> 1.15
   }),
   // L3: the wreckage field. Broken hull pieces tilt and bubble, then sink; pink jellyfish drift through the water.
   reefWreckField: Object.assign({}, REEF_BASE, {
@@ -2619,7 +2622,7 @@ Object.assign(CROSSING_LAYOUTS, {
       { row: 11, type: "water", kind: "wreck", dir: 1, speed: 0.3, len: 48, count: 3, spacing: 104, offset: 30, dive: { items: [1], period: 360, warn: 70, under: 80, phase: [0] } }
     ],
     coins: [{ row: 9, x: 40 }, { row: 1, x: 184 }, { row: 5, x: 24 }, { row: 6, lane: true, item: 0 }],
-    knobs: { speedMul: 1.25, timeLimit: 30 }   // speedMul 1.2 -> 1.25
+    knobs: { speedMul: 1.4, timeLimit: 30 }   // speedMul 1.2 -> 1.25
   }),
   // L4: the surf zone. Big waves foam up, then sweep a whole lane; ride the sea turtles in to Skull Island's beach.
   reefSurf: Object.assign({}, REEF_BASE, {
@@ -2638,7 +2641,7 @@ Object.assign(CROSSING_LAYOUTS, {
       { row: 11, type: "water", kind: "seaturtle", dir: 1, speed: 0.3, len: 34, count: 3, spacing: 88, offset: 10 }
     ],
     coins: [{ row: 9, x: 184 }, { row: 6, x: 40 }, { row: 1, x: 120 }, { row: 8, lane: true, item: 1 }],
-    knobs: { speedMul: 1.3, timeLimit: 30 }   // speedMul 1.25 -> 1.3
+    knobs: { speedMul: 1.45, timeLimit: 30 }   // speedMul 1.25 -> 1.3
   })
 });
 const REEF_BY_LEVEL = ["reefWreckage", "reefTideFlats", "reefWreckField", "reefSurf"];
