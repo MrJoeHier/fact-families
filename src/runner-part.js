@@ -623,7 +623,7 @@ Object.assign(RUNNER_LAYOUTS, {
     title: "Rope Bridges", hint: "MISSING PLANKS! JUMP THE BIRDS!", winLine: "OVER THE TREETOPS!", rexWinLine: "I CAN SEE SKULL ROCK!", skin: RUNNER_SKIN_CANOPY,
     screens: [
       { monkeys: [{ x: 70, y: 104 }, { x: 170, y: 104 }], barrels: { kind: "coconut", count: 5, speed: 0 }, coins: [{ x: 70, y: 164 }, { x: 196, y: 164 }] },
-      { holes: [{ x1: 28, x2: 196 }], bridges: [{ x1: 28, x2: 196, sag: 9, period: 150, gaps: [[98, 116], [140, 154]] }], barrels: { kind: "bird", count: 2, speed: 0.7 }, coins: [{ x: 60, y: 168 }, { x: 107, y: 166 }] },
+      { holes: [{ x1: 28, x2: 196 }], bridges: [{ x1: 28, x2: 196, sag: 9, period: 150, gaps: [[98, 116], [140, 154]] }], coins: [{ x: 60, y: 168 }, { x: 107, y: 166 }] },
       { holes: [{ x1: 40, x2: 184 }], bridges: [{ x1: 40, x2: 184, sag: 10, period: 140, phase: 40, gaps: [[78, 94], [132, 148]] }], barrels: { kind: "bird", count: 3, speed: 0.8 }, coins: [{ x: 112, y: 170 }, { x: 200, y: 164 }] },
       { holes: [{ x1: 60, x2: 170 }], ropes: [{ px: 115, py: 44, len: 128, amp: 0.6, period: 165 }], barrels: { kind: "bird", count: 3, speed: 0.9 }, coins: [{ x: 30, y: 164 }, { x: 115, y: 172 }], goal: { x: 206 } }
     ],
