@@ -71,7 +71,7 @@ with sync_playwright() as p:
         check(ev(page, "__FF.blips.n") > 0 and ev(page, "__FF.blips.last") == "rex", "a blip per couple of letters while Rex's text types")
         check(page.locator(".tveil.attract").count() == 1 and ev(page, "__FF.attract && __FF.attract.step") == 1, "attract loop keeps going while the music and Rex's typing play (the next tap goes on to the menu)")
         page.screenshot(path=OUT + "title-%s-playing.png" % size)
-        check(wait_for(page, "document.getElementById('tsaytext').textContent === __FF.TITLE_SAY", 14000), "the whole title story is typed out")
+        check(wait_for(page, "document.getElementById('tsaytext').textContent === __FF.TITLE_SAY", 22000), "the whole title story is typed out")
         check(ev(page, "__FF.TITLE_SAY") == "Hi, I'm Rex Ranger, and this is Man vs. Math: Fact Families adventure. Long before I was a full grown explorer, I was a small boy learning how to add, subtract, multiply and divide. One day, when I got home...", "title story wording is Joe's (t208u)")
         want = len(ev(page, "__FF.TITLE_SAY").replace(' ', '')) // 2
         check(ev(page, "__FF.blips.n") == want, "blips = every 2nd letter, none for spaces (%d == %d)" % (ev(page, "__FF.blips.n"), want))

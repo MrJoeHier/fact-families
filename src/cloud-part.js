@@ -97,7 +97,8 @@ const FFCloud = (() => {
   function rowOf(rec, name) {
     const b = bestOf(rec);
     return { name: String(name || "Player").slice(0, 16), stop: b.stop, level: b.level, done: b.done,
-      points: Math.min(1e8, pointsOf(rec)), facts: factsOf(rec), reach: Math.round((rec && rec.reach) || (rec && rec.ts) || Date.now()), ts: Math.round((rec && rec.ts) || Date.now()) };
+      points: Math.min(1e8, pointsOf(rec)), facts: factsOf(rec), reach: Math.round((rec && rec.reach) || (rec && rec.ts) || Date.now()), ts: Math.round((rec && rec.ts) || Date.now()),
+      outfit: (rec && rec.outfit) || undefined };
   }
   function cmpRows(a, b) {
     return (+!!b.done - +!!a.done) || (b.stop - a.stop) || (b.level - a.level) || (b.points - a.points) || ((b.reach || 0) - (a.reach || 0)) || String(a.name).localeCompare(String(b.name));
