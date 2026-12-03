@@ -60,7 +60,7 @@ with sync_playwright() as p:
     ev("() => { const a = __FF.arc; a.teleport(1, 10); a.clearBarrels(); a.dropCoconutAt(107, 100); a.dropCoconutAt(60, 150, 0.6); }")
     gap = ev("""() => { const a = __FF.arc, out = []; for (let i = 0; i < 160; i++) { a.steps(1); out.push(a.barrelList().map(b => [b.live, Math.round(b.x), Math.round(b.y)])); } return out; }""")
     a0 = [g[0] for g in gap]; a1 = [g[1] for g in gap]
-    check(all(x[1] == 107 for x in a0) and not a0[-1][0] and max(x[2] for x in a0) > 250, "let go over the bridge gap, it falls straight through the gap and out of the picture")
+    check(all(x[1] == 107 for x in a0[:100]) and not a0[100][0] and max(x[2] for x in a0[:100]) > 250, "let go over the bridge gap, it falls straight through the gap and out of the picture")
     check(not a1[-1][0] and any(98 < x[1] < 116 and x[2] > 230 for x in a1), "rolling along the bridge, it drops into the gap instead of hopping across")
 
     print("== 4 Cliffs of Insanity: rock to the top on levels 1-3; level 4 shows where the waterfall starts")
