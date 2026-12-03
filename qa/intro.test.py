@@ -144,7 +144,7 @@ with sync_playwright() as p:
         check(wait_for(page, "document.getElementById('tsaytext') && document.getElementById('tsaytext').textContent.length > 0", 6000), "Replay Intro types the title story first")
         check(ev(page, "__FF.G.screen") == "title", "stays on the title while Rex introduces himself")
         ev(page, "__FF.titleSayFinish()")
-        check(ev(page, "document.getElementById('tsaytext').textContent === __FF.TITLE_SAY"), "first tap finishes the typing")
+        check(wait_for(page, "document.getElementById('tsaytext') && document.getElementById('tsaytext').textContent === __FF.TITLE_SAY", 3000), "first tap finishes the typing")
         ev(page, "__FF.titleSayFinish()")
         check(wait_for(page, "__FF.G.screen === 'intro' && __FF.intro && __FF.intro.kind === 'intro'", 3000), "then the Mom scene starts")
         page.wait_for_timeout(200)

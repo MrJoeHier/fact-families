@@ -3,6 +3,9 @@
 import sys, os, functools
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from ffqa import skip_score_flash, wait_contains
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
 import os
 OUT = os.environ.get("OUT", "/tmp/ffqa/")
@@ -203,6 +206,7 @@ with sync_playwright() as p:
                 check(wait_for(page, "__FF.G.overlay === 'arcwin'", 12000), "stop %d win -> stage-clear card" % stop)
                 if stop == 2: page.screenshot(path=OUT + "desktop-journey-stop2-clear.png")
                 page.click('[data-act="arc-next"]'); page.wait_for_timeout(400)
+                skip_score_flash(page)
                 check(ev(page, "[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [stop + 1, 1, "math"], "level 4 cleared -> map advances to stop %d, level 1" % (stop + 1))
             for stop, eng in [(4, "climb"), (5, "crossing"), (6, "runner"), (7, "climb"), (8, "cave"), (9, "runner"), (10, "crossing")]:
                 ev(page, "__FF.mapScreen(); __FF.teacherPanel()"); page.wait_for_timeout(200)

@@ -3,6 +3,9 @@
 import sys, functools
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from ffqa import skip_score_flash, wait_contains
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
 import os
 OUT = os.environ.get("OUT", "/tmp/ffqa/")
@@ -136,6 +139,7 @@ with sync_playwright() as p:
         check("Crow's Nest Climb cleared" in txt and "treasure total" in txt.lower(), "card shows coins + treasure total")
         page.screenshot(path=OUT + name + "-climb-5-clear.png")
         page.click('[data-act="arc-next"]'); page.wait_for_timeout(400)
+        skip_score_flash(page)
         check(ev(page, "[__FF.J.stop, __FF.J.phase, __FF.J.carry, __FF.J.lives]") == [5, "math", l0 - 1, 0], "map advances to stop 5, %d lives carried, math minute first" % (l0 - 1))
         page.wait_for_timeout(2500)
         check("Carried over: %d" % (l0 - 1) in page.inner_text("#cine") and "Swim to the wreck" in page.inner_text("#cine"), "map: stop 5 name, carried-over lives shown")

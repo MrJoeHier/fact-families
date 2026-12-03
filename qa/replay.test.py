@@ -5,6 +5,9 @@
 import sys, os, json, functools
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from ffqa import skip_score_flash, wait_contains
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8840/"
 OUT = os.environ.get("OUT", "/tmp/ffqa/"); os.makedirs(OUT, exist_ok=True)
 fails = []
@@ -103,6 +106,7 @@ with sync_playwright() as p:
     check(ev("__FF.Progress.cur.treasure") == T0 + 1, "treasure +1 for the one newly collected coin (%s)" % ev("__FF.Progress.cur.treasure"))
     pg.screenshot(path=OUT + "v2-4-done-card.png")
     pg.click('[data-act="arc-next"]'); pg.wait_for_timeout(500)
+    skip_score_flash(pg)
     check(ev("__FF.G.screen") == "map" and ev("__FF.J.stop") == 2, "back on the map Rex stands at landmark 2 (where he is now), not at 5")
     check(ev("[...document.querySelectorAll('.mapsvg .stop.passed')].map(e => +e.dataset.stop)") == [1, 3, 4, 5], "tappable now: 1, 3, 4 and 5 (best) - everything reached except where Rex stands")
     check(ev("document.querySelector('.mapsvg .stop.cur').dataset.stop") == "2", "the gold current marker is on landmark 2")

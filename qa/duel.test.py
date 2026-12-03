@@ -4,6 +4,9 @@
 import sys, os, functools
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from ffqa import skip_score_flash, wait_contains
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18601/"
 OUT = os.environ.get("OUT", "/tmp/ffqa/")
 fails = []
@@ -213,7 +216,7 @@ with sync_playwright() as p:
     shot("duel-win-5-card.png")
     page.click('[data-act="duel-home"]'); page.wait_for_timeout(500)
     check(ev("__FF.G.screen") == "intro" and ev("__FF.intro.kind") == "ending", "-> Mom's apple strudel ending")
-    page.click(".iskip"); page.wait_for_timeout(500)
+    page.click(".iskip"); skip_score_flash(page)
     check(ev("__FF.J.done") is True and ev("__FF.G.D") is None, "after the ending: quest complete")
     print("== the 20,000 pays once ever: win the duel a second time -> no new points")
     pts1 = ev("__FF.points")

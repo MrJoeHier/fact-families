@@ -1,6 +1,9 @@
 # Playwright QA: python3 qa/play.test.py [base_url]
 import sys, json
 from playwright.sync_api import sync_playwright
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from ffqa import skip_score_flash, wait_contains
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18437/"
 import os
 OUT = os.environ.get("OUT", "/tmp/ffqa/")
@@ -173,10 +176,11 @@ with sync_playwright() as p:
             page.evaluate("__FF.J.level = 4; __FF.arcadeScreen()"); page.wait_for_timeout(500); crossing_win()
             check("Port Town Chase cleared" in page.inner_text("#overlay-root") and "Black Factor set sail" in page.inner_text("#overlay-root"), "level 4 cleared -> stop cleared card (Rex leaped aboard the Black Factor)")
             page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+            skip_score_flash(page)
             check(page.evaluate("[__FF.J.stop, __FF.J.level, __FF.J.lives, __FF.J.carry, __FF.J.phase]") == [2, 1, 0, L1 - 1, "math"], "level 4 beaten -> stop 2 level 1, %d lives carried, math minute first" % (L1 - 1))
             page.wait_for_timeout(1700)
             check("Carried over: %d" % (L1 - 1) in page.inner_text("#cine"), "map shows carried-over lives")
-            page.wait_for_timeout(3500); check("Catch Pete and dodge everything he throws at you!" in page.inner_text("#mstext"), "stop 2 story banner (Aboard the Black Factor)")
+            check(wait_contains(page, "#mstext", "Catch Pete and dodge everything he throws at you!"), "stop 2 story banner (Aboard the Black Factor)")
             page.screenshot(path=OUT + "desktop-10-map-stop2.png")
             page.click("text=Go to Landmark 2"); page.wait_for_timeout(400)
             check("Carried over: %d" % (L1 - 1) in page.inner_text("#overlay-root"), "start card shows carried-over lives")
@@ -249,6 +253,7 @@ with sync_playwright() as p:
                 page.wait_for_timeout(200)
             check("Rowboat Duel" in page.inner_text("#overlay-root"), "stop 10 level 4 cleared -> 'To the Rowboat Duel' button")
             page.click('[data-act="arc-next"]'); page.wait_for_timeout(600)
+            skip_score_flash(page)
             check(page.evaluate("__FF.J.stop") == 11 and page.evaluate("__FF.J.phase") == "math" and page.evaluate("__FF.J.lives") == 0 and page.evaluate("__FF.J.carry") > 0 and page.locator('[data-act="duel"]').count() == 0, "-> map at the Rowboat Duel: leftover lives carried, math minute still comes first")
             page.click('[data-act="stop"]'); page.wait_for_timeout(400); page.click("text=Go!"); page.wait_for_timeout(300)
             finish_round(page, 1000)
@@ -265,7 +270,7 @@ with sync_playwright() as p:
             check(page.evaluate("__FF.G.overlay") == "duelwin", "Continue -> the duel win card")
             page.click('[data-act="duel-home"]'); page.wait_for_timeout(600)
             check(page.evaluate("__FF.intro.kind") == "ending", "duel won -> dinner ending")
-            page.click(".iskip"); page.wait_for_timeout(600)
+            page.click(".iskip"); skip_score_flash(page)
             check(page.evaluate("__FF.J.done") is True and "quest complete" in page.inner_text("#cine").lower(), "after the ending: quest complete on the map")
             page.screenshot(path=OUT + "desktop-16-quest-complete.png")
             page.reload(); page.wait_for_timeout(1500)

@@ -3,6 +3,9 @@
 import sys, os, io, base64, json, functools
 print = functools.partial(print, flush=True)
 from playwright.sync_api import sync_playwright
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from ffqa import skip_score_flash, wait_contains
 from PIL import Image
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18601/"
 OUT = os.environ.get("OUT", "/tmp/ffqa/")
@@ -54,13 +57,12 @@ with sync_playwright() as p:
     svg = ev("document.querySelector('.mapsvg').textContent")
     check(not any(n in svg for n in MAPLEG) and "Rowboat" not in svg and "RoboDuel" not in svg and page.locator(".mapsvg .stop").count() == 11, "map: numbers only (no leg plaques, no duel name), 11 stops")
     check("Sneak across the harbor" in page.inner_text("#cine"), "the leg's direction line is still in the map's info bar")
-    page.wait_for_timeout(6500)
-    check("Black Factor" in page.inner_text("#mstext") and "Port Town" in page.inner_text("#mstext"), "stop 1 story banner: Pete snatches the map in Port Town, the Black Factor")
+    check(wait_contains(page, "#mstext", "Black Factor") and wait_contains(page, "#mstext", "Port Town", 2000), "stop 1 story banner: Pete snatches the map in Port Town, the Black Factor")
     page.screenshot(path=OUT + "map-landmark-1.png")
     # the Rowboat Duel (stop 11): banner; jumped there with no lives, so a math minute comes first
-    ev("__FF.jump(0, 11)"); page.wait_for_timeout(3500)
+    ev("__FF.jump(0, 11)"); page.wait_for_timeout(300)
     t = page.inner_text("#cine")
-    check("Face Pete" in t and "Rowboat" not in t and "Catch him and duel him for it!" in page.inner_text("#mstext") and page.locator('[data-act="stop"]').count() == 1, "stop 11 banner: Face Pete (no lives yet -> math round button)")
+    check("Face Pete" in t and "Rowboat" not in t and wait_contains(page, "#mstext", "Catch him and duel him for it!") and page.locator('[data-act="stop"]').count() == 1, "stop 11 banner: Face Pete (no lives yet -> math round button)")
     page.screenshot(path=OUT + "map-rowboat-duel.png")
     ev("__FF.reset(); __FF.guest(); __FF.mapScreen()"); page.wait_for_timeout(200)
     # teacher tools: 11 buttons (10 landmarks + duel)
@@ -115,6 +117,7 @@ with sync_playwright() as p:
     check(ev("__FF.G.overlay") == "arcwin" and "Aboard the Black Factor cleared" in t and "slid down a rope" in t, "stage-clear card: Pete slid down a rope into the hold, Rex followed")
     page.screenshot(path=OUT + "beat-L2-end-7-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    skip_score_flash(page)
     check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [3, 1, "math"], "-> map at landmark 3, The Treasure Hold")
     page.wait_for_timeout(3600); page.screenshot(path=OUT + "map-landmark-3.png")
     # Port Town Chase level 4 end: Rex lands on the Black Factor, Pete: hoist the sails
@@ -170,9 +173,10 @@ with sync_playwright() as p:
     check(ev("__FF.G.overlay") == "arcwin" and "The Treasure Hold cleared" in t and "Footsteps" in t, "stage-clear card: footsteps on the ladder, Pete is heading up the mast")
     page.screenshot(path=OUT + "beat-L3-end-5-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    skip_score_flash(page)
     check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [4, 1, "math"], "-> map at landmark 4, Crow's Nest Climb")
-    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-4.png")
-    check("storm" in page.inner_text("#mstext"), "landmark 4 banner: Pete in the crow's nest, a storm is coming")
+    page.screenshot(path=OUT + "map-landmark-4.png")
+    check(wait_contains(page, "#mstext", "storm"), "landmark 4 banner: Pete in the crow's nest, a storm is coming")
     # landmark 4 ending: Pete swings away, who's steering, the mast sways, CRASH, we've hit a reef
     ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 4, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
     page.wait_for_timeout(300); ev("__FF.arc.pause()")
@@ -186,9 +190,10 @@ with sync_playwright() as p:
     check(ev("__FF.G.overlay") == "arcwin" and "Crow's Nest Climb cleared" in t and "reef" in t, "stage-clear card: Pete swung away, CRASH, the Black Factor hit a reef")
     page.screenshot(path=OUT + "beat-L4-end-8-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    skip_score_flash(page)
     check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [5, 1, "math"], "-> map at landmark 5, Shipwreck Reef")
-    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-5.png")
-    check("reef" in page.inner_text("#mstext"), "landmark 5 banner picks up the crash")
+    page.screenshot(path=OUT + "map-landmark-5.png")
+    check(wait_contains(page, "#mstext", "reef"), "landmark 5 banner picks up the crash")
 
     # ---- 4c. landmark 5: Shipwreck Reef ----
     print("== Shipwreck Reef")
@@ -220,9 +225,10 @@ with sync_playwright() as p:
     check(ev("__FF.G.overlay") == "arcwin" and "Shipwreck Reef cleared" in t and "beach of Skull Island" in t, "stage-clear card: Rex reached the beach of Skull Island")
     page.screenshot(path=OUT + "beat-L5-end-4-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    skip_score_flash(page)
     check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [6, 1, "math"], "-> map at landmark 6, Skull Island")
-    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-6.png")
-    check("boot prints" in page.inner_text("#mstext").lower(), "landmark 6 banner: pirate boot prints into the jungle")
+    page.screenshot(path=OUT + "map-landmark-6.png")
+    check(wait_contains(page, "#mstext", "boot prints"), "landmark 6 banner: pirate boot prints into the jungle")
 
     # ---- 4d. landmark 6: Skull Island ----
     print("== Skull Island")
@@ -316,9 +322,10 @@ with sync_playwright() as p:
     check(ev("__FF.G.overlay") == "arcwin" and "Skull Island cleared" in t and "Skull Rock" in t, "stage-clear card: the boot prints led to Skull Rock")
     page.screenshot(path=OUT + "beat-L6-end-5-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    skip_score_flash(page)
     check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [7, 1, "math"], "-> map at landmark 7, Cliffs of Insanity")
-    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-7.png")
-    check("skull rock" in page.inner_text("#mstext").lower(), "landmark 7 banner: the trail ends at Skull Rock")
+    page.screenshot(path=OUT + "map-landmark-7.png")
+    check(wait_contains(page, "#mstext", "Skull Rock"), "landmark 7 banner: the trail ends at Skull Rock")
 
     # ---- Landmark 7: Cliffs of Insanity (climb, subtraction), 4 levels up the face of Skull Rock beside the waterfall ----
     print("== landmark 7: Cliffs of Insanity")
@@ -373,9 +380,10 @@ with sync_playwright() as p:
     check(ev("__FF.G.overlay") == "arcwin" and "Cliffs of Insanity cleared" in t and "Skull Rock" in t, "stage-clear card: Pete ran into the cave in Skull Rock's mouth (%s)" % t[:120].replace("\n", " "))
     page.screenshot(path=OUT + "beat-L7-end-5-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    skip_score_flash(page)
     check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [8, 1, "math"], "-> map at landmark 8, Crystal Caves")
-    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-8.png")
-    check("gorilla" in page.inner_text("#mstext").lower(), "landmark 8 banner: watch out for the Gorilla Guardians")
+    page.screenshot(path=OUT + "map-landmark-8.png")
+    check(wait_contains(page, "#mstext", "Gorilla"), "landmark 8 banner: watch out for the Gorilla Guardians")
 
     # ---- Landmark 8: Crystal Caves (cave, multiplication), 4 levels in the glowing caves under Danger Mountain ----
     print("== landmark 8: Crystal Caves")
@@ -436,9 +444,10 @@ with sync_playwright() as p:
     check(ev("__FF.G.overlay") == "arcwin" and "Crystal Caves cleared" in t and "parrot" in t, "stage-clear card: the parrot snatched the rubies and gave them to Pete (%s)" % t[:120].replace("\n", " "))
     page.screenshot(path=OUT + "beat-L8-end-8-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    skip_score_flash(page)
     check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [9, 1, "math"], "-> map at landmark 9, Danger Mountain")
-    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-9.png")
-    check("sneaky parrot" in page.inner_text("#mstext").lower(), "landmark 9 banner: that sneaky parrot gave the rubies to Pete")
+    page.screenshot(path=OUT + "map-landmark-9.png")
+    check(wait_contains(page, "#mstext", "sneaky parrot"), "landmark 9 banner: that sneaky parrot gave the rubies to Pete")
 
     # ---- Landmark 9: Danger Mountain (runner), 4 levels down the mountain to Shark Lagoon ----
     print("== landmark 9: Danger Mountain")
@@ -503,9 +512,10 @@ with sync_playwright() as p:
     check(ev("__FF.G.overlay") == "arcwin" and "Danger Mountain cleared" in t and "Shark Lagoon" in t, "stage-clear card: Rex reached Shark Lagoon, Pete is rowing away (%s)" % t[:120].replace("\n", " "))
     page.screenshot(path=OUT + "beat-L9-end-5-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
+    skip_score_flash(page)
     check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [10, 1, "math"], "-> map at landmark 10, Shark Lagoon")
-    page.wait_for_timeout(6500); page.screenshot(path=OUT + "map-landmark-10.png")
-    check("getting away" in page.inner_text("#mstext").lower(), "landmark 10 banner: Pete is getting away")
+    page.screenshot(path=OUT + "map-landmark-10.png")
+    check(wait_contains(page, "#mstext", "getting away"), "landmark 10 banner: Pete is getting away")
     # the small pixel font: B and D are different letters (RUBY can't read as RUDY)
     g = ev("[ArcadeKit.GLYPH5.B, ArcadeKit.GLYPH5.D, ArcadeKit.GLYPH5.R, ArcadeKit.GLYPH5.P]")
     check(len(set(g)) == 4, "small font: B, D, R and P are four different glyphs (%s)" % g)
@@ -565,6 +575,7 @@ with sync_playwright() as p:
     check(ev("__FF.G.overlay") == "arcwin" and "Shark Lagoon cleared" in t and "rowboat" in t and "Rowboat Duel" in t, "stage-clear card: Rex jumped into Pete's rowboat, swords up (%s)" % t[:140].replace("\n", " "))
     page.screenshot(path=OUT + "beat-L10-end-4-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(500)
+    skip_score_flash(page)
     check(ev("[__FF.J.stop, __FF.J.phase, __FF.J.lives, __FF.J.carry]") == [11, "math", 0, 3] and page.locator('[data-act="duel"]').count() == 0 and page.locator('[data-act="stop"]').count() == 1,
           "-> map at the Rowboat Duel: Shark Lagoon's 3 lives carry over, and a math minute for the duel still comes first")
     page.wait_for_timeout(6000); page.screenshot(path=OUT + "beat-L10-end-5-to-the-duel.png")
