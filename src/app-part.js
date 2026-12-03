@@ -1082,7 +1082,7 @@ const ATTR_RANKS = ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH
 function attractWhere(r) { return r.done ? "BEAT PETE!" : r.stop >= E.END_STOP ? "ROWBOAT DUEL" : r.stop + " " + stopName(0, r.stop); }
 // the high-score rows: the online board when it is open to this device, otherwise this device's own best (or an empty table)
 function attractRows() {
-  if (FFCloud.boardVisible()) return { rows: boardRows().filter(r => !r.hidden).slice(0, 10), state: ATTR && ATTR.boardState === "ok" ? "ok" : ATTR && ATTR.boardState === "off" ? "off" : "loading" };
+  if (FFCloud.boardVisible()) { const rows = boardRows().filter(r => !r.hidden).slice(0, 10); return { rows, state: rows.length || (ATTR && ATTR.boardState === "ok") ? "ok" : ATTR && ATTR.boardState === "off" ? "off" : "loading" }; }
   const g = lget(LK.guest, null);
   return { rows: g && FFCloud.hasProgress(g) ? [Object.assign(FFCloud.rowOf(g, "You (guest)"), { uid: "guest" })] : [], state: "closed" };
 }
