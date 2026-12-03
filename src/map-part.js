@@ -62,7 +62,7 @@ function mpDist(src, w, h) {
 function mapLayout() {
   const L = MAP_LAYOUT.wide, w = L.w, h = L.h, px = L.stops.map(p => [Math.round(p[0] * w), Math.round(p[1] * h)]);
   const nestX = px[3][0], deckY = px[1][1] + 4, ship = { left: nestX - 62, len: 88, deckY, m1: nestX - 30, m2: nestX, nestY: deckY - 42 };
-  px[1] = [px[1][0], deckY - 4]; px[2] = [ship.left + 50, deckY + 10]; px[3] = [nestX, ship.nestY];
+  px[1] = [px[1][0], deckY - 4]; px[2] = [ship.left + 72, deckY + 9]; px[3] = [nestX, ship.nestY];   // stop 3 sits up in the bow (the pointed right-hand end by the bowsprit), not midship
   return { L, w, h, px, ship };
 }
 const MP_SPR = {

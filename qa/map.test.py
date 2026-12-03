@@ -49,7 +49,7 @@ with sync_playwright() as p:
         check(ev("document.querySelector('.mapsvg').getAttribute('viewBox')") == "0 0 1600 900", "one landscape map (no separate portrait map), whatever the window shape")
         check(all(s[4] >= 28 for s in st), "stop badges are big enough to tap (min %d px)" % min(s[4] for s in st))
         xs = [(s[0] + s[2]) / 2 for s in st]; ys = [(s[1] + s[3]) / 2 for s in st]
-        check(all(xs[i + 1] > xs[i] for i in range(10)), "the route still runs left to right")
+        check(all(xs[i + 1] > xs[i] for i in range(10) if i != 2) and xs[2] > xs[1] and xs[2] - xs[3] < 40, "the route still runs left to right (3 sits in the bow, so 4 up the mast is allowed to step back a little)")
         check(ys[6] < ys[5] and ys[7] > ys[6] and ys[8] < ys[7] and ys[9] > ys[8], "the trail zigzags: 6 up to 7, down to 8, up to 9, down to 10 (y %s)" % [round(v) for v in ys[5:10]])
         check(ys[8] == min(ys[5:10]) or ys[8] < ys[6] + 20, "9 is back up at the mountain top (higher than 8 and 10)")
         if nm == "desktop":

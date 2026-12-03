@@ -3257,7 +3257,7 @@ const RunnerEngine = (() => {
       },
       drawRex(b) {
         if (rex.state === "slide") {   // following Pete down the rope: hidden below the deck line
-          if (rex.y - 18 > DECK) return; b.save(); b.beginPath(); b.rect(0, 0, W, DECK); b.clip(); G.drawRex("hang", rex.x, rex.y, false, rex.anim); b.restore(); return;
+          return;   // drawn by drawWin, on top of the hatch slot, so the dark opening can fade him out
         }
         const st = rex.state === "hang" ? "hang" : rex.state === "air" ? "jump" : rex.mud && rex.state === "ground" ? ((G.S.frame >> 3) & 1 ? "walk" : "stand") : rex.anim ? "walk" : "stand";
         if (rex.quick && rex.state === "ground") {   // wading through quicksand: Rex sinks to his ankles
@@ -3277,8 +3277,8 @@ const RunnerEngine = (() => {
       winStep(t) {
         if (!layout.ropeExit) return;
         const cap = scr().captain || { x: 200 }, hatchX = cap.x - 2;
-        if (t > 112 && rex.state !== "slide") { if (rex.x < hatchX - 1) { rex.x = Math.min(hatchX, rex.x + 1.2); rex.anim++; rex.face = 1; rex.state = "ground"; } else { rex.state = "slide"; rex.x = hatchX; rex.y -= 14; rex.slideT = 0; } }
-        else if (rex.state === "slide") { rex.slideT++; if (rex.slideT > 8) rex.y += 1.3; rex.anim++; }
+        if (t > 112 && rex.state !== "slide") { if (rex.x < hatchX - 1) { rex.x = Math.min(hatchX, rex.x + 1.2); rex.anim++; rex.face = 1; rex.state = "ground"; } else { rex.state = "slide"; rex.x = hatchX; rex.slideT = 0; } }
+        else if (rex.state === "slide") { rex.slideT++; if (rex.slideT <= 8) rex.y -= 1.75; else rex.y += 1.3; rex.anim++; }   // hops up to the rope, then slides
       },
       drawWin(b, t) {
         if (scr().goal && !scr().captain && scr().boat && layout.boatExit) {   // Danger Mountain's end: Pete rows off across Shark Lagoon with the rubies
@@ -3297,14 +3297,24 @@ const RunnerEngine = (() => {
           return;
         }
         const cap = scr().captain || { x: 200 }, hatchX = cap.x - 2;
-        if (layout.ropeExit) {   // Pete taunts, grabs a rope and slides down it through the open hatch; Rex follows him below
-          b.fillStyle = "#1a0f06"; b.fillRect(hatchX - 9, DECK, 18, 4);
-          b.fillStyle = layout.skin.ropeLine; for (let y = 13; y < DECK + 3; y += 2) b.fillRect(hatchX, y, 1, 2); b.fillStyle = layout.skin.mast; b.fillRect(hatchX - 8, 13, 16, 3);
+        if (layout.ropeExit) {   // Pete taunts, hops onto the rope and slides down it into the open hatch (a dark slot in the deck planks); Rex follows him below
+          const hw = Math.min(9, 1 + (t >> 1)), SLOT = 12;   // the hatch swings open over the first few frames instead of popping in
+          b.fillStyle = "#1a0f06"; b.fillRect(hatchX - hw, DECK, hw * 2, SLOT);
+          b.fillStyle = "#6b4423"; b.fillRect(hatchX - hw - 1, DECK - 1, hw * 2 + 2, 1); b.fillRect(hatchX - hw - 1, DECK, 1, SLOT); b.fillRect(hatchX + hw, DECK, 1, SLOT);   // wooden hatch rim
+          b.fillStyle = layout.skin.ropeLine; for (let y = 13; y < DECK + SLOT; y += 2) b.fillRect(hatchX, y, 1, 2); b.fillStyle = layout.skin.mast; b.fillRect(hatchX - 8, 13, 16, 3);
+          const HOLD = DECK - 12;   // Pete hangs on the rope with his feet just off the deck
+          let py = null, grip = false;
           if (t < 45) G.drawCaptain(cap.x, DECK, (t >> 3) & 1 ? "run" : "stand", true);
-          else if (t < 60) G.drawCaptain(cap.x + (hatchX - cap.x) * (t - 45) / 15, DECK - 26 * Math.sin((t - 45) / 15 * Math.PI / 2), "stand", true);   // leaps up onto the rope
-          else if (t < 66) G.drawCaptain(hatchX, DECK - 26, "stand", true);
-          else if (t < 125) { b.save(); b.beginPath(); b.rect(0, 0, W, DECK); b.clip(); G.drawCaptain(hatchX, DECK - 26 + (t - 66) * 0.85, "stand", true); b.restore(); }   // slides down through the hatch
-          if (t > 4 && t < 75) G.bubble(cap.x - 40, DECK - 38, layout.capLine || "YOU CAN'T CATCH ME!");
+          else if (t < 60) { const u = (t - 45) / 15; py = DECK - 24 * Math.sin(u * Math.PI) - 12 * u; G.drawCaptain(cap.x + (hatchX - cap.x) * u, py, "stand", true); }   // hops up and catches the rope
+          else if (t < 66) { py = HOLD; grip = true; G.drawCaptain(hatchX, py, "stand", true); }
+          else if (t < 125) {   // slides down into the hatch: only the dark slot shows him, fading to black as he drops
+            py = HOLD + (t - 66) * 0.9; grip = py < DECK;
+            b.save(); b.beginPath(); b.rect(0, 0, W, DECK); b.rect(hatchX - hw, DECK, hw * 2, SLOT); b.clip(); G.drawCaptain(hatchX, py, "stand", true); b.restore();
+          }
+          if (rex.state === "slide" && rex.y - 18 < DECK + SLOT) { b.save(); b.beginPath(); b.rect(0, 0, W, DECK); b.rect(hatchX - hw, DECK, hw * 2, SLOT); b.clip(); G.drawRex("hang", rex.x, rex.y, false, rex.anim); b.restore(); }   // Rex follows down the same rope
+          if (grip) { b.fillStyle = "#e8b88a"; b.fillRect(hatchX - 1, py - 11, 3, 2); }   // hands on the rope
+          for (let r = 0; r < SLOT; r++) { b.fillStyle = "rgba(14,8,3," + (0.15 + 0.8 * (r + 1) / SLOT).toFixed(2) + ")"; b.fillRect(hatchX - hw, DECK + r, hw * 2, 1); }
+          if (t > 4 && t < 75) G.bubble(cap.x - 40, t < 45 ? DECK - 38 : DECK - 60, layout.capLine || "YOU CAN'T CATCH ME!");   // lifts clear of Pete's head when he hops
           return;
         }
         b.fillStyle = "#1a0f06"; b.fillRect(hatchX - 9, DECK, 18, 4);
@@ -4360,7 +4370,7 @@ function mpDist(src, w, h) {
 function mapLayout() {
   const L = MAP_LAYOUT.wide, w = L.w, h = L.h, px = L.stops.map(p => [Math.round(p[0] * w), Math.round(p[1] * h)]);
   const nestX = px[3][0], deckY = px[1][1] + 4, ship = { left: nestX - 62, len: 88, deckY, m1: nestX - 30, m2: nestX, nestY: deckY - 42 };
-  px[1] = [px[1][0], deckY - 4]; px[2] = [ship.left + 50, deckY + 10]; px[3] = [nestX, ship.nestY];
+  px[1] = [px[1][0], deckY - 4]; px[2] = [ship.left + 72, deckY + 9]; px[3] = [nestX, ship.nestY];   // stop 3 sits up in the bow (the pointed right-hand end by the bowsprit), not midship
   return { L, w, h, px, ship };
 }
 const MP_SPR = {
