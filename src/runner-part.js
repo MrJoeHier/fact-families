@@ -702,4 +702,13 @@ Object.assign(RUNNER_LAYOUTS, {
   }
 });
 const MOUNTAIN_BY_LEVEL = ["mountainTrail", "rockySlope", "canyonCrossing", "mudSlide"];
+// Joe 2026-12-02 pm (t185u, LM6 and LM9): "lengthen each run by some". Every level of both landmarks gets 2 more screens (4 -> 6, +50%): copies of its middle screens
+// (the 2nd and 3rd) slipped in just before the finish, with the moving hazards' phases shifted so they don't repeat exactly. The time limit grows 40% with the run.
+function lengthenRun(keys) {
+  keys.forEach(k => { const L = RUNNER_LAYOUTS[k], last = L.screens.pop();
+    [1, 2].forEach(i => { const c = JSON.parse(JSON.stringify(L.screens[i]));
+      ["vipers", "falls", "ropes", "bridges", "floats"].forEach(h => (c[h] || []).forEach(o => { o.phase = (o.phase || 0) + 60; })); delete c.goal; L.screens.push(c); });
+    L.screens.push(last); L.knobs.timeLimit = Math.round(L.knobs.timeLimit * 1.4); });
+}
+lengthenRun(SKULL_BY_LEVEL); lengthenRun(MOUNTAIN_BY_LEVEL);
 /*RUNNER-END*/

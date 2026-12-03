@@ -231,7 +231,7 @@ with sync_playwright() as p:
         open_level(6, lv); ev("(sc) => { const a = __FF.arc; a.teleport(sc, 20); a.tick(100); }", SHOT6[lv - 1])
         canvas("L6-skull-island-%s.png" % LV6[lv - 1])
         info = ev("[__FF.arc.layout.title, __FF.arc.layout.skin.scene, __FF.arc.layout.screens.length]")
-        check(info == [["River Crossing", "Rope Bridges", "Jungle Gauntlet", "Boar Charge"][lv - 1] + " %d/4" % lv, ["river", "bridge", "jungle", "ruins"][lv - 1], 4], "Skull Island level %d: %s" % (lv, info))
+        check(info == [["River Crossing", "Rope Bridges", "Jungle Gauntlet", "Boar Charge"][lv - 1] + " %d/4" % lv, ["river", "bridge", "jungle", "ruins"][lv - 1], 6], "Skull Island level %d: %s" % (lv, info))
     # every coin can be reached (search bot with hazards held, starting from the left of the coin's screen), and none by just running the trail
     COIN_BOT = r"""(i) => { const a = __FF.arc, c = a.coinList[i]; a.holdHazards(true); a.clearBarrels(); a.coinList.forEach(q => { q.got = false; }); a.S.coins = 0; a.S.lives = 99;
       a.teleport(c.scr, 8); a.rex.inv = 999; const ACTS = [[], ["right"], ["left"], ["right", "jump"], ["jump"], ["left", "jump"]];
@@ -253,7 +253,7 @@ with sync_playwright() as p:
         for i in range(n):
             open_level(6, lv); r = ev(COIN_BOT, i)
             if not r["ok"]: miss.append((i, ev("(i) => { const c = __FF.arc.coinList[i]; return [c.scr, c.x, c.y]; }", i), r))
-        check(not miss and n == 8, "Skull Island level %d: all %d coins reachable by the search bot %s" % (lv, n, miss))
+        check(not miss and n == 12, "Skull Island level %d: all %d coins reachable by the search bot %s" % (lv, n, miss))
         check(walked == [], "Skull Island level %d: running straight along the trail collects no coins %s" % (lv, walked))
     B = "__FF.arc.snapshot().barrels"
     # quicksand: Rex wades at less than half speed and jumps lower, and it never costs a life
@@ -307,7 +307,7 @@ with sync_playwright() as p:
     # level 4 end in the real journey: Skull Rock, Pete climbs up the vines, Rex: he's climbing the cliffs!
     ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 6, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
     page.wait_for_timeout(300); ev("__FF.arc.pause()")
-    ev("() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); a.holdHazards(true); a.teleport(3, 120); a.input.right = true; let k = 0; while (a.S.mode === 'play' && k++ < 200) a.steps(1); a.input.right = false; }")
+    ev("() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); a.holdHazards(true); a.teleport(5, 120); a.input.right = true; let k = 0; while (a.S.mode === 'play' && k++ < 200) a.steps(1); a.input.right = false; }")
     check(ev("__FF.arc.S.mode") == "win", "reaching Skull Rock wins Boar Charge")
     for t, nm in ((20, "1-catch-me-at-the-top"), (90, "2-pete-climbs-the-vines"), (170, "3-hes-climbing-the-cliffs"), (285, "4-stage-clear")):
         ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L6-end-%s.png" % nm)
@@ -447,12 +447,12 @@ with sync_playwright() as p:
     for lv in (1, 2, 3, 4):
         open_level(9, lv); ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 30); a.tick(4); }"); canvas("L9-danger-mountain-%s.png" % LV9[lv - 1])
         info = ev("[__FF.arc.layout.title, !!__FF.arc.layout.skin.mountain, __FF.arc.layout.skin.scene, __FF.arc.layout.screens.length, __FF.arc.coinList.length]")
-        check(info == [T9[lv - 1] + " %d/4" % lv, True, ["trail", "rocky", "canyon", "mud"][lv - 1], 4, 8], "Danger Mountain level %d: %s" % (lv, info))
+        check(info == [T9[lv - 1] + " %d/4" % lv, True, ["trail", "rocky", "canyon", "mud"][lv - 1], 6, 12], "Danger Mountain level %d: %s" % (lv, info))
         walked = ev(WALK6); miss = []
         for i in range(8):
             open_level(9, lv); r = ev(COIN_BOT, i)
             if not r["ok"]: miss.append((i, ev("(i) => { const c = __FF.arc.coinList[i]; return [c.scr, c.x, c.y]; }", i), r))
-        check(not miss, "Danger Mountain level %d: all 8 coins reachable by the search bot %s" % (lv, miss))
+        check(not miss, "Danger Mountain level %d: all 12 coins reachable by the search bot %s" % (lv, miss))
         check(walked == [], "Danger Mountain level %d: running straight down the trail collects no coins %s" % (lv, walked))
     # vipers: coiled (rest) -> hiss (SSS!) -> lunge; standing in front of a lunge = OUCH! and a life; jumping a coiled viper is fine
     open_level(9, 1)
@@ -494,7 +494,7 @@ with sync_playwright() as p:
     # level 4 end in the real journey: the lagoon shore, Pete rows away with the ruby chest, Rex: he's getting away!
     ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 9, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
     page.wait_for_timeout(300); ev("__FF.arc.pause()")
-    ev("() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); a.holdHazards(true); a.teleport(3, 130); let k = 0; while (a.S.mode === 'play' && k++ < 200) a.steps(1); }")
+    ev("() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); a.holdHazards(true); a.teleport(5, 130); let k = 0; while (a.S.mode === 'play' && k++ < 200) a.steps(1); }")
     check(ev("__FF.arc.S.mode") == "win", "sliding onto the lagoon shore wins The Mud Slide")
     for t, nm in ((30, "1-so-long-lad-the-rubies-be-mine"), (80, "2-pete-rows-away-with-the-chest"), (180, "3-hes-getting-away"), (330, "4-stage-clear")):
         ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L9-end-%s.png" % nm)

@@ -44,7 +44,7 @@ with sync_playwright() as p:
 
     print("== 3 LM6.2 Rope Bridges (was 6.3): the monkey and the birds stay; the coconut just obeys gravity")
     lay = ev("(() => { const b = __FF.arcLevel(6, 2), L = __FF.ARCADE_LAYOUTS[b.engine][b.layout]; return L.screens.map(s => [(s.monkeys || []).length, (s.barrels || {}).kind || '']); })()")
-    check(lay[0] == [2, "coconut"] and lay[2][1] == "bird" and lay[3][1] == "bird", "screen 1 has the coconut monkey, the bridge screens have birds (%s)" % lay)
+    check(lay[0] == [2, "coconut"] and lay[2][1] == "bird" and lay[5][1] == "bird", "screen 1 has the coconut monkey, the bridge screens have birds (%s)" % lay)
     ev(START_ARC, [6, 2]); ev("__FF.arc.rex.inv = 1e9")
     log = ev("""() => { const a = __FF.arc, out = []; for (let i = 0; i < 520; i++) { a.steps(1); const b = a.barrelList()[0]; out.push(b && b.live ? [b.x, b.y, b.vx || 0, b.vy, b.rest || 0, a.rex.x] : null); } return out; }""")
     live = []
