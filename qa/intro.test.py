@@ -1,5 +1,5 @@
 # Playwright QA: title screen (new art, tap-to-start, Rex's TYPED story with 8-bit blips, mute), arcade intro cutscene, final ending cutscene.
-# Joe 2026-12-02 (t208u): no voice narration anywhere. Every line is typed out with a soft blip every 2nd letter; the voice mp3s are never requested.
+# Joe 2026-12-02 (t208u): no voice narration anywhere. Every line is typed out with a soft blip every 3rd letter; the voice mp3s are never requested.
 # python3 qa/intro.test.py [base_url]   (env ONLY=desktop to run one size)
 import sys, time, os, functools
 print = functools.partial(print, flush=True)
@@ -16,9 +16,15 @@ def check(cond, msg):
 def ev(page, js): return page.evaluate(js)
 def wait_for(page, js, ms=8000):
     for i in range(ms // 50):
-        if page.evaluate(js): return True
+        try:
+            if page.evaluate(js): return True
+        except Exception:
+            pass
         page.wait_for_timeout(50)
     return False
+def leave_attract(page):
+    """The attract loop starts on every titleScreen(); leave it so menu buttons can be tapped."""
+    ev(page, "if (typeof __FF.attractEnd === 'function') __FF.attractEnd(true)")
 def tap(page, touch, sel):
     if touch: page.locator(sel).tap(force=True)
     else: page.locator(sel).click(force=True)
@@ -66,7 +72,7 @@ with sync_playwright() as p:
         lead = time.time() - t_theme
         check(0.6 <= lead <= 2.6, "Rex's typing begins about 1.2 s into the theme (%.1f s)" % lead)
         check(ev(page, "__FF.introTheme.playing && __FF.introTheme.LEAD === 1.2 && __FF.introTheme.VOL === 0.4 && __FF.introTheme.LEAD_VOL === undefined"), "theme plays at one steady volume (0.4), no ducking (there is no voice)")
-        check(ev(page, "__FF.BLIP_VOL * 3 < __FF.introTheme.VOL && __FF.BLIP_EVERY === 3 && abs(__FF.BLIP_VOL / 0.09 - 0.7) < 0.02 && __FF.BLIP_DUR <= 0.03"), "blips are quieter (~30% below the old 0.09), every 3rd letter, short envelope (%s vol, every %s, %s s)" % (ev(page, "__FF.BLIP_VOL"), ev(page, "__FF.BLIP_EVERY"), ev(page, "__FF.BLIP_DUR")))
+        check(ev(page, "__FF.BLIP_VOL * 3 < __FF.introTheme.VOL && __FF.BLIP_EVERY === 3 && Math.abs(__FF.BLIP_VOL / 0.09 - 0.7) < 0.02 && __FF.BLIP_DUR <= 0.03"), "blips are quieter (~30 percent below the old 0.09), every 3rd letter, short envelope (%s vol, every %s, %s s)" % (ev(page, "__FF.BLIP_VOL"), ev(page, "__FF.BLIP_EVERY"), ev(page, "__FF.BLIP_DUR")))
         page.wait_for_timeout(600)
         check(ev(page, "__FF.blips.n") > 0 and ev(page, "__FF.blips.last") == "rex", "a blip every few letters while Rex's text types")
         check(page.locator(".tveil.attract").count() == 1 and ev(page, "__FF.attract && __FF.attract.step") == 1, "attract loop keeps going while the music and Rex's typing play (the next tap goes on to the menu)")
@@ -132,6 +138,7 @@ with sync_playwright() as p:
         check(ev(page, "__FF.introSeen()") is True and "Pirate Island" in page.inner_text("#cine"), "intro remembered on this device; Pirate Island map")
         # replay from title: narration first, then the Mom scene; Skip
         ev(page, "__FF.setAnim(0); __FF.titleScreen()"); page.wait_for_timeout(300)
+        leave_attract(page); page.wait_for_timeout(50)
         tap(page, touch, ".tintro")
         check(wait_for(page, "__FF.introTheme.playing", 3000), "Replay Intro: the theme leads in on the title screen")
         check(wait_for(page, "document.getElementById('tsaytext') && document.getElementById('tsaytext').textContent.length > 0", 6000), "Replay Intro types the title story first")
@@ -148,13 +155,15 @@ with sync_playwright() as p:
         if touch: page.touchscreen.tap(w / 2, h * 0.3)
         else: page.keyboard.press("Space")
         check(wait_for(page, "__FF.intro && __FF.intro.phase === 'talk'", 2000), "tap jumps to the talking")
-        check(wait_for(page, "__FF.intro.line === 1", 8000) and ev(page, "!__FF.introTheme.active"), "Rex's intro line, with no theme under it")
+        check(wait_for(page, "__FF.intro && __FF.intro.line === 1", 8000) and ev(page, "!__FF.introTheme.active"), "Rex's intro line, with no theme under it")
         tap(page, touch, ".iskip")
         check(ev(page, "__FF.G.screen") == "map", "Skip -> map")
         check(ev(page, "!__FF.introTheme.playing"), "theme begins fading as soon as Skip is pressed")
         page.wait_for_timeout(600)
         check(ev(page, "!__FF.introTheme.playing && !__FF.introTheme.active && !__FF.introTheme.fading"), "theme has fully faded (~0.4 s) and does not keep playing after Skip")
-        ev(page, "__FF.titleScreen()"); page.wait_for_timeout(200); tap(page, touch, ".tstart"); page.wait_for_timeout(300)
+        ev(page, "__FF.titleScreen()"); page.wait_for_timeout(200)
+        leave_attract(page); page.wait_for_timeout(50)
+        tap(page, touch, ".tstart"); page.wait_for_timeout(300)
         check(ev(page, "__FF.G.screen") == "map", "Play as Guest after the intro was seen -> straight to the map")
         # --- final ending from the teacher menu
         ev(page, "__FF.teacherPanel()"); page.wait_for_timeout(200)
@@ -174,7 +183,10 @@ with sync_playwright() as p:
         adv(); adv()
         check(wait_for(page, "__FF.intro && __FF.intro.phase === 'cheer'", 2000), "THE END")
         page.wait_for_timeout(1200); page.screenshot(path=OUT + "ending-%s-3-end.png" % size)
-        check(wait_for(page, "__FF.G.screen === 'map'", 6000), "ending -> back to the map")
+        check(wait_for(page, "!!document.getElementById('attractflash')", 8000), "the ending flashes the high-score table (quest complete)")
+        if touch: page.locator("#attractflash").tap(force=True)
+        else: page.keyboard.press("Space")
+        check(wait_for(page, "__FF.G.screen === 'map' && !document.getElementById('attractflash')", 4000), "ending -> back to the map")
         voice_reqs = [u for u in reqs if any(k in u for k in ("narration-title", "intro-mom", "intro-rex", "ending-mom", "ending-rex"))]
         check(not voice_reqs, "no voice clip is ever requested (%s)" % voice_reqs[:3])
         check(any("intro-theme.mp3" in u for u in reqs), "the intro theme music is still loaded")
