@@ -66,15 +66,15 @@ with sync_playwright() as p:
         lead = time.time() - t_theme
         check(0.6 <= lead <= 2.6, "Rex's typing begins about 1.2 s into the theme (%.1f s)" % lead)
         check(ev(page, "__FF.introTheme.playing && __FF.introTheme.LEAD === 1.2 && __FF.introTheme.VOL === 0.4 && __FF.introTheme.LEAD_VOL === undefined"), "theme plays at one steady volume (0.4), no ducking (there is no voice)")
-        check(ev(page, "__FF.BLIP_VOL * 3 < __FF.introTheme.VOL && __FF.BLIP_EVERY === 2"), "blips are much quieter than the music (%s vs %s), one per 2 letters" % (ev(page, "__FF.BLIP_VOL"), ev(page, "__FF.introTheme.VOL")))
+        check(ev(page, "__FF.BLIP_VOL * 3 < __FF.introTheme.VOL && __FF.BLIP_EVERY === 3 && abs(__FF.BLIP_VOL / 0.09 - 0.7) < 0.02 && __FF.BLIP_DUR <= 0.03"), "blips are quieter (~30% below the old 0.09), every 3rd letter, short envelope (%s vol, every %s, %s s)" % (ev(page, "__FF.BLIP_VOL"), ev(page, "__FF.BLIP_EVERY"), ev(page, "__FF.BLIP_DUR")))
         page.wait_for_timeout(600)
-        check(ev(page, "__FF.blips.n") > 0 and ev(page, "__FF.blips.last") == "rex", "a blip per couple of letters while Rex's text types")
+        check(ev(page, "__FF.blips.n") > 0 and ev(page, "__FF.blips.last") == "rex", "a blip every few letters while Rex's text types")
         check(page.locator(".tveil.attract").count() == 1 and ev(page, "__FF.attract && __FF.attract.step") == 1, "attract loop keeps going while the music and Rex's typing play (the next tap goes on to the menu)")
         page.screenshot(path=OUT + "title-%s-playing.png" % size)
         check(wait_for(page, "document.getElementById('tsaytext').textContent === __FF.TITLE_SAY", 22000), "the whole title story is typed out")
         check(ev(page, "__FF.TITLE_SAY") == "Hi, I'm Rex Ranger, and this is Man vs. Math: Fact Families adventure. Long before I was a full grown explorer, I was a small boy learning how to add, subtract, multiply and divide. One day, when I got home...", "title story wording is Joe's (t208u)")
-        want = len(ev(page, "__FF.TITLE_SAY").replace(' ', '')) // 2
-        check(ev(page, "__FF.blips.n") == want, "blips = every 2nd letter, none for spaces (%d == %d)" % (ev(page, "__FF.blips.n"), want))
+        want = ev(page, """(() => { const t = __FF.TITLE_SAY, p = /[\\s,.!?]/; let n = 0, b = 0; for (const ch of t) { if (p.test(ch)) continue; if (++n % __FF.BLIP_EVERY === 0) b++; } return b; })()""")
+        check(ev(page, "__FF.blips.n") == want, "blips = every 3rd letter, none for spaces or punctuation (%d == %d)" % (ev(page, "__FF.blips.n"), want))
         page.screenshot(path=OUT + "title-%s-typed.png" % size)
         # mute stops it, unmute restores the setting
         tap(page, touch, ".tmute"); page.wait_for_timeout(200)
@@ -178,7 +178,7 @@ with sync_playwright() as p:
         voice_reqs = [u for u in reqs if any(k in u for k in ("narration-title", "intro-mom", "intro-rex", "ending-mom", "ending-rex"))]
         check(not voice_reqs, "no voice clip is ever requested (%s)" % voice_reqs[:3])
         check(any("intro-theme.mp3" in u for u in reqs), "the intro theme music is still loaded")
-        check(ev(page, "__FF.blips.n") > 150, "typed lines blipped all the way through (%d blips)" % ev(page, "__FF.blips.n"))
+        check(ev(page, "__FF.blips.n") > 80, "typed lines blipped all the way through (%d blips)" % ev(page, "__FF.blips.n"))
         check(not errs, "no page/console errors " + ("; ".join(errs)[:300] if errs else ""))
         ctx.close()
     br.close()

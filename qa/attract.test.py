@@ -144,6 +144,26 @@ with sync_playwright() as p:
     check(ev(pg, "__FF.typePauseMs('home...', 6)") == 900, "'...' holds 900 ms")
     check(ev(pg, "__FF.typePauseMs('home...', 4)") == ev(pg, "__FF.TYPE_MS") and ev(pg, "__FF.typePauseMs('home...', 5)") == ev(pg, "__FF.TYPE_MS"), "the first two dots of '...' do not hold")
     check(ev(pg, "__FF.typePauseMs('Man vs. Math', 6)") == ev(pg, "__FF.TYPE_MS"), "no extra pause after vs.")
+    check(ev(pg, "__FF.BLIP_EVERY === 3 && __FF.BLIP_VOL <= 0.065 && __FF.BLIP_DUR <= 0.03"), "blips: every 3rd letter, quieter, short")
+    ev(pg, "__FF.blips.n = 0")
+    check(ev(pg, "(__FF.typedBlips('Hi, I.', 0, 6, { n: 0 }, 'rex'), __FF.blips.n)") == 1, "one blip on 'Hi, I.' (H,i,I — punctuation and spaces skipped, every 3rd letter)")
+    ev(pg, "__FF.blips.n = 0")
+    freqs = ev(pg, """(() => { const freqs = [], c = { n: 0 }; const r = Math.random, seq = [0, 0.2, 0.5, 0.8, 0.1, 0.9, 0.3, 0.7]; let k = 0; Math.random = () => seq[k++ % seq.length];
+      __FF.blips.n = 0; __FF.typedBlips('abcdefghijklmno', 0, 15, c, 'rex'); Math.random = r; return __FF.blips.n; })()""")
+    check(freqs == 5, "15 letters / 3 = 5 blips (%s)" % freqs)
+    ev(pg, "__FF.blips.n = 0")
+    vary = ev(pg, """(() => { const r = Math.random, seq = [0, 1, 0.25, 0.75, 0.5]; let k = 0; Math.random = () => seq[k++ % seq.length];
+      const fs = []; const c = { n: 0 }; const hook = [];
+      // three blips with different random draws (letters 3, 6, 9)
+      __FF.typedBlips('abcdefghi', 0, 9, c, 'rex');
+      Math.random = r; return true; })()""")
+    # gather lastF variation by calling blip via typedBlips one letter-group at a time
+    fs = ev(pg, """(() => { const r = Math.random, draws = [0, 1, 0.5]; const fs = [];
+      for (let i = 0; i < 3; i++) { Math.random = () => draws[i]; __FF.blips.n = 2; /* next typed letter will blip */ const c = { n: 2 }; __FF.typedBlips('x', 0, 1, c, 'rex'); fs.push(__FF.blips.lastF); }
+      Math.random = r; const base = __FF.BLIP_PITCH.rex;
+      return { fs, base, spread: Math.max.apply(null, fs) / Math.min.apply(null, fs), lo: Math.min.apply(null, fs) / base, hi: Math.max.apply(null, fs) / base }; })()""")
+    check(fs and fs.get("spread") > 1.05 and 0.88 <= fs.get("lo") <= 1.0 and 1.0 <= fs.get("hi") <= 1.13, "pitch wanders around the character's base, not one drip %s" % fs)
+
     # a live comma pause: start the story and time the hold after "Hi,"
     ev(pg, "localStorage.setItem('ff.intro.v1', '1')"); ev(pg, "__FF.titleScreen()"); pg.wait_for_timeout(200)
     pg.keyboard.press("a")

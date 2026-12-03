@@ -5737,15 +5737,31 @@ function cine(html, type) {
 const AUDIO_VER = "20261202a";   // cache-bust so iPad/Safari pick up the new build's theme file
 const vsrc = p => p + "?v=" + AUDIO_VER;
 const THEME_SRC = vsrc("assets/audio/intro-theme.mp3");   // first 27 s of Long Division main-theme.mp3 (Joe's Man vs. Math theme), 3.5 s fade-out baked in; play once, no loop
-const BLIP_VOL = 0.09, BLIP_EVERY = 2, BLIP_PITCH = { rex: 784, mom: 523, narr: 659, pete: 392 };   // Hz; BLIP_VOL is tiny on purpose (the theme plays at 0.4)
-const BLIPS = { n: 0, last: null };   // tests look at these
-function blip(who) {   // one short soft 8-bit blip (called for every BLIP_EVERY-th letter that isn't a space)
+const BLIP_VOL = 0.063, BLIP_EVERY = 3, BLIP_DUR = 0.024, BLIP_ATK = 0.004,   // Joe t216u: every 3rd letter, ~30% quieter than 0.09, very short soft envelope
+  BLIP_PITCH = { rex: 784, mom: 523, narr: 659, pete: 392 },   // Hz, per speaker; each blip wanders +/- up to 2 semitones
+  BLIP_PUNCT = ",.!?";
+const BLIPS = { n: 0, last: null, lastF: 0 };   // tests look at these
+function blipTone(f, dur, g) {   // own envelope, not the regular tone(): a tiny attack and a quick, soft decay so it never clicks or drones
+  const ac = audio(); if (!ac) return;
+  const t = ac.currentTime, o = ac.createOscillator(), gn = ac.createGain();
+  o.type = "square"; o.frequency.setValueAtTime(f, t);
+  gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(Math.max(0.0001, g), t + BLIP_ATK); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(gn); gn.connect(toneOut || master); o.start(t); o.stop(t + dur + 0.02);
+}
+function blip(who) {   // one short soft 8-bit blip (every BLIP_EVERY-th letter that isn't a space or punctuation)
   BLIPS.n++; BLIPS.last = who || "narr";
   if (!settings.sound) return;
-  tone((BLIP_PITCH[who] || BLIP_PITCH.narr) * (BLIPS.n % 2 ? 1 : 1.059), 0, 0.04, "square", BLIP_VOL);
+  const base = BLIP_PITCH[who] || BLIP_PITCH.narr, semi = Math.random() * 4 - 2;   // +/- up to 2 semitones, so it isn't one repeating drip
+  const f = BLIPS.lastF = base * Math.pow(2, semi / 12);
+  blipTone(f, BLIP_DUR, BLIP_VOL);
 }
-// letters revealed from index a up to b of text: a blip for every BLIP_EVERY-th non-space one; c = { n } keeps the count between calls
-function typedBlips(text, a, b, c, who) { for (let i = a; i < b; i++) if (text[i] !== " " && text[i] !== "\n" && ++c.n % BLIP_EVERY === 0) blip(who); }
+// letters revealed from index a up to b of text: a blip for every BLIP_EVERY-th non-space, non-punctuation letter; c = { n } keeps the count between calls. No blip on punctuation (or during the pause that follows).
+function typedBlips(text, a, b, c, who) {
+  for (let i = a; i < b; i++) {
+    const ch = text[i]; if (!ch || ch === " " || ch === "\n" || BLIP_PUNCT.indexOf(ch) >= 0) continue;
+    if (++c.n % BLIP_EVERY === 0) blip(who);
+  }
+}
 // natural pauses in every typed speech box (Joe 2026-12-02): comma ~250 ms, period/!/? ~600 ms, "..." ~900 ms; blips wait too. "vs." is not a sentence end.
 const TYPE_MS = 33, TYPE_PAUSE_COMMA = 250, TYPE_PAUSE_END = 600, TYPE_PAUSE_ELLIPSIS = 900;
 function typePauseMs(text, i) {
@@ -7652,7 +7668,7 @@ window.__FF = {
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); if (key) return arcScreen(eng, key, true); const b = arcLevel(ENGINE_AT_STOP.indexOf(eng) + 1, 1); return arcScreen(b.engine, b.layout, true); },
   arcTestStop(stop, level) { if (!Progress.cur) Progress.loginGuest(); const b = arcLevel(stop, level || 1); return arcScreen(b.engine, b.layout, true); }, ENGINE_AT_STOP,
   arcTestMenu, ARCADE_LAYOUTS,
-  blip, get blips() { return BLIPS; }, BLIP_VOL, BLIP_EVERY, TITLE_SAY, titleSayFinish, typePauseMs, TYPE_MS, TYPE_PAUSE_COMMA, TYPE_PAUSE_END, TYPE_PAUSE_ELLIPSIS, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, attractPress, attractShow, get attract() { return attractLive() ? { step: ATTR.step, show: ATTR.show } : null; }, ATTRACT_MS, ATTRACT_FIRST_MS, ATTRACT_IDLE_MS, ATTRACT_FLASH_MS, attractIdleGo, attractHasPage2, attractCover, attractUncover, flashScores, levelWon, levelWonLabel, rexIconSrc, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
+  blip, get blips() { return BLIPS; }, BLIP_VOL, BLIP_EVERY, BLIP_DUR, BLIP_ATK, BLIP_PITCH, typedBlips, TITLE_SAY, titleSayFinish, typePauseMs, TYPE_MS, TYPE_PAUSE_COMMA, TYPE_PAUSE_END, TYPE_PAUSE_ELLIPSIS, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, attractPress, attractShow, get attract() { return attractLive() ? { step: ATTR.step, show: ATTR.show } : null; }, ATTRACT_MS, ATTRACT_FIRST_MS, ATTRACT_IDLE_MS, ATTRACT_FLASH_MS, attractIdleGo, attractHasPage2, attractCover, attractUncover, flashScores, levelWon, levelWonLabel, rexIconSrc, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: ENGINE_AT_STOP.indexOf("climb") + 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,
