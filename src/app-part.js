@@ -1034,13 +1034,16 @@ function titlePlayLabel() {   // saved progress on this device -> "Continue · L
 function titleScreen() {
   endReplay(); arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
   cine('<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.title + ')"></div><img class="hero" src="' + ASSETS.title + '" alt="Young Rex Ranger on a pirate beach, with Pirate Pete and his parrot on the Black Factor under its Jolly Roger, and a chest of rubies"><div class="tgrad"></div>' +
-    (titleStarted ? "" : '<button class="tveil primary" data-act="tveil" aria-label="Tap to start"><span>▶ Tap to start</span></button>') +
+    (titleStarted ? "" : attractVeil()) +
     '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="tsay" id="tsay" hidden data-act="tsay"><div class="iname">REX</div><div class="itext" id="tsaytext"></div><div class="inext" id="tsaynext">▼</div></div>' +
     '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">Fact Families Treasure Hunt</div>' +
-    '<div class="tbtns">' + titleMain() + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>all 40 levels, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div></div>' +
-    '<div class="tnote">' + (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span></div></div></div>', "title");
+    '<div class="tbtns">' + titleBtns() + '</div>' +
+    '<div class="tnote">' + titleNote() + '</div></div></div>', "title");
+  attractBegin();
 }
+const titleBtns = () => titleMain() + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>all 40 levels, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div>';
+const titleNote = () => (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span>';
 // title buttons: guest-only while the cloud is off; with accounts: sign in / play as me, guest, scoreboard
 function titleMain() {
   if (!FFCloud.enabled()) return '<button class="tstart" data-act="guest">' + titlePlayLabel() + "</button>";
@@ -1057,6 +1060,94 @@ function titleStart() {   // first tap: unlock audio, Rex tells the start of the
   audio(); IntroTheme.load();
   titleNarration(() => { setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); }, 400); });
 }
+/* ================= attract mode (Joe 2026-12-02): the classic arcade opening =================
+   On load the full-color title art and a HIGH SCORES screen take turns every ATTRACT_MS (silently) under a blinking TAP TO START /
+   PRESS ANY KEY. The first tap or key starts the Man vs. Math theme and Rex's typed intro speech (Rex's speech box, no voice; the loop
+   keeps going while they play). The next tap or key, or the end of the speech, leaves the loop for the normal title menu
+   (Play as Guest / sign in / Arcade Test / Intro), and the theme and typing are stopped cleanly. No Rex demo screen for now. The loop lives inside the .tveil button, so removing the veil (tests,
+   teacher tools) ends it and shows the normal title menu. */
+const ATTRACT_MS = 7000;
+let ATTR = null;
+const attractLive = () => { if (ATTR && !ATTR.veil.isConnected) attractStop(); return !!ATTR; };
+function attractStop() { if (!ATTR) return; clearTimeout(ATTR.t); if (ATTR.watching) { try { FFCloud.stopBoard(); } catch (e) {} } ATTR = null; }
+const attractCoarse = () => { try { return matchMedia("(pointer: coarse)").matches; } catch (e) { return false; } };
+const attractPrompt = step => (attractCoarse() ? (step ? "TAP TO PLAY" : "TAP TO START") : (step ? "PRESS ANY KEY TO PLAY" : "PRESS ANY KEY"));
+function attractVeil() {
+  return '<button class="tveil primary attract" data-act="tveil" data-show="title" aria-label="' + attractPrompt(0) + '">' +
+    // while the veil is up the menu buttons stay out of sight; the style goes away with the veil
+    '<style>.cscreen.title .tbtns, .cscreen.title .tnote { visibility:hidden; }</style>' +
+    '<div class="tscores" aria-hidden="true"></div><span class="tprompt">' + attractPrompt(0) + "</span></button>";
+}
+const ATTR_RANKS = ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH"];
+function attractWhere(r) { return r.done ? "BEAT PETE!" : r.stop >= E.END_STOP ? "ROWBOAT DUEL" : r.stop + " " + stopName(0, r.stop); }
+// the high-score rows: the online board when it is open to this device, otherwise this device's own best (or an empty table)
+function attractRows() {
+  if (FFCloud.boardVisible()) return { rows: boardRows().filter(r => !r.hidden).slice(0, 10), state: ATTR && ATTR.boardState === "ok" ? "ok" : ATTR && ATTR.boardState === "off" ? "off" : "loading" };
+  const g = lget(LK.guest, null);
+  return { rows: g && FFCloud.hasProgress(g) ? [Object.assign(FFCloud.rowOf(g, "You (guest)"), { uid: "guest" })] : [], state: "closed" };
+}
+function attractScores() {
+  const el = ATTR && ATTR.veil.querySelector(".tscores"); if (!el) return;
+  const { rows, state } = attractRows();
+  const sub = state === "closed" ? (rows.length ? "YOUR BEST ON THIS DEVICE" : "THE ONLINE BOARD OPENS SOON") : state === "loading" ? "LOADING THE BOARD…" : state === "off" ? "THE BOARD IS OFFLINE" : rows.length ? "FURTHEST LANDMARK FIRST" : "NO TREASURE HUNTERS YET. BE FIRST!";
+  let body = "";
+  for (let i = 0; i < 10; i++) {
+    const r = rows[i];
+    body += '<div class="tsr' + (r ? "" : " empty") + (i === 0 && r ? " top" : "") + '"><span class="rk">' + ATTR_RANKS[i] + '</span><span class="nm">' + (r ? esc(r.name) : "- - -") + '</span><span class="wh">' + (r ? esc(attractWhere(r)) : "- - -") + '</span><span class="pt">' + (r ? fmtPts(r.points) : "0") + "</span></div>";
+  }
+  el.innerHTML = '<div class="tsh">★ HIGH SCORES ★</div><div class="tss">' + sub + '</div><div class="tst"><span class="rk">RANK</span><span class="nm">NAME</span><span class="wh">LANDMARK</span><span class="pt">POINTS</span></div>' + body;
+}
+function attractShow(which) {
+  if (!attractLive()) return;
+  if (which === "scores") {
+    attractScores();
+    if (!ATTR.watching && FFCloud.boardVisible() && FFCloud.ready) {   // the live board, only while this screen is up
+      ATTR.watching = true; ATTR.boardState = "loading";
+      FFCloud.watchBoard((b, err) => { if (!attractLive()) return; ATTR.boardState = err ? "off" : "ok"; attractScores(); });
+    }
+  }
+  ATTR.veil.dataset.show = which; ATTR.show = which;
+}
+function attractTick() {
+  if (!attractLive()) return;
+  attractShow(ATTR.show === "title" ? "scores" : "title");
+  ATTR.t = setTimeout(attractTick, ATTRACT_MS);
+}
+function attractBegin() {
+  attractStop();
+  const veil = document.querySelector(".cscreen.title .tveil.attract"); if (!veil) return;
+  ATTR = { veil, step: 0, show: "title", t: 0, last: 0, watching: false, boardState: "" };
+  ATTR.t = setTimeout(attractTick, ATTRACT_MS);
+}
+// leave the loop for the normal title menu. clean = stop the music and Rex now (a second press); otherwise they have already finished.
+function attractEnd(clean) {
+  if (!ATTR) return;
+  const veil = ATTR.veil; attractStop();
+  if (clean) { titleSayStop(); const sb = document.getElementById("tsay"); if (sb) sb.classList.add("gone"); IntroTheme.stop(IntroTheme.SKIP_FADE * 1000); }
+  titleStarted = true; veil.remove();
+  const b = document.querySelector(".cscreen.title .tbtns"), n = document.querySelector(".cscreen.title .tnote");   // refresh the menu in place (the account state may have changed while the loop ran)
+  if (b) b.innerHTML = titleBtns(); if (n) n.innerHTML = titleNote();
+}
+// the tap or key: first press starts the music and Rex (loop keeps going), the next one goes on to the menu
+function attractPress() {
+  if (!attractLive()) return titleStart();
+  const now = Date.now(); if (now - ATTR.last < 450) return; ATTR.last = now;   // a double tap or a key's click echo is one press
+  audio();
+  if (ATTR.step === 0) {
+    ATTR.step = 1; titleStarted = true;
+    const pr = ATTR.veil.querySelector(".tprompt"); if (pr) pr.textContent = attractPrompt(1); ATTR.veil.setAttribute("aria-label", attractPrompt(1));
+    audio(); IntroTheme.load();
+    ATTR.veil.classList.add("talk");
+    titleNarration(() => { if (!attractLive()) return; attractEnd(false); setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); }, 400); });   // theme first, then Rex's typed speech (titleNarration)
+    return;
+  }
+  attractEnd(true);   // second press: on to the menu
+}
+document.addEventListener("keydown", e => {   // PRESS ANY KEY (capture, so the Enter-clicks-the-primary-button rule never counts it twice)
+  if (!attractLive() || G.screen !== "title" || G.overlay || e.repeat) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || ["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab", "Fn"].includes(e.key)) return;
+  e.preventDefault(); e.stopPropagation(); attractPress();
+}, true);
 function startGame() { Progress.loginGuest(); noteOpMastery(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
 /* ================= accounts (same Long Division accounts; OFF until the ff_ rules are published: see FFCloud) ================= */
 // After sign-in (or "Play as me"): load the account, fold in this device's guest progress, save, play.
@@ -2494,7 +2585,7 @@ document.addEventListener("click", e => {
   if (a === "play-acct") { titleStarted = true; return afterSignIn(); }
   if (a === "signout") return signOut();
   if (a === "board") { const fromTP = G.overlay === "teacher"; if (fromTP) overlay(null); return showBoard().then(() => { if (fromTP) teacherPanel(); }); }   // from teacher tools: hide the panel, bring it back after
-  if (a === "tveil") return titleStart();
+  if (a === "tveil") return attractPress();
   if (a === "tsay") return titleSayFinish();
   if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) { BGM.stop(150); IntroTheme.stop(150); } else audio(); $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); if (settings.sound && ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); return; }
   if (a === "intro-replay") return replayIntro();
@@ -2593,7 +2684,7 @@ window.__FF = {
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); if (key) return arcScreen(eng, key, true); const b = arcLevel(ENGINE_AT_STOP.indexOf(eng) + 1, 1); return arcScreen(b.engine, b.layout, true); },
   arcTestStop(stop, level) { if (!Progress.cur) Progress.loginGuest(); const b = arcLevel(stop, level || 1); return arcScreen(b.engine, b.layout, true); }, ENGINE_AT_STOP,
   arcTestMenu, ARCADE_LAYOUTS,
-  blip, get blips() { return BLIPS; }, BLIP_VOL, BLIP_EVERY, TITLE_SAY, titleSayFinish, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
+  blip, get blips() { return BLIPS; }, BLIP_VOL, BLIP_EVERY, TITLE_SAY, titleSayFinish, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, attractPress, attractShow, get attract() { return attractLive() ? { step: ATTR.step, show: ATTR.show } : null; }, ATTRACT_MS, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: ENGINE_AT_STOP.indexOf("climb") + 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,
@@ -2605,7 +2696,7 @@ titleScreen();
 { const m = DEBUG && /[?&]duel=([1-4])/.exec(location.search); if (m) setTimeout(() => window.__FF.duelLevel(+m[1]), 400); }   // QA preview: ?debug=1&duel=N opens a test duel (no points) at level N
 rotateCheck();
 if (FFCloud.enabled()) {
-  FFCloud.onChange(() => { if (G.screen === "title" && !G.overlay) titleScreen(); });
+  FFCloud.onChange(() => { if (G.screen === "title" && !G.overlay && !attractLive()) titleScreen(); });
   FFCloud.init().catch(() => {});
   const flush = () => { if (Progress.mode === "cloud") Progress.sync(); };
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });

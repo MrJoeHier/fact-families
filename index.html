@@ -163,7 +163,7 @@ body.duel #duelwrap #tag { display:none; }
   .icon-btn { width:32px; height:32px; font-size:1rem; }
   header .pie { width:34px; height:34px; } header .pie::after { inset:7px; } header .pie .tv { font-size:.58rem; }
   #work { margin:6px 6px 4px; }
-  #input { --kh:min(66px, 8vh); padding:6px 8px calc(8px + env(safe-area-inset-bottom)); }
+  #input { --kh:min(82px, 8vh); padding:6px 8px calc(8px + env(safe-area-inset-bottom)); }
   .pad { gap:7px; }
   #plaque { height:clamp(110px, 26vh, 260px); border-radius:16px; }
 }
@@ -396,7 +396,31 @@ body.duel #duelwrap #tag { display:none; }
 /* ---- title: tap-to-start veil, sound toggle, intro button ---- */
 .tveil { position:absolute; inset:0; z-index:5; border:0; background:rgba(0,0,0,.18); cursor:pointer; display:flex; align-items:center; justify-content:center; padding-top:12vh; }
 @media (min-aspect-ratio: 1/1) { .tveil { padding-left:0; padding-right:16vw; } }
-.tveil span { font-family:"Arcade MVM", monospace; font-size:clamp(16px, 2.4vw, 26px); color:#3a0a06; background:#ffd43b; border:4px solid #fff3c4; border-radius:16px; padding:18px 26px; box-shadow:0 8px 0 #8a5a0a, 0 16px 34px rgba(0,0,0,.55); animation:breathe 1.8s ease-in-out infinite; }
+.tveil > span { font-family:"Arcade MVM", monospace; font-size:clamp(16px, 2.4vw, 26px); color:#3a0a06; background:#ffd43b; border:4px solid #fff3c4; border-radius:16px; padding:18px 26px; box-shadow:0 8px 0 #8a5a0a, 0 16px 34px rgba(0,0,0,.55); animation:breathe 1.8s ease-in-out infinite; }
+/* attract mode: title art and HIGH SCORES take turns under a blinking prompt */
+.tveil.attract { align-items:flex-end; padding:0 0 calc(4vh + env(safe-area-inset-bottom)); background:transparent; -webkit-tap-highlight-color:transparent; }
+@media (min-aspect-ratio: 1/1) { .tveil.attract { padding:0 0 calc(4vh + env(safe-area-inset-bottom)); } }
+.tveil.attract > .tprompt { position:relative; z-index:2; animation:tblink 1.1s steps(1, end) infinite; }
+@keyframes tblink { 0%, 62% { opacity:1; } 62.01%, 100% { opacity:.12; } }
+.tveil.attract .tscores { position:absolute; inset:0; z-index:1; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:0;
+  padding:calc(4vh + env(safe-area-inset-top)) 3vw calc(4vh + 86px + env(safe-area-inset-bottom)); background:rgba(5,7,15,.94); color:#fff; font-family:"Arcade MVM", monospace; text-align:left;
+  --sf:clamp(9px, min(1.55vw, 2.5vh), 18px); font-size:var(--sf); opacity:0; pointer-events:none; transition:opacity .5s ease; }
+.tveil.attract[data-show="scores"] .tscores { opacity:1; }
+/* once the music and Rex's typed speech box (bottom right) are going: the prompt moves to the bottom left and the score rows stay above the box */
+.tveil.attract.talk { justify-content:flex-start; padding-left:2vw; }
+.tveil.attract.talk .tscores { --sf:clamp(9px, min(1.4vw, 2vh), 16px); padding-bottom:calc(3.5vh + clamp(96px, 19vh, 170px) + 14px + env(safe-area-inset-bottom)); }
+
+.tscores .tsh { font-size:calc(var(--sf) * 2); line-height:1.2; color:#ffd43b; text-shadow:0 .12em 0 #8a5a0a, 0 0 .9em rgba(255,212,59,.45); letter-spacing:.06em; text-align:center; }
+.tscores .tss { font-size:calc(var(--sf) * .85); color:#7fd6ff; text-align:center; margin-top:.7em; letter-spacing:.04em; }
+.tscores .tst, .tscores .tsr { display:grid; grid-template-columns:4.4em minmax(0, 1fr) minmax(0, 1.5fr) 7.5em; gap:1em; align-items:center; width:min(94vw, 58em); box-sizing:border-box; padding:.55em 1em; }
+.tscores .tst { color:#ff8fb1; border-bottom:.2em solid #2a3a7a; margin-top:.6em; } .tscores .tst span { font-size:.85em; }
+.tscores .tsr { line-height:1.3; border-bottom:.1em solid rgba(255,255,255,.07); }
+.tscores .tsr .rk { color:#ffd43b; } .tscores .tsr:nth-child(even) { background:rgba(255,255,255,.04); }
+.tscores .tsr .nm, .tscores .tsr .wh { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:uppercase; }
+.tscores .tsr .wh { color:#9fe4ff; } .tscores .tsr .pt, .tscores .tst .pt { text-align:right; color:#fff; font-variant-numeric:tabular-nums; }
+.tscores .tsr.top .nm, .tscores .tsr.top .pt { color:#ffd43b; }
+.tscores .tsr.empty { color:#3d4a7a; } .tscores .tsr.empty .rk, .tscores .tsr.empty .wh, .tscores .tsr.empty .pt { color:#3d4a7a; }
+@media (max-aspect-ratio: 1/1) { .tscores .tst .wh, .tscores .tsr .wh { display:none; } .tscores .tst, .tscores .tsr { grid-template-columns:4.4em minmax(0, 1fr) 7.5em; } }
 .tmute { position:absolute; z-index:6; top:calc(12px + env(safe-area-inset-top)); right:12px; width:54px; height:54px; border-radius:50%; border:2px solid #f3c65a; background:rgba(20,12,4,.72); font-size:24px; cursor:pointer; }
 .trow { display:flex; gap:10px; } .trow .tarc { flex:1 1 0; }
 .tintro small { white-space:nowrap; }
@@ -5769,13 +5793,16 @@ function titlePlayLabel() {   // saved progress on this device -> "Continue · L
 function titleScreen() {
   endReplay(); arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
   cine('<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.title + ')"></div><img class="hero" src="' + ASSETS.title + '" alt="Young Rex Ranger on a pirate beach, with Pirate Pete and his parrot on the Black Factor under its Jolly Roger, and a chest of rubies"><div class="tgrad"></div>' +
-    (titleStarted ? "" : '<button class="tveil primary" data-act="tveil" aria-label="Tap to start"><span>▶ Tap to start</span></button>') +
+    (titleStarted ? "" : attractVeil()) +
     '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="tsay" id="tsay" hidden data-act="tsay"><div class="iname">REX</div><div class="itext" id="tsaytext"></div><div class="inext" id="tsaynext">▼</div></div>' +
     '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">Fact Families Treasure Hunt</div>' +
-    '<div class="tbtns">' + titleMain() + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>all 40 levels, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div></div>' +
-    '<div class="tnote">' + (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span></div></div></div>', "title");
+    '<div class="tbtns">' + titleBtns() + '</div>' +
+    '<div class="tnote">' + titleNote() + '</div></div></div>', "title");
+  attractBegin();
 }
+const titleBtns = () => titleMain() + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>all 40 levels, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div>';
+const titleNote = () => (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span>';
 // title buttons: guest-only while the cloud is off; with accounts: sign in / play as me, guest, scoreboard
 function titleMain() {
   if (!FFCloud.enabled()) return '<button class="tstart" data-act="guest">' + titlePlayLabel() + "</button>";
@@ -5792,6 +5819,94 @@ function titleStart() {   // first tap: unlock audio, Rex tells the start of the
   audio(); IntroTheme.load();
   titleNarration(() => { setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); }, 400); });
 }
+/* ================= attract mode (Joe 2026-12-02): the classic arcade opening =================
+   On load the full-color title art and a HIGH SCORES screen take turns every ATTRACT_MS (silently) under a blinking TAP TO START /
+   PRESS ANY KEY. The first tap or key starts the Man vs. Math theme and Rex's typed intro speech (Rex's speech box, no voice; the loop
+   keeps going while they play). The next tap or key, or the end of the speech, leaves the loop for the normal title menu
+   (Play as Guest / sign in / Arcade Test / Intro), and the theme and typing are stopped cleanly. No Rex demo screen for now. The loop lives inside the .tveil button, so removing the veil (tests,
+   teacher tools) ends it and shows the normal title menu. */
+const ATTRACT_MS = 7000;
+let ATTR = null;
+const attractLive = () => { if (ATTR && !ATTR.veil.isConnected) attractStop(); return !!ATTR; };
+function attractStop() { if (!ATTR) return; clearTimeout(ATTR.t); if (ATTR.watching) { try { FFCloud.stopBoard(); } catch (e) {} } ATTR = null; }
+const attractCoarse = () => { try { return matchMedia("(pointer: coarse)").matches; } catch (e) { return false; } };
+const attractPrompt = step => (attractCoarse() ? (step ? "TAP TO PLAY" : "TAP TO START") : (step ? "PRESS ANY KEY TO PLAY" : "PRESS ANY KEY"));
+function attractVeil() {
+  return '<button class="tveil primary attract" data-act="tveil" data-show="title" aria-label="' + attractPrompt(0) + '">' +
+    // while the veil is up the menu buttons stay out of sight; the style goes away with the veil
+    '<style>.cscreen.title .tbtns, .cscreen.title .tnote { visibility:hidden; }</style>' +
+    '<div class="tscores" aria-hidden="true"></div><span class="tprompt">' + attractPrompt(0) + "</span></button>";
+}
+const ATTR_RANKS = ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH"];
+function attractWhere(r) { return r.done ? "BEAT PETE!" : r.stop >= E.END_STOP ? "ROWBOAT DUEL" : r.stop + " " + stopName(0, r.stop); }
+// the high-score rows: the online board when it is open to this device, otherwise this device's own best (or an empty table)
+function attractRows() {
+  if (FFCloud.boardVisible()) return { rows: boardRows().filter(r => !r.hidden).slice(0, 10), state: ATTR && ATTR.boardState === "ok" ? "ok" : ATTR && ATTR.boardState === "off" ? "off" : "loading" };
+  const g = lget(LK.guest, null);
+  return { rows: g && FFCloud.hasProgress(g) ? [Object.assign(FFCloud.rowOf(g, "You (guest)"), { uid: "guest" })] : [], state: "closed" };
+}
+function attractScores() {
+  const el = ATTR && ATTR.veil.querySelector(".tscores"); if (!el) return;
+  const { rows, state } = attractRows();
+  const sub = state === "closed" ? (rows.length ? "YOUR BEST ON THIS DEVICE" : "THE ONLINE BOARD OPENS SOON") : state === "loading" ? "LOADING THE BOARD…" : state === "off" ? "THE BOARD IS OFFLINE" : rows.length ? "FURTHEST LANDMARK FIRST" : "NO TREASURE HUNTERS YET. BE FIRST!";
+  let body = "";
+  for (let i = 0; i < 10; i++) {
+    const r = rows[i];
+    body += '<div class="tsr' + (r ? "" : " empty") + (i === 0 && r ? " top" : "") + '"><span class="rk">' + ATTR_RANKS[i] + '</span><span class="nm">' + (r ? esc(r.name) : "- - -") + '</span><span class="wh">' + (r ? esc(attractWhere(r)) : "- - -") + '</span><span class="pt">' + (r ? fmtPts(r.points) : "0") + "</span></div>";
+  }
+  el.innerHTML = '<div class="tsh">★ HIGH SCORES ★</div><div class="tss">' + sub + '</div><div class="tst"><span class="rk">RANK</span><span class="nm">NAME</span><span class="wh">LANDMARK</span><span class="pt">POINTS</span></div>' + body;
+}
+function attractShow(which) {
+  if (!attractLive()) return;
+  if (which === "scores") {
+    attractScores();
+    if (!ATTR.watching && FFCloud.boardVisible() && FFCloud.ready) {   // the live board, only while this screen is up
+      ATTR.watching = true; ATTR.boardState = "loading";
+      FFCloud.watchBoard((b, err) => { if (!attractLive()) return; ATTR.boardState = err ? "off" : "ok"; attractScores(); });
+    }
+  }
+  ATTR.veil.dataset.show = which; ATTR.show = which;
+}
+function attractTick() {
+  if (!attractLive()) return;
+  attractShow(ATTR.show === "title" ? "scores" : "title");
+  ATTR.t = setTimeout(attractTick, ATTRACT_MS);
+}
+function attractBegin() {
+  attractStop();
+  const veil = document.querySelector(".cscreen.title .tveil.attract"); if (!veil) return;
+  ATTR = { veil, step: 0, show: "title", t: 0, last: 0, watching: false, boardState: "" };
+  ATTR.t = setTimeout(attractTick, ATTRACT_MS);
+}
+// leave the loop for the normal title menu. clean = stop the music and Rex now (a second press); otherwise they have already finished.
+function attractEnd(clean) {
+  if (!ATTR) return;
+  const veil = ATTR.veil; attractStop();
+  if (clean) { titleSayStop(); const sb = document.getElementById("tsay"); if (sb) sb.classList.add("gone"); IntroTheme.stop(IntroTheme.SKIP_FADE * 1000); }
+  titleStarted = true; veil.remove();
+  const b = document.querySelector(".cscreen.title .tbtns"), n = document.querySelector(".cscreen.title .tnote");   // refresh the menu in place (the account state may have changed while the loop ran)
+  if (b) b.innerHTML = titleBtns(); if (n) n.innerHTML = titleNote();
+}
+// the tap or key: first press starts the music and Rex (loop keeps going), the next one goes on to the menu
+function attractPress() {
+  if (!attractLive()) return titleStart();
+  const now = Date.now(); if (now - ATTR.last < 450) return; ATTR.last = now;   // a double tap or a key's click echo is one press
+  audio();
+  if (ATTR.step === 0) {
+    ATTR.step = 1; titleStarted = true;
+    const pr = ATTR.veil.querySelector(".tprompt"); if (pr) pr.textContent = attractPrompt(1); ATTR.veil.setAttribute("aria-label", attractPrompt(1));
+    audio(); IntroTheme.load();
+    ATTR.veil.classList.add("talk");
+    titleNarration(() => { if (!attractLive()) return; attractEnd(false); setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); }, 400); });   // theme first, then Rex's typed speech (titleNarration)
+    return;
+  }
+  attractEnd(true);   // second press: on to the menu
+}
+document.addEventListener("keydown", e => {   // PRESS ANY KEY (capture, so the Enter-clicks-the-primary-button rule never counts it twice)
+  if (!attractLive() || G.screen !== "title" || G.overlay || e.repeat) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || ["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab", "Fn"].includes(e.key)) return;
+  e.preventDefault(); e.stopPropagation(); attractPress();
+}, true);
 function startGame() { Progress.loginGuest(); noteOpMastery(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
 /* ================= accounts (same Long Division accounts; OFF until the ff_ rules are published: see FFCloud) ================= */
 // After sign-in (or "Play as me"): load the account, fold in this device's guest progress, save, play.
@@ -7229,7 +7344,7 @@ document.addEventListener("click", e => {
   if (a === "play-acct") { titleStarted = true; return afterSignIn(); }
   if (a === "signout") return signOut();
   if (a === "board") { const fromTP = G.overlay === "teacher"; if (fromTP) overlay(null); return showBoard().then(() => { if (fromTP) teacherPanel(); }); }   // from teacher tools: hide the panel, bring it back after
-  if (a === "tveil") return titleStart();
+  if (a === "tveil") return attractPress();
   if (a === "tsay") return titleSayFinish();
   if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) { BGM.stop(150); IntroTheme.stop(150); } else audio(); $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); if (settings.sound && ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); return; }
   if (a === "intro-replay") return replayIntro();
@@ -7328,7 +7443,7 @@ window.__FF = {
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); if (key) return arcScreen(eng, key, true); const b = arcLevel(ENGINE_AT_STOP.indexOf(eng) + 1, 1); return arcScreen(b.engine, b.layout, true); },
   arcTestStop(stop, level) { if (!Progress.cur) Progress.loginGuest(); const b = arcLevel(stop, level || 1); return arcScreen(b.engine, b.layout, true); }, ENGINE_AT_STOP,
   arcTestMenu, ARCADE_LAYOUTS,
-  blip, get blips() { return BLIPS; }, BLIP_VOL, BLIP_EVERY, TITLE_SAY, titleSayFinish, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
+  blip, get blips() { return BLIPS; }, BLIP_VOL, BLIP_EVERY, TITLE_SAY, titleSayFinish, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, attractPress, attractShow, get attract() { return attractLive() ? { step: ATTR.step, show: ATTR.show } : null; }, ATTRACT_MS, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: ENGINE_AT_STOP.indexOf("climb") + 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,
@@ -7340,7 +7455,7 @@ titleScreen();
 { const m = DEBUG && /[?&]duel=([1-4])/.exec(location.search); if (m) setTimeout(() => window.__FF.duelLevel(+m[1]), 400); }   // QA preview: ?debug=1&duel=N opens a test duel (no points) at level N
 rotateCheck();
 if (FFCloud.enabled()) {
-  FFCloud.onChange(() => { if (G.screen === "title" && !G.overlay) titleScreen(); });
+  FFCloud.onChange(() => { if (G.screen === "title" && !G.overlay && !attractLive()) titleScreen(); });
   FFCloud.init().catch(() => {});
   const flush = () => { if (Progress.mode === "cloud") Progress.sync(); };
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });

@@ -163,7 +163,7 @@ body.duel #duelwrap #tag { display:none; }
   .icon-btn { width:32px; height:32px; font-size:1rem; }
   header .pie { width:34px; height:34px; } header .pie::after { inset:7px; } header .pie .tv { font-size:.58rem; }
   #work { margin:6px 6px 4px; }
-  #input { --kh:min(66px, 8vh); padding:6px 8px calc(8px + env(safe-area-inset-bottom)); }
+  #input { --kh:min(82px, 8vh); padding:6px 8px calc(8px + env(safe-area-inset-bottom)); }
   .pad { gap:7px; }
   #plaque { height:clamp(110px, 26vh, 260px); border-radius:16px; }
 }
@@ -396,7 +396,31 @@ body.duel #duelwrap #tag { display:none; }
 /* ---- title: tap-to-start veil, sound toggle, intro button ---- */
 .tveil { position:absolute; inset:0; z-index:5; border:0; background:rgba(0,0,0,.18); cursor:pointer; display:flex; align-items:center; justify-content:center; padding-top:12vh; }
 @media (min-aspect-ratio: 1/1) { .tveil { padding-left:0; padding-right:16vw; } }
-.tveil span { font-family:"Arcade MVM", monospace; font-size:clamp(16px, 2.4vw, 26px); color:#3a0a06; background:#ffd43b; border:4px solid #fff3c4; border-radius:16px; padding:18px 26px; box-shadow:0 8px 0 #8a5a0a, 0 16px 34px rgba(0,0,0,.55); animation:breathe 1.8s ease-in-out infinite; }
+.tveil > span { font-family:"Arcade MVM", monospace; font-size:clamp(16px, 2.4vw, 26px); color:#3a0a06; background:#ffd43b; border:4px solid #fff3c4; border-radius:16px; padding:18px 26px; box-shadow:0 8px 0 #8a5a0a, 0 16px 34px rgba(0,0,0,.55); animation:breathe 1.8s ease-in-out infinite; }
+/* attract mode: title art and HIGH SCORES take turns under a blinking prompt */
+.tveil.attract { align-items:flex-end; padding:0 0 calc(4vh + env(safe-area-inset-bottom)); background:transparent; -webkit-tap-highlight-color:transparent; }
+@media (min-aspect-ratio: 1/1) { .tveil.attract { padding:0 0 calc(4vh + env(safe-area-inset-bottom)); } }
+.tveil.attract > .tprompt { position:relative; z-index:2; animation:tblink 1.1s steps(1, end) infinite; }
+@keyframes tblink { 0%, 62% { opacity:1; } 62.01%, 100% { opacity:.12; } }
+.tveil.attract .tscores { position:absolute; inset:0; z-index:1; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:0;
+  padding:calc(4vh + env(safe-area-inset-top)) 3vw calc(4vh + 86px + env(safe-area-inset-bottom)); background:rgba(5,7,15,.94); color:#fff; font-family:"Arcade MVM", monospace; text-align:left;
+  --sf:clamp(9px, min(1.55vw, 2.5vh), 18px); font-size:var(--sf); opacity:0; pointer-events:none; transition:opacity .5s ease; }
+.tveil.attract[data-show="scores"] .tscores { opacity:1; }
+/* once the music and Rex's typed speech box (bottom right) are going: the prompt moves to the bottom left and the score rows stay above the box */
+.tveil.attract.talk { justify-content:flex-start; padding-left:2vw; }
+.tveil.attract.talk .tscores { --sf:clamp(9px, min(1.4vw, 2vh), 16px); padding-bottom:calc(3.5vh + clamp(96px, 19vh, 170px) + 14px + env(safe-area-inset-bottom)); }
+
+.tscores .tsh { font-size:calc(var(--sf) * 2); line-height:1.2; color:#ffd43b; text-shadow:0 .12em 0 #8a5a0a, 0 0 .9em rgba(255,212,59,.45); letter-spacing:.06em; text-align:center; }
+.tscores .tss { font-size:calc(var(--sf) * .85); color:#7fd6ff; text-align:center; margin-top:.7em; letter-spacing:.04em; }
+.tscores .tst, .tscores .tsr { display:grid; grid-template-columns:4.4em minmax(0, 1fr) minmax(0, 1.5fr) 7.5em; gap:1em; align-items:center; width:min(94vw, 58em); box-sizing:border-box; padding:.55em 1em; }
+.tscores .tst { color:#ff8fb1; border-bottom:.2em solid #2a3a7a; margin-top:.6em; } .tscores .tst span { font-size:.85em; }
+.tscores .tsr { line-height:1.3; border-bottom:.1em solid rgba(255,255,255,.07); }
+.tscores .tsr .rk { color:#ffd43b; } .tscores .tsr:nth-child(even) { background:rgba(255,255,255,.04); }
+.tscores .tsr .nm, .tscores .tsr .wh { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:uppercase; }
+.tscores .tsr .wh { color:#9fe4ff; } .tscores .tsr .pt, .tscores .tst .pt { text-align:right; color:#fff; font-variant-numeric:tabular-nums; }
+.tscores .tsr.top .nm, .tscores .tsr.top .pt { color:#ffd43b; }
+.tscores .tsr.empty { color:#3d4a7a; } .tscores .tsr.empty .rk, .tscores .tsr.empty .wh, .tscores .tsr.empty .pt { color:#3d4a7a; }
+@media (max-aspect-ratio: 1/1) { .tscores .tst .wh, .tscores .tsr .wh { display:none; } .tscores .tst, .tscores .tsr { grid-template-columns:4.4em minmax(0, 1fr) 7.5em; } }
 .tmute { position:absolute; z-index:6; top:calc(12px + env(safe-area-inset-top)); right:12px; width:54px; height:54px; border-radius:50%; border:2px solid #f3c65a; background:rgba(20,12,4,.72); font-size:24px; cursor:pointer; }
 .trow { display:flex; gap:10px; } .trow .tarc { flex:1 1 0; }
 .tintro small { white-space:nowrap; }

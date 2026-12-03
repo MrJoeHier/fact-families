@@ -69,7 +69,7 @@ with sync_playwright() as p:
         check(ev(page, "__FF.BLIP_VOL * 3 < __FF.introTheme.VOL && __FF.BLIP_EVERY === 2"), "blips are much quieter than the music (%s vs %s), one per 2 letters" % (ev(page, "__FF.BLIP_VOL"), ev(page, "__FF.introTheme.VOL")))
         page.wait_for_timeout(600)
         check(ev(page, "__FF.blips.n") > 0 and ev(page, "__FF.blips.last") == "rex", "a blip per couple of letters while Rex's text types")
-        check(not page.locator(".tveil").count(), "veil gone after the tap")
+        check(page.locator(".tveil.attract").count() == 1 and ev(page, "__FF.attract && __FF.attract.step") == 1, "attract loop keeps going while the music and Rex's typing play (the next tap goes on to the menu)")
         page.screenshot(path=OUT + "title-%s-playing.png" % size)
         check(wait_for(page, "document.getElementById('tsaytext').textContent === __FF.TITLE_SAY", 14000), "the whole title story is typed out")
         check(ev(page, "__FF.TITLE_SAY") == "Hi, I'm Rex Ranger, and this is Man vs. Math: Fact Families adventure. Long before I was a full grown explorer, I was a small boy learning how to add, subtract, multiply and divide. One day, when I got home...", "title story wording is Joe's (t208u)")
@@ -87,6 +87,8 @@ with sync_playwright() as p:
             ev(page, "__FF.titleStart()")
             check(wait_for(page, "__FF.G.screen === 'intro'", 32000), "theme lead-in + narration finish -> intro starts on its own")
         else:
+            page.wait_for_timeout(500); tap(page, touch, ".tveil")   # the next tap leaves the attract loop for the menu
+            check(wait_for(page, "!document.querySelector('.tveil')", 1500) and ev(page, "!__FF.introTheme.playing || __FF.introTheme.fading") is True, "next tap -> title menu, audio stopped")
             tap(page, touch, ".tstart")
             check(wait_for(page, "__FF.G.screen === 'intro'", 3000), "Play as Guest (first time) -> intro")
         # --- intro: walk, door, Mom; typed text, no voices
