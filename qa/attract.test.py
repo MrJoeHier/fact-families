@@ -152,7 +152,7 @@ with sync_playwright() as p:
     ev(pg, "__FF.settings.sound = false")
     pg.keyboard.press("a")
     check(wait_for(pg, "document.getElementById('tsaytext').textContent.length > 3", 4000) and ev(pg, "!__FF.introTheme.active") and pg.locator(".tveil.attract").count() == 1, "muted: the first press types Rex's story with no music; the loop keeps going")
-    pg.keyboard.press("x")
+    pg.wait_for_timeout(600); pg.keyboard.press("x")
     check(wait_for(pg, "!document.querySelector('.tveil')", 1500), "next press -> menu")
     c.close()
     print("== the full speech types out and ends the loop by itself")
