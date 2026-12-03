@@ -6341,8 +6341,8 @@ function roundStartCard() {
   duelStop(); hold("menu", true); cine(null); G.R = null; G.cur = null; renderEq(); renderPips(); renderConq(); renderHeader(); setMsg("");
   // the landmark, the two short rule lines (MAP_RULES), the facts counter and the buttons: no title, goal line, answer-format example or fast-answer/explode explainer
   const carry = Progress.J.carry || 0;
-  overlay('<div class="rexav"></div><div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + Math.min(Progress.J.stop, E.END_STOP) + "</div>" +
-    (Progress.J.stop < (Progress.best.done ? E.END_STOP : Progress.best.stop) ? '<p class="replnote">You have been here before. Arcade levels you already passed pay 20 / 40 / 60 / 80 re-pass points.</p>' : "") +
+  overlay('<div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + Math.min(Progress.J.stop, E.END_STOP) + "</div>" +
+    (Progress.J.stop < (Progress.best.done ? E.END_STOP : Progress.best.stop) ? "<p class=\"replnote\">You've been here before! Now's a chance to master more facts, collect any coins you missed, and earn some bonus points...</p>" : "") +
     '<p class="pxrule">' + MAP_RULES.map(esc).join("<br>") + "</p>" +
     (carry ? '<div class="carry big-carry">Carried over: ' + carry + " " + (carry === 1 ? "life" : "lives") + "</div>" : "") +
     '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
@@ -6448,7 +6448,7 @@ function ptsHtml(R) {   // this round's points on the win card
 function winCard(l) {
   hold("menu", true); SFX.win(); confetti(innerWidth / 2, innerHeight / 3, 60);
   const R = G.R;
-  overlay('<div class="rexav"></div><div class="kick">' + opName(G.op) + " · Landmark " + G.stop + "</div><h1>Round passed!</h1>" +
+  overlay('<div class="kick">' + opName(G.op) + " · Landmark " + G.stop + "</div><h1>Round passed!</h1>" +
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
     livesHtml(l, R.carry) + ptsHtml(R) + '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
     '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(Progress.J.stop === E.END_STOP ? "the Rowboat Duel" : stopName(Progress.J.op, G.stop)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>', "win");
@@ -6464,7 +6464,7 @@ function arcadeLost() {
   // retry card only: the illustrated lose-arcade picture is intentionally skipped (asset stays in the repo).
   // The sting and big yellow "PETE GOT AWAY!" already played on the frozen arcade screen.
   hold("menu", true); cine(null);
-  overlay('<div class="rexav"></div><div class="kick">Landmark ' + Progress.J.stop + '</div><h1>Out of lives!</h1>' +
+  overlay('<div class="kick">Landmark ' + Progress.J.stop + '</div><h1>Out of lives!</h1>' +
     "<p>Pete got away this time! Back to your math at Landmark " + Progress.J.stop + " to earn more lives.</p>" +
     '<div class="btnrow"><button class="big primary" data-act="stop">Math round ▶</button><button class="big secondary" data-act="map">Map</button></div>', "arclose");
 }
@@ -6579,7 +6579,7 @@ function arcWinCard(eng, layout, st, from, lvPts, rePts) {
   hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 70);
   const J = Progress.J, sameStop = J.stop === from, last = J.stop === E.END_STOP;
   const lvl = sameStop ? J.level - 1 : E.LEVELS;
-  overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + from + " · Level " + lvl + " of " + E.LEVELS + "</div><h1>" + (sameStop ? "Level " + lvl + " cleared!" : esc(stopName(0, from)) + " cleared!") + "</h1>" +
+  overlay('<div class="kick">Pirate Island · Landmark ' + from + " · Level " + lvl + " of " + E.LEVELS + "</div><h1>" + (sameStop ? "Level " + lvl + " cleared!" : esc(stopName(0, from)) + " cleared!") + "</h1>" +
     "<p>" + (sameStop ? "Pete is still ahead! On to level " + J.level + " of " + esc(stopName(0, from)) + "." : esc(layout.cardText || ARC_CARD[eng])) + "</p>" +
     '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span>" + (Progress.noPoints ? "<span><b>" + st.score + "</b>score</span>" : "") + "<span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
     (!sameStop && J.carry ? '<div class="carry big-carry">' + J.carry + " " + (J.carry === 1 ? "life" : "lives") + " carry over to the next landmark</div>" : "") +
@@ -6682,7 +6682,7 @@ function duelTestRestore() {   // the Arcade Test duel is over (any way out): th
 function duelTestEnd(won) {   // the Arcade Test card after the duel (cleared, or out of lives)
   const lv = DUELT ? DUELT.lv : 1, best = G.D ? G.D.best : lv;
   duelStop(); hold("menu", true); if (won) confetti(innerWidth / 2, innerHeight / 3, 60);
-  overlay('<div class="rexav"></div><div class="kick">Arcade Test · ' + esc(endName(0)) + "</div><h1>" + (won ? "Rowboat Duel cleared!" : "Out of lives") + "</h1>" +
+  overlay('<div class="kick">Arcade Test · ' + esc(endName(0)) + "</div><h1>" + (won ? "Rowboat Duel cleared!" : "Out of lives") + "</h1>" +
     (won ? '<p class="arcnext"><b>All ' + (E.STOPS * E.LEVELS + DUEL_N) + " levels cleared!</b></p><p>Pete tumbled into the lagoon! (Test run: no points, nothing saved.)</p>" : "<p>In the real game this sends Rex back to the math round, then the duel starts over at level 1.</p>") +
     '<div class="btnrow"><button class="big primary" data-act="arctest-play" data-stop="' + E.END_STOP + '" data-level="' + (won ? 1 : Math.max(1, best)) + '">Play again</button><button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button><button class="big secondary" data-act="title">Title</button></div>', "arctestend");
 }
@@ -6691,7 +6691,7 @@ function arcTestEnd(won, st) {
   hold("menu", true); if (won) confetti(innerWidth / 2, innerHeight / 3, 60);
   clearTimeout(arcTestEnd.t); const nx = won ? arcTestNext(layout) : null, tok = (arcTestEnd.tok = (arcTestEnd.tok || 0) + 1);
   const nxName = nx ? "LM" + nx.stop + "." + nx.level + " · " + (nx.stop === E.END_STOP ? endName(0) : stopName(0, nx.stop)) + " level " + nx.level : "";
-  overlay('<div class="rexav"></div><div class="kick">Arcade Test · ' + esc(layout.title) + "</div><h1>" + (won ? esc(layout.title) + " cleared!" : "Out of lives") + "</h1>" +
+  overlay('<div class="kick">Arcade Test · ' + esc(layout.title) + "</div><h1>" + (won ? esc(layout.title) + " cleared!" : "Out of lives") + "</h1>" +
     (nx ? '<p class="arcnext" id="arcnext"><b>Next up: ' + esc(nxName) + "</b><br>starting…</p>" : won && layout.stop === E.STOPS && layout.level === E.LEVELS ? '<p class="arcnext"><b>All 40 arcade levels cleared!</b></p>' : "") +
     "<p>" + (won ? esc(layout.cardText || ARC_CARD[t.eng]) : "In the real game this sends Rex back to the math round for this landmark.") + "</p>" +
     '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (t.eng === "cave" ? "gold" : "coins") + "</span><span><b>" + st.score + "</b>score</span></div>" +
@@ -7068,7 +7068,7 @@ function duelLose() {   // Rex goes over the edge; Pete laughs; Rex climbs back 
 function duelOut() {   // out of lives: a math minute earns more, then the duel starts over (sting already played on the last life)
   if (DUELT) return afterSafe(() => duelTestEnd(false));
   duelStop(); hold("menu", true);
-  afterSafe(() => overlay('<div class="rexav"></div><div class="kick">Final Duel · Landmark ' + E.END_STOP + '</div><h1>Out of lives!</h1><p>Pete got away this time. A math minute earns more lives, then the duel starts over at level 1.</p>' +
+  afterSafe(() => overlay('<div class="kick">Final Duel · Landmark ' + E.END_STOP + '</div><h1>Out of lives!</h1><p>Pete got away this time. A math minute earns more lives, then the duel starts over at level 1.</p>' +
     '<div class="btnrow"><button class="big primary" data-act="stop">Math round ▶</button><button class="big secondary" data-act="map">Map</button></div>', "duelout"));
 }
 function duelWin() {   // level 4: Pete tumbles into the lagoon; Rex rows home with the ruby treasure
@@ -7081,7 +7081,7 @@ function duelWin() {   // level 4: Pete tumbles into the lagoon; Rex rows home w
     D.msnGot = Progress.earn(E.PTS.MISSION, "mission", false);   // the ONE final-win award: +20,000 once ever (pay key "mission"; it replaces the old 1,000); 0 on a test run or a replay
     { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) E.nextJourney(J); Progress.save(); Progress.sync(); }   // Pete is beaten: save it (and the scoreboard) now, not only after the ending
     const s = D.stats;
-    afterSafe(() => showMission(() => overlay('<div class="rexav"></div><div class="kick">Pirate Island · Landmark ' + E.END_STOP + "</div><h1>Rowboat Duel won!</h1>" +
+    afterSafe(() => showMission(() => overlay('<div class="kick">Pirate Island · Landmark ' + E.END_STOP + "</div><h1>Rowboat Duel won!</h1>" +
       "<p>Rex beat Pete on the rock, the log, the hilltop and the rowboat! Pete tumbled into the lagoon with a splash, and Rex rows home with the ruby treasure!</p>" +
       '<div class="stats"><span><b>' + s.right + "/" + s.answers + "</b>right</span><span><b>" + s.quick + "</b>quick</span><span><b>" + s.conquered + "</b>💥 conquered</span><span><b>" + (s.spins + s.flips) + "</b>spins + flips</span></div>" +
       '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
