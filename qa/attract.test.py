@@ -55,7 +55,9 @@ with sync_playwright() as p:
         check(ev(page, "!__FF.introTheme.active") and not page.locator("#tsay").is_visible(), "silent and no captions until the first tap")
         check(ev(page, "__FF.attract && __FF.attract.show") == "title" and ev(page, "document.querySelector('.tveil').dataset.show") == "title", "starts on the title art")
         page.screenshot(path=OUT + "attract-title-%s.png" % size)
-        # --- 2. high scores view (real timing, silent): first switch at 2 s
+        # --- 2. high scores view (real timing, silent): first switch at 2 s (restart so screenshots don't eat the window)
+        ev(page, "__FF.titleScreen()"); page.wait_for_timeout(80)
+        t0 = time.time()
         page.wait_for_timeout(800)
         check(ev(page, "__FF.attract.show") == "title" and ev(page, "!__FF.introTheme.active"), "still the title (and silent) before the first 2 s switch")
         check(wait_for(page, "__FF.attract && __FF.attract.show === 'scores'", 2500), "after ~2 s it switches to HIGH SCORES by itself")
