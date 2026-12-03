@@ -269,7 +269,7 @@ with sync_playwright() as p:
             check(page.evaluate("__FF.J.done") is True and "quest complete" in page.inner_text("#cine").lower(), "after the ending: quest complete on the map")
             page.screenshot(path=OUT + "desktop-16-quest-complete.png")
             page.reload(); page.wait_for_timeout(1500)
-            check("quest complete" in page.inner_text(".tstart").lower(), "title button: Continue · quest complete (saved on this device)")
+            check("quest complete" in page.text_content(".tstart").lower(), "title button: Continue · quest complete (saved on this device)")
             page.goto(BASE + "?debug=1"); page.wait_for_timeout(1500); page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.click(".tstart", force=True); page.wait_for_timeout(500)
             check(page.locator(".mdbg").count() == 1, "?debug=1 shows teacher button")
         if name == "iphone-landscape":

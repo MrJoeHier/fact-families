@@ -37,7 +37,7 @@ with sync_playwright() as p:
     ev("""localStorage.setItem('ff.guest.v2', JSON.stringify({ id: 'guest', name: 'Guest', v: 3, pools: { add: { m: { 'add:A:3,4': 3 }, w: {}, done: { 'add:A:3,4': true } } },
           journey: { v: 3, op: 0, stop: 3, level: 2, phase: 'arcade', lives: 4, carry: 1, done: false }, treasure: 7, coins: { '1-1': [0, 1], '3-2': [2] }, stats: {}, ts: 1 }))""")
     page.reload(); page.wait_for_timeout(1200)
-    check("Landmark 3, level 2" in page.inner_text(".tstart"), "title: Continue · Landmark 3, level 2 (%s)" % page.inner_text(".tstart"))
+    check("Landmark 3, level 2" in page.text_content(".tstart"), "title: Continue · Landmark 3, level 2 (%s)" % page.text_content(".tstart"))
     ev("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.click(".tstart", force=True); page.wait_for_timeout(800)
     rec = json.loads(ev("localStorage.getItem('ff.guest.v2')"))
     j = rec["journey"]
