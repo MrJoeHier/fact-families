@@ -413,18 +413,19 @@ body.duel #duelwrap #tag { display:none; }
 
 .tscores .tsh { font-size:calc(var(--sf) * 2); line-height:1.2; color:#ffd43b; text-shadow:0 .12em 0 #8a5a0a, 0 0 .9em rgba(255,212,59,.45); letter-spacing:.06em; text-align:center; }
 .tscores .tss { font-size:calc(var(--sf) * .85); color:#7fd6ff; text-align:center; margin-top:.7em; letter-spacing:.04em; }
-.tscores .tst, .tscores .tsr { display:grid; grid-template-columns:4.4em 2.2em minmax(0, 1.4fr) 8.2em 7.5em; gap:1em; align-items:center; width:min(94vw, 58em); box-sizing:border-box; padding:.38em .8em; }
-.tscores .tst { color:#ff8fb1; border-bottom:.2em solid #2a3a7a; margin-top:.6em; } .tscores .tst span { font-size:.85em; }
+.tscores .tst, .tscores .tsr { display:grid; grid-template-columns:4.4em 40px minmax(0, 1.4fr) 8.2em 7.5em; gap:.7em; align-items:center; width:min(94vw, 58em); box-sizing:border-box; padding:.12em .8em; }
+.tscores .tst { color:#ff8fb1; border-bottom:.2em solid #2a3a7a; margin-top:.55em; } .tscores .tst span { font-size:.85em; }
 .tscores .tsr { line-height:1.3; border-bottom:.1em solid rgba(255,255,255,.07); }
 .tscores .tsr .rk { color:#ffd43b; } .tscores .tsr:nth-child(even) { background:rgba(255,255,255,.04); }
 .tscores .tsr .nm, .tscores .tsr .wh { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:uppercase; }
 .tscores .tsr .wh { color:#9fe4ff; } .tscores .tsr .pt, .tscores .tst .pt { text-align:right; color:#fff; font-variant-numeric:tabular-nums; }
 .tscores .tsr.top .nm, .tscores .tsr.top .pt { color:#ffd43b; }
 .tscores .tsr.empty { color:#3d4a7a; } .tscores .tsr.empty .rk, .tscores .tsr.empty .wh, .tscores .tsr.empty .pt { color:#3d4a7a; }
-@media (max-aspect-ratio: 1/1) { .tscores .tst, .tscores .tsr { grid-template-columns:3.4em 2em minmax(0, 1fr) 5.2em 6em; gap:.6em; } }
+@media (max-aspect-ratio: 1/1) { .tscores .tst, .tscores .tsr { grid-template-columns:3.4em 40px minmax(0, 1fr) 5.2em 6em; gap:.6em; } }
 
-.tscores .tsr .tx, .tscores .tst .tx { width:1.6em; height:1.8em; display:flex; align-items:center; justify-content:center; }
-.tscores .trex { width:16px; height:22px; image-rendering:pixelated; image-rendering:crisp-edges; vertical-align:middle; }
+.tscores .tsr .tx, .tscores .tst .tx { width:40px; height:40px; display:flex; align-items:center; justify-content:center; }
+.tscores .tst .tx { height:auto; }
+.tscores .trex { width:28px; height:40px; image-rendering:pixelated; image-rendering:crisp-edges; vertical-align:middle; }
 .sbnm .trex { width:22px; height:32px; image-rendering:pixelated; image-rendering:crisp-edges; vertical-align:middle; }
 .tscores .tsr.me, .tscores .tsr.you { outline:.15em solid #ffd43b; background:rgba(255,212,59,.12); animation:sblink .7s steps(1, end) infinite; }
 .tscores .tsr .nm em, .sbnm em { color:#ffd43b; font-style:normal; margin-left:.4em; font-size:.85em; }
@@ -5875,6 +5876,18 @@ document.addEventListener("keydown", e => {   // title story: Space / Enter fini
 });
 const introSeen = () => !!lget(LK.intro, 0);
 let titleStarted = false;
+let FRESH_OPEN = true;   // Joe t227u: a new page/web-app load always plays Rex's story then the mom intro
+function clearFreshOpen() { FRESH_OPEN = false; }
+function afterTitleStory() {   // end of Rex's typed title story
+  const fresh = FRESH_OPEN; clearFreshOpen();
+  if (attractLive()) attractEnd(false);
+  setTimeout(() => {
+    if (G.screen !== "title" || G.overlay) return;
+    if (fresh) introScreen();                 // fresh open: mom intro even if this device has seen it
+    else if (!introSeen()) startGame();
+    else attractIdleArm();
+  }, 400);
+}
 function titlePlayLabel() {   // saved progress on this device -> "Continue · Landmark 4, level 2"
   const r = lget(LK.guest, null), j = r && r.journey && r.journey.v === 3 ? r.journey : null;
   if (!j || (j.stop === 1 && (j.level || 1) === 1 && j.phase === "math" && !r.treasure)) return "Play as Guest";
@@ -5906,18 +5919,18 @@ function titleMain() {
   return main + '<div class="trow tacct">' + (u ? '<button class="tarc tsmall" data-act="signout">Sign out</button>' : '<button class="tarc tsmall" data-act="guest">' + titlePlayLabel() + "</button>") +
     '<button class="tarc tsmall" data-act="board">🏆 Scoreboard</button></div>';
 }
-function titleStart() {   // first tap: unlock audio, Rex tells the start of the story, then (first time on this device) the intro plays
+function titleStart() {   // first tap on a fresh open: unlock audio, Rex tells the start of the story, then the mom intro always plays
   attractStop(); titleStarted = true; const v = document.querySelector(".tveil"); if (v) v.remove();
   audio(); IntroTheme.load();
-  titleNarration(() => { setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); else attractIdleArm(); }, 400); });
+  titleNarration(afterTitleStory);
 }
 /* ================= attract mode (Joe 2026-12-02): the classic arcade opening =================
    Every time the title is shown (a fresh load, back from the map, after the intro, the Title button) the full-color title art and a
    HIGH SCORES screen take turns under a blinking TAP TO START / PRESS ANY KEY. The first switch to scores is at ATTRACT_FIRST_MS (2 s);
    after that they switch every ATTRACT_MS (5 s). If there are more than 10 scores, a second page (11-20) sits between scores and the title.
-   The first tap or key starts the Man vs. Math theme and Rex's typed intro speech (no voice; the loop keeps going while they play). The
-   next tap or key, or the end of the speech, leaves the loop for the normal title menu. If the player is idle on that menu for
-   ATTRACT_IDLE_MS (60 s) with no input anywhere (map, math, arcade, menus — not during the intro cutscene), the silent loop covers the screen: the running game is paused first, and a key press puts the player right back. The theme plays only after a user gesture on the title. */
+   On a fresh page load the first tap or key starts the Man vs. Math theme and Rex's typed title story on the title picture (no scoreboard
+   under the story, no voice). When that story ends, the mom intro always plays, even if this device has already seen it; Skip and Space/Enter still work. If the player is idle for
+   ATTRACT_IDLE_MS (60 s) with no input (map, math, arcade, or the title menu — not during the intro cutscene), the silent loop returns: mid-game it covers and pauses the running game, and a key puts the player right back; idle on the title menu, a key puts the menu back immediately (no story, no intro). The theme plays only after a user gesture on a fresh-open title. */
 const ATTRACT_FIRST_MS = 2000, ATTRACT_MS = 5000, ATTRACT_IDLE_MS = 60000, ATTRACT_FLASH_MS = 5000;
 let ATTR = null;
 const attractLive = () => { if (ATTR && !ATTR.veil.isConnected) attractStop(); return !!ATTR; };
@@ -5939,7 +5952,7 @@ function attractIdleGo() {   // 60 s with no input: silent attract loop (title m
   if (G.screen === "title") {
     titleSayStop(); const sb = document.getElementById("tsay"); if (sb) { sb.hidden = true; sb.classList.add("gone"); }
     IntroTheme.stop(IntroTheme.SKIP_FADE * 1000);
-    attractBegin(); return;
+    attractBegin({ fromIdle: true }); return;
   }
   attractCover();
 }
@@ -5990,15 +6003,16 @@ function attractScores(page, opts) {
   const { rows, state } = attractRows();
   page = page ? 1 : 0;
   const slice = rows.slice(page * 10, page * 10 + 10), start = page * 10;
-  const sub = state === "closed" ? (rows.length ? "YOUR BEST ON THIS DEVICE" : "THE ONLINE BOARD OPENS SOON") : state === "loading" ? "LOADING THE BOARD…" : state === "off" ? "THE BOARD IS OFFLINE" : rows.length ? "FURTHEST LANDMARK FIRST" : "NO TREASURE HUNTERS YET. BE FIRST!";
-  const head = page ? "★ HIGH SCORES 11-20 ★" : "★ HIGH SCORES ★";
+  const sub = state === "closed" ? (rows.length ? "YOUR BEST ON THIS DEVICE" : "THE ONLINE BOARD OPENS SOON") : state === "loading" ? "LOADING THE BOARD…" : state === "off" ? "THE BOARD IS OFFLINE" : rows.length ? "" : "NO TREASURE HUNTERS YET. BE FIRST!";
+  const head = "★ HIGH SCORES ★";   // both pages; the rank numbers (11TH, 12TH, …) show which page it is
   let body = "";
   for (let i = 0; i < 10; i++) body += attractRowHTML(slice[i], start + i, opts);
   if (opts.you) body += attractRowHTML(opts.you, (opts.you._rank || 21) - 1, Object.assign({}, opts, { meId: opts.you.uid }));
-  el.innerHTML = '<div class="tsh">' + head + '</div><div class="tss">' + sub + '</div><div class="tst"><span class="rk">RANK</span><span class="tx"></span><span class="nm">NAME</span><span class="wh">LEVEL WON</span><span class="pt">POINTS</span></div>' + body;
+  el.innerHTML = '<div class="tsh">' + head + '</div>' + (sub ? '<div class="tss">' + sub + '</div>' : "") + '<div class="tst"><span class="rk">RANK</span><span class="tx"></span><span class="nm">NAME</span><span class="wh">LEVEL WON</span><span class="pt">POINTS</span></div>' + body;
 }
 function attractShow(which) {
   if (!attractLive()) return;
+  if (ATTR.step === 1 && which !== "title") which = "title";   // Joe t223u: no scoreboard under the typed story
   if (which === "scores2" && !attractHasPage2()) which = "title";
   if (which === "scores" || which === "scores2") {
     attractScores(which === "scores2" ? 1 : 0);
@@ -6011,7 +6025,7 @@ function attractShow(which) {
 }
 function attractNext(show) { return show === "title" ? "scores" : show === "scores" && attractHasPage2() ? "scores2" : "title"; }
 function attractTick() {
-  if (!attractLive()) return;
+  if (!attractLive() || ATTR.step === 1) return;   // first press: stay on the title picture while the music and Rex's story play
   attractShow(attractNext(ATTR.show));
   ATTR.t = setTimeout(attractTick, ATTRACT_MS);
 }
@@ -6025,10 +6039,11 @@ function attractMount() {   // put the veil on the current title screen if it is
   }
   return veil;
 }
-function attractBegin() {
+function attractBegin(opts) {
+  opts = opts || {};
   attractStop(); attractIdleClear();
   const veil = attractMount(); if (!veil) return;
-  ATTR = { veil, step: 0, show: "title", t: 0, last: 0, watching: false, boardState: "" };
+  ATTR = { veil, step: 0, show: "title", t: 0, last: 0, watching: false, boardState: "", fromIdle: !!opts.fromIdle };
   ATTR.t = setTimeout(attractTick, ATTRACT_FIRST_MS);
 }
 // leave the loop for the normal title menu. clean = stop the music and Rex now (a second press); otherwise they have already finished.
@@ -6036,12 +6051,12 @@ function attractEnd(clean) {
   if (!ATTR) return;
   const veil = ATTR.veil; attractStop();
   if (clean) { titleSayStop(); const sb = document.getElementById("tsay"); if (sb) sb.classList.add("gone"); IntroTheme.stop(IntroTheme.SKIP_FADE * 1000); }
-  titleStarted = true; veil.remove();
+  clearFreshOpen(); titleStarted = true; veil.remove();
   const b = document.querySelector(".cscreen.title .tbtns"), n = document.querySelector(".cscreen.title .tnote");   // refresh the menu in place (the account state may have changed while the loop ran)
   if (b) b.innerHTML = titleBtns(); if (n) n.innerHTML = titleNote();
   attractIdleArm();
 }
-// the tap or key: first press starts the music and Rex (loop keeps going), the next one goes on to the menu
+// the tap or key: fresh open — first press starts the music and Rex on the title picture, then the mom intro; idle-on-title — back to the menu at once
 
 function attractTitleHTML() {
   return '<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.title + ')"></div><img class="hero" src="' + ASSETS.title + '" alt=""><div class="tgrad"></div>' + attractVeil() + "</div>";
@@ -6107,16 +6122,19 @@ function attractPress() {
   if (ATTR && ATTR.cover) return attractUncover();
   if (!attractLive()) return titleStart();
   const now = Date.now(); if (now - ATTR.last < 450) return; ATTR.last = now;   // a double tap or a key's click echo is one press
+  if (ATTR.fromIdle) { attractEnd(true); return; }   // Joe t227u: idle on the title menu — back to the menu, no story, no intro
   audio();
   if (ATTR.step === 0) {
     ATTR.step = 1; titleStarted = true;
+    clearTimeout(ATTR.t); ATTR.t = 0;   // stop the silent title/scores loop
+    attractShow("title");               // if scores were up, go back to the full-color title picture
     const pr = ATTR.veil.querySelector(".tprompt"); if (pr) pr.textContent = attractPrompt(1); ATTR.veil.setAttribute("aria-label", attractPrompt(1));
     audio(); IntroTheme.load();
-    ATTR.veil.classList.add("talk");
-    titleNarration(() => { if (!attractLive()) return; attractEnd(false); setTimeout(() => { if (G.screen === "title" && !G.overlay && !introSeen()) startGame(); }, 400); });   // theme first, then Rex's typed speech (titleNarration)
+    ATTR.veil.classList.add("talk");    // prompt moves aside; the speech box sits on the title art (bottom right)
+    titleNarration(afterTitleStory);
     return;
   }
-  attractEnd(true);   // second press: on to the menu
+  titleSayFinish();   // during the fresh-open story: finish the typing; once it's all there, go on to the mom intro
 }
 document.addEventListener("keydown", e => {   // PRESS ANY KEY (capture, so the Enter-clicks-the-primary-button rule never counts it twice)
   if (!attractLive() || e.repeat) return;
@@ -6127,7 +6145,7 @@ document.addEventListener("keydown", e => {   // PRESS ANY KEY (capture, so the 
 }, true);
 document.addEventListener("pointerdown", attractIdleNudge, true);
 document.addEventListener("keydown", attractIdleNudge, true);
-function startGame() { Progress.loginGuest(); noteOpMastery(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
+function startGame() { clearFreshOpen(); Progress.loginGuest(); noteOpMastery(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
 /* ================= accounts (same Long Division accounts; OFF until the ff_ rules are published: see FFCloud) ================= */
 // After sign-in (or "Play as me"): load the account, fold in this device's guest progress, save, play.
 async function afterSignIn() {
@@ -6291,6 +6309,7 @@ let INTRO = null;
 function introStop() { if (INTRO) { cancelAnimationFrame(INTRO.raf); INTRO.L.forEach(([t, ev, fn]) => t.removeEventListener(ev, fn)); INTRO = null; } }
 function introScreen(kind) {
   kind = kind === "ending" ? kind : "intro";
+  if (kind === "intro") clearFreshOpen();
   const END = kind === "ending", LINES = END ? ENDING_LINES : INTRO_LINES;
   arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
   cine('<div class="cscreen intro" id="introscr"><div class="iwrap"><canvas id="introcv" width="256" height="144" aria-label="' + (END ? "Rex brings the ruby treasure home" : "Rex walks home") + '"></canvas>' +
@@ -7668,7 +7687,7 @@ window.__FF = {
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); if (key) return arcScreen(eng, key, true); const b = arcLevel(ENGINE_AT_STOP.indexOf(eng) + 1, 1); return arcScreen(b.engine, b.layout, true); },
   arcTestStop(stop, level) { if (!Progress.cur) Progress.loginGuest(); const b = arcLevel(stop, level || 1); return arcScreen(b.engine, b.layout, true); }, ENGINE_AT_STOP,
   arcTestMenu, ARCADE_LAYOUTS,
-  blip, get blips() { return BLIPS; }, BLIP_VOL, BLIP_EVERY, BLIP_DUR, BLIP_ATK, BLIP_PITCH, typedBlips, TITLE_SAY, titleSayFinish, typePauseMs, TYPE_MS, TYPE_PAUSE_COMMA, TYPE_PAUSE_END, TYPE_PAUSE_ELLIPSIS, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, attractEnd, attractPress, attractShow, get attract() { return attractLive() ? { step: ATTR.step, show: ATTR.show } : null; }, ATTRACT_MS, ATTRACT_FIRST_MS, ATTRACT_IDLE_MS, ATTRACT_FLASH_MS, attractIdleGo, attractHasPage2, attractCover, attractUncover, flashScores, levelWon, levelWonLabel, rexIconSrc, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
+  blip, get blips() { return BLIPS; }, BLIP_VOL, BLIP_EVERY, BLIP_DUR, BLIP_ATK, BLIP_PITCH, typedBlips, TITLE_SAY, titleSayFinish, typePauseMs, TYPE_MS, TYPE_PAUSE_COMMA, TYPE_PAUSE_END, TYPE_PAUSE_ELLIPSIS, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, attractEnd, attractPress, attractShow, get attract() { return attractLive() ? { step: ATTR.step, show: ATTR.show, fromIdle: !!ATTR.fromIdle } : null; }, get freshOpen() { return FRESH_OPEN; }, ATTRACT_MS, ATTRACT_FIRST_MS, ATTRACT_IDLE_MS, ATTRACT_FLASH_MS, attractIdleGo, attractHasPage2, attractCover, attractUncover, flashScores, levelWon, levelWonLabel, rexIconSrc, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: ENGINE_AT_STOP.indexOf("climb") + 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,
