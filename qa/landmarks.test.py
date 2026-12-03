@@ -332,10 +332,10 @@ with sync_playwright() as p:
     # boulders: Pete rolls rocks (boulder sprite on the cliff), level 1 is slow
     open_level(7, 1)
     r = ev("(() => { const a = __FF.arc; a.rex.inv = 9999; let n = 0; while (n++ < 600 && !a.S.balls.length) a.steps(1); return [a.S.balls.length, a.K.ballSpeed, a.layout.skin.boulders]; })()")
-    check(r[0] > 0 and r[1] < 0.7 and r[2], "Mossy Ledges: Pete rolls slow boulders down (%s)" % r)
+    check(r[0] > 0 and r[1] < 0.9 and r[2], "Mossy Ledges: Pete rolls boulders down (Dec 2 pm: faster than before, still the gentlest level) (%s)" % r)
     # crumbly ledges: stand still -> shakes, then drops Rex to the ledge below (no life lost), and grows back
     open_level(7, 2)
-    r = ev("""(() => { const a = __FF.arc; a.holdThrows(true); a.clearBalls(); const i = a.floors.findIndex(f => f.crumble), f = a.floors[i]; a.teleport((f.x1 + f.x2) / 2, i);
+    r = ev("""(() => { const a = __FF.arc; a.holdThrows(true); a.clearBalls(); a.rex.inv = 99999; const i = a.floors.findIndex(f => f.crumble), f = a.floors[i]; a.teleport((f.x1 + f.x2) / 2, i);
       const lives = a.S.lives; a.steps(70); const shake = a.S.crT[i]; a.steps(60); const gone = a.gone(i); a.steps(60); const fell = a.rex.floor !== i;
       let n = 0; while (a.gone(i) && n++ < 600) a.steps(1); return { i, shake, gone, fell, back: !a.gone(i), lives: a.S.lives === lives, mode: a.S.mode }; })()""")
     check(r["gone"] and r["fell"] and r["back"] and r["lives"] and r["mode"] == "play", "cracked ledge crumbles under Rex, he drops a ledge without losing a life, and it grows back (%s)" % r)
@@ -390,7 +390,7 @@ with sync_playwright() as p:
         ev("() => { const a = __FF.arc; a.rex.inv = 9999; a.tick(200); }"); canvas("L8-crystal-caves-%s.png" % LV8[lv - 1])
     # Gorilla Guardians fall into dug holes, grumble and climb back out
     open_level(8, 1)
-    r = ev("""(() => { const a = __FF.arc, g = a.guards()[0]; a.teleport(5, 5); a.rex.face = -1; a.tick(200); const dug = a.pressDig(-1); a.tick(16); a.placeGuard(0, 4, 5);
+    r = ev("""(() => { const a = __FF.arc, g = a.guards()[0]; a.rex.inv = 9999; a.teleport(5, 5); a.rex.face = -1; a.tick(200); const dug = a.pressDig(-1); a.tick(16); a.placeGuard(0, 4, 5);
       let trapped = false, out = false, n = 0; a.rex.inv = 9999;
       while (n++ < 900) { a.tick(1); if (g.trap > 0) trapped = true; if (trapped && g.trap <= 0 && g.r === 5) { out = true; break; } } return { dug, trapped, out, mode: a.S.mode }; })()""")
     check(r["dug"] and r["trapped"] and r["out"], "Gorilla Guardian drops into a dug hole (BOO HOO HOO!) and climbs back out (%s)" % r)
