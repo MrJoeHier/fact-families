@@ -590,11 +590,11 @@ const CROSSING_LAYOUTS = {
       { row: 1, type: "water", kind: "barrels", dir: 1, speed: 0.45, len: 32, count: 4, spacing: 80, offset: 20 },
       { row: 2, type: "water", kind: "log", dir: -1, speed: 0.32, len: 64, count: 3, spacing: 128, offset: 40 },
       { row: 3, type: "water", kind: "boat", dir: 1, speed: 0.4, len: 44, count: 3, spacing: 110, offset: 10 },
-      { row: 4, type: "pier" },
+      { row: 4, type: "dock", ground: "plank", kind: "rbarrel", dir: 1, speed: 0.6, len: 10, count: 3, spacing: 80, offset: 20 },   // Joe 2026-12-02 (t233u): was an empty rest pier: barrels roll along the planks
       { row: 5, type: "water", kind: "log", dir: 1, speed: 0.3, len: 64, count: 3, spacing: 128 },
       { row: 6, type: "water", kind: "boat", dir: -1, speed: 0.38, len: 44, count: 3, spacing: 110, offset: 30 },
       { row: 7, type: "water", kind: "barrels", dir: 1, speed: 0.48, len: 32, count: 4, spacing: 80, offset: 50 },
-      { row: 8, type: "pier" },
+      { row: 8, type: "dock", ground: "plank", kind: "chicken", dir: -1, speed: 0.5, len: 8, count: 3, spacing: 80, offset: 50 },   // was an empty rest pier: chickens scurry across it
       { row: 9, type: "dock", kind: "handcart", dir: -1, speed: 0.5, len: 18, count: 4, spacing: 72, offset: 20 },
       { row: 10, type: "dock", kind: "rbarrel", dir: 1, speed: 0.65, len: 10, count: 4, spacing: 72, offset: 30 },
       { row: 11, type: "dock", kind: "wagon", dir: -1, speed: 0.42, len: 36, count: 3, spacing: 100, offset: 60 }
@@ -609,15 +609,15 @@ const CROSSING_LAYOUTS = {
     lanes: [
       { row: 1, type: "water", kind: "turtles", dir: -1, speed: 0.36, len: 46, count: 3, spacing: 112, offset: 20, dive: { items: [0, 2], period: 330, warn: 60, under: 90, phase: [0, 165] } },
       { row: 2, type: "water", kind: "log", dir: 1, speed: 0.32, len: 64, count: 3, spacing: 112, offset: 60 },
-      { row: 3, type: "pier", spans: [[0, 88], [128, 224]] },
+      { row: 3, type: "pier", spans: [[0, 72], [120, 224]] },
       { row: 4, type: "water", kind: "turtles", dir: 1, speed: 0.34, len: 46, count: 3, spacing: 112, dive: { items: [0, 2], period: 360, warn: 70, under: 80, phase: [0, 180] } },
       { row: 5, type: "water", kind: "boat", dir: -1, speed: 0.42, len: 44, count: 3, spacing: 96, offset: 40 },
       { row: 6, type: "water", kind: "log", dir: 1, speed: 0.3, len: 72, count: 3, spacing: 120, offset: 30 },
-      { row: 7, type: "pier", spans: [[24, 120], [160, 216]] },
+      { row: 7, type: "pier", spans: [[24, 104], [152, 216]] },
       { row: 8, type: "water", kind: "turtles", dir: -1, speed: 0.34, len: 46, count: 3, spacing: 112, offset: 50, dive: { items: [0, 2], period: 300, warn: 60, under: 80, phase: [100, 250] } },
       { row: 9, type: "water", kind: "barrels", dir: 1, speed: 0.44, len: 32, count: 4, spacing: 72, offset: 10 },
-      { row: 10, type: "dock", ground: "plank", kind: "handcart", dir: -1, speed: 0.55, len: 18, count: 3, spacing: 96, offset: 40 },
-      { row: 11, type: "pier" }
+      { row: 10, type: "dock", ground: "plank", kind: "handcart", dir: -1, speed: 0.55, len: 18, count: 4, spacing: 72, offset: 40 },   // Joe 2026-12-02 (t233u): count 3 -> 4, smaller gaps
+      { row: 11, type: "dock", ground: "plank", kind: "rbarrel", dir: 1, speed: 0.65, len: 10, count: 4, spacing: 72, offset: 10 }   // was a blank pier: barrels roll along it
     ],
     coins: [{ row: 11, x: 40 }, { row: 7, x: 184 }, { row: 3, x: 40 }, { row: 6, lane: true, item: 0 }],
     knobs: { speedMul: 1.5 }
@@ -629,16 +629,16 @@ const CROSSING_LAYOUTS = {
     skin: CROSSING_SKIN_SHIP, goal: { type: "ship", ship: { x0: 20, x1: 196, lip: 30, mast1: 78, mast2: 142, name: "BLACK FACTOR", hatch: 148 } }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 156, dy: 12 }, seed: 31,
     lanes: [
       { row: 1, type: "water", kind: "net", dir: 1, len: 30, count: 3, spacing: 70, offset: 27, swing: { amp: 22, period: 230, stagger: 2.1, pivot: 26 } },
-      { row: 2, type: "water", kind: "boat", dir: 1, speed: 0.4, len: 44, count: 3, spacing: 96, offset: 30, fins: { dir: -1, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 150 } },
+      { row: 2, type: "water", kind: "boat", dir: 1, speed: 0.5, len: 44, count: 3, spacing: 96, offset: 30, fins: { dir: -1, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 150 } },
       { row: 3, type: "water", kind: "turtles", dir: -1, speed: 0.36, len: 46, count: 3, spacing: 112, offset: 60, dive: { items: [0, 2], period: 340, warn: 70, under: 80, phase: [0, 170] } },
       { row: 4, type: "pier", spans: [[8, 96], [136, 216]] },
       { row: 5, type: "water", kind: "net", dir: -1, len: 30, count: 3, spacing: 70, offset: 27, swing: { amp: 24, period: 200, stagger: 1.4, pivot: 18 } },
-      { row: 6, type: "water", kind: "barrels", dir: -1, speed: 0.46, len: 32, count: 4, spacing: 72, offset: 40, fins: { dir: 1, speed: 0.55, len: 10, count: 1, spacing: 300, offset: 40 } },
+      { row: 6, type: "water", kind: "barrels", dir: -1, speed: 0.58, len: 32, count: 4, spacing: 72, offset: 40, fins: { dir: 1, speed: 0.55, len: 10, count: 1, spacing: 300, offset: 40 } },
       { row: 7, type: "water", kind: "turtles", dir: 1, speed: 0.34, len: 46, count: 3, spacing: 112, offset: 0, dive: { items: [1], period: 320, warn: 70, under: 70, phase: [60] } },
       { row: 8, type: "pier", spans: [[0, 80], [120, 188]] },
-      { row: 9, type: "water", kind: "log", dir: -1, speed: 0.3, len: 64, count: 3, spacing: 112, offset: 50 },
+      { row: 9, type: "water", kind: "log", dir: -1, speed: 0.4, len: 64, count: 3, spacing: 112, offset: 50 },
       { row: 10, type: "water", kind: "boat", dir: 1, speed: 0.38, len: 44, count: 3, spacing: 96, offset: 0 },
-      { row: 11, type: "water", kind: "barrels", dir: -1, speed: 0.42, len: 32, count: 4, spacing: 72, offset: 30 }
+      { row: 11, type: "water", kind: "barrels", dir: -1, speed: 0.54, len: 32, count: 4, spacing: 72, offset: 30 }   // Joe 2026-12-02 (t233u): rows 2, 6, 9, 11 sped up (boat 0.4 -> 0.5, barrels 0.46 -> 0.58, log 0.3 -> 0.4, barrels 0.42 -> 0.54); nets, turtles and the other rows unchanged
     ],
     coins: [{ row: 8, x: 40 }, { row: 8, x: 168 }, { row: 4, x: 168 }, { row: 10, lane: true, item: 1 }],
     knobs: { speedMul: 1.65 }

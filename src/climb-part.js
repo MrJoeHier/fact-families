@@ -105,7 +105,8 @@ const ClimbEngine = (() => {
       for (let x = x1; x < x2; x++) { const q = (x - x1) / (x2 - x1), bot = y2 + Math.sin(q * Math.PI) * 4, top = f.y(Math.min(f.x2, Math.max(f.x1, x))) + 6;
         c.fillStyle = sk.sail; c.fillRect(x, top, 1, bot - top); c.fillStyle = sk.sailShade; c.fillRect(x, bot - 2, 1, 2); if ((x - x1) % 22 === 0) c.fillRect(x, top, 1, bot - top); }
     });
-    c.fillStyle = sk.mast; c.fillRect(mx - 6, 0, 12, 246); c.fillStyle = sk.mastLight; c.fillRect(mx - 4, 0, 2, 246); c.fillStyle = sk.mastDark; c.fillRect(mx + 4, 0, 2, 246);
+    const mh = layout.mastFoot ? H : 246;   // levels 2-4: the mast shaft runs right down to the bottom of the screen
+    c.fillStyle = sk.mast; c.fillRect(mx - 6, 0, 12, mh); c.fillStyle = sk.mastLight; c.fillRect(mx - 4, 0, 2, mh); c.fillStyle = sk.mastDark; c.fillRect(mx + 4, 0, 2, mh);
     if (sk.flag !== false) ArcadeKit.jollyRoger(c, mx + 6, 15, 1, null, true);   // the Black Factor's Jolly Roger at the very top
     for (let y = 30; y < 240; y += 44) { c.fillStyle = sk.mastDark; c.fillRect(mx - 7, y, 14, 3); c.fillStyle = sk.mastLight; c.fillRect(mx - 7, y, 14, 1); }
   }
@@ -182,7 +183,7 @@ const ClimbEngine = (() => {
     const sk = layout.skin;
     floors.forEach((f, idx) => {
       if (sk.scene === "cliff") { if (!(skipCrumble && f.crumble)) drawLedge(c, sk, f, idx); return; }
-      if (sk.scene === "mast" && idx > 0) {   // a round yardarm spar with iron bands
+      if (sk.scene === "mast" && (idx > 0 || layout.mastFoot)) {   // a round yardarm spar with iron bands (levels 2-4: the bottom floor is one too, no ship's deck or posts under it)
         for (let x = f.x1; x < f.x2; x += 4) { const w = Math.min(4, f.x2 - x), y = Math.round(f.y(x + w / 2));
           c.fillStyle = sk.yard; c.fillRect(x, y, w, 5); c.fillStyle = sk.yardTop; c.fillRect(x, y, w, 1); c.fillStyle = sk.yardDark; c.fillRect(x, y + 4, w, 1);
           if ((x - f.x1) % 32 === 16) { c.fillStyle = sk.band; c.fillRect(x, y, 2, 5); } }
@@ -466,8 +467,8 @@ const ClimbEngine = (() => {
         if (on) { b.fillStyle = "rgba(230,240,255,.75)"; for (let i = 0; i < 4; i++) { const wx = sl.x1 + ((f0 * 3 * sl.dir + i * 23) % (sl.x2 - sl.x1) + (sl.x2 - sl.x1)) % (sl.x2 - sl.x1), wy = Math.round(fl.y(clamp(wx, fl.x1, fl.x2))) - 6 - (i % 3) * 4; b.fillRect(wx, wy, 7, 1); } }
       });
       if (layout.mop && !S.mopGot) { const mf = floors[layout.mop.floor], my = mf.y(layout.mop.x); spr(b, SPR.mop, layout.mop.x - 3, my - 11, false); if ((f0 >> 4) & 1) { b.fillStyle = "#fff6c8"; b.fillRect(layout.mop.x + 3, my - 13, 1, 1); } }
-      b.fillStyle = layout.skin.sea; b.fillRect(0, 250, W, 6); b.fillStyle = layout.skin.foam;
-      for (let x = (S.frame >> 2) % 16 - 16; x < W; x += 16) b.fillRect(x, 251, 6, 1);
+      if (!layout.mastFoot) { b.fillStyle = layout.skin.sea; b.fillRect(0, 250, W, 6); b.fillStyle = layout.skin.foam;
+        for (let x = (S.frame >> 2) % 16 - 16; x < W; x += 16) b.fillRect(x, 251, 6, 1); }   // levels 2-4 have no sea strip: the mast carries on down
       // treasure map on the crane hook (until the captain grabs it)
       const m = layout.mapItem; if (m && !(S.mode === "win" && S.t > 13)) { b.fillStyle = "#d8b27a"; b.fillRect(m.x + 4, 23, 1, m.y - 23); spr(b, SPR.map, m.x, m.y, false); }
       S.coinList.forEach(c => { if (c.got) return; const cy = floors[c.floor].y(c.x) - c.h; spr(b, (S.frame >> 4) % 4 === 3 ? SPR.coinThin : SPR.coin, c.x - 3, cy - 3 + (((S.frame >> 4) & 1) ? 0 : -1), false); });
@@ -699,6 +700,8 @@ Object.assign(CLIMB_LAYOUTS, {
     mop: { floor: 3, x: 112 }, captain: { x: 112, floor: 7, dir: -1 }, mastX: 112,
     knobs: { ballSpeed: 1.1, throwEvery: 100, throwJitter: 30, ladderChance: 0.4, maxBalls: 7, firstThrow: 70, barrelEvery: 2, bounceEvery: 0, gullEvery: 320, gullFirst: 160, sway: 5, swayPeriod: 280, winFrames: 600 } })
 });
+// Joe 2026-12-02 (t232u): on levels 2, 3 and 4 the bottom of the screen is the mast itself, not a ship's deck: the bottom floor (same collision) is drawn as a spar, with no planks or posts under it. Level 1 keeps its deck.
+["brokenRatlines", "yardarmGaps", "crowsNestTop"].forEach(k => { CLIMB_LAYOUTS[k].mastFoot = true; });
 CLIMB_LAYOUTS.crowsNestTop.floors[7] = { x1: 56, x2: 168, yl: 78, yr: 78, flow: -1 };
 CLIMB_LAYOUTS.crowsNestTop.ladders = CLIMB_LAYOUTS.crowsNestTop.ladders.map(L => L.b === 7 ? (L.broken ? Object.assign(L, { x: 152 }) : Object.assign(L, { x: 66 })) : L);
 const CROWS_BY_LEVEL = ["lowerRigging", "brokenRatlines", "yardarmGaps", "crowsNestTop"];
