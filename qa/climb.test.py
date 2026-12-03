@@ -142,7 +142,7 @@ with sync_playwright() as p:
         skip_score_flash(page)
         check(ev(page, "[__FF.J.stop, __FF.J.phase, __FF.J.carry, __FF.J.lives]") == [5, "math", l0 - 1, 0], "map advances to stop 5, %d lives carried, math minute first" % (l0 - 1))
         page.wait_for_timeout(2500)
-        check("Carried over: %d" % (l0 - 1) in page.inner_text("#cine") and "Swim to the wreck" in page.inner_text("#cine"), "map: stop 5 name, carried-over lives shown")
+        check("Carried over: %d" % (l0 - 1) in page.inner_text("#cine") and "Shipwreck Reef" in page.inner_text("#cine"), "map: stop 5 name, carried-over lives shown")
         # --- out of lives -> back to math at the same stop
         ev(page, "__FF.climb(1)"); wait_for(page, "__FF.arc.S.mode === 'play'"); calm(page)
         ev(page, "__FF.arc.rex.inv = 0; __FF.arc.spawnBallAt(__FF.arc.rex.x + 8, 0, -1)")

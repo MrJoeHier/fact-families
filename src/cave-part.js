@@ -176,7 +176,7 @@ const CaveEngine = (() => {
         return begin(g, nc, g.r, K.batFrames, "fly");
       }
       if (g.p < 1) { if (advance(g)) { if (holeOpen(g.c, g.r) && g.mv !== "out") { g.trap = K.trapFrames; G.S.score += K.trapPoints;
-        G.fx("text", g.c * T + 8, Y0 + g.r * T, g.kind === "rat" ? "SQUEAK!" : layout.trapText || "TRAPPED!"); G.sfx("trap"); } } return; }
+        G.fx("text", g.c * T + 8, Y0 + g.r * T, g.kind === "rat" ? "SQUEAK!" : (layout.trapText != null ? layout.trapText : "TRAPPED!")); G.sfx("trap"); } } return; }
       if (g.trap > 0) { if (--g.trap === 0) { if (!isSolid(g.c, g.r - 1) && !guardAt(g.c, g.r - 1, g)) begin(g, g.c, g.r - 1, K.guardFrames + 6, "out"); else g.trap = 30; } return; }
       if (!supported(g, g.c, g.r) && !isSolid(g.c, g.r + 1)) return begin(g, g.c, g.r + 1, K.guardFall, "fall");
       if (g.kind === "rat") {   // back and forth along its floor; walks into open holes, turns at walls, drops and other critters
@@ -294,8 +294,9 @@ const CaveEngine = (() => {
       const rock = (x) => { b.fillStyle = "#6a5c4e"; b.fillRect(x, gy - 30, 40, 30); b.fillRect(x + 4, gy - 36, 30, 6); b.fillRect(x + 10, gy - 40, 16, 4); b.fillStyle = "#857462"; b.fillRect(x + 4, gy - 36, 12, 3); b.fillRect(x + 2, gy - 28, 6, 14); b.fillStyle = "#4a3e34"; b.fillRect(x, gy - 2, 40, 2); b.fillRect(x + 30, gy - 26, 3, 20); };
       // the chest: Rex holds it up, the parrot carries it, Pete runs off with it
       const birdIn = t >= 110, grab = t >= 182, toPete = t >= 270;
-      const bx = t < 110 ? -20 : t < 165 ? -20 + (rx + 6 + 20) * (t - 110) / 55 : t < 205 ? rx + 6 : t < 260 ? rx + 6 + (172 - rx - 6) * (t - 205) / 55 : 172;
-      const by = t < 165 ? 40 + (gy - 62 - 40) * Math.min(1, (t - 110) / 55) - Math.sin(Math.min(1, (t - 110) / 55) * Math.PI) * 20 : t < 205 ? gy - 62 + Math.sin(t / 5) * 2 : t < 260 ? gy - 62 - Math.sin((t - 205) / 55 * Math.PI) * 26 : gy - 50;
+      const hov = gy - 34;   // Joe t253u: the parrot swoops down until its feet touch the chest Rex holds up (chest top about gy - 27); it used to stop 28 px above it
+      const bx = t < 110 ? -20 : t < 165 ? -20 + (rx + 20) * (t - 110) / 55 : t < 205 ? rx : t < 260 ? rx + (172 - rx) * (t - 205) / 55 : 172;
+      const by = t < 165 ? 40 + (hov - 40) * Math.min(1, (t - 110) / 55) - Math.sin(Math.min(1, (t - 110) / 55) * Math.PI) * 20 : t < 205 ? hov + Math.sin(t / 5) : t < 260 ? hov - Math.sin((t - 205) / 55 * Math.PI) * 26 : hov;
       // Pete steps out from behind the rock, takes the chest, laughs, runs off to the right
       const pX = t < 236 ? 196 : t < 266 ? 196 - (196 - 166) * (t - 236) / 30 : t < 410 ? 166 : 166 + (t - 410) * 1.6;
       const peteVisible = pX < 240;
@@ -316,7 +317,7 @@ const CaveEngine = (() => {
       if (t >= 165 && t < 215) G.bubble(bx + 10, by - 6, "I'LL TAKE THAT.\nSQUAWK!");
       if (t >= 205 && t < 262) G.bubble(rx, ry - 22, "HEY! MY RUBIES!");
       if (t >= 276 && t < 410) G.bubble(pX - 30, gy - 34, "HA, HA, HA! THANKS FOR\nEXTRACTING THAT FOR ME!\nHA, HA, HA!");
-      if (t >= 420 && t < G.K.winFrames - 112) G.bubble(rx, ry - 22, layout.rexLine || "GOT TO CATCH THAT\nPIRATE PETE!");
+      if (t >= 420 && t < G.K.winFrames - 112) G.bubble(rx, ry - 22, (layout.rexLine != null ? layout.rexLine : "GOT TO CATCH THAT\nPIRATE PETE!"));
       peteWin = { t, x: pX, chest: !grab ? "rex" : !toPete ? "parrot" : "pete", visible: peteVisible };
     }
     let bg;
@@ -384,7 +385,7 @@ const CaveEngine = (() => {
           b.globalAlpha = 1;
           b.fillStyle = "#cdb48a"; for (let i = 0; i < 5; i++) b.fillRect(ex - 20 + ((k * 37 + i * 11) % 40), 14 + ((u * 1.5 + i * 9) % 60), 1, 2);
         }
-        if (t > 220 && t < G.K.winFrames - 100) G.bubble(rex.x, rex.y - 22, layout.footLine || "FOOTSTEPS! PETE'S GOING UP!");
+        if (t > 220 && t < G.K.winFrames - 100) G.bubble(rex.x, rex.y - 22, (layout.footLine != null ? layout.footLine : "FOOTSTEPS! PETE'S GOING UP!"));
       },
       api: g2 => ({
         applyCollected(idxs) { (idxs || []).forEach(i => { if (gold[i] && !gold[i].got) { gold[i].got = true; g2.S.coins++; if (gold[i].ruby) rubyOpen = true; } }); if (gold.length && gold.every(q => q.got)) exitOpen = true; },
@@ -443,7 +444,7 @@ const CAVE_LAYOUTS = {
 // ---- The Treasure Hold (landmark 3): four holds below deck, sleepy deckhands, rats on the first two. Pete is never seen here.
 Object.assign(CAVE_LAYOUTS, {
   // L1 The Lower Hold: 2 floors, 1 deckhand and a rat. Learn to dig: trap the rat, and dig down to the buried gold.
-  lowerHold: { title: "The Lower Hold", hint: "DIG A HOLE TO TRAP THE RAT!", intro: "GRAB THE GOLD,\nTHEN FIND PIRATE PETE!", trapText: "GRUMBLE!", skin: CAVE_SKIN_TREASURE,
+  lowerHold: { title: "The Lower Hold", hint: "SPACEBAR TO DIG.", intro: "", trapText: "HEY!", skin: CAVE_SKIN_TREASURE,
     map: [
       "...........S..",
       "...........S..",
@@ -463,7 +464,7 @@ Object.assign(CAVE_LAYOUTS, {
     ],
     knobs: { guardFrames: 17, wakeFrames: 170, napEvery: 420, napFrames: 260, ratFrames: 14, holeFrames: 380, introFrames: 230 } },
   // L2 Crate Stacks: the gold is buried under two layers of crates. Dig, drop, dig again.
-  crateStacks: { title: "Crate Stacks", hint: "DIG DOWN THROUGH THE CRATES!", trapText: "GRUMBLE!", skin: CAVE_SKIN_TREASURE,
+  crateStacks: { title: "Crate Stacks", hint: "", trapText: "WHAT?", skin: CAVE_SKIN_TREASURE,
     map: [
       ".S............",
       ".S............",
@@ -483,7 +484,7 @@ Object.assign(CAVE_LAYOUTS, {
     ],
     knobs: { guardFrames: 15, wakeFrames: 140, napEvery: 480, napFrames: 220, ratFrames: 12, holeFrames: 360 } },
   // L3 Hammock Ropes: hand over hand above the ballast floor, drop down to the gold. 2 deckhands.
-  hammockRopes: { title: "Hammock Ropes", hint: "HAND OVER HAND! PRESS DOWN TO DROP", trapText: "GRUMBLE!", skin: CAVE_SKIN_TREASURE,
+  hammockRopes: { title: "Hammock Ropes", hint: "HAND OVER HAND! PRESS DOWN TO DROP", trapText: "YIKES!", skin: CAVE_SKIN_TREASURE,
     map: [
       "......S.......",
       "......S.......",
@@ -503,8 +504,8 @@ Object.assign(CAVE_LAYOUTS, {
     ],
     knobs: { guardFrames: 14, wakeFrames: 120, napEvery: 520, napFrames: 200, holeFrames: 340 } },
   // L4 Cargo Maze: dead ends, a hidden trapdoor into the gold vault, 3 deckhands. Then Pete's footsteps go up the ladder.
-  cargoMaze: { title: "Cargo Maze", hint: "FIND THE TRAPDOOR IN THE FLOOR!", trapText: "GRUMBLE!", footsteps: true, footLine: "FOOTSTEPS!\nPETE'S CLIMBING THE MAST!",
-    winLine: "UP THE MAST AFTER HIM!", skin: CAVE_SKIN_TREASURE,
+  cargoMaze: { title: "Cargo Maze", hint: "FIND THE TRAPDOOR!", trapText: "UH OH!", footsteps: true, footLine: "FOOTSTEPS ABOVE!\nSOUNDS LIKE PIRATE PETE!",
+    winLine: "", skin: CAVE_SKIN_TREASURE,
     map: [
       "............S.",
       "............S.",
@@ -534,7 +535,7 @@ const CAVE_SKIN_CRYSTAL = { scene: "crystal", clear: "#0c0818", wall: "#1a1030",
   stem: "#d8e8c8", cap: "#5af0a0", capHi: "#c8ffe0", pool: "#2a6a9a", poolHi: "#8fe0ff" };
 Object.assign(CAVE_LAYOUTS, {
   // L1 Glowing Tunnels: dirt and hard-stone shelves, 1 Gorilla Guardian. Dig down through the dirt for the buried gold.
-  glowTunnels: { title: "Glowing Tunnels", hint: "STONE CAN'T BE DUG! DIG THE DIRT", intro: "WATCH OUT FOR THE\nGORILLA GUARDIANS!", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
+  glowTunnels: { title: "Glowing Tunnels", hint: "STONE CAN'T BE DUG! DIG THE DIRT", intro: "WATCH OUT FOR THE\nGORILLA GUARDIANS!", trapText: "HOO HOO, BOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
     map: [
       "..........S...",
       "..........S...",
@@ -554,7 +555,7 @@ Object.assign(CAVE_LAYOUTS, {
     ],
     knobs: { guardFrames: 15, wakeFrames: 140, napEvery: 540, napFrames: 200, holeFrames: 360, introFrames: 230 } },   // Joe 2026-12-02 pm (t185u): LM8 L1-3 too easy; the old L4 difficulty is now L2, L1 a bit easier than that, L3 a bit harder, L4 harder still
   // L2 Crisscross Tunnels: ladders that switch sides, ropes over the bat runs, 1 gorilla and 2 bats
-  crissCross: { title: "Crisscross Tunnels", hint: "BATS! KEEP OUT OF THEIR WAY", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
+  crissCross: { title: "Crisscross Tunnels", hint: "STEER CLEAR OF BATS!", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
     map: [
       ".S............",
       ".S............",
@@ -574,7 +575,7 @@ Object.assign(CAVE_LAYOUTS, {
     ],
     knobs: { guardFrames: 14, wakeFrames: 120, napEvery: 600, napFrames: 180, holeFrames: 340, batFrames: 20 } },
   // L3 The Crystal Room: a sealed room of gold. Dig in from above, dig down through its floor, climb out. 2 gorillas.
-  crystalRoom: { title: "The Crystal Room", hint: "DIG IN, DIG DOWN! MIND THE BAT!", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
+  crystalRoom: { title: "The Crystal Room", hint: "", trapText: "BOO HOO HOO!", guardKind: "gorilla", skin: CAVE_SKIN_CRYSTAL,
     map: [
       "............S.",
       "............S.",

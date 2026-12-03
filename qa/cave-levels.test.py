@@ -133,9 +133,9 @@ with sync_playwright() as p:
     open_level(3, 1, play=False)
     page.evaluate("__FF.arc.steps(60)"); snap("cave-L3-intro-bubble.png")
     r = page.evaluate("() => { const a = __FF.arc; return [a.S.mode, a.layout.intro, a.K.introFrames]; }")
-    check(r[0] == "ready" and r[1].replace('\n', ' ') == "GRAB THE GOLD, THEN FIND PIRATE PETE!", "Lower Hold intro: Rex says 'Grab the gold, then find Pirate Pete!' (%s)" % r)
-    page.evaluate("__FF.arc.pressJump(); __FF.arc.steps(2)")
-    check(page.evaluate("__FF.arc.S.mode") == "play", "a tap (dig / JUMP) skips the intro")
+    check(r[0] == "ready" and r[1] is None and not r[2], "Lower Hold: no intro line now (Joe cleared it in the doc) (%s)" % r)
+    page.evaluate("() => { const a = __FF.arc; let n = 0; while (a.S.mode === 'ready' && n++ < 200) a.steps(1); }")
+    check(page.evaluate("__FF.arc.S.mode") == "play", "the plain READY runs into play")
     open_level(3, 4)
     page.evaluate("""() => { const a = __FF.arc; a.holdGuards(true); a.collectAllBut(0); a.applyCollected([]); }""")
     r = page.evaluate("""() => { const a = __FF.arc; a.gold.forEach(g => g.got = true); a.teleport(12, 3); a.steps(1); a.applyCollected([]); a.input.up = true; let n = 0; while (a.S.mode === 'play' && n++ < 400) a.steps(1); a.input.up = false;

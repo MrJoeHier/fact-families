@@ -218,6 +218,7 @@ const RunnerEngine = (() => {
     function resetBarrels() {
       barrels = []; const bs = scr().barrels; if (!bs || !bs.count) return;
       for (let i = 0; i < bs.count; i++) barrels.push({ x: W + 10, y: DECK - BR, vy: 0, rot: 0, dir: -1, delay: 60 + i * G.K.barrelGap, live: false, id: Math.random(), mk: i });   // mk: which monkey throws this one
+      if (bs.opening && barrels.length) Object.assign(barrels[0], { live: true, x: bs.opening, delay: 0, turned: false });   // Joe t236u (LM6.1 screen 1 only: barrels.opening = x): the first roller is already out and rolling at the start, no waiting for it to cross the screen
     }
     function respawn() { rex.x = 16; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.noGrab = null; rex.over = []; rex.face = 1; rex.needJumpUp = false; time = G.K.timeLimit * 60; resetBarrels(); }
     function takeJump() { const i = G.input; if (!(i.jumpTap || i.jumpQ > 0)) return false; i.jumpTap = false; i.jumpQ = 0; return true; }
@@ -238,9 +239,11 @@ const RunnerEngine = (() => {
     function updateBarrels() {
       const bs0 = scr().barrels; if (!(bs0 || barrels.length) || !hazards) return; const sp = ((bs0 && bs0.speed) || 0) * G.K.speedMul;
       barrels.forEach(bl => { const bs = bl.coco ? { kind: "coconut" } : bs0; if (!bs) return;   // (bl.coco: a QA coconut let go on any screen)
-        if (!bl.live) { if (--bl.delay <= 0) { bl.live = true; bl.x = scr().captain && bs.kind !== "boar" && bs.kind !== "bird" ? scr().captain.x - 10 : W + 8; bl.y = DECK - BR; bl.vy = 0; bl.dir = -1; bl.turned = false;
+        if (!bl.live) { if (bs.kind === "boar" && barrels.some(o => o !== bl && o.live)) return;   // one boar at a time: the next one only counts down once the last is gone (also while it is off-screen turning)
+          if (--bl.delay <= 0) { bl.live = true; bl.x = scr().captain && bs.kind !== "boar" && bs.kind !== "bird" ? scr().captain.x - 10 : W + 8; bl.y = DECK - BR; bl.vy = 0; bl.dir = -1; bl.turned = false;
           const ms = scr().monkeys; if (bs.kind === "coconut" && ms && ms.length) { const m = ms[(bl.mk || 0) % ms.length]; bl.x = m.x; bl.y = m.y + 8; bl.vy = -0.9; bl.from = m.x; bl.rest = 0; bl.bounced = false;
-            bl.dir = rex.x < m.x ? -1 : 1; bl.vx = bl.dir * G.K.coconutSpeed * (G.K.speedMul || 1); G.sfx("throw"); }   // Joe 2026-12-02 pm: the monkey THROWS it toward whichever side Rex is on at that moment; it rolls that way, fast
+            bl.dir = rex.x < m.x ? -1 : 1; bl.vx = bl.dir * G.K.coconutSpeed * (G.K.speedMul || 1); G.sfx("throw");
+            const ca = G.K.coconutArc; if (ca) { const n = ((bl.mk || 0) + 3 * (bl.thr = (bl.thr || 0) + 1) - 3) % ca.mult.length, mu = ca.mult[n] * (0.92 + G.rng() * 0.16);   /* (per-barrel counter, so snapshots and replays throw the same) */ bl.vy = ca.vy; bl.vx *= mu; } }   // Joe t235u (LM6.1 only: knob coconutArc): the monkey lobs it up in a little arc, and the throws vary: some short, some far, so they land in different places   // Joe 2026-12-02 pm: the monkey THROWS it toward whichever side Rex is on at that moment; it rolls that way, fast
           if (bs.kind === "bird") bl.y = DECK - 9;
           if (bs.kind === "boar") G.sfx("hit"); } return; }
         if (bs.kind === "bird") {   // a jungle bird swooping low along the trail: it flies over pits and gaps (jump it)
@@ -266,8 +269,8 @@ const RunnerEngine = (() => {
           if (bl.rest > 60 || bl.x < -12 || bl.x > W + 12 || bl.y > H + 10) { bl.live = false; bl.rest = 0; bl.bounced = false; bl.vx = 0; bl.delay = G.K.barrelGap + Math.floor(G.rng() * G.K.barrelJitter); }
           return;
         }
-        // a boar that charged past Rex skids, turns around and charges back the other way (once), then runs off the right side
-        if (bs.kind === "boar" && !bl.turned && bl.dir < 0 && bl.x < rex.x - 34 && bl.x > 8) { bl.turned = true; bl.dir = 1; G.fx("text", bl.x, bl.y - 16, "SNORT!"); G.sfx("hit"); }
+        // a boar that charged past Rex keeps going off the left side, turns around off-screen and charges back (once), then runs off the right side
+        if (bs.kind === "boar" && !bl.turned && bl.dir < 0 && bl.x < (G.K.boarTurnX != null ? G.K.boarTurnX : -80)) { bl.turned = true; bl.dir = 1; G.sfx("hit"); }   // Joe t242u/t243u (every boar): its momentum carries it far past Rex, off the left of the screen, before it stops, turns and charges back (was: turned 34 px past Rex, still on screen)
         bl.x += bl.dir * sp * (bl.turned ? (G.K.boarBack || 0.8) : 1); bl.rot++;
         const by = bridgeY(bl.x), ground = (by != null ? by : DECK) - BR;
         if (bl.y >= ground - 0.01) {   // rolling: hop when a crate or hole is just ahead (in the way it's rolling)
@@ -279,7 +282,8 @@ const RunnerEngine = (() => {
         }
         if (by != null && bl.y >= ground - 3 && bl.vy >= 0) { bl.y = ground; bl.vy = 0; }   // rolling along a swaying bridge
         else if (bl.vy !== 0 || bl.y < ground) { bl.vy += G.K.gravity; bl.y += bl.vy; if (bl.y >= ground) { if (by === null || (by === undefined && inHole(bl.x) && !bl.bounce)) { if (bl.y > H + 10) bl.live = false; } else { bl.y = ground; bl.vy = 0; bl.bounce = false; } } }
-        if (bl.x < -12 || bl.x > W + 12 || bl.y > H + 10) { bl.live = false; bl.delay = G.K.barrelGap + Math.floor(G.rng() * G.K.barrelJitter); }
+        if (bs.kind === "boar" ? (bl.turned && bl.x > W + 12) || bl.y > H + 10 : (bl.x < -12 || bl.x > W + 12 || bl.y > H + 10)) { bl.live = false; bl.delay = (bs.gap || G.K.barrelGap) + Math.floor(G.rng() * G.K.barrelJitter);   // (a boar that has not turned yet is NOT removed at the left edge; it despawns only after it came back and left on the right)
+          if (bs.kind === "boar") barrels.forEach(o => { if (o !== bl && !o.live) o.delay = bl.delay; }); }   // the next boar waits a full gap after this one is completely gone   // (barrels.gap: a longer wait before the next one, Joe t241u)
       });
     }
     function hitBarrel() {
@@ -374,6 +378,8 @@ const RunnerEngine = (() => {
             if (soon) { b.fillStyle = "#6b4220"; b.fillRect(x + 9, y - 8 - arm * 2, 5, 5); b.fillStyle = "#3a2412"; b.fillRect(x + 10, y - 7 - arm * 2, 1, 1); } });
           const bs = scr().barrels; if (bs && bs.kind === "boar" && hazards && barrels.some(bl => !bl.live && bl.delay < 45) && (f >> 3) & 1) {   // the boar is coming!
             b.fillStyle = "#ffd23f"; b.fillRect(W - 10, DECK - 30, 3, 10); b.fillRect(W - 10, DECK - 17, 3, 3); b.fillStyle = "#c8a46a"; b.fillRect(W - 14, DECK - 5, 6, 3); b.fillRect(W - 8, DECK - 8, 5, 4); }
+          if (bs && bs.kind === "boar" && hazards && barrels.some(bl => bl.live && bl.turned && bl.x < 10) && (f >> 3) & 1) {   // the boar is coming back from the left!
+            b.fillStyle = "#ffd23f"; b.fillRect(7, DECK - 30, 3, 10); b.fillRect(7, DECK - 17, 3, 3); }
         }
         if (sk.mountain) {
           (scr().falls || []).forEach(fl => { const s2 = fallState(fl);   // shadow first, then the rock, then a puff of dust
@@ -442,11 +448,11 @@ const RunnerEngine = (() => {
       },
       drawFront(b) {
         // level intro (first READY only): Pete runs off to the right with the map, Rex calls after him
-        if (!layout.intro || G.S.mode !== "ready" || G.S.deaths || scrI !== 0) return;
+        if (layout.intro == null || G.S.mode !== "ready" || G.S.deaths || scrI !== 0) return;
         if (layout.introKind === "prints") { if (G.S.t > 15) G.bubble(Math.max(60, rex.x + 40), rex.y - 30, layout.intro); return; }
         const t = G.S.t, px = 60 + Math.max(0, t - 12) * 1.9;
         if (px < W + 16) { G.drawCaptain(px, DECK, (t >> 3) & 1 ? "run" : "stand", false); b.fillStyle = "#f6e7c4"; b.fillRect(Math.round(px) + 5, DECK - 12, 5, 4); b.fillStyle = "#a8703a"; b.fillRect(Math.round(px) + 5, DECK - 12, 5, 1); }
-        if (t < 40) G.bubble(px, DECK - 34, "HA HA! THE MAP BE MINE!");
+        if (t < 40) G.bubble(px, DECK - 34, layout.peteIntro != null ? layout.peteIntro : "HA HA! THE MAP BE MINE!");
         else if (t > 55) G.bubble(rex.x + 60, rex.y - 30, layout.intro);
       },
       winStep(t) {
@@ -458,8 +464,8 @@ const RunnerEngine = (() => {
       drawWin(b, t) {
         if (scr().goal && !scr().captain && scr().boat && layout.boatExit) {   // Danger Mountain's end: Pete rows off across Shark Lagoon with the rubies
           const bx = scr().boat.x + Math.max(0, t - 40) * 0.3; drawBoat(b, bx, G.S.frame, t > 40);
-          if (t > 6 && t < 130) G.bubble(Math.min(170, bx - 40), DECK - 36, layout.capLine || "SO LONG, LAD!");
-          if (t > 130 && t < G.K.winFrames - 112) G.bubble(Math.min(170, rex.x), rex.y - 30, layout.rexWinLine || "HE'S GETTING AWAY!");
+          if (t > 6 && t < 130) G.bubble(Math.min(170, bx - 40), DECK - 36, (layout.capLine != null ? layout.capLine : "SO LONG, LAD!"));
+          if (t > 130 && t < G.K.winFrames - 112) G.bubble(Math.min(170, rex.x), rex.y - 30, (layout.rexWinLine != null ? layout.rexWinLine : "HE'S GETTING AWAY!"));
           return;
         }
         if (scr().goal && !scr().captain) { if (layout.rexWinLine && t > 10 && t < 200) G.bubble(Math.min(170, rex.x), rex.y - 30, layout.rexWinLine); return; }
@@ -467,7 +473,7 @@ const RunnerEngine = (() => {
           const cap = scr().captain, vx = 214, y = t < 40 ? DECK : DECK - Math.min(220, (t - 40) * 1.4);
           if (t < 40) G.drawCaptain(cap.x, DECK, (t >> 3) & 1 ? "run" : "stand", true);
           else if (y > -10) G.drawCaptain(vx - (t < 50 ? (vx - cap.x) * (50 - t) / 10 : 0), y, (t >> 3) & 1 ? "run" : "stand", true);
-          if (t > 4 && t < 90) G.bubble(Math.min(160, cap.x - 30), Math.max(40, Math.min(DECK - 38, y - 38)), layout.capLine || "CATCH ME AT THE TOP!");
+          if (t > 4 && t < 90) G.bubble(Math.min(160, cap.x - 30), Math.max(40, Math.min(DECK - 38, y - 38)), (layout.capLine != null ? layout.capLine : "CATCH ME AT THE TOP!"));
           if (layout.rexWinLine && t > 120 && t < 250) G.bubble(Math.max(50, rex.x - 10), rex.y - 30, layout.rexWinLine);
           return;
         }
@@ -489,13 +495,13 @@ const RunnerEngine = (() => {
           if (rex.state === "slide" && rex.y - 18 < DECK + SLOT) { b.save(); b.beginPath(); b.rect(0, 0, W, DECK); b.rect(hatchX - hw, DECK, hw * 2, SLOT); b.clip(); G.drawRex("hang", rex.x, rex.y, false, rex.anim); b.restore(); }   // Rex follows down the same rope
           if (grip) { b.fillStyle = "#e8b88a"; b.fillRect(hatchX - 1, py - 11, 3, 2); }   // hands on the rope
           for (let r = 0; r < SLOT; r++) { b.fillStyle = "rgba(14,8,3," + (0.15 + 0.8 * (r + 1) / SLOT).toFixed(2) + ")"; b.fillRect(hatchX - hw, DECK + r, hw * 2, 1); }
-          if (t > 4 && t < 75) G.bubble(cap.x - 40, t < 45 ? DECK - 38 : DECK - 60, layout.capLine || "YOU CAN'T CATCH ME!");   // lifts clear of Pete's head when he hops
+          if (t > 4 && t < 75) G.bubble(cap.x - 40, t < 45 ? DECK - 38 : DECK - 60, (layout.capLine != null ? layout.capLine : "YOU CAN'T CATCH ME!"));   // lifts clear of Pete's head when he hops
           return;
         }
         b.fillStyle = "#1a0f06"; b.fillRect(hatchX - 9, DECK, 18, 4);
         if (t < 70) G.drawCaptain(cap.x, DECK - (t > 40 ? Math.sin((t - 40) / 30 * Math.PI) * 10 : 0), (t >> 3) & 1 ? "run" : "stand", true);
         else if (t < 100) { b.save(); b.beginPath(); b.rect(0, 0, W, DECK); b.clip(); G.drawCaptain(cap.x, DECK + (t - 70) * 1.2, "stand", true); b.restore(); }
-        if (t > 8 && t < 90) G.bubble(cap.x - 30, DECK - 34, layout.capLine || "YE'LL NEVER FIND ME GOLD!");
+        if (t > 8 && t < 90) G.bubble(cap.x - 30, DECK - 34, (layout.capLine != null ? layout.capLine : "YE'LL NEVER FIND ME GOLD!"));
       },
       hud(b) {   // timer + screen dots
         const f = G.S.frame, secs = Math.max(0, Math.ceil(time / 60)); b.font = G.font; spr(b, ArcadeKit.SPR.clock, 98, 4, false);
@@ -517,9 +523,10 @@ const RunnerEngine = (() => {
         tick(n) { for (let i = 0; i < n; i++) g.stepOnly(); },
         snapshot() {
           return JSON.parse(JSON.stringify({ rex: Object.assign({}, rex, { rope: null, noGrab: null }), rope: rex.rope, noGrab: rex.noGrab, barrels, scrI, time, hazards,
-            S: Object.assign({}, g.S, { fx: [] }), coins: coins.map(c => c.got), input: g.input }, (k, v) => (k === "rope" || k === "noGrab") && v && typeof v === "object" ? scrs.flatMap(s2 => s2.ropes || []).indexOf(v) : v)); },
+            S: Object.assign({}, g.S, { fx: [] }), coins: coins.map(c => c.got), input: g.input, vDirs: scrs.flatMap(s2 => s2.vipers || []).map(v => vDirs.has(v) ? vDirs.get(v) : 0) }, (k, v) => (k === "rope" || k === "noGrab") && v && typeof v === "object" ? scrs.flatMap(s2 => s2.ropes || []).indexOf(v) : v)); },
         restore(sn) { const all = scrs.flatMap(s2 => s2.ropes || []); Object.assign(rex, sn.rex, { rope: sn.rope == null || sn.rope < 0 ? null : all[sn.rope], noGrab: sn.noGrab == null || sn.noGrab < 0 ? null : all[sn.noGrab] });
-          barrels = sn.barrels.map(x => Object.assign({}, x)); scrI = sn.scrI; time = sn.time; hazards = sn.hazards; Object.assign(g.S, sn.S, { fx: [] }); sn.coins.forEach((v, i) => { coins[i].got = v; }); Object.assign(g.input, sn.input); }, coinList: coins, setTime(s) { time = s * 60; }, timeLeft: () => time / 60, DECK
+          barrels = sn.barrels.map(x => Object.assign({}, x)); scrI = sn.scrI; time = sn.time; hazards = sn.hazards; Object.assign(g.S, sn.S, { fx: [] }); sn.coins.forEach((v, i) => { coins[i].got = v; }); Object.assign(g.input, sn.input);
+          if (sn.vDirs) { vDirs.clear(); scrs.flatMap(s2 => s2.vipers || []).forEach((v, i) => { if (sn.vDirs[i]) vDirs.set(v, sn.vDirs[i]); }); } /* (the vipers' strike sides too, so a replay matches) */ }, coinList: coins, setTime(s) { time = s * 60; }, timeLeft: () => time / 60, DECK
       })
     };
     G = makeGame(canvas, layout, opts, hooks);
@@ -540,7 +547,7 @@ const RUNNER_SKIN_BOW = Object.assign({}, RUNNER_SKIN_SHIP, { scene: "bow", sky:
 const RUNNER_LAYOUTS = {
   // L1 The Stern (easy): the captain's cabin and the big wheel. Pete runs off with the map. One slow barrel at a time, one small hole.
   sternDeck: {
-    title: "The Stern", hint: "RUN RIGHT! JUMP THE BARRELS", winLine: "ON TO THE MAIN DECK!", capLine: "TOO SLOW, LAD!", intro: "HE'S GETTING AWAY WITH THE MAP!",
+    title: "The Stern", hint: "", winLine: "", capLine: "YE SHOULDN'T HAVE COME,\nYE SCURVY DOG!", intro: "", peteIntro: "",
     skin: RUNNER_SKIN_STERN,
     screens: [
       { crates: [{ x: 176, w: 14, h: 8 }], coins: [{ x: 100, y: 164 }, { x: 150, y: 164 }] },
@@ -551,7 +558,7 @@ const RUNNER_LAYOUTS = {
   },
   // L2 The Main Mast: rope swings. One rope over an open cargo hatch, then TWO ropes in a row (let go of one, catch the next).
   mainMast: {
-    title: "The Main Mast", hint: "JUMP INTO THE ROPE, SPACE LETS GO", winLine: "PAST THE MAIN MAST!", capLine: "SWING ALL YE LIKE!",
+    title: "The Main Mast", hint: "", winLine: "", capLine: "YE'LL BE SORRY!",
     skin: RUNNER_SKIN_MAST,
     screens: [
       { crates: [{ x: 96, w: 16, h: 12 }], barrels: { count: 1, speed: 0.8 }, coins: [{ x: 80, y: 164 }, { x: 180, y: 164 }] },
@@ -563,7 +570,7 @@ const RUNNER_LAYOUTS = {
   },
   // L3 The Cargo Deck: crate stairs to hop up and over, holes between the crates, two faster barrels hopping the cargo, one rope.
   cargoDeck: {
-    title: "The Cargo Deck", hint: "HOP UP THE CRATES!", winLine: "OVER THE CARGO!", capLine: "MIND ME CARGO!",
+    title: "The Cargo Deck", hint: "", winLine: "", capLine: "MIND ME CARGO!",
     skin: RUNNER_SKIN_CARGO,
     screens: [
       { crates: [{ x: 70, w: 16, h: 9 }, { x: 93, w: 16, h: 17 }, { x: 116, w: 16, h: 9 }], barrels: { count: 1, speed: 0.95 }, coins: [{ x: 146, y: 164 }, { x: 190, y: 164 }] },
@@ -576,7 +583,7 @@ const RUNNER_LAYOUTS = {
   // L4 The Bow: rattling trapdoor hatches that drop open on a timer, a rope, three barrels and a tighter clock.
   // At the very front Pete taunts, slides down a rope through the hatch, and Rex follows him below (into The Treasure Hold).
   bowDeck: {
-    title: "The Bow", hint: "RATTLING HATCHES DROP OPEN!", winLine: "DOWN THE ROPE AFTER HIM!", capLine: "YOU CAN'T CATCH ME!", ropeExit: true,
+    title: "The Bow", hint: "RATTLING HATCHES DROP OPEN!", winLine: "", capLine: "STOP HIM, MATES!", ropeExit: true,
     skin: RUNNER_SKIN_BOW,
     screens: [
       // Joe 2026-12-02 too hard: hatches stay open less (55/50/45/50 -> 42/40/36/40 frames), barrels slower (1.0/1.05 -> 0.9/0.95), last screen 3 -> 2 barrels
@@ -607,41 +614,41 @@ Object.assign(RUNNER_LAYOUTS, {
   // Joe 2026-12-02 pm (t185u): "LM6 first level too easy, skip that one". The old Jungle Path is gone as a level. River Crossing (with the boot-print opening) is now L1,
   // Rope Bridges L2, this Jungle Gauntlet (the old path made much harder: quicksand, coconut monkeys, a boar, long pits) is L3, and Boar Charge stays the finale (L4).
   jungleGauntlet: {
-    title: "Jungle Gauntlet", hint: "COCONUTS ROLL AT YOU! JUMP THEM", winLine: "DEEPER INTO THE JUNGLE!", rexWinLine: "SKULL ROCK IS CLOSE!", skin: RUNNER_SKIN_JUNGLE,
+    title: "Jungle Gauntlet", hint: "", winLine: "KEEP GOING! YOU'RE ALMOST\nTO THE CLIFFS OF INSANITY!", rexWinLine: "", skin: RUNNER_SKIN_JUNGLE,
     screens: [
-      { quick: [{ x1: 70, x2: 112 }], crates: [{ x: 150, w: 16, h: 8 }], barrels: { kind: "boar", count: 2, speed: 1.5 }, coins: [{ x: 90, y: 172 }, { x: 190, y: 164 }] },
+      { quick: [{ x1: 70, x2: 112 }], crates: [{ x: 150, w: 16, h: 8 }], barrels: { kind: "boar", count: 1, speed: 1.5, gap: 120 }, coins: [{ x: 90, y: 172 }, { x: 190, y: 164 }] },   // Joe t240u: one warthog (was two) on the quicksand+boar screens (this and the screen-3 one lengthenRun copies); t242u: the boar still turns around but only after it runs far off the left of the screen (see boarTurnX), and the next one waits (gap 120)
       { monkeys: [{ x: 40, y: 104 }, { x: 112, y: 104 }, { x: 190, y: 104 }], holes: [{ x1: 80, x2: 112 }, { x1: 150, x2: 176 }], barrels: { kind: "coconut", count: 6, speed: 0 }, coins: [{ x: 113, y: 162 }, { x: 200, y: 164 }] },
-      { crates: [{ x: 96, w: 16, h: 9 }], quick: [{ x1: 140, x2: 178 }], barrels: { kind: "boar", count: 2, speed: 1.6 }, coins: [{ x: 60, y: 164 }, { x: 160, y: 172 }] },
+      { crates: [{ x: 96, w: 16, h: 9 }], quick: [{ x1: 140, x2: 178 }], barrels: { kind: "boar", count: 1, speed: 1.6, gap: 120 }, coins: [{ x: 60, y: 164 }, { x: 160, y: 172 }] },
       { holes: [{ x1: 36, x2: 98 }, { x1: 128, x2: 186 }], ropes: [{ px: 67, py: 46, len: 128, amp: 0.6, period: 150 }, { px: 157, py: 46, len: 128, amp: 0.6, period: 150, phase: 40 }], monkeys: [{ x: 30, y: 100 }, { x: 112, y: 100 }, { x: 196, y: 100 }], barrels: { kind: "coconut", count: 5, speed: 0 }, coins: [{ x: 20, y: 164 }, { x: 110, y: 164 }], goal: { x: 206 } }
     ],
     knobs: { speedMul: 1.25, timeLimit: 120, barrelGap: 60, barrelJitter: 40 }
   },
   // L2 River Crossing: hop the stepping stones, ride a drifting log across, wade through sticky quicksand (it slows Rex down)
   riverCrossing: {
-    title: "River Crossing", hint: "NO JUMPING IN QUICKSAND! RIDE THE LOGS", winLine: "ACROSS THE RIVER!", rexWinLine: "UP INTO THE TREES!", skin: RUNNER_SKIN_RIVER,
+    title: "River Crossing", hint: "WATCH THE MUD HOLES!", winLine: "", rexWinLine: "", skin: RUNNER_SKIN_RIVER,
     intro: "PIRATE BOOT PRINTS...\nLET'S GO!", introKind: "prints",
     screens: [
-      { quick: [{ x1: 80, x2: 140 }], barrels: { kind: "log", count: 2, speed: 0.8 }, coins: [{ x: 110, y: 172 }, { x: 190, y: 164 }] },   // y 172: a quicksand hop reaches it (was 164: out of reach)
+      { quick: [{ x1: 80, x2: 140 }], barrels: { kind: "log", count: 2, speed: 0.8, opening: 168 }, coins: [{ x: 110, y: 172 }, { x: 190, y: 164 }] },   // y 172: a quicksand hop reaches it (was 164: out of reach)
       { monkeys: [{ x: 204, y: 104 }], barrels: { kind: "coconut", count: 3, speed: 0 }, holes: [{ x1: 50, x2: 174 }], crates: [{ x: 66, w: 18, h: 3 }, { x: 102, w: 18, h: 3 }, { x: 138, w: 18, h: 3 }], coins: [{ x: 93, y: 166 }, { x: 165, y: 166 }] },
       { holes: [{ x1: 40, x2: 190 }], floats: [{ x1: 40, x2: 124, w: 32, period: 220 }, { x1: 106, x2: 190, w: 32, period: 220, phase: 110 }], coins: [{ x: 115, y: 164 }, { x: 206, y: 164 }] },
       { quick: [{ x1: 40, x2: 84 }], crates: [{ x: 120, w: 14, h: 6 }], barrels: { kind: "log", count: 3, speed: 0.85 }, coins: [{ x: 62, y: 172 }, { x: 170, y: 164 }], goal: { x: 206 } }
     ],
-    knobs: { speedMul: 1.15, timeLimit: 120, barrelGap: 120, introFrames: 190 }
+    knobs: { speedMul: 1.15, timeLimit: 120, barrelGap: 120, introFrames: 190, coconutArc: { vy: -2.4, mult: [0.25, 1.9, 1.0, 0.45, 1.5, 2.0] } }   // coconutArc (Joe t235u): lobbed throws of mixed length
   },
   // L3 Rope Bridges: swaying rope bridges high in the treetops (watch for missing planks) and monkeys dropping coconuts
   ropeBridges: {
-    title: "Rope Bridges", hint: "MISSING PLANKS! JUMP THE BIRDS!", winLine: "OVER THE TREETOPS!", rexWinLine: "I CAN SEE SKULL ROCK!", skin: RUNNER_SKIN_CANOPY,
+    title: "Rope Bridges", hint: "MISSING PLANKS! AVOID THE BIRDS!", winLine: "", rexWinLine: "", skin: RUNNER_SKIN_CANOPY,
     screens: [
       { monkeys: [{ x: 70, y: 104 }, { x: 170, y: 104 }], barrels: { kind: "coconut", count: 5, speed: 0 }, coins: [{ x: 70, y: 164 }, { x: 196, y: 164 }] },
       { holes: [{ x1: 28, x2: 196 }], bridges: [{ x1: 28, x2: 196, sag: 9, period: 150, gaps: [[98, 116], [140, 154]] }], coins: [{ x: 60, y: 168 }, { x: 107, y: 166 }] },
-      { holes: [{ x1: 40, x2: 184 }], bridges: [{ x1: 40, x2: 184, sag: 10, period: 140, phase: 40, gaps: [[78, 94], [132, 148]] }], barrels: { kind: "bird", count: 3, speed: 0.8 }, coins: [{ x: 112, y: 170 }, { x: 200, y: 164 }] },
-      { holes: [{ x1: 60, x2: 170 }], ropes: [{ px: 115, py: 44, len: 128, amp: 0.6, period: 165 }], barrels: { kind: "bird", count: 3, speed: 0.9 }, coins: [{ x: 30, y: 164 }, { x: 115, y: 172 }], goal: { x: 206 } }
+      { holes: [{ x1: 40, x2: 184 }], bridges: [{ x1: 40, x2: 184, sag: 10, period: 140, phase: 40, gaps: [[78, 94], [132, 148]] }], barrels: { kind: "bird", count: 2, speed: 0.8 }, coins: [{ x: 112, y: 170 }, { x: 200, y: 164 }] },
+      { holes: [{ x1: 60, x2: 170 }], ropes: [{ px: 115, py: 44, len: 128, amp: 0.6, period: 165 }], barrels: { kind: "bird", count: 2, speed: 0.9 }, coins: [{ x: 30, y: 164 }, { x: 115, y: 172 }], goal: { x: 206 } }
     ],
-    knobs: { speedMul: 1.2, timeLimit: 110, barrelGap: 75, barrelJitter: 40 }
+    knobs: { speedMul: 1.2, timeLimit: 110, barrelGap: 100, barrelJitter: 40 }
   },
   // L4 Boar Charge: a wild boar charges down the trail (watch for the "!"): jump it or swing over it on a vine, all the way to giant Skull Rock
   boarCharge: {
-    title: "Boar Charge", hint: "! = A BOAR IS COMING! JUMP IT", winLine: "SKULL ROCK!", capLine: "CATCH ME AT THE TOP!", capExit: "climbUp", rexWinLine: "HE'S CLIMBING THE CLIFFS!",
+    title: "Boar Charge", hint: "A BOAR IS COMING! JUMP IT!", winLine: "", capLine: "YE'RE STILL HERE???!", capExit: "climbUp", rexWinLine: "",
     skin: RUNNER_SKIN_RUINS, skullRock: true,
     screens: [
       { holes: [{ x1: 120, x2: 150 }], crates: [{ x: 70, w: 16, h: 9 }], barrels: { kind: "boar", count: 2, speed: 1.45 }, coins: [{ x: 120, y: 164 }, { x: 180, y: 164 }] },
@@ -664,8 +671,8 @@ const RUNNER_SKIN_MUD = Object.assign({}, RUNNER_SKIN_MOUNT, { scene: "mud", pri
 Object.assign(RUNNER_LAYOUTS, {
   // L1 Jungle Trail (gentle): heading downhill; vipers coiled in the grass hiss, then lunge. Jump them while they're coiled up.
   mountainTrail: {
-    title: "Jungle Trail", hint: "SSS! = VIPER! JUMP IT WHEN COILED", winLine: "DOWN THE MOUNTAIN!", intro: "GOT TO CATCH THAT\nPIRATE PETE!", introKind: "prints",
-    rexWinLine: "ROCKS AHEAD!", skin: RUNNER_SKIN_MOUNT,
+    title: "Jungle Trail", hint: "", winLine: "", intro: "", introKind: "prints",
+    rexWinLine: "", skin: RUNNER_SKIN_MOUNT,
     screens: [
       { vipers: [{ x: 50, period: 150 }, { x: 120, period: 170, phase: 60 }], crates: [{ x: 172, w: 18, h: 8 }], coins: [{ x: 80, y: 164 }, { x: 181, y: 158 }] },
       { holes: [{ x1: 96, x2: 116 }], vipers: [{ x: 56, period: 150 }, { x: 166, period: 150, phase: 60 }], coins: [{ x: 106, y: 164 }, { x: 200, y: 164 }] },
@@ -676,7 +683,7 @@ Object.assign(RUNNER_LAYOUTS, {
   },
   // L2 Rocky Slope: boulders rolling down, and falling rocks (watch for the shadow, then the rock drops)
   rockySlope: {
-    title: "Rocky Slope", hint: "SHADOW = FALLING ROCK! JUMP BOULDERS", winLine: "OFF THE ROCKY SLOPE!", rexWinLine: "A CANYON!", skin: RUNNER_SKIN_ROCKY,
+    title: "Rocky Canyon", hint: "SHADOW = FALLING ROCK!", winLine: "", rexWinLine: "", skin: RUNNER_SKIN_ROCKY,
     screens: [
       { barrels: { kind: "boulder", count: 1, speed: 0.7 }, falls: [{ x: 90, period: 170 }, { x: 170, period: 170, phase: 85 }], coins: [{ x: 70, y: 164 }, { x: 150, y: 164 }] },
       { crates: [{ x: 60, w: 16, h: 10 }], falls: [{ x: 110, period: 180, phase: 40 }, { x: 166, period: 180, phase: 130 }], coins: [{ x: 110, y: 164 }, { x: 200, y: 164 }] },
@@ -687,7 +694,7 @@ Object.assign(RUNNER_LAYOUTS, {
   },
   // L3 Canyon Crossing: swaying rope bridges over deep gaps (missing planks), vipers waiting on the far side
   canyonCrossing: {
-    title: "Canyon Crossing", hint: "MIND THE GAPS! ROCKS AND VIPERS!", winLine: "ACROSS THE CANYON!", rexWinLine: "A MUD SLIDE!", skin: RUNNER_SKIN_CANYON,
+    title: "Canyon Crossing", hint: "", winLine: "", rexWinLine: "", skin: RUNNER_SKIN_CANYON,
     screens: [
       // Joe 2026-12-02 (L3 easier than L2): + a boulder and a falling rock on screen 1, the bridge gap 100-116 -> 98-118, + a falling rock on screen 4, timeLimit 110 -> 105
       { vipers: [{ x: 150, period: 150 }], falls: [{ x: 96, period: 170, phase: 30 }], barrels: { kind: "boulder", count: 2, speed: 0.9 }, coins: [{ x: 80, y: 164 }, { x: 196, y: 164 }] },
@@ -700,7 +707,7 @@ Object.assign(RUNNER_LAYOUTS, {
   // L4 The Mud Slide: Rex slides down the muddy slope and can't stop (right = faster, left = brake); jump the rocks and logs,
   // all the way to the lagoon shore, just as Pete rows away with the rubies
   mudSlide: {
-    title: "The Mud Slide", hint: "WHEEE! NO STOPPING! JUMP ROCKS!", winLine: "ON TO SHARK LAGOON!", capLine: "SO LONG, LAD!\nTHE RUBIES BE MINE!", rexWinLine: "HE'S GETTING AWAY!", boatExit: true,
+    title: "The Mud Slide", hint: "MUD SLIDE! NO STOPPING!", winLine: "", capLine: "SO LONG, LAD!\nTHE RUBIES BE MINE!", rexWinLine: "HE'S GETTING AWAY ACROSS\nSHARK LAGOON!", boatExit: true,
     skin: RUNNER_SKIN_MUD,
     screens: [
       { mud: true, crates: [{ x: 110, w: 14, h: 7 }], falls: [{ x: 60, period: 170 }], coins: [{ x: 70, y: 164 }, { x: 170, y: 164 }] },
@@ -721,4 +728,5 @@ function lengthenRun(keys) {
     L.screens.push(last); L.knobs.timeLimit = Math.round(L.knobs.timeLimit * 1.4); });
 }
 lengthenRun(SKULL_BY_LEVEL); lengthenRun(MOUNTAIN_BY_LEVEL);
+delete RUNNER_LAYOUTS.ropeBridges.screens[4].barrels;   // Joe t238u/t239u (LM6.2 only): lengthenRun copies the bird bridge; the copy has no birds, so 2 bird screens (2 birds each, wider gap) instead of 3 screens of 3 birds
 /*RUNNER-END*/

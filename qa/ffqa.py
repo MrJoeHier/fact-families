@@ -31,3 +31,10 @@ def wait_contains(page, sel, needle, ms=15000):
             pass
         page.wait_for_timeout(50)
     return False
+
+
+def skip_ending(page, ms=8000):
+    """Skip the mom ending: Skip lands on the held THE END frame; the 'Proceed to Episode II' button leaves it (t272u)."""
+    page.click(".iskip")
+    page.wait_for_function("__FF.intro && __FF.intro.phase === 'theend'", timeout=ms)
+    page.click(".iproceed")

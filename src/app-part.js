@@ -415,17 +415,17 @@ const ENGINE_INFO = { climb: { name: "Climb", like: "Donkey Kong style", c1: "#2
 // ONE quest on ONE map (Joe 2026-11-28): chase Pirate Pete across Pirate Island and get the map and the Ruby Treasure back.
 // Stop n: math minute in E.opAtStop(n) (see E.STOP_OPS), then 4 arcade levels of ENGINE_AT_STOP[n-1].
 const EPISODES = [
-  { op: "quest", name: "Pirate Island", end: "Rowboat Duel", endLine: "Rex caught up with Pete in his rowboat. Swords up!",
+  { op: "quest", name: "Episode I", end: "Face off", endLine: "Rex caught up with Pete in his rowboat. Swords up!",
     stops: ["Port Town Chase", "Aboard the Black Factor", "The Treasure Hold", "Crow's Nest Climb", "Shipwreck Reef", "Skull Island", "Cliffs of Insanity", "Crystal Caves", "Danger Mountain", "Shark Lagoon"],
     // story banners on the map before each stop (story[0] = stop 1 ...), endStory at the end point (the Rowboat Duel)
     story: [
-      "Pirate Pete snatched the treasure map right here in Port Town! Dodge the wagons, cross the docks, and leap aboard his ship, the Black Factor, before it sets sail!",
-      "Catch Pete and dodge everything he throws at you!",
-      "Below deck, sleepy deckhands guard Pete's gold. Grab the gold, then find Pirate Pete!",
-      "Pete climbed the mast to the crow's nest, and a storm is coming! Climb the rigging, dodge the barrels he rolls down, and grab a mop to swish them away!",
-      "Crash! The Black Factor hit a reef! From the tilted wreck, hop across the floating wreckage and waves to the beach of Skull Island.",
+      "Pirate Pete snatched the treasure map! Catch him before he sails away on his ship.",
+      "Chase Pete and dodge what he throws at you!",
+      "Grab the gold, then find Pirate Pete!",
+      "Pete's climbing the mast with the map, and a storm is brewing!",
+      "Crash! The Black Factor hit a reef! Hop across the floating wreckage and waves to the beach of Skull Island.",
       "Pirate boot prints lead into the jungle... Let's go! Watch out for the wild boar!",
-      "The trail ends at giant Skull Rock! Climb the vines and ledges beside the waterfall, and watch out for what Pete rolls down!",
+      "The trail ends at the giant Cliffs of Insanity! Climb the vines and ledges beside the waterfall, and watch out for what Pete rolls down!",
       "Watch out for the Gorilla Guardians! Deep in the glowing crystal caves, collect the gold and find the ruby treasure.",
       "That sneaky parrot gave the rubies to Pete! Got to catch that Pirate Pete! Race down Danger Mountain through the jungle.",
       "Pete is rowing off with the rubies! He's getting away! Hop across Shark Lagoon and jump into his rowboat!"
@@ -466,7 +466,7 @@ function renderTimer() {
 }
 function renderHeader(drain) { syncScene();
   const R = G.R;
-  $("#h-lvname").textContent = G.st ? "Pirate Island · Landmark " + G.stop + " · " + stopName(0, G.stop) : "Fact Families";
+  $("#h-lvname").textContent = G.st ? "Episode I · Landmark " + G.stop + " · " + stopName(0, G.stop) : "Fact Families Adventure";
   $("#h-level").textContent = G.st ? ({ add: "Add", sub: "Sub", mul: "Mult", div: "Div", mixed: "Mixed" })[G.op] + " · Landmark " + G.stop : "";
   $("#h-prob").textContent = R ? Math.min(R.solved + 1, E.PROBLEMS_PER_ROUND) + "/" + E.PROBLEMS_PER_ROUND : "";
   const s = R ? R.strength : 100, m = $("#h-meter");
@@ -893,7 +893,9 @@ function closeMission() {
   const el = document.querySelector(".msn"); if (el) el.remove();
   msnStopShow(); const after = msnAfter; msnOn = null; msnAfter = null; if (after) after();
 }
-function previewMission(then) { showMission(then, { preview: true }); }
+// Joe 2026-12-02 t272u: Continue on Mission Accomplished goes straight into the mom ending (every path: the real duel win, the teacher preview, ?mission=1, Arcade Test).
+// A preview / test plays the ending as a test: nothing saved or synced; its Proceed button calls `then` (teacher panel, Arcade Test menu...) or the map.
+function previewMission(then) { showMission(() => introScreen("ending", { test: true, then }), { preview: true }); }
 
 /* ================= overlays + full screens ================= */
 function overlay(html, type) {
@@ -905,7 +907,7 @@ function overlay(html, type) {
 function sceneStop() { const J = Progress.cur ? Progress.J : null; return J && J.stop === E.END_STOP ? E.END_STOP : Math.max(1, Math.min(E.STOPS, G.stop || 1)); }
 function syncScene() { if (typeof Scenes !== "undefined") Scenes.sync(sceneStop()); }
 function cine(html, type) {
-  const c = $("#cine"); titleSayStop(); introStop();
+  const c = $("#cine"); titleSayStop(); openingStop(); introStop();
   if (type !== "title") { attractStop(); attractIdleClear(); }
   if (!html) { c.hidden = true; c.innerHTML = ""; G.screen = "play"; syncScene(); return; }
   c.innerHTML = html; c.hidden = false; G.screen = type;
@@ -916,7 +918,7 @@ function cine(html, type) {
    Every spoken line (title story, Rex and Mom in the intro and the ending, the map story strip) is typed out in a speech box,
    like an old 8-bit arcade game, with a short soft square-wave blip every 2nd letter (none for spaces), much quieter than the music.
    The old voice clips in assets/audio/ are still in the repo but nothing loads or plays them any more. */
-const AUDIO_VER = "20261202a";   // cache-bust so iPad/Safari pick up the new build's theme file
+const AUDIO_VER = "20261203a";   // cache-bust so iPad/Safari pick up the new build's theme file
 const vsrc = p => p + "?v=" + AUDIO_VER;
 const THEME_SRC = vsrc("assets/audio/intro-theme.mp3");   // first 27 s of Long Division main-theme.mp3 (Joe's Man vs. Math theme), 3.5 s fade-out baked in; play once, no loop
 const BLIP_VOL = 0.063, BLIP_EVERY = 3, BLIP_DUR = 0.024, BLIP_ATK = 0.004,   // Joe t216u: every 3rd letter, ~30% quieter than 0.09, very short soft envelope
@@ -940,15 +942,17 @@ function blip(who) {   // one short soft 8-bit blip (every BLIP_EVERY-th letter 
 // letters revealed from index a up to b of text: a blip for every BLIP_EVERY-th non-space, non-punctuation letter; c = { n } keeps the count between calls. No blip on punctuation (or during the pause that follows).
 function typedBlips(text, a, b, c, who) {
   for (let i = a; i < b; i++) {
-    const ch = text[i]; if (!ch || ch === " " || ch === "\n" || BLIP_PUNCT.indexOf(ch) >= 0) continue;
+    const ch = text[i]; if (!ch || ch === " " || ch === "\n" || ch === "~" || BLIP_PUNCT.indexOf(ch) >= 0) continue;
     if (++c.n % BLIP_EVERY === 0) blip(who);
   }
 }
 // natural pauses in every typed speech box (Joe 2026-12-02): comma ~250 ms, period/!/? ~600 ms, "..." ~900 ms; blips wait too. "vs." is not a sentence end.
-const TYPE_MS = 33, TYPE_PAUSE_COMMA = 250, TYPE_PAUSE_END = 600, TYPE_PAUSE_ELLIPSIS = 900;
+const TYPE_MS = 33, TYPE_PAUSE_COMMA = 250, TYPE_PAUSE_END = 600, TYPE_PAUSE_ELLIPSIS = 900, TYPE_PAUSE_TILDE = 700;   // Joe t287u: "~" in a line = a pause (never shown)
+const sayShown = (text, n) => text.slice(0, n).replace(/~/g, "");   // what a typed box shows after n characters
 function typePauseMs(text, i) {
   if (i == null || i < 0 || i >= (text || "").length) return TYPE_MS;
   const ch = text[i];
+  if (ch === "~") return TYPE_PAUSE_TILDE;
   if (ch === "." && text[i - 1] === "." && text[i - 2] === ".") return TYPE_PAUSE_ELLIPSIS;
   if (ch === "." && (text[i + 1] === "." || text[i - 1] === ".")) return TYPE_MS;
   if (ch === "." && /vs$/i.test(text.slice(Math.max(0, i - 2), i))) return TYPE_MS;
@@ -973,8 +977,10 @@ const IntroTheme = (() => {
   }
   // opts.lead: seconds of theme before opts.onLine runs (Rex's typed story starts); onLine also runs right away if the theme can't play
   function play(opts) {
-    opts = opts || {}; const lead = opts.lead == null ? 0 : opts.lead, my = ++tok; let fired = false;
-    const line = () => { if (fired || my !== tok) return; fired = true; clearTimeout(lineT); if (opts.onLine) opts.onLine(); };
+    opts = opts || {}; const lead = opts.lead == null ? 0 : opts.lead, my = ++tok; let fired = false, begun = false;
+    // onStart(true) = the track really began (right after s.start); onStart(false) = it can't play (sound off, no audio, load failed): the caller runs its clock anyway
+    const begin = ok => { if (begun || my !== tok) return; begun = true; if (opts.onStart) opts.onStart(ok); };
+    const line = () => { if (fired || my !== tok) return; fired = true; clearTimeout(lineT); begin(false); if (opts.onLine) opts.onLine(); };
     if (src) stop();
     if (!settings.sound) return line();
     started = true; want = true; fading = false;
@@ -988,7 +994,8 @@ const IntroTheme = (() => {
       s.onended = () => { if (src === s) { try { s.disconnect(); } catch (e) {} src = null; playing = false; want = false; } };
       const t = ac.currentTime, top = VOL;
       gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(top, t + 0.12);
-      s.start(t); playing = true;
+      const off = opts.offset ? Math.max(0, Math.min(bf.duration - 0.5, opts.offset())) : 0;   // a file that arrives late joins the track where the caller's clock already is
+      s.start(t, off); playing = true; begin(true);
       if (lead > 0) lineT = setTimeout(line, lead * 1000); else line();
     });
   }
@@ -1019,37 +1026,46 @@ const IntroTheme = (() => {
     get fading() { return fading; },
     get started() { return started; },
     get active() { return !!src; },
+    get loaded() { return !!buf; },
     get loop() { return false; } };
 })();
 // Rex's title story, typed out in a speech box over the title art. The theme starts on the tap, the typing LEAD s later.
 // Tap the box (or Space / Enter) to finish the line, tap again to go on. When it has been up long enough to read, it goes on by itself.
-const TITLE_SAY = "Hi, I'm Rex Ranger, and this is Man vs. Math: Fact Families adventure. Long before I was a full grown explorer, I was a small boy learning how to add, subtract, multiply and divide. One day, when I got home...";
+const TITLE_SAY = "Hi, I'm Rex Ranger, and this is Man vs. Math!~~\nBefore I became a full grown explorer, I was a small boy learning my math fact families.~\nOne day, when I got home...";   // Joe's doc t287u: ~ = a pause, \n = a new line
 const TITLE_TYPE_MS = TYPE_MS, TITLE_HOLD_MS = 2600;   // one letter per TYPE_MS, with punctuation pauses; then 2.6 s to finish reading
 let TITLESAY = null;
 function titleSayStop() { if (TITLESAY) { clearInterval(TITLESAY.timer); clearTimeout(TITLESAY.hold); TITLESAY = null; } }
-function titleSayFinish() {   // tap: finish typing; a tap once it's all there goes on right away
+function titleSayFinish() {   // tap: finish typing; in the old flow a tap once it's all there goes on right away. In the opening (T.manual) only the Continue button leaves.
   const T = TITLESAY; if (!T) return;
-  if (T.n < TITLE_SAY.length) { T.n = TITLE_SAY.length; T.draw(); return; }
+  if (T.n < TITLE_SAY.length) { T.n = TITLE_SAY.length; T.draw(); if (T.manual) { clearTimeout(T.timer); T.typed(); } return; }
+  if (T.manual) return;
   T.go();
 }
-function titleNarration(after) {
+// opts.manual: no reading hold and no auto-advance; opts.onTyped() runs when the last letter is out (the opening shows its Continue button then).
+// opts.noMusic: the caller already runs the theme (the opening starts it on the press and times this call itself).
+function titleNarration(after, opts) {
+  opts = opts || {};
   titleSayStop();
-  IntroTheme.play({ lead: IntroTheme.LEAD, onLine: () => {
+  const run = () => {
     const box = document.getElementById("tsay"), tx = document.getElementById("tsaytext");
-    if (G.screen !== "title" || G.overlay || !box || !tx) return;
-    const T = TITLESAY = { n: 0, c: { n: 0 }, done: false, timer: 0, hold: 0 };
-    T.draw = () => { tx.textContent = TITLE_SAY.slice(0, T.n); document.getElementById("tsaynext").classList.toggle("show", T.n >= TITLE_SAY.length); };
+    if (G.screen !== "title" || G.overlay || !box || !tx) { if (opts.manual && opts.onTyped) opts.onTyped(); return; }
+    const T = TITLESAY = { n: 0, c: { n: 0 }, done: false, timer: 0, hold: 0, manual: !!opts.manual, isTyped: false };
+    T.draw = () => { tx.textContent = sayShown(TITLE_SAY, T.n); document.getElementById("tsaynext").classList.toggle("show", !T.manual && T.n >= TITLE_SAY.length); };
+    T.typed = () => { if (T.isTyped) return; T.isTyped = true; if (opts.onTyped) opts.onTyped(); };
     T.go = () => { if (T.done) return; T.done = true; titleSayStop(); box.classList.add("gone"); if (after) after(); };
     box.hidden = false; box.classList.remove("gone"); T.draw();
     const tick = () => {
       if (TITLESAY !== T) return;
       if (T.n < TITLE_SAY.length) {
         const a = T.n; T.n++; typedBlips(TITLE_SAY, a, T.n, T.c, "rex"); T.draw();
+        if (T.manual && T.n >= TITLE_SAY.length) return T.typed();
         T.timer = setTimeout(tick, T.n >= TITLE_SAY.length ? TITLE_HOLD_MS : typePauseMs(TITLE_SAY, a));
-      } else T.go();
+      } else if (T.manual) T.typed(); else T.go();
     };
     T.timer = setTimeout(tick, TYPE_MS);
-  } });
+  };
+  if (opts.noMusic) return run();
+  IntroTheme.play({ lead: IntroTheme.LEAD, onLine: run });
 }
 document.addEventListener("keydown", e => {   // title story: Space / Enter finishes the typing, then goes on
   if (!TITLESAY || G.screen !== "title" || G.overlay || e.repeat) return;
@@ -1082,12 +1098,13 @@ function titleScreen(opts) {
     (opts.skipAttract ? "" : attractVeil()) +
     '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="tsay" id="tsay" hidden data-act="tsay"><div class="iname">REX</div><div class="itext" id="tsaytext"></div><div class="inext" id="tsaynext">▼</div></div>' +
-    '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">Fact Families Treasure Hunt</div>' +
+    '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">Fact Families Adventure</div>' +
     '<div class="tbtns">' + titleBtns() + '</div>' +
     '<div class="tnote">' + titleNote() + '</div></div></div>', "title");
   if (opts.skipAttract) { attractStop(); attractIdleClear(); } else attractBegin();
+  if (settings.sound) { audio(); IntroTheme.load(); }   // decode the theme now so the press starts it right away (the press itself unlocks iPad audio)
 }
-const titleBtns = () => titleMain() + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>all 40 levels, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div>';
+const titleBtns = () => titleMain() + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>all 44 levels, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div>';
 const titleNote = () => (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span>';
 // title buttons: guest-only while the cloud is off; with accounts: sign in / play as me, guest, scoreboard
 function titleMain() {
@@ -1116,6 +1133,7 @@ const ATTRACT_FIRST_MS = 2000, ATTRACT_MS = 5000, ATTRACT_IDLE_MS = 60000, ATTRA
 let ATTR = null;
 const attractLive = () => { if (ATTR && !ATTR.veil.isConnected) attractStop(); return !!ATTR; };
 function attractStop() {
+  openingStop();
   if (!ATTR) return;
   clearTimeout(ATTR.t);
   if (ATTR.watching) { try { FFCloud.stopBoard(); } catch (e) {} }
@@ -1167,13 +1185,20 @@ function attractRowHTML(r, i, opts) {
   opts = opts || {};
   const me = !!(opts.meId && r && r.uid === opts.meId);
   const rankI = r && r._rank ? r._rank - 1 : i;
-  return '<div class="tsr' + (r ? "" : " empty") + (i === 0 && r && !r._you ? " top" : "") + (me ? " me" : "") + (r && r._you ? " you" : "") + '">' +
-    '<span class="rk">' + attractRank(rankI) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" src="' + rexIconSrc(r.outfit) + '">' : "") + "</span>" +
-    '<span class="nm">' + (r ? esc(r.name) : "- - -") + (me ? " <em>YOU</em>" : "") + '</span><span class="wh">' + (r ? levelWonLabel(r) : "—") + '</span><span class="pt">' + (r ? fmtPts(r.points) : "0") + "</span></div>";
+  return '<div class="tsr' + (r ? "" : " empty") + (i === 0 && r && !r._you && !r.hidden ? " top" : "") + (me ? " me" : "") + (r && r._you ? " you" : "") + (r && r.hidden ? " hid" : "") + (r && opts.sel && r.uid === opts.sel ? " sel" : "") + '"' + (r && opts.pick && r.uid && r.uid !== "guest" ? ' data-uid="' + esc(r.uid) + '"' : "") + ">" +
+    '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" src="' + rexIconSrc(r.outfit) + '">' : "") + "</span>" +
+    '<span class="nm">' + (r ? '<b class="nmt">' + esc(r.name) + (me ? " <em>YOU</em>" : "") + '</b><i class="ld" aria-hidden="true"></i>' : "- - -") + '</span><span class="wh">' + (r ? levelWonLabel(r) : "—") + '</span><span class="pt">' + (r ? fmtPts(r.points) : "0") + "</span></div>";
 }
 // the high-score rows: the online board when it is open to this device, otherwise this device's own best (or an empty table)
-function attractRows() {
-  if (FFCloud.boardVisible()) { const rows = boardRows().filter(r => !r.hidden).slice(0, 20); return { rows, state: rows.length || (ATTR && ATTR.boardState === "ok") ? "ok" : ATTR && ATTR.boardState === "off" ? "off" : "loading" }; }
+// o.state = the trophy board's own load state; o.teacher = keep hidden rows (marked HID, so the others keep the ranks students see) and no 20-row cap
+function attractRows(o) {
+  o = o || {}; const bs = o.state !== undefined ? o.state : ATTR && ATTR.boardState;
+  if (FFCloud.boardVisible()) {
+    let rows;
+    if (o.teacher) { let n = 0; rows = boardRows().map(r => (r.hidden ? r : Object.assign({}, r, { _rank: ++n }))); }
+    else rows = boardRows().filter(r => !r.hidden).slice(0, 20);
+    return { rows, state: rows.length || bs === "ok" ? "ok" : bs === "off" ? "off" : "loading" };
+  }
   const g = lget(LK.guest, null);
   return { rows: g && FFCloud.hasProgress(g) ? [Object.assign(FFCloud.rowOf(g, "You (guest)"), { uid: "guest" })] : [], state: "closed" };
 }
@@ -1181,19 +1206,20 @@ const attractHasPage2 = () => attractRows().rows.length > 10;
 function attractScores(page, opts) {
   opts = opts || {};
   const el = (opts.el || (ATTR && ATTR.veil && ATTR.veil.querySelector(".tscores"))); if (!el) return;
-  const { rows, state } = attractRows();
-  page = page ? 1 : 0;
+  const { rows, state } = opts.data || attractRows();
+  page = Math.max(0, page | 0);
   const slice = rows.slice(page * 10, page * 10 + 10), start = page * 10;
   const sub = state === "closed" ? (rows.length ? "YOUR BEST ON THIS DEVICE" : "THE ONLINE BOARD OPENS SOON") : state === "loading" ? "LOADING THE BOARD…" : state === "off" ? "THE BOARD IS OFFLINE" : rows.length ? "" : "NO TREASURE HUNTERS YET. BE FIRST!";
   const head = "★ HIGH SCORES ★";   // both pages; the rank numbers (11TH, 12TH, …) show which page it is
   let body = "";
-  for (let i = 0; i < 10; i++) body += attractRowHTML(slice[i], start + i, opts);
+  const hid = rows.filter(r => r.hidden).length;   // teacher view only: hidden rows are marked HID and don't use up a rank, so the empty rows keep counting from the last visible rank
+  for (let i = 0; i < 10; i++) body += attractRowHTML(slice[i], start + i - (slice[i] ? 0 : hid), opts);
   if (opts.you) body += attractRowHTML(opts.you, (opts.you._rank || 21) - 1, Object.assign({}, opts, { meId: opts.you.uid }));
   el.innerHTML = '<div class="tsh">' + head + '</div>' + (sub ? '<div class="tss">' + sub + '</div>' : "") + '<div class="tst"><span class="rk">RANK</span><span class="tx"></span><span class="nm">NAME</span><span class="wh">LEVEL WON</span><span class="pt">POINTS</span></div>' + body;
 }
-function attractShow(which) {
+function attractShow(which, force) {
   if (!attractLive()) return;
-  if (ATTR.step === 1 && which !== "title") which = "title";   // Joe t223u: no scoreboard under the typed story
+  if (ATTR.step === 1 && which !== "title" && !force) which = "title";   // Joe t223u: no scoreboard under the typed story (only the opening itself forces it, for its first 2.5 s: Joe t281u)
   if (which === "scores2" && !attractHasPage2()) which = "title";
   if (which === "scores" || which === "scores2") {
     attractScores(which === "scores2" ? 1 : 0);
@@ -1299,30 +1325,82 @@ function flashScores(opts) {
   });
 }
 
+/* ================= the opening timing (Joe 2026-12-03 t281u) =================
+   After PRESS ANY KEY / TAP TO START (also the 🎬 Intro replay), everything is timed from the moment the theme really starts:
+     0.0 s  the theme starts from its beginning; the HIGH SCORES board is up (even if the loop was on the title art)
+     2.5 s  the board switches to the full-color title picture; the music keeps going
+     5.0 s  Rex's typed story starts (music time, not tap time: if the file loads late this still means 5 s into the music)
+     done   when the last letter is typed a yellow "Continue ▶" button appears; nothing auto-advances; the music keeps playing
+     Continue (tap, or Space / Enter) -> the music fades out (OPEN_FADE_S) while the Rex and Mom scene starts.
+   While Rex types, a tap or Space finishes the typing but never leaves; only Continue does. With sound off, or if the theme can't play, the same
+   timings run on a clock. The theme is decoded when the title shows (IntroTheme.load), so the press can start it at once.
+   OPENLOG keeps performance.now() marks for the QA tests: press, start (music or clock), title, narr, cont, leave. */
+const OPEN_SCORES_MS = 2500, OPEN_NARR_MS = 5000, OPEN_LOAD_WAIT_MS = 1500, OPEN_FADE_S = 1;
+let OPEN = null, OPENLOG = {};
+function openingStop() { if (!OPEN) return; clearTimeout(OPEN.t1); clearTimeout(OPEN.t2); clearTimeout(OPEN.tw); OPEN = null; }
+function openingStart(opts) {
+  opts = opts || {};
+  openingStop();
+  const O = OPEN = { t0: 0, t1: 0, t2: 0, tw: 0, ready: false, left: false, replay: !!opts.replay, music: false };
+  OPENLOG = {}; const mark = k => { OPENLOG[k] = Math.round(performance.now()); };
+  mark("press");
+  ATTR.step = 1; titleStarted = true;
+  clearTimeout(ATTR.t); ATTR.t = 0;   // stop the silent title/scores loop
+  ATTR.veil.classList.add("seq");      // the blinking prompt is hidden until the opening is over (the Continue button takes its place)
+  attractShow("scores", true);         // the HIGH SCORES board from the very first moment, even if the loop was on the title art
+  audio(); IntroTheme.load();
+  const live = () => OPEN === O && attractLive();
+  const begin = ok => {   // the theme really started (or can't): from here the clock runs
+    if (O.t0 || OPEN !== O) return;
+    clearTimeout(O.tw); O.t0 = performance.now(); O.music = !!ok; mark("start"); OPENLOG.music = !!ok;
+    O.t1 = setTimeout(() => {   // 2.5 s: the title picture
+      if (!live()) return; mark("title");
+      attractShow("title");
+    }, OPEN_SCORES_MS);
+    O.t2 = setTimeout(() => {   // 5.0 s: Rex's story
+      if (!live()) return; mark("narr");
+      titleNarration(null, { manual: true, noMusic: true, onTyped: () => { if (live()) openingReady(); } });
+    }, OPEN_NARR_MS);
+  };
+  IntroTheme.play({ onStart: ok => { if (O.t0) { if (ok) O.music = true; } else begin(ok); }, offset: () => (O.t0 ? (performance.now() - O.t0) / 1000 : 0) });
+  O.tw = setTimeout(() => begin(false), OPEN_LOAD_WAIT_MS);   // the file is very slow: don't hold the picture up, run the clock without it
+}
+function openingReady() {   // Rex has finished typing: the Continue button
+  if (!OPEN || OPEN.ready) return;
+  OPEN.ready = true; OPENLOG.cont = Math.round(performance.now());
+  const screen = document.querySelector(".cscreen.title"); if (!screen || screen.querySelector(".tcont")) return;
+  screen.insertAdjacentHTML("beforeend", '<button class="tcont" data-act="tcont" type="button">Continue ▶</button>');
+}
+function openingContinue() {   // Continue: the music fades while the Rex and Mom scene starts
+  const O = OPEN; if (!O || !O.ready || O.left) return;
+  O.left = true; OPENLOG.leave = Math.round(performance.now());
+  const fresh = FRESH_OPEN, replay = O.replay; clearFreshOpen();
+  IntroTheme.fadeOut(OPEN_FADE_S);
+  titleSayStop(); const sb = document.getElementById("tsay"); if (sb) sb.classList.add("gone");
+  const b = document.querySelector(".tcont"); if (b) b.remove();
+  if (attractLive()) attractEnd(false);
+  if (G.screen !== "title" || G.overlay) return;
+  if (fresh || replay) introScreen();       // the mom intro always plays on a fresh open and on the replay, even if this device has seen it
+  else if (!introSeen()) startGame();
+  else attractIdleArm();
+}
 function attractPress() {
   if (ATTR && ATTR.cover) return attractUncover();
   if (!attractLive()) return titleStart();
   const now = Date.now(); if (now - ATTR.last < 450) return; ATTR.last = now;   // a double tap or a key's click echo is one press
   if (ATTR.fromIdle) { attractEnd(true); return; }   // Joe t227u: idle on the title menu — back to the menu, no story, no intro
   audio();
-  if (ATTR.step === 0) {
-    ATTR.step = 1; titleStarted = true;
-    clearTimeout(ATTR.t); ATTR.t = 0;   // stop the silent title/scores loop
-    attractShow("title");               // if scores were up, go back to the full-color title picture
-    const pr = ATTR.veil.querySelector(".tprompt"); if (pr) pr.textContent = attractPrompt(1); ATTR.veil.setAttribute("aria-label", attractPrompt(1));
-    audio(); IntroTheme.load();
-    ATTR.veil.classList.add("talk");    // prompt moves aside; the speech box sits on the title art (bottom right)
-    titleNarration(afterTitleStory);
-    return;
-  }
-  titleSayFinish();   // during the fresh-open story: finish the typing; once it's all there, go on to the mom intro
+  if (ATTR.step === 0) { openingStart(); return; }   // the first press: music + scoreboard 2.5 s, title picture, Rex at 5 s, then Continue (Joe t281u)
+  titleSayFinish();   // during Rex's story: finish the typing. It never goes on by itself or by a tap: only the Continue button leaves.
 }
 document.addEventListener("keydown", e => {   // PRESS ANY KEY (capture, so the Enter-clicks-the-primary-button rule never counts it twice)
   if (!attractLive() || e.repeat) return;
   if (ATTR.cover) { if (e.metaKey || e.ctrlKey || e.altKey || ["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab", "Fn"].includes(e.key)) return; e.preventDefault(); e.stopPropagation(); attractUncover(); return; }
   if (G.screen !== "title" || G.overlay) return;
   if (e.metaKey || e.ctrlKey || e.altKey || ["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab", "Fn"].includes(e.key)) return;
-  e.preventDefault(); e.stopPropagation(); attractPress();
+  e.preventDefault(); e.stopPropagation();
+  if (ATTR.step === 1 && OPEN && OPEN.ready) { if (e.key === " " || e.key === "Enter") openingContinue(); return; }   // Continue is showing: Space / Enter press it, nothing else leaves
+  attractPress();
 }, true);
 document.addEventListener("pointerdown", attractIdleNudge, true);
 document.addEventListener("keydown", attractIdleNudge, true);
@@ -1383,9 +1461,8 @@ function accountScreen(tab) {
 }
 
 /* ================= the scoreboard (Fact Families rows only) =================
-   Ranks: beat Pete first, then landmark, then arcade level, then points, then most recent. Facts mastered is shown, not ranked.
-   Man vs. Math standard: opens scrolled to the TOP (scrollTop 0 after render and again on the next frame), never scrolls to my
-   row (it stays highlighted with a YOU tag), and a live refresh keeps the current scroll position. */
+   Ranks: beat Pete first, then landmark, then arcade level, then points, then most recent. Facts mastered is shown to teachers, not ranked.
+   The trophy-button board is the opening HIGH SCORES screen (see showBoard); no row highlight, no scrolling: 10 rows a page. */
 const boardOn = () => FFCloud.boardVisible();
 let SB = null;
 function boardRows() {
@@ -1398,46 +1475,58 @@ function boardRows() {
   if (c && Progress.mode === "guest" && FFCloud.hasProgress(c)) rows.push(Object.assign(FFCloud.rowOf(c, "You (guest)"), { uid: "guest" }));
   return FFCloud.rankRows(rows);
 }
-function sbWhere(r) { return r.done ? "🏆 Beat Pete!" : r.stop >= E.END_STOP ? E.END_STOP + " · Rowboat Duel" : r.stop + " · " + stopName(0, r.stop); }
+function sbWhere(r) { return r.done ? "🏆 Beat Pete!" : r.stop >= E.END_STOP ? E.END_STOP + " · Face off" : r.stop + " · " + stopName(0, r.stop); }
+// The trophy-button scoreboard is the opening HIGH SCORES screen itself (Joe 2026-12-03 t279u): the same title art, .tveil.attract veil, attractScores rows (10 per page, "- - -" padding) and yellow prompt (labelled CONTINUE ▶).
+// Students see exactly what the opening loop shows. Teachers also get hidden rows (dimmed, "HID" for the rank) and tap a row to Hide / Rename / Remove it, plus Download CSV, from a slim strip fixed to the bottom edge.
+// More than 10 players: the pages (11-20, …) alternate every ATTRACT_MS like the opening loop; tap the board or press ← / → to turn the page yourself.
 function showBoard(o) {
   o = o || {};
   if (SB) SB.close();
   return new Promise(async res => {
     try { await FFCloud.init(); } catch (e) {}
-    const meId = Progress.cur ? (Progress.mode === "guest" ? "guest" : FFCloud.uid) : null, teach = !!FFCloud.teacher;
-    const el = document.createElement("div"); el.className = "sb"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Scoreboard");
-    let state = FFCloud.ready ? "loading" : "off";
+    const teach = !!FFCloud.teacher;
+    const el = document.createElement("div"); el.className = "sb" + (teach ? " teach" : ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "High scores");
+    el.innerHTML = '<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.title + ')"></div><img class="hero" src="' + ASSETS.title + '" alt=""><div class="tgrad"></div>' +
+      '<div class="tveil attract" data-show="scores"><div class="tscores"></div>' + (o.cue ? '<div class="sbcue" role="status">' + esc(o.cue) + "</div>" : "") +
+      '<span class="tprompt" role="button" tabindex="0" data-sbt="go"><span class="sbgo" style="min-width:' + attractPrompt(0).length + 'ch">CONTINUE <i>▶</i></span></span></div>' +
+      '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button></div>" + (teach ? '<div class="sbstrip"></div>' : "");
+    const box = el.querySelector(".tscores"), strip = el.querySelector(".sbstrip");
+    let state = FFCloud.ready ? "loading" : "off", page = 0, sel = null, pages = 1, last = null;
     const draw = () => {
-      const list = boardRows();
-      const body = list.length ? list.map((r, i) => {
-        const me = meId && r.uid === meId;
-        return '<tr class="sbr ' + (i % 2 ? "b" : "a") + (me ? " me" : "") + (r.hidden ? " hid" : "") + '"' + (me ? ' id="sbme"' : "") + ">" +
-          '<td class="sbrk">' + (i + 1) + '</td><td class="sbnm"><img class="trex" alt="" src="' + rexIconSrc(r.outfit) + '"><span class="nm">' + esc(r.name) + "</span>" + (me ? "<em>YOU</em>" : "") + (r.hidden ? ' <small class="sbhid">hidden</small>' : "") + (teach && r.realName && r.realName !== r.name ? ' <small class="sbhid">(' + esc(r.realName) + ")</small>" : "") + "</td>" +
-          '<td class="sbwh"><span class="lm">' + levelWonLabel(r) + "</span></td>" +
-          '<td class="sbpt">' + fmtPts(r.points) + '</td><td class="sbfx">' + (r.facts || 0) + "<small>/" + FFCloud.FACTS_MAX + "</small></td>" +
-          (teach && r.uid !== "guest" ? '<td class="sbtc"><button data-sbt="hide" data-uid="' + esc(r.uid) + '">' + (r.hidden ? "Show" : "Hide") + '</button><button data-sbt="rename" data-uid="' + esc(r.uid) + '">Rename</button><button data-sbt="remove" data-uid="' + esc(r.uid) + '" class="danger">Remove</button></td>' : teach ? "<td></td>" : "") + "</tr>";
-      }).join("") : '<tr><td colspan="5"><div class="sbempty">' + (state === "off" ? "The scoreboard isn't reachable right now." : state === "loading" ? "Loading the scoreboard…" : "No treasure hunters yet. Be the first!") + "</div></td></tr>";
-      const sc = el.querySelector(".sbscroll"), keep = sc ? [sc.scrollLeft, sc.scrollTop] : null;
-      el.innerHTML = '<div class="sbwrap"><div class="sbhead"><div class="sbtitle">🏆 Treasure Hunt Scoreboard</div><div class="sbsub">Furthest reached first, then points · Everyone can see this board · names only</div>' +
-        (o.cue ? '<div class="sbcue" role="status">' + esc(o.cue) + "</div>" : "") + "</div>" +
-        '<div class="sbscroll"><table class="sbt"><thead><tr><th class="sbrk">#</th><th class="sbnm">Treasure hunter</th><th class="sbwh">Level won</th><th class="sbpt">Points</th><th class="sbfx">Facts mastered</th>' + (teach ? '<th class="sbtc">Teacher</th>' : "") + "</tr></thead><tbody>" + body + "</tbody></table></div>" +
-        '<div class="sbfoot">' + (teach ? '<button class="big secondary" data-sbt="csv">Download CSV</button>' : "") + '<button class="big primary sbgo" data-sbt="go">Continue ▶</button></div></div>';
-      const nsc = el.querySelector(".sbscroll");
-      if (keep) { nsc.scrollLeft = keep[0]; nsc.scrollTop = keep[1]; }   // a live refresh keeps the reader's place
-      return nsc;
+      last = attractRows({ state, teacher: teach });
+      pages = Math.max(1, Math.ceil(last.rows.length / 10)); if (page >= pages) page = 0;
+      if (sel && !last.rows.some(r => r.uid === sel)) sel = null;
+      attractScores(page, { el: box, data: last, sel, pick: teach });
+      if (strip) {
+        const r = sel && last.rows.find(x => x.uid === sel), pg = pages > 1 ? '<button data-sbt="page">PAGE ' + (page + 1) + "/" + pages + " ▶</button>" : "";
+        strip.innerHTML = '<button data-sbt="csv">Download CSV</button>' + pg + (r ?
+          '<span class="sbsel"><b>' + esc(r.name) + "</b>" + (r.realName && r.realName !== r.name ? " (" + esc(r.realName) + ")" : "") + (r.hidden ? " · HIDDEN" : "") + " · FACTS " + (r.facts || 0) + "/" + FFCloud.FACTS_MAX + "</span>" +
+          '<button data-sbt="hide" data-uid="' + esc(r.uid) + '">' + (r.hidden ? "Show" : "Hide") + '</button><button data-sbt="rename" data-uid="' + esc(r.uid) + '">Rename</button><button data-sbt="remove" data-uid="' + esc(r.uid) + '" class="danger">Remove</button>'
+          : '<span class="sbhint">Tap a row to hide, rename or remove it</span>');
+      }
     };
     document.body.appendChild(el); el.dataset.drawn = "1";
-    const nsc = draw();
-    // the standard: open at the top (now and on the next frame); never scroll to my row
-    nsc.scrollTop = 0; requestAnimationFrame(() => { const sc = el.querySelector(".sbscroll"); if (sc) sc.scrollTop = 0; });
+    draw();
     const stop = FFCloud.ready ? FFCloud.watchBoard((b, err) => { state = err ? "off" : "ok"; if (el.isConnected) draw(); }) : () => {};
-    const close = () => { if (!el.isConnected) return; stop(); el.remove(); SB = null; document.removeEventListener("keydown", onKey, true); res(); };
-    const onKey = e => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
+    const flip = () => { if (pages > 1) { page = (page + 1) % pages; draw(); } };
+    const timer = setInterval(() => { if (!el.isConnected) return clearInterval(timer); if (!teach) flip(); }, ATTRACT_MS);   // students: like the opening loop. Teachers turn pages themselves (PAGE button, ← / →) so a row never moves while they aim at it
+    const close = () => { if (!el.isConnected) return; clearInterval(timer); stop(); el.remove(); SB = null; document.removeEventListener("keydown", onKey, true); res(); };
+    const onKey = e => {
+      if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+      else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && pages > 1) { e.preventDefault(); e.stopPropagation(); page = (page + (e.key === "ArrowRight" ? 1 : pages - 1)) % pages; draw(); }
+    };
     document.addEventListener("keydown", onKey, true);
     el.addEventListener("click", async e => {
-      const b = e.target.closest("[data-sbt]"); if (!b) return;
+      const b = e.target.closest("[data-sbt]");
+      if (!b) {
+        const row = teach && e.target.closest(".tsr[data-uid]");
+        if (row) { sel = sel === row.dataset.uid ? null : row.dataset.uid; return draw(); }
+        if (!teach && e.target.closest(".tscores")) flip();
+        return;
+      }
       const k = b.dataset.sbt, uid = b.dataset.uid, row = uid && FFCloud.board[uid];
       if (k === "go") return close();
+      if (k === "page") return flip();
       try {
         if (k === "hide" && row) await FFCloud.setMod(uid, { hidden: !row.hidden });
         if (k === "rename" && row) { const v = prompt("New scoreboard name for " + row.realName + " (empty = their own name):", row.modName || ""); if (v === null) return; const n = FFCloud.cleanNick(v); if (n && !FFCloud.okBoardName(n)) return toast("Names: 2-16 letters, numbers, spaces or a period."); await FFCloud.setMod(uid, { modName: n || null }); }
@@ -1452,23 +1541,22 @@ function showBoard(o) {
   });
 }
 function replayIntro() {   // title narration, then the Mom scene — even if the intro was already seen
-  titleStarted = true; overlay(null); G.tp = null; titleScreen({ skipAttract: true });
-  audio(); IntroTheme.load();
-  titleNarration(() => { setTimeout(() => { if (G.screen === "title" && !G.overlay) introScreen(); }, ANIM ? 300 : 0); });
+  titleStarted = true; overlay(null); G.tp = null; titleScreen();   // the title with its veil (the press on the 🎬 button is the gesture): same opening timing as a fresh open (Joe t281u)
+  if (attractLive() && ATTR.step === 0) openingStart({ replay: true });
 }
 
 /* ================= arcade intro: little Rex walks home, Mom asks about school (typed text, no voices) ================= */
 const INTRO_LINES = [
   { who: "mom", v: "mom1", text: "Hi Rex, how was school?" },
-  { who: "rex", v: "rex1", text: "School was great, Mom. We're learning our math facts. On the way home, a dirty rascal named Pirate Pete stole a map to the ruby treasure and ran off with it! Can I please go chase him down and get the map back?" },
+  { who: "rex", v: "rex1", text: "School was great, Mom.\nWe're learning our math facts.~\nOn the way home, however,~\na dirty rascal named Pirate Pete stole a map to the ruby treasure and ran off with it!~\nCan I please go chase him down and get the map back?" },
   { who: "mom", v: "mom2", text: "Only after you finish your homework." },
   { who: "rex", v: "rex2", text: "OK Mom, I'm on it!" }
 ];
 // final ending (after the last stop of episode 5): Rex brings the ruby chest home for dinner
 const ENDING_LINES = [
-  { who: "mom", v: "emom1", text: "Rex, you're late for dinner!" },
+  { who: "mom", v: "emom1", text: "Rex, you're late for dinner." },
   { who: "rex", v: "erex1", text: "Mom, I got the ruby treasure, and I brought it home for you!" },
-  { who: "mom", v: "emom2", text: "Oh Rex, you are such a good boy! This ruby treasure will keep food on our table for weeks to come! Have some dinner and tell me all about it while I bake your favorite apple strudel!" },
+  { who: "mom", v: "emom2", text: "Oh Rex, you're such a good boy!\nThis ruby treasure will keep food on our table for weeks to come!\nWell done, son!" },
   { who: "rex", v: "erex2", text: "Thanks, Mom. All that homework really paid off!" }
 ];
 const INTRO_SPR = {
@@ -1488,14 +1576,17 @@ const INTRO_PAL = { M: "#7a3b1e", m: "#c0392b", Q: "#d9577a", W: "#fbf6ea" };
 const REX_KID_PAL = Object.assign({}, ArcadeKit.PAL, { B: "#f1c27d" });
 let INTRO = null;
 function introStop() { if (INTRO) { cancelAnimationFrame(INTRO.raf); INTRO.L.forEach(([t, ev, fn]) => t.removeEventListener(ev, fn)); INTRO = null; } }
-function introScreen(kind) {
-  kind = kind === "ending" ? kind : "intro";
+// Joe 2026-12-02 t272u: the ending ends on a held THE END frame with a "Proceed to Episode II" button (Episode II is not built: the button only
+// leaves the ending, to the place the ending always went: the high-score flash, then the map). Skip / Esc jump to that frame, they no longer leave.
+// opts.test (Arcade Test, teacher preview, ?mission=1): nothing is saved or synced; the button calls opts.then (default: the map).
+function introScreen(kind, opts) {
+  kind = kind === "ending" ? kind : "intro"; opts = opts || {};
   if (kind === "intro") clearFreshOpen();
   const END = kind === "ending", LINES = END ? ENDING_LINES : INTRO_LINES;
   arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
   cine('<div class="cscreen intro" id="introscr"><div class="iwrap"><canvas id="introcv" width="256" height="144" aria-label="' + (END ? "Rex brings the ruby treasure home" : "Rex walks home") + '"></canvas>' +
     '<div class="ibox" id="ibox" hidden><div class="iname" id="iname"></div><div class="itext" id="itext"></div><div class="inext" id="inext">▼</div></div></div>' +
-    '<button class="iskip" data-act="intro-skip">Skip ▶▶</button><button class="tmute imute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
+    '<button class="iskip" data-act="intro-skip">Skip ▶▶</button>' + (END ? '<button class="big primary iproceed" data-act="ending-proceed" hidden>Proceed to Episode II</button>' : "") + '<button class="tmute imute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="ihint">Tap or press Space to go on</div></div>', "intro");
   audio();
   const cv = document.getElementById("introcv"), b = cv.getContext("2d"), K = ArcadeKit, W = 256, H = 144;
@@ -1566,15 +1657,15 @@ function introScreen(kind) {
   function draw() {
     if (!I.inside) { street(); if (I.phase === "street" || (I.phase === "door" && I.t < 26)) drawRex(I.x, 104, I.phase === "street", false, 0, END); }
     else {
-      const close = I.phase === "talk" || I.phase === "cheer";   // camera cuts to a 2x close-up for the talking
+      const close = I.phase === "talk" || I.phase === "cheer" || I.phase === "theend";   // camera cuts to a 2x close-up for the talking
       if (close) b.setTransform(2, 0, 0, 2, -200, -84);
       room(); const talkM = speakerBob("mom");
       sp(talkM ? INTRO_SPR.momTalk : INTRO_SPR.mom, 176, 104 - INTRO_SPR.mom.length - talkM, true);
       const carry = END && (I.phase === "fadein" || I.phase === "walkin");
       if (END && !carry) sp(INTRO_SPR.chest, 122, 98, false, K.PAL);   // the ruby chest, set down on the floor
-      if (I.phase !== "fadein" || I.t > 10) drawRex(I.x, 104, I.phase === "walkin", I.face < 0, I.phase === "cheer" ? Math.max(0, 6 - Math.abs((I.t % 24) - 12)) : speakerBob("rex"), carry);
+      if (I.phase !== "fadein" || I.t > 10) drawRex(I.x, 104, I.phase === "walkin", I.face < 0, (I.phase === "cheer" || I.phase === "theend") ? Math.max(0, 6 - Math.abs((I.t % 24) - 12)) : speakerBob("rex"), carry);
       b.setTransform(1, 0, 0, 1, 0, 0);
-      if (END && I.phase === "cheer" && I.t > 30) { b.font = '16px "Arcade MVM", monospace'; b.textAlign = "center"; b.fillStyle = "#3a2208"; b.fillText("THE END", 130, 34); b.fillStyle = "#ffd23f"; b.fillText("THE END", 128, 32); b.textAlign = "left"; }
+      if (END && ((I.phase === "cheer" && I.t > 30) || I.phase === "theend")) { b.font = '16px "Arcade MVM", monospace'; b.textAlign = "center"; b.fillStyle = "#3a2208"; b.fillText("THE END", 130, 34); b.fillStyle = "#ffd23f"; b.fillText("THE END", 128, 32); b.textAlign = "left"; }
 
     }
     if (I.fade > 0) { b.fillStyle = "rgba(0,0,0," + Math.min(1, I.fade) + ")"; b.fillRect(0, 0, W, H); }
@@ -1583,20 +1674,31 @@ function introScreen(kind) {
   function startLine(i) {
     I.line = i; I.shown = 0; I.wait = 0; I.pause = 0; I.bc = { n: 0 };
     const L = LINES[i], box = document.getElementById("ibox"); if (!box) return;
-    box.hidden = false; box.className = "ibox " + L.who; document.getElementById("iname").textContent = L.who.toUpperCase();
+    box.hidden = false; box.className = "ibox " + L.who + (L.text.split("\n").length > 3 ? " long" : ""); document.getElementById("iname").textContent = L.who.toUpperCase();
     document.getElementById("itext").textContent = ""; document.getElementById("inext").classList.remove("show");
   }
   function nextLine() {
     if (I.line + 1 < LINES.length) startLine(I.line + 1); else { I.phase = "cheer"; I.t = 0; document.getElementById("ibox").hidden = true; SFX.fanfare(); } }
   function advance() {
-    if (I.done) return;
+    if (I.done || I.phase === "theend") return;
     if (I.line < 0) { I.inside = true; I.phase = "talk"; I.x = 142; I.face = 1; I.fade = 0; I.door = 0; startLine(0); return; }   // tap during the walk: jump to the talking
     const L = LINES[I.line]; if (!L) return;
     if (I.shown < L.text.length) { I.shown = L.text.length; return; }
     nextLine();
   }
+  function theEnd(skipped) {   // hold the THE END frame with the Proceed button (the only way out of it)
+    if (I.done || I.phase === "theend") return;
+    if (skipped) { I.inside = true; I.x = 142; I.face = 1; I.fade = 0; I.door = 0; I.line = LINES.length - 1; I.shown = 1e9; SFX.level(); }
+    I.phase = "theend"; I.t = 0; I.fade = 0;
+    const bx = document.getElementById("ibox"); if (bx) bx.hidden = true;
+    const sk = scr0().querySelector(".iskip"), hn = scr0().querySelector(".ihint"), pb = scr0().querySelector(".iproceed");
+    if (sk) sk.hidden = true; if (hn) hn.hidden = true; if (pb) { pb.hidden = false; try { pb.focus(); } catch (e) {} }
+  }
+  function scr0() { return document.getElementById("introscr"); }
   function finish() {
+    if (END && !I.done && I.phase !== "theend" && !opts.forceLeave) return theEnd(true);   // Skip / Esc on the ending: land on THE END, then the button leaves
     if (I.done) return; I.done = true; if (kind === "intro") lset(LK.intro, 1); BGM.stop(180); IntroTheme.fadeOut(IntroTheme.SKIP_FADE); introStop();
+    if (END && opts.test) { SFX.step(); const th = opts.then; return th ? th() : mapScreen(); }   // test / preview: nothing saved, nothing synced
     if (!Progress.cur) Progress.loginGuest();
     if (END) { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) { E.nextJourney(J); Progress.save(); } Progress.sync(); }
     SFX.step();
@@ -1622,7 +1724,7 @@ function introScreen(kind) {
       }
       else if (L) { if (++I.wait > 70 + L.text.length * 1.3) nextLine(); }   // all typed: time to read it (about 6 s for the long line), or tap to go on
     }
-    else if (I.phase === "cheer") { const t0 = END ? 150 : 70; if (I.t === 30 && END) SFX.level(); if (I.t > t0) I.fade = (I.t - t0) / 24; if (I.t >= t0 + 26) finish(); }
+    else if (I.phase === "cheer") { const t0 = END ? 150 : 70; if (I.t === 30 && END) SFX.level(); if (END) { if (I.t > t0) theEnd(false); } else { if (I.t > t0) I.fade = (I.t - t0) / 24; if (I.t >= t0 + 26) finish(); } }
   }
   function frame(now) {
     if (!INTRO || INTRO !== I) return;
@@ -1630,7 +1732,7 @@ function introScreen(kind) {
     while (I.acc >= 1000 / 60) { I.acc -= 1000 / 60; if (!document.hidden) step(); if (I.done) return; }
     draw();
     const L = LINES[I.line], tx = document.getElementById("itext");
-    if (L && tx) { const n = Math.floor(I.shown); if (tx.dataset.n != n) { tx.textContent = L.text.slice(0, n); tx.dataset.n = n; } document.getElementById("inext").classList.toggle("show", n >= L.text.length); }
+    if (L && tx) { const n = Math.floor(I.shown); if (tx.dataset.n != n) { tx.textContent = sayShown(L.text, n); tx.dataset.n = n; } document.getElementById("inext").classList.toggle("show", n >= L.text.length); }
     I.raf = requestAnimationFrame(frame);
   }
   const scr = document.getElementById("introscr");
@@ -1639,6 +1741,7 @@ function introScreen(kind) {
     if (G.screen !== "intro" || G.overlay) return;
     if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); if (!e.repeat) advance(); }
     else if (e.key === "Escape") { e.preventDefault(); finish(); }
+    if (END && I.phase === "theend" && I.t > 40 && (e.key === " " || e.key === "Enter" || e.key === "ArrowRight")) { e.preventDefault(); finish(); }   // keys can proceed too, after a beat (so a story tap can't skip THE END)
   });
   draw(); I.raf = requestAnimationFrame(frame);
 }
@@ -1670,14 +1773,14 @@ function mapScreen(rexFrom) {
   const tabs = "", unusedTabs = EPISODES.map((ep, i) => '<span class="optab' + (i === J.op && !J.done ? " on" : "") + (i < J.op || (J.done && !ep.soon) ? " done" : "") + (ep.soon ? " soon" : "") + '">' + (i < J.op || (J.done && !ep.soon) ? "✓ " : "") + esc(ep.tab || ep.name) + (ep.soon ? " · soon" : "") + "</span>").join("");
   let info, btn;
   if (J.done) { info = "<b>Quest complete!</b> Rex brought the map and the Ruby Treasure home."; btn = '<button class="big primary" data-act="ending-replay">Watch the ending ▶</button>'; }
-  else if (J.stop === E.END_STOP) { const ready = J.phase === "arcade" && J.lives > 0; info = "<b>Landmark " + E.END_STOP + " · Face Pete</b> · Mixed · " + (ready ? J.lives + " " + (J.lives === 1 ? "life" : "lives") + " to face Pete" : "a math minute earns lives to face Pete" + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""));
-    btn = ready ? '<button class="big primary" data-act="duel">Face Pete ▶</button>' : '<button class="big primary" data-act="stop">Math round to face Pete ▶</button>'; }
+  else if (J.stop === E.END_STOP) { const ready = J.phase === "arcade" && J.lives > 0; info = "<b>Landmark " + E.END_STOP + " · Face off</b> · Mixed · " + (ready ? J.lives + " " + (J.lives === 1 ? "life" : "lives") + " to face off" : "a math minute earns lives to face off" + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""));
+    btn = ready ? '<button class="big primary" data-act="duel">Face off ▶</button>' : '<button class="big primary" data-act="stop">Math round to face off ▶</button>'; }
   else if (J.phase === "arcade") { info = "<b>Landmark " + J.stop + " · " + esc(MAP_LEG[J.stop - 1]) + "</b> arcade level " + (J.level || 1) + " of " + E.LEVELS + " · " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " waiting"; btn = '<button class="big primary" data-act="arcade">Continue to the arcade ▶</button>'; }
   else { info = "<b>Landmark " + J.stop + " · " + esc(MAP_LEG[J.stop - 1]) + "</b> · " + opName(G.op) + ((J.level || 1) > 1 ? " · arcade level " + J.level + " waiting" : "") + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""); btn = '<button class="big primary" data-act="stop">Go to Landmark ' + J.stop + " ▶</button>"; }
   const conq = J.done ? "" : '<span class="mconq">Facts conquered ' + E.conquered(G.st, G.pool) + "/" + G.pool.length + "</span>";
   const story = storyFor(J);
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk"><span>' + esc(story.head) + (J.carry ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + "</span>" + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
-  cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Pirate Island · Quest complete" : "Pirate Island" + '<small>Landmark ' + Math.min(J.stop, E.END_STOP) + " · " + (J.stop > 10 ? "Face Pete" : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
+  cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Episode I · Quest complete" : "Episode I" + '<small>Landmark ' + Math.min(J.stop, E.END_STOP) + " · " + (J.stop > 10 ? "Face off" : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
     (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + (FFCloud.boardVisible() ? '<button class="marc mtrophy" data-act="board" aria-label="Scoreboard">🏆</button>' : "") + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
     '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom, Progress.best.done ? E.END_STOP : Progress.best.stop) + '</div>' + (J.done ? "" : '<p class="mrules">' + MAP_RULES.map(esc).join("<br>") + "</p>") + (Progress.best.done || Progress.best.stop > 1 ? '<p class="mhint">Tap a green landmark to play it again</p>' : "") + '<div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
@@ -1783,7 +1886,7 @@ function submit() {
     if (ANIM) setTimeout(go, 280); else go();   // a beat of red-orange, then the burst
     return;
   }
-  const msgs = { quick: g.review ? "⚡ Still got it!" : g.step === 1 ? "⚡ Quick! It's yellow-orange now." : "⚡⚡ Quick! It's red-orange. One more and it explodes!", ok: g.review ? "✓ Still got it" : "✓ Correct",
+  const msgs = { quick: g.review ? "⚡ Still got it!" : g.step === 1 ? "⚡ On your way." : "⚡⚡ Almost mastered!", ok: g.review ? "✓ Still got it" : "✓ Correct",
     slow: g.review ? "✓ Still got it (a bit slow)" : "✓ Correct — but over 5 s, it'll come back more", retry: "✓ Got it! This one will come back." };
   setMsg(msgs[g.kind], g.kind === "quick" ? "quick" : "good"); renderConq();
   if (g.kind === "quick") SFX.quick(R.streak); else SFX.tick(R.streak);
@@ -1832,7 +1935,7 @@ function winCard(l) {
   overlay('<div class="kick">' + opName(G.op) + " · Landmark " + G.stop + "</div><h1>Round passed!</h1>" +
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
     livesHtml(l, R.carry) + ptsHtml(R) + '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
-    '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(Progress.J.stop === E.END_STOP ? "the Rowboat Duel" : stopName(Progress.J.op, G.stop)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>', "win");
+    '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(Progress.J.stop === E.END_STOP ? "Face off" : stopName(Progress.J.op, G.stop)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>', "win");
 }
 function arcadeScreen() {
   if (Progress.J.stop === E.END_STOP && !Progress.J.done) return duelScreen();
@@ -1851,7 +1954,7 @@ function arcadeLost() {
 }
 function loseScreen(reason) {
   hold("menu", true); G.cur = null; SFX.lose(); haptic([60, 40, 60]);
-  const title = reason === "time" ? "TIME RAN OUT!" : "OUT OF STRENGTH!";
+  const title = reason === "time" ? "TIME RAN OUT!" : "TOO MANY MISTAKES!";
   const why = reason === "time" ? "The minute is up." : "Too many misses.";
   cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.lose + ')"></div><img class="cv" src="' + ASSETS.lose + '" alt="Young Rex Ranger at the kitchen table, puzzled over a messy math worksheet">' +
     '<div class="ylose long">' + title + '</div><div class="lreason">' + why + " Facts solved: " + G.R.solved + "/" + E.PROBLEMS_PER_ROUND + ".<br>Try another math round!</div>" +
@@ -1872,7 +1975,7 @@ function afterBeat(from) { mapScreen(from); }
 // story banner on the journey map: parchment strip at the bottom, text typed letter by letter
 function storyFor(J) {
   const ep = EPISODES[J.op]; if (J.done) return null;
-  if (J.stop === E.END_STOP) return ep.endStory ? { head: "Landmark " + E.END_STOP + " · Face Pete · Mixed", text: ep.endStory } : null;
+  if (J.stop === E.END_STOP) return ep.endStory ? { head: "Landmark " + E.END_STOP + " · Face off · Mixed", text: ep.endStory } : null;
   if (J.phase !== "math" || !ep.story || !ep.story[J.stop - 1]) return null;
   return { head: "Landmark " + J.stop + " · " + MAP_LEG[J.stop - 1] + " · " + opName(E.opAtStop(J.stop)) + ((J.level || 1) > 1 ? " · level " + J.level : ""), text: ep.story[J.stop - 1] };
 }
@@ -1881,7 +1984,7 @@ function typeStory(el, text, delay) {
   const tick = () => {
     if (tok !== typeStory.tok || !document.body.contains(el)) return;
     if (i >= text.length) { if (el.parentNode) el.parentNode.classList.add("typed"); return; }
-    i++; el.textContent = text.slice(0, i); typedBlips(text, i - 1, i, typeStory.c, "narr");
+    i++; el.textContent = sayShown(text, i); typedBlips(text, i - 1, i, typeStory.c, "narr");
     typeStory.t = setTimeout(tick, i < text.length ? typePauseMs(text, i - 1) : 0);
   };
   typeStory.t = setTimeout(tick, delay || 0);
@@ -1962,17 +2065,18 @@ function arcWinCard(eng, layout, st, from, lvPts, rePts) {
   hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 70);
   const J = Progress.J, sameStop = J.stop === from, last = J.stop === E.END_STOP;
   const lvl = sameStop ? J.level - 1 : E.LEVELS;
-  overlay('<div class="kick">Pirate Island · Landmark ' + from + " · Level " + lvl + " of " + E.LEVELS + "</div><h1>" + (sameStop ? "Level " + lvl + " cleared!" : esc(stopName(0, from)) + " cleared!") + "</h1>" +
+  overlay('<div class="kick">Episode I · Landmark ' + from + " · Level " + lvl + " of " + E.LEVELS + "</div><h1>" + (sameStop ? "Level " + lvl + " cleared!" : esc(stopName(0, from)) + " cleared!") + "</h1>" +
     "<p>" + (sameStop ? "Pete is still ahead! On to level " + J.level + " of " + esc(stopName(0, from)) + "." : esc(layout.cardText || ARC_CARD[eng])) + "</p>" +
     '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span>" + (Progress.noPoints ? "<span><b>" + st.score + "</b>score</span>" : "") + "<span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
     (!sameStop && J.carry ? '<div class="carry big-carry">' + J.carry + " " + (J.carry === 1 ? "life" : "lives") + " carry over to the next landmark</div>" : "") +
     (Progress.noPoints ? "" : '<div class="ptsum">' + (lvPts ? "<span>Level " + lvl + " passed <b>+" + fmtPts(lvPts) + "</b></span>" : rePts ? '<span class="repass">Level ' + lvl + " again · <b>+" + fmtPts(rePts) + "</b> re-pass points</span>" : "<span>Level " + lvl + " already paid</span>") + '<span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
     '<div class="btnrow">' + (sameStop ? '<button class="big primary" data-act="arc-nextlevel">Level ' + J.level + " ▶</button>" + '<button class="big secondary" data-act="map">Map</button>'
-      : '<button class="big primary" data-act="arc-next" data-from="' + from + '">' + (last ? "To the Rowboat Duel ▶" : "Follow the map ▶") + "</button>") + "</div>", "arcwin");
+      : '<button class="big primary" data-act="arc-next" data-from="' + from + '">' + (last ? "To Face off ▶" : "Follow the map ▶") + "</button>") + "</div>", "arcwin");
   if (lvPts) ptsPop(lvPts, "#overlay-root .ptsum", "level " + lvl); else if (rePts) ptsPop(rePts, "#overlay-root .ptsum", "re-pass");
 }
 // ---- 40 arcade screens: stop n uses its engine's hand-made level, made harder with knobs and changed layouts per level ----
 // tier 0..6: stops 1-5 start at tier 0, stops 6-10 at tier 3; +1 per level.
+const arcLevelNo = (stop, level) => (stop - 1) * E.LEVELS + level;   // 1-44 straight through (Joe t286u)
 function arcLevel(stop, level) {
   const engine = ENGINE_AT_STOP[stop - 1], key = "s" + stop + "l" + level, L = ARCADE_LAYOUTS[engine];
   if (L[key]) return { engine, layout: key };
@@ -1981,8 +2085,10 @@ function arcLevel(stop, level) {
   const B = L[BY_LEVEL ? BY_LEVEL[level - 1] : ARC_BASE[engine]], t = (stop >= 6 ? 3 : 0) + (level - 1), last = level === E.LEVELS, name = stopName(0, stop);
   const lay = JSON.parse(JSON.stringify(B)); lay.skin = B.skin;   // skins can hold canvases/functions: keep the same object
   lay.knobs = Object.assign({}, B.knobs);
-  lay.title = (B.title || name) + " " + level + "/" + E.LEVELS; lay.level = level; lay.stop = stop;
-  lay.winLine = last ? (B.winLine || "STAGE CLEAR!") : "ON TO LEVEL " + (level + 1) + "!";
+  // Joe t286u: levels are numbered straight through the quest, 1-40 here (41-44 = the duel): "Level 5: The Stern (1 of 4)"
+  lay.title = "Level " + arcLevelNo(stop, level) + ": " + (B.title || name) + " (" + level + " of " + E.LEVELS + ")"; lay.level = level; lay.stop = stop;
+  lay.winLine = B.winLine || "";   // Joe t287u: only the win lines he wrote show under STAGE CLEAR! (the old "ON TO LEVEL N!" lines are gone)
+  if (lay.intro === "" && !(engine === "runner" && lay.introKind !== "prints")) { delete lay.intro; delete lay.knobs.introFrames; }   // a story line Joe cleared: no wait for it either
   lay.cardText = ARC_STOP_CARD[stop - 1];
   const K = lay.knobs, flip = level % 2 === 0;
   // later landmarks of the same game run a bit hotter on top of the per-level ramp built into each layout (later = 0, 1, 2: how many earlier stops use this game)
@@ -2020,9 +2126,9 @@ function arcLevel(stop, level) {
 }
 const CLIMB_SKIES = [["#07112a", "#0b1a3a", "#10244c", "#17305e", "#1f3d6e"], ["#2b1b4a", "#45255e", "#6b2f63", "#9a3f5c", "#c8604e"], ["#0d2a3a", "#12404f", "#1b5a66", "#2a7a80", "#4a9a94"], ["#1a1030", "#2a1848", "#3a2260", "#4a2c78", "#5a3690"]];
 const ARC_STOP_CARD = [
-  "Rex leaped aboard just as the Black Factor set sail!", "Pete slid down a rope into the ship's hold, and Rex followed him below!", "Rex grabbed the gold! Footsteps on the ladder... Pete is heading up the mast!",
-  "Pete swung away, and CRASH! The Black Factor hit a reef!", "Rex crossed the wreckage and reached the beach of Skull Island!", "The boot prints led to giant Skull Rock, and Pete is climbing the cliffs!",
-  "Pete ran into the cave in Skull Rock's mouth. After him!", "Squawk! The parrot snatched the rubies and gave them to Pete!", "Rex reached Shark Lagoon. Pete is rowing away with the rubies!",
+  "Rex leaped aboard just as the Black Factor set sail!", "Follow him below!", "Footsteps on the deck above... Sounds like Pirate Pete!",
+  "Pete swung away, and CRASH! The Black Factor hit a reef!", "Rex crossed the wreckage and reached the beach of Skull Island!", "The boot prints led to the giant Cliffs of Insanity, and Pete is climbing the cliffs!",
+  "Pete ran into the Crystal Cave. After him!", "Squawk! The parrot snatched the rubies and gave them to Pete!", "Rex reached Shark Lagoon. Pete is rowing away with the rubies!",
   "Rex jumped into Pete's rowboat! Swords up!"
 ];
 // ---- Arcade Test: every landmark × every level, 3 lives, no math; nothing about the journey changes ----
@@ -2065,7 +2171,7 @@ function duelTestRestore() {   // the Arcade Test duel is over (any way out): th
 function duelTestEnd(won) {   // the Arcade Test card after the duel (cleared, or out of lives)
   const lv = DUELT ? DUELT.lv : 1, best = G.D ? G.D.best : lv;
   duelStop(); hold("menu", true); if (won) confetti(innerWidth / 2, innerHeight / 3, 60);
-  overlay('<div class="kick">Arcade Test · ' + esc(endName(0)) + "</div><h1>" + (won ? "Rowboat Duel cleared!" : "Out of lives") + "</h1>" +
+  overlay('<div class="kick">Arcade Test · ' + esc(endName(0)) + "</div><h1>" + (won ? "Face off cleared!" : "Out of lives") + "</h1>" +
     (won ? '<p class="arcnext"><b>All ' + (E.STOPS * E.LEVELS + DUEL_N) + " levels cleared!</b></p><p>Pete tumbled into the lagoon! (Test run: no points, nothing saved.)</p>" : "<p>In the real game this sends Rex back to the math round, then the duel starts over at level 1.</p>") +
     '<div class="btnrow"><button class="big primary" data-act="arctest-play" data-stop="' + E.END_STOP + '" data-level="' + (won ? 1 : Math.max(1, best)) + '">Play again</button><button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button><button class="big secondary" data-act="title">Title</button></div>', "arctestend");
 }
@@ -2245,24 +2351,32 @@ function explode(done) {
 const DUEL = { SPIN_SECS: 1, STRIKE_SECS: 2, CLASH_SECS: 3, FLIP_RUN: 3, FLIP_SECS: 5, BACK_LOSE: 3, FWD_WIN: 5, ANIM: 1 };
 const DUEL_LEVELS = [
   { key: "rock", name: "The Flat Rock", SPIN_SECS: 1.0, STRIKE_SECS: 2.0, CLASH_SECS: 3.0, FLIP_SECS: 5.0, FWD_WIN: 6, ANIM: 1.0, water: true,
-    intro: "AVAST! YE'LL NEVER\nGET ME RUBIES!", runoff: "YE CAN'T\nCATCH ME!", knock: "off the flat rock" },
+    intro: "AVAST! YE'LL NEVER\nGET ME RUBIES!", runoff: "YE CAN'T\nCATCH ME!", rexRun: "COME BACK\nHERE, PETE!", knock: "off the flat rock", msg: "After him!" },
   { key: "log", name: "The Fallen Log", SPIN_SECS: 0.85, STRIKE_SECS: 1.65, CLASH_SECS: 2.5, FLIP_SECS: 4.2, FWD_WIN: 6, ANIM: 0.9, water: true,
-    intro: "THIS LOG BE\nSLIPPERY, LAD!", runoff: "CATCH ME\nIF YE CAN!", knock: "off the log" },
+    intro: "YE'LL BE\nSORRY, LAD!!", runoff: "CATCH ME\nIF YE CAN!", rexRun: "COME BACK\nHERE, PETE!", knock: "off the log", msg: "He's up and running for the hilltop. After him!" },
   { key: "hill", name: "The Hilltop", SPIN_SECS: 0.7, STRIKE_SECS: 1.3, CLASH_SECS: 2.0, FLIP_SECS: 3.4, FWD_WIN: 6, ANIM: 0.8, water: false,
-    intro: "KING OF THE\nHILL, THAT BE ME!", runoff: "TO ME\nROWBOAT!", knock: "off the hilltop" },
+    intro: "KING OF THE\nHILL, THAT BE ME!", runoff: "I'LL ESCAPE\nYET!", rexRun: "OH, NO\nYOU DON'T!!", knock: "off the hilltop" },
   { key: "boat", name: "The Rowboat", SPIN_SECS: 0.55, STRIKE_SECS: 1.0, CLASH_SECS: 1.6, FLIP_SECS: 2.8, FWD_WIN: 6, ANIM: 0.7, water: true,
-    intro: "LAST CHANCE,\nREX RANGER!" }
+    intro: "GET OFF\nMY BOAT!" }
 ];
 const DUEL_N = DUEL_LEVELS.length;
+const duelLevelNo = lv => E.STOPS * E.LEVELS + lv;   // Joe t286u: the duel's levels are 41-44 (straight on from the 40 arcade levels)
 // Joe 2026-12-02 pm: the start of every duel level went by too fast to read. The opening words (Pete's line, the level name, SWORDS UP!) now stay up 2 s (120 frames) longer; a tap, click or Space/Enter skips it.
 const DUEL_OPEN_EXTRA = 120, DUEL_INTRO_FRAMES = 110 + DUEL_OPEN_EXTRA, DUEL_ENTER_FRAMES = 150 + DUEL_OPEN_EXTRA;
 function duelSkipOpening() { const D = G.D, a = D && D.anim; if (!a || (a.kind !== "intro" && a.kind !== "enter") || a.t < 24 || G.overlay) return false; a.t = a.dur - 1; return true; }
-const DUEL_LAND = { rock: 214, log: 216, hill: 214 };   // where Pete lands when Rex knocks him off (levels 1-3), just past the edge
+// Joe 2026-12-02 t256/t257: "just shorten the rock or log or whatever". Each surface now ends right at Pete's feet at the winning spot
+// (Pete stands at duelX(FWD_WIN) + DUEL_GAP = 158 / 174 / 174 / 190), so he goes over from the very edge. DUEL_EDGE is that right edge.
+const DUEL_EDGE = { rock: 161, log: 177, hill: 177, boat: 193 };
+const DUEL_LAND = { rock: 186, log: 196, hill: 194 };
+// Joe 2026-12-02 t259: on the rowboat (level 4) the boat drifts during the fight: a gentle rock plus a slow drift right, away from the dock,
+// easing out to DUEL_DRIFT px, so whoever goes over the side falls into open water. D.bt counts fight frames on the rowboat (not the run-in).
+const DUEL_DRIFT = 22, DUEL_DOCK_END = 32, DUEL_STERN = 43;
+function duelBoatOx(D) { const t = (D && D.bt) || 0; return DUEL_DRIFT * (1 - Math.exp(-t / 900)) + 1.5 * Math.sin(t / 45) * Math.min(1, t / 60); }   // where Pete lands when Rex knocks him off (levels 1-3), just past the edge
 function duelGround(key, x) {   // the walking height at x on each level (the rock and log have a low bank at the right, the log a bank at the left, the hill slopes both ways)
   const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
-  if (key === "rock") return DUEL_DECK + 8 * sm((x - 196) / 12);
-  if (key === "log") return DUEL_DECK + 8 * sm((x - 206) / 10);
-  if (key === "hill") return DUEL_DECK + (x < 36 ? (36 - x) * 0.9 : x > 200 ? (x - 200) * 0.9 : 0);
+  if (key === "rock") return DUEL_DECK + 8 * sm((x - DUEL_EDGE.rock - 1) / 10);
+  if (key === "log") return DUEL_DECK + 8 * sm((x - DUEL_EDGE.log - 1) / 10);
+  if (key === "hill") return DUEL_DECK + (x < 36 ? (36 - x) * 0.9 : x > DUEL_EDGE.hill ? (x - DUEL_EDGE.hill) * 0.9 : 0);
   return DUEL_DECK;
 }
 const duelCfgFor = lv => Object.assign({}, DUEL, DUEL_LEVELS[Math.max(1, Math.min(DUEL_N, lv || 1)) - 1], { lv: Math.max(1, Math.min(DUEL_N, lv || 1)) });
@@ -2319,34 +2433,45 @@ function duelFit() {
   wrap.style.width = Math.round(w) + "px"; wrap.style.height = Math.round(h) + "px"; fitEq();
 }
 // the board follows the middle of the fight (eased by CSS) and hides when there's no problem to answer
-function duelBoard(show, mid) {
+function duelBoard(show, mid, lift) {
   const pl = $("#plaque"); if (!pl) return;
   if (pl.classList.contains("noq") === show) pl.classList.toggle("noq", !show);
   const left = Math.max(28, Math.min(72, mid / DUEL_W * 100)).toFixed(1) + "%"; if (pl.style.left !== left) pl.style.left = left;
+  // Joe 2026-12-02 t255: during Rex's flip the board rises with him (up as he goes up, down as he lands) so it is never in front of him.
+  // It rises its own height (enough to clear the top of the somersault); if the stage has no room above the scene for that, it rises
+  // what it can and shrinks (to no less than 70%, from its top edge) so its bottom still clears Rex, then it is restored when he lands.
+  let tf = "";
+  if (show && lift > 0.001) {
+    const h = pl.offsetHeight, wrap = pl.parentElement, st = $("#stage");
+    const room = Math.max(0, (wrap && st ? wrap.getBoundingClientRect().top - st.getBoundingClientRect().top : 0) + pl.offsetTop - 2);
+    const want = lift * h, rise = Math.min(want, room), sc = rise >= want ? 1 : Math.max(0.7, (h - want + rise) / h);
+    tf = "translateX(-50%) translateY(" + (-rise).toFixed(1) + "px)" + (sc < 1 ? " scale(" + sc.toFixed(3) + ")" : "");
+  }
+  if (pl.style.transform !== tf) { pl.style.transform = tf; pl.style.transformOrigin = tf ? "50% 0" : ""; }
 }
-function duelAria() { const D = G.D; if (D) D.cv.setAttribute("aria-label", "Final duel level " + D.lv + " of " + DUEL_N + ": Rex and Pirate Pete sword-fight on " + DUEL_LEVELS[D.lv - 1].name.toLowerCase()); }
+function duelAria() { const D = G.D; if (D) D.cv.setAttribute("aria-label", "Face off level " + duelLevelNo(D.lv) + ": Rex and Pirate Pete sword-fight on " + DUEL_LEVELS[D.lv - 1].name.toLowerCase()); }
 function duelHint() {
   const C = duelCfg();
-  setMsg("Level " + C.lv + " of " + DUEL_N + ": under " + C.STRIKE_SECS + " s pushes Pete back. He strikes at " + C.CLASH_SECS + " s!", "good");
+  setMsg("Level " + duelLevelNo(C.lv) + " (" + C.lv + " of " + DUEL_N + "): under " + C.STRIKE_SECS + " s pushes Pete back. He strikes at " + C.CLASH_SECS + " s!", "good");
 }
 // QA / teacher preview: jump the running duel to level n (1-4), Pete and Rex run in and it's swords up
 function duelGoLevel(n) {
   const D = G.D; if (!D) return;
-  D.lv = Math.max(1, Math.min(DUEL_N, n || 1)); D.best = Math.max(D.best, D.lv); D.p = 0; D.from = 0; D.run = []; D.phase = "enter"; G.cur = null; G.busy = true;
+  D.lv = Math.max(1, Math.min(DUEL_N, n || 1)); D.best = Math.max(D.best, D.lv); D.p = 0; D.from = 0; D.run = []; D.phase = "enter"; D.bt = 0; G.cur = null; G.busy = true;
   renderEq(); duelAria(); duelHeader(); duelHint();
   duelAnim("enter", DUEL_ENTER_FRAMES, () => { D.phase = "fight"; duelNext(); });
 }
-function duelStop() {
-  duelTestRestore();
+function duelStop(keepTest) {   // keepTest: the Arcade Test duel is won and goes to Mission Accomplished + the ending; the real save is put back when that ends
+  if (!keepTest) duelTestRestore();
   cancelAnimationFrame(duelScreen.raf); G.D = null; G.busy = false; document.body.classList.remove("duel");
   const cv = document.getElementById("duelcv"); if (cv) cv.remove();
   const pl = $("#plaque"), wrap = document.getElementById("duelwrap");
   if (wrap) { $("#stage").insertBefore(pl, wrap); wrap.remove(); }
-  pl.classList.remove("noq"); pl.style.left = ""; fitEq();
+  pl.classList.remove("noq"); pl.style.left = ""; pl.style.transform = ""; pl.style.transformOrigin = ""; fitEq();
 }
 function duelHeader() {
   const D = G.D; if (!D) return;
-  $("#h-lvname").textContent = "Pirate Island · Landmark " + E.END_STOP + " · Final Duel " + D.lv + "/" + DUEL_N + " · " + DUEL_LEVELS[D.lv - 1].name;
+  $("#h-lvname").textContent = "Episode I · Landmark " + E.END_STOP + " · Face off · Level " + duelLevelNo(D.lv) + " (" + D.lv + " of " + DUEL_N + ") · " + DUEL_LEVELS[D.lv - 1].name;
   $("#h-level").textContent = "Mixed · ♥ " + Progress.J.lives;
   renderPts(); duelTimer();
 }
@@ -2363,6 +2488,7 @@ function duelAnim(kind, dur, done) { G.D.anim = { kind, t: 0, dur, done }; }
 function duelStep() {   // one 60 fps frame: animations and their follow-ups
   const D = G.D; if (!D || holds.has("pause")) return;
   D.f++; if (D.drip > 0) D.drip--;
+  if (D.lv === DUEL_N && D.phase !== "enter" && D.phase !== "intro" && D.phase !== "win" && D.phase !== "done" && D.phase !== "runoff") D.bt = (D.bt || 0) + 1;   // the rowboat drifts (duelBoatOx)
   const a = D.anim; if (!a) return;
   a.t++;
   if (a.kind === "lose" && a.t === 40 && !D.finalAway) SFX.splash();
@@ -2427,9 +2553,9 @@ function duelMove(move) {
 function duelLevelWon() {   // Pete loses a level (1-3): Rex knocks him off the rock / log / hilltop, he picks himself up and runs off right, Rex chases him, the next level opens
   const D = G.D; D.phase = "runoff"; D.stats.levels++; G.cur = null; renderEq(); SFX.win();
   const L = DUEL_LEVELS[D.lv - 1], next = DUEL_LEVELS[D.lv];
-  setMsg("Rex knocked Pete " + L.knock + "! He's up and running for " + next.name.toLowerCase() + ". After him!", "quick");
+  setMsg(L.msg || "Rex knocked Pete " + L.knock + "! He's up and running for " + next.name.toLowerCase() + ". After him!", "quick");   // Joe's doc t287u: his own message where he wrote one
   duelAnim("runoff", 150, () => {
-    D.lv++; D.best = Math.max(D.best, D.lv); D.p = 0; D.from = 0; D.run = []; D.phase = "enter";
+    D.lv++; D.best = Math.max(D.best, D.lv); D.p = 0; D.from = 0; D.run = []; D.phase = "enter"; D.bt = 0;
     duelAria(); duelHeader(); duelHint();
     duelAnim("enter", DUEL_ENTER_FRAMES, () => { D.phase = "fight"; duelNext(); });
   });
@@ -2444,14 +2570,14 @@ function duelLose() {   // Rex goes over the edge; Pete laughs; Rex climbs back 
     if (J.phase === "math") { duelHeader(); return duelOut(); }
     D.p = 0; D.from = 0; D.run = []; D.drip = 240; D.phase = "restart"; D.stats.restarts++;
     duelAria(); duelHeader();
-    setMsg("Rex climbed back up. " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " left. Level " + D.lv + " again, swords up!", "good");
+    setMsg("Rex climbed back up. " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " left. Level " + duelLevelNo(D.lv) + " again, swords up!", "good");
     duelAnim("restart", 80, () => { D.phase = "fight"; duelNext(); });
   });
 }
 function duelOut() {   // out of lives: a math minute earns more, then the duel starts over (sting already played on the last life)
   if (DUELT) return afterSafe(() => duelTestEnd(false));
   duelStop(); hold("menu", true);
-  afterSafe(() => overlay('<div class="kick">Final Duel · Landmark ' + E.END_STOP + '</div><h1>Out of lives!</h1><p>Pete got away this time. A math minute earns more lives, then the duel starts over at level 1.</p>' +
+  afterSafe(() => overlay('<div class="kick">Face off · Landmark ' + E.END_STOP + '</div><h1>Out of lives!</h1><p>Pete got away this time. A math minute earns more lives, then the duel starts over at level 1.</p>' +
     '<div class="btnrow"><button class="big primary" data-act="stop">Math round ▶</button><button class="big secondary" data-act="map">Map</button></div>', "duelout"));
 }
 function duelWin() {   // level 4: Pete tumbles into the lagoon; Rex rows home with the ruby treasure
@@ -2459,17 +2585,14 @@ function duelWin() {   // level 4: Pete tumbles into the lagoon; Rex rows home w
   // (no separate points for Pete into the drink any more: Joe 2026-12-02 the Mission Accomplished bonus (now 20,000) REPLACES the old 1,000; it is paid once, below)
   duelAnim("win", 320, () => {
     D.phase = "done"; hold("menu", true);
-    if (DUELT) return duelTestEnd(true);   // Arcade Test: its own card, no mission screen, no ending, nothing saved
+    if (DUELT) {   // Arcade Test (Joe t272u): the same Mission Accomplished -> mom ending as the real game, but 0 points, nothing saved or synced; the Proceed button puts the real save back and returns to the Arcade Test menu
+      confetti(innerWidth / 2, innerHeight / 3, 60);
+      return afterSafe(() => showMission(() => { duelStop(true); introScreen("ending", { test: true, then: () => { duelTestRestore(); arcTestMenu(); } }); }, { got: 0 }));
+    }
     confetti(innerWidth / 2, innerHeight / 3, 60);
     D.msnGot = Progress.earn(E.PTS.MISSION, "mission", false);   // the ONE final-win award: +20,000 once ever (pay key "mission"; it replaces the old 1,000); 0 on a test run or a replay
     { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) E.nextJourney(J); Progress.save(); Progress.sync(); }   // Pete is beaten: save it (and the scoreboard) now, not only after the ending
-    const s = D.stats;
-    afterSafe(() => showMission(() => overlay('<div class="kick">Pirate Island · Landmark ' + E.END_STOP + "</div><h1>Rowboat Duel won!</h1>" +
-      "<p>Rex beat Pete on the rock, the log, the hilltop and the rowboat! Pete tumbled into the lagoon with a splash, and Rex rows home with the ruby treasure!</p>" +
-      '<div class="stats"><span><b>' + s.right + "/" + s.answers + "</b>right</span><span><b>" + s.quick + "</b>quick</span><span><b>" + s.conquered + "</b>💥 conquered</span><span><b>" + (s.spins + s.flips) + "</b>spins + flips</span></div>" +
-      '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
-      (Progress.noPoints ? "" : '<div class="ptsum"><span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
-      '<div class="btnrow"><button class="big primary" data-act="duel-home">Row home ▶</button></div>', "duelwin"), { got: D.msnGot }));
+    afterSafe(() => showMission(() => { duelStop(); introScreen("ending"); }, { got: D.msnGot }));   // Continue goes straight to the ending with Mom (no "Rowboat Duel won!" card in between)
   });
 }
 function duelPause() {
@@ -2479,6 +2602,7 @@ function duelPause() {
 }
 // ---- drawing (224 x 96 pixels, scaled up crisp) ----
 function duelBubble(b, x, y, text) {
+  if (!text) return;   // a line Joe cleared
   b.font = ArcadeKit.fontS; const lines = String(text).split("\n"), hh = 4 + 8 * lines.length, w = Math.ceil(Math.max(...lines.map(l => b.measureText(l).width))) + 8;
   const bx = Math.max(2, Math.min(DUEL_W - w - 2, Math.round(x - w / 2))), by = Math.max(12, Math.round(y - hh));
   b.fillStyle = "#fff"; b.fillRect(bx, by, w, hh); b.fillStyle = "#000"; b.fillRect(bx, by, w, 1); b.fillRect(bx, by + hh - 1, w, 1); b.fillRect(bx, by, 1, hh); b.fillRect(bx + w - 1, by, 1, hh);
@@ -2532,12 +2656,13 @@ function duelBgRock(b, f) {
   duelRect(b, "#e8d39a", 0, 48, DUEL_W, 8);   // the sand
   duelWaves(b, f, 56, "#4cc3cf", "#41b4c1", "#a8f0f0");   // the tide pool
   // the big flat rock: a slab with a lip, cracks and moss
-  duelRect(b, "#6f6c68", 32, DUEL_DECK + 1, 166, 12); duelRect(b, "#8d8a84", 30, DUEL_DECK - 1, 170, 3); duelRect(b, "#a8a49c", 34, DUEL_DECK - 1, 160, 1);
-  duelRect(b, "#55524e", 36, DUEL_DECK + 12, 158, 3); duelRect(b, "#e8fbff", 34, DUEL_DECK + 15, 162, 1);
-  b.fillStyle = "#57534f"; for (const x of [58, 101, 142, 177]) { b.fillRect(x, DUEL_DECK + 3, 1, 4); b.fillRect(x + 1, DUEL_DECK + 6, 2, 1); }
-  b.fillStyle = "#5fa34a"; for (const x of [40, 84, 126, 168, 190]) b.fillRect(x, DUEL_DECK + 1, 4, 1);
-  b.fillStyle = "#ff7a59"; b.fillRect(70, DUEL_DECK + 13, 3, 2); b.fillRect(152, DUEL_DECK + 13, 3, 2);   // two little starfish
-  duelRect(b, "#e8d39a", 200, DUEL_DECK + 8, 24, DUEL_H - DUEL_DECK - 8); duelRect(b, "#c9b074", 200, DUEL_DECK + 8, 24, 1); duelRect(b, "#d9c184", 204, DUEL_DECK + 14, 10, 1); duelRect(b, "#ff7a59", 218, DUEL_DECK + 18, 3, 2);   // the sand shore past the rock's edge (where Pete lands)
+  const re = DUEL_EDGE.rock;   // the right edge (Pete's feet at the winning spot)
+  duelRect(b, "#6f6c68", 32, DUEL_DECK + 1, re - 34, 12); duelRect(b, "#8d8a84", 30, DUEL_DECK - 1, re - 30, 3); duelRect(b, "#a8a49c", 34, DUEL_DECK - 1, re - 38, 1);
+  duelRect(b, "#55524e", 36, DUEL_DECK + 12, re - 40, 3); duelRect(b, "#e8fbff", 34, DUEL_DECK + 15, re - 34, 1);
+  b.fillStyle = "#57534f"; for (const x of [58, 101, 142]) { b.fillRect(x, DUEL_DECK + 3, 1, 4); b.fillRect(x + 1, DUEL_DECK + 6, 2, 1); }
+  b.fillStyle = "#5fa34a"; for (const x of [40, 84, 126, 150]) b.fillRect(x, DUEL_DECK + 1, 4, 1);
+  b.fillStyle = "#ff7a59"; b.fillRect(70, DUEL_DECK + 13, 3, 2); b.fillRect(140, DUEL_DECK + 13, 3, 2);   // two little starfish
+  duelRect(b, "#e8d39a", re + 9, DUEL_DECK + 8, DUEL_W - re - 9, DUEL_H - DUEL_DECK - 8); duelRect(b, "#c9b074", re + 9, DUEL_DECK + 8, DUEL_W - re - 9, 1); duelRect(b, "#d9c184", re + 20, DUEL_DECK + 14, 10, 1); duelRect(b, "#d9c184", re + 40, DUEL_DECK + 20, 12, 1); duelRect(b, "#ff7a59", 214, DUEL_DECK + 18, 3, 2);   // the sand shore past the rock's edge (where Pete lands)
 }
 // level 2: a fallen log over a jungle stream
 function duelBgLog(b, f) {
@@ -2549,12 +2674,14 @@ function duelBgLog(b, f) {
   duelWaves(b, f, 58, "#3fa6c8", "#3597bb", "#bdf2ff");   // the stream
   duelRect(b, "#4a2c14", 0, DUEL_DECK, 26, DUEL_H - DUEL_DECK); duelRect(b, "#2f7a3c", 0, DUEL_DECK, 26, 3); duelRect(b, "#4fae4a", 0, DUEL_DECK, 24, 1); duelRect(b, "#3f9b4a", 4, DUEL_DECK + 6, 12, 1);   // the near bank, where Rex and Pete run in
   // the fallen log, end to end, with bark lines, a branch stub and moss
-  duelRect(b, "#6b4422", 26, DUEL_DECK, 184, 10); duelRect(b, "#8a5a2e", 26, DUEL_DECK - 1, 184, 3); duelRect(b, "#4a2c14", 26, DUEL_DECK + 9, 184, 2);
-  b.fillStyle = "#553418"; for (let x = 34; x < 206; x += 11) b.fillRect(x, DUEL_DECK + 3 + ((x >> 3) & 1), 6, 1);
+  const le = DUEL_EDGE.log;   // the right edge (Pete's feet at the winning spot)
+  duelRect(b, "#6b4422", 26, DUEL_DECK, le - 26, 10); duelRect(b, "#8a5a2e", 26, DUEL_DECK - 1, le - 26, 3); duelRect(b, "#4a2c14", 26, DUEL_DECK + 9, le - 26, 2);
+  b.fillStyle = "#553418"; for (let x = 34; x < le - 6; x += 11) b.fillRect(x, DUEL_DECK + 3 + ((x >> 3) & 1), 6, 1);
   duelRect(b, "#c89a5e", 22, DUEL_DECK - 1, 5, 12); duelRect(b, "#a8783e", 23, DUEL_DECK + 2, 3, 6); duelRect(b, "#7a4e24", 24, DUEL_DECK + 4, 1, 2);   // the cut end (Rex's side)
   duelRect(b, "#6b4422", 150, DUEL_DECK - 6, 3, 6); duelRect(b, "#3f9b4a", 148, DUEL_DECK - 7, 7, 2);   // branch stub with leaves
-  b.fillStyle = "#4fae4a"; for (const x of [44, 90, 120, 178]) b.fillRect(x, DUEL_DECK - 1, 5, 1);
-  duelRect(b, "#4a2c14", 208, DUEL_DECK + 10, 16, 20); duelRect(b, "#2f7a3c", 206, DUEL_DECK + 8, 18, 3);   // the root end on the far bank
+  b.fillStyle = "#4fae4a"; for (const x of [44, 90, 120, 164]) b.fillRect(x, DUEL_DECK - 1, 5, 1);
+  duelRect(b, "#a8783e", le - 2, DUEL_DECK - 1, 3, 12); duelRect(b, "#7a4e24", le - 1, DUEL_DECK + 3, 1, 4);   // the broken end (Pete's side)
+  duelRect(b, "#4a2c14", le + 8, DUEL_DECK + 10, DUEL_W - le - 8, 20); duelRect(b, "#2f7a3c", le + 6, DUEL_DECK + 8, DUEL_W - le - 6, 3); duelRect(b, "#4fae4a", le + 7, DUEL_DECK + 8, DUEL_W - le - 7, 1);   // the far bank
 }
 // level 3: a grassy hilltop above the lagoon
 function duelBgHill(b, f) {
@@ -2563,15 +2690,16 @@ function duelBgHill(b, f) {
   b.fillStyle = "#4f4b44"; b.fillRect(26, 38, 22, 8); b.fillRect(30, 34, 14, 4); b.fillStyle = "#2f2b24"; b.fillRect(31, 39, 3, 2); b.fillRect(38, 39, 3, 2);   // Skull Rock, far off
   // the hill: a flat-ish top from x 36 to 200, slopes down to each side
   for (let x = 0; x < DUEL_W; x++) {
-    const top = x < 36 ? DUEL_DECK + Math.round((36 - x) * 0.9) : x > 200 ? DUEL_DECK + Math.round((x - 200) * 0.9) : DUEL_DECK;
+    const top = x < 36 ? DUEL_DECK + Math.round((36 - x) * 0.9) : x > DUEL_EDGE.hill ? DUEL_DECK + Math.round((x - DUEL_EDGE.hill) * 0.9) : DUEL_DECK;
     b.fillStyle = "#58b947"; b.fillRect(x, top, 1, DUEL_H - top); b.fillStyle = "#7fd45a"; b.fillRect(x, top, 1, 2);
   }
-  b.fillStyle = "#3f9a3a"; for (let x = 6; x < DUEL_W; x += 13) for (let y = DUEL_DECK + 8 + (x % 5); y < DUEL_H; y += 9) b.fillRect(x, y, 3, 1);
+  b.fillStyle = "#3f9a3a"; for (let x = 6; x < DUEL_W; x += 13) for (let y = Math.round(duelGround("hill", x)) + 8 + (x % 5); y < DUEL_H; y += 9) b.fillRect(x, y, 3, 1);
   b.fillStyle = "#ffe066"; for (const x of [60, 112, 164]) { b.fillRect(x, DUEL_DECK + 4, 2, 2); } b.fillStyle = "#ff8fb1"; for (const x of [84, 140]) b.fillRect(x, DUEL_DECK + 6, 2, 2);
   duelRect(b, "#2f8e3e", 2, 86, 18, 8); duelRect(b, "#3faa4a", 5, 83, 12, 4);   // the bush at the bottom of the slope
-  // a palm on the right of the crest
-  b.fillStyle = "#7a5230"; for (let y = 34; y < DUEL_DECK; y++) b.fillRect(206 + Math.round((DUEL_DECK - y) * 0.12), y, 3, 1);
-  b.fillStyle = "#2f9e44"; for (let k = 0; k < 4; k++) { const dir = k & 1 ? 1 : -1; for (let i = 0; i < 10; i++) b.fillRect(209 + dir * i, 34 + Math.round(i * i * 0.05) + (k >> 1) * 2, 2, 1); }
+  // a palm on the right-hand slope, below the crest
+  const py = Math.round(duelGround("hill", 207)) - DUEL_DECK;
+  b.fillStyle = "#7a5230"; for (let y = 34; y < DUEL_DECK; y++) b.fillRect(206 + Math.round((DUEL_DECK - y) * 0.12), y + py, 3, 1);
+  b.fillStyle = "#2f9e44"; for (let k = 0; k < 4; k++) { const dir = k & 1 ? 1 : -1; for (let i = 0; i < 10; i++) b.fillRect(209 + dir * i, 34 + py + Math.round(i * i * 0.05) + (k >> 1) * 2, 2, 1); }
 }
 // level 4: Pete's rowboat in the lagoon (the boat itself is drawn with the fighters so it can row home)
 function duelBgLagoon(b, f) {
@@ -2594,12 +2722,17 @@ function duelDraw() {
   const L = DUEL_LEVELS[D.lv - 1], C = duelCfg(), isBoat = L.key === "boat";
   duelRect(b, "#bfe6f0", 0, 0, DUEL_W, DUEL_H); DUEL_BG[L.key](b, f);
   const win = D.phase === "win" || D.phase === "done", winT = win ? (a && a.kind === "win" ? a.t : 320) : 0, row = win && a && a.kind === "win" ? Math.max(0, a.t - 170) : win ? 150 : 0, bx = -Math.round(row * 0.5);
+  // the rowboat drifts: the boat, the chest and both fighters are drawn shifted by ox (the dock in the background stays put)
+  const ox = isBoat ? Math.round(duelBoatOx(D)) : 0; D.boatOx = ox;
+  if (ox) { b.save(); b.translate(ox, 0); }
   if (isBoat) {   // the boat (rows away to the left in the win scene) and the ruby chest at Pete's end
     const boat = (x, y, w, h, c) => { b.fillStyle = c; b.fillRect(x + bx, y, w, h); };
     // Joe 2026-12-02 "the rowboat looks too long": a shorter, deeper little boat (about 130 px instead of 170) with a raised bow and stern.
     // It still holds every spot the fight uses; Rex's last step back (spot -3) and Pete's last (spot FWD_WIN) are over the side, into the water.
-    boat(50, DUEL_DECK, 124, 9, "#8a5426"); boat(46, DUEL_DECK - 1, 132, 2, "#a8703a"); boat(54, DUEL_DECK + 9, 116, 2, "#4a2a10"); boat(52, DUEL_DECK + 11, 120, 1, "#e8fbff");
-    boat(174, DUEL_DECK - 3, 4, 10, "#8a5426"); boat(178, DUEL_DECK - 5, 3, 7, "#8a5426"); boat(178, DUEL_DECK - 5, 3, 1, "#a8703a"); boat(174, DUEL_DECK - 3, 4, 1, "#a8703a");   // the bow, sweeping up
+    // Joe 2026-12-02 t257: the bow now ends at Pete's feet at the winning spot (DUEL_EDGE.boat), so he goes over the side from the bow
+    const be = DUEL_EDGE.boat;
+    boat(50, DUEL_DECK, be - 56, 9, "#8a5426"); boat(46, DUEL_DECK - 1, be - 50, 2, "#a8703a"); boat(54, DUEL_DECK + 9, be - 64, 2, "#4a2a10"); boat(52, DUEL_DECK + 11, be - 60, 1, "#e8fbff");
+    boat(be - 6, DUEL_DECK - 3, 4, 10, "#8a5426"); boat(be - 2, DUEL_DECK - 5, 3, 7, "#8a5426"); boat(be - 2, DUEL_DECK - 5, 3, 1, "#a8703a"); boat(be - 6, DUEL_DECK - 3, 4, 1, "#a8703a");   // the bow, sweeping up
     boat(46, DUEL_DECK - 3, 4, 10, "#8a5426"); boat(43, DUEL_DECK - 4, 3, 6, "#8a5426"); boat(43, DUEL_DECK - 4, 3, 1, "#a8703a");   // the stern
     boat(62, DUEL_DECK + 3, 100, 1, "#6b4422"); boat(112, DUEL_DECK, 4, 3, "#5a3b20");
     const chX = winT > 170 ? 104 : 166; boat(chX, DUEL_DECK - 6, 10, 6, "#7a3b12"); boat(chX, DUEL_DECK - 6, 10, 1, "#f3c65a"); boat(chX + 4, DUEL_DECK - 4, 2, 2, "#f3c65a"); boat(chX + 1, DUEL_DECK - 7, 2, 1, "#ff4d6d"); boat(chX + 6, DUEL_DECK - 7, 2, 1, "#ff4d6d");
@@ -2610,7 +2743,7 @@ function duelDraw() {
   // after it, and a last check (below) pulls any thrust back so its point always stays a few pixels short of the other fighter.
   const ease = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u);
   let cx = duelX(D.p), rexDx = 0, peteDx = 0, rexY = DUEL_DECK, rexSpr = S.stand, rexFlip = false, rexSw = "up", peteSw = "up", peteShow = true, rexShow = true, peteY = DUEL_DECK, peteSpr = S.cap, peteFlip = true, label = null, labelCol = "#ffd23f";
-  let rexX = null, peteX = null, rexTw = null, swoosh = -1;   // rexTw: Rex drawn turned (spin) or rotated (flip) this frame
+  let rexX = null, peteX = null, rexTw = null, swoosh = -1, boardLift = 0;   // rexTw: Rex drawn turned (spin) or rotated (flip) this frame
   if (a && DUEL_STEP[a.kind] !== undefined) {
     const hit = a.kind === "flip" ? 0.7 : a.kind === "spin" ? 0.62 : a.kind === "timeout" ? 0.55 : 0.45, x0 = duelX(D.from), x1 = duelX(D.p);
     const early = ease((at - hit * 0.25) / (hit * 0.85)), late = ease((at - hit) / (1 - hit)), hop = Math.round(Math.sin(Math.PI * early) * 6);
@@ -2625,6 +2758,7 @@ function duelDraw() {
       else {   // FLIP: a short hop forward and a full somersault, head over heels, then he lands on his feet
         const v = Math.min(1, at / hit); rexY = DUEL_DECK - Math.round(Math.sin(Math.PI * v) * 30); rexSpr = at < hit ? S.jump : S.stand; rexSw = at < hit ? "low" : "up";
         rexX = x0 - DUEL_GAP + (x1 - x0) * ease(at / hit) * 0.7 + (x1 - x0) * 0.3 * late; labelCol = "#9ff07a";
+        boardLift = at < hit ? Math.min(1, Math.sin(Math.PI * v) * 1.15) : 0;   // the problem board rises with the flip (duelBoard)
         if (at < hit) rexTw = { tw: v, sx: 1, ang: 2 * Math.PI * ease(v) };
         else if (at < hit + 0.18) duelDust(b, rexX, DUEL_DECK, Math.round((at - hit) * 200)); }
     } else if (a.kind === "clash") {   // both thrust, the swords meet in the middle with a CLACK; nobody moves
@@ -2645,12 +2779,20 @@ function duelDraw() {
   let parrotOn = !win;
   if (a && a.kind === "lose" && D.finalAway) {   // last life: freeze the playfield and stamp the big yellow letters
     rexX = duelX(-DUEL.BACK_LOSE) - DUEL_GAP; peteX = duelX(-DUEL.BACK_LOSE) + DUEL_GAP; rexSpr = S.jump; rexSw = "low"; peteSw = "out";
+  } else if (a && a.kind === "lose" && isBoat) {   // Joe 2026-12-02 t258: off the stern into the open water between the dock and the drifted boat (never onto the dock)
+    const t = a.t, x0 = duelX(-DUEL.BACK_LOSE) - DUEL_GAP, stern = DUEL_STERN, wx = Math.min(stern - 6, (DUEL_DOCK_END - ox + stern) / 2 + 2);   // (boat coordinates)
+    rexX = x0; peteX = duelX(-DUEL.BACK_LOSE) + DUEL_GAP;
+    if (t < 40) { const u = t / 40; rexX = x0 + (wx - x0) * u; rexY = DUEL_DECK - Math.round(Math.sin(Math.PI * Math.min(1, u * 1.25)) * 12) + Math.round(Math.max(0, u - 0.6) * 30); rexSpr = S.jump; rexFlip = (t >> 3) & 1; rexSw = "low"; }
+    else if (t < 170) { rexShow = false; duelSplash(b, wx, t - 40); if (t > 100) { b.fillStyle = "#f1c27d"; b.fillRect(Math.round(wx) - 4, 72, 8, 3); spr(b, S.hat, Math.round(wx) - 7, 69, false); } }
+    else { const u = (t - 170) / 60; rexX = wx + (stern + 8 - wx) * u; rexY = 76 - Math.round(10 * u); rexSpr = S.climb; D.drip = 240; }
+    if (t > 50 && t < 170) duelBubble(b, peteX + 4, DUEL_DECK - 24, "HA, HA! YE SHOULD'VE\nSTAYED WITH\nYOUR MOTHER!!");
+    peteSw = t < 40 ? "out" : "up";
   } else if (a && a.kind === "lose" && L.water) {   // over the edge: up, over and into the water; Pete laughs; Rex climbs back
     const t = a.t; rexX = duelX(-DUEL.BACK_LOSE) - DUEL_GAP; peteX = duelX(-DUEL.BACK_LOSE) + DUEL_GAP;
     if (t < 40) { rexX -= t * 0.7; rexY = DUEL_DECK - Math.round(Math.sin(Math.PI * t / 50) * 16) + Math.max(0, t - 25) * 0.6; rexSpr = S.jump; rexFlip = (t >> 3) & 1; rexSw = "low"; }
     else if (t < 170) { rexShow = false; duelSplash(b, rexX - 28, t - 40); if (t > 100) { b.fillStyle = "#f1c27d"; b.fillRect(Math.round(rexX) - 32, 72, 8, 3); spr(b, S.hat, Math.round(rexX) - 35, 69, false); } }
     else { const u = (t - 170) / 60; rexX = rexX - 28 + 28 * u; rexY = 76 - Math.round(10 * u); rexSpr = S.climb; D.drip = 240; }
-    if (t > 50 && t < 170) duelBubble(b, peteX + 4, DUEL_DECK - 24, "HA, HA! BETTER\nLUCK NEXT TIME!");
+    if (t > 50 && t < 170) duelBubble(b, peteX + 4, DUEL_DECK - 24, "HA, HA! YE SHOULD'VE\nSTAYED WITH\nYOUR MOTHER!!");
     peteSw = t < 40 ? "out" : "up";
   } else if (a && a.kind === "lose") {   // the hilltop: Rex tumbles down the slope into the bush, dust flies; he climbs back up
     const t = a.t; rexX = duelX(-DUEL.BACK_LOSE) - DUEL_GAP; peteX = duelX(-DUEL.BACK_LOSE) + DUEL_GAP;
@@ -2658,7 +2800,7 @@ function duelDraw() {
     else if (t < 100) { const u = (t - 40) / 60; rexX = rexX - 16 - 18 * u; rexY = DUEL_DECK + 4 + Math.round(20 * u); rexSpr = S.jump; rexFlip = (t >> 2) & 1; rexSw = "none"; duelDust(b, rexX, rexY, t); }
     else if (t < 170) { rexShow = false; for (let i = 0; i < 3; i++) { const an = t / 8 + i * 2.1; spr(b, S.star, 9 + Math.cos(an) * 7, 78 + Math.sin(an) * 2, false); } spr(b, S.hat, 4, 82, false); }
     else { const u = (t - 170) / 60; rexX = 12 + (duelX(-DUEL.BACK_LOSE) - DUEL_GAP - 12) * u; rexY = 88 - Math.round(22 * u); rexSpr = S.climb; }
-    if (t > 50 && t < 170) duelBubble(b, peteX + 4, DUEL_DECK - 24, "HA, HA! BETTER\nLUCK NEXT TIME!");
+    if (t > 50 && t < 170) duelBubble(b, peteX + 4, DUEL_DECK - 24, "HA, HA! YE SHOULD'VE\nSTAYED WITH\nYOUR MOTHER!!");
     peteSw = t < 40 ? "out" : "up";
   }
   let fade = 0;
@@ -2670,7 +2812,7 @@ function duelDraw() {
     else if (t < 96) { peteX = land; peteY = gy(land) - ((t >> 1) & 1); peteFlip = false; if (t > 80) duelBubble(b, peteX, peteY - 22, L.runoff || "YE CAN'T\nCATCH ME!"); }
     else { const k = t - 96; peteX = land + k * 2; peteFlip = false; peteSpr = bob ? S.capRun : S.cap; peteY = gy(peteX) - bob; if (k < 14) duelBubble(b, Math.min(DUEL_W - 30, peteX), peteY - 22, L.runoff || "YE CAN'T\nCATCH ME!"); }
     if (t >= 84) { const k = t - 84; rexX = x0 - DUEL_GAP + k * 2.4; rexY = gy(rexX) - bob; rexSpr = bob ? S.walk : S.stand; rexSw = "none"; }
-    if (t > 112 && t < 146) duelBubble(b, Math.max(40, Math.min(rexX, DUEL_W - 40)), rexY - 22, "COME BACK\nHERE, PETE!");
+    if (t > 112 && t < 146) duelBubble(b, Math.max(40, Math.min(rexX, DUEL_W - 40)), rexY - 22, L.rexRun != null ? L.rexRun : "COME BACK\nHERE, PETE!");
     if (peteX > DUEL_W + 16) peteShow = false; if (rexX > DUEL_W + 12) rexShow = false;
     if (t > 134) fade = (t - 134) / 16;
   }
@@ -2684,16 +2826,17 @@ function duelDraw() {
   }
   if (win) {   // Pete over the side, the parrot flaps off, Rex rows home with the chest
     const t = a && a.kind === "win" ? a.t : 320; peteX = duelX(C.FWD_WIN) + DUEL_GAP; rexX = duelX(C.FWD_WIN) - DUEL_GAP;
-    if (t < 40) { peteX += t * 0.8; peteY = DUEL_DECK - Math.round(Math.sin(Math.PI * t / 50) * 14) + Math.max(0, t - 25) * 0.6; rexSw = "out"; }
-    else { peteShow = false; if (t < 120) duelSplash(b, peteX + 32, t - 40);
-      const px = Math.min(DUEL_W - 12, peteX + 32), bob = (f >> 4) & 1; b.fillStyle = "#f1c27d"; b.fillRect(px - 3, 70 + bob, 7, 4); spr(b, S.cap.slice(0, 3), px - 7, 66 + bob, true);
-      if (t > 60 && t < 170) duelBubble(b, px - 30, 42, "BLAST AND BARNACLES!"); }
+    const pfx = Math.min(DUEL_W - 10 - ox, peteX + 32) - peteX;   // how far Pete flies off the bow (less when the boat has drifted right)
+    if (t < 40) { peteX += t * pfx / 40; peteY = DUEL_DECK - Math.round(Math.sin(Math.PI * t / 50) * 14) + Math.max(0, t - 25) * 0.6; rexSw = "out"; }
+    else { peteShow = false; if (t < 120) duelSplash(b, peteX + pfx, t - 40);
+      const px = Math.min(DUEL_W - 12 - ox, peteX + pfx), bob = (f >> 4) & 1; b.fillStyle = "#f1c27d"; b.fillRect(px - 3, 70 + bob, 7, 4); spr(b, S.cap.slice(0, 3), px - 7, 66 + bob, true);
+      if (t > 60 && t < 170) { if (ox) { b.save(); b.translate(-ox, 0); } duelBubble(b, px - 30 + ox, 42, "BLAST AND BARNACLES!"); if (ox) b.restore(); } }   // (bubble placed in screen coordinates so it stays on screen when the boat has drifted)
     if (t > 30) { const k = t - 30; spr(b, (f >> 2) & 1 ? S.parrot : S.parrot2, Math.round(peteX + 10 + k * 0.5), Math.round(44 - k * 0.35), true); }
     if (t > 170) { rexX = 96 + bx; rexSpr = S.stand; rexSw = "none"; const o = (f >> 4) & 1; b.fillStyle = "#d8b27a"; b.fillRect(Math.round(rexX) + 6 + o * 2, DUEL_DECK - 6, 1, 14); b.fillRect(Math.round(rexX) - 7 - o * 2, DUEL_DECK - 6, 1, 14); }
     if (t > 185 && t < 300) duelBubble(b, rexX + 10, DUEL_DECK - 22, "I GOT THE RUBY\nTREASURE!");
   }
   // draw Pete and Rex with their wooden swords (Pete faces left while fighting, right when he runs off)
-  duelBoard(!!(G.cur && D.phase === "fight" && (!a || DUEL_STEP[a.kind] !== undefined)), duelX(a && DUEL_STEP[a.kind] !== undefined ? D.from : D.p));
+  duelBoard(!!(G.cur && D.phase === "fight" && (!a || DUEL_STEP[a.kind] !== undefined)), duelX(a && DUEL_STEP[a.kind] !== undefined ? D.from : D.p) + ox, boardLift);
   // the sword point never quite reaches: a thrust ("out") stops DUEL_MISS px short of the other fighter's body (blade tip: 17 px in front of the hand side)
   if (rexSw === "out" && peteShow && rexShow) { const over = (rexX + 17) - (peteX - 6 - DUEL_MISS); if (over > 0) rexX -= over; }
   if (peteSw === "out" && peteShow && rexShow) { const over = (rexX + 5 + DUEL_MISS) - (peteX - 18); if (over > 0) peteX += over; }
@@ -2702,18 +2845,19 @@ function duelDraw() {
     if (peteSw !== "none") duelSword(b, Math.round(peteX) - 6, Math.round(peteY) - 9, -1, peteSw); }
   if (rexShow) { if (rexTw) duelRexTurned(b, rexX, rexY, rexSpr, rexTw, rexSw, swoosh); else { ArcadeKit.paintRex(b, rexSpr, Math.round(rexX) - 5, Math.round(rexY) - 16, rexFlip); if (rexSw !== "none") duelSword(b, Math.round(rexX) + 5, Math.round(rexY) - 9, 1, rexSw); }
     if (D.drip > 0 && L.water && (f & 3) === 0) { b.fillStyle = "#bfe6ff"; b.fillRect(Math.round(rexX) - 4 + ((f >> 2) % 9), Math.round(rexY) - 6 + ((f >> 1) % 6), 1, 2); } }
+  if (ox) b.restore();
   if (fade > 0) { b.fillStyle = "rgba(11,24,48," + Math.min(1, fade).toFixed(2) + ")"; b.fillRect(0, 0, DUEL_W, DUEL_H); }
   // intro, level, restart and move labels
-  if (a && a.kind === "intro") { if (a.t < 70 + DUEL_OPEN_EXTRA / 2) duelBubble(b, peteX, DUEL_DECK - 24, L.intro); else duelLabel(b, "LEVEL " + D.lv + ": " + L.name.toUpperCase().replace(/^THE /, ""), 24, "#ffd23f", true), duelLabel(b, "SWORDS UP!", 36, "#ffd23f"); }
-  if (a && a.kind === "enter" && a.t >= 12 && a.t <= 66) { duelLabel(b, "LEVEL " + D.lv + " OF " + DUEL_N, 22, "#9ff07a", true); duelLabel(b, L.name.toUpperCase(), 33, "#ffd23f"); }
+  if (a && a.kind === "intro") { if (a.t < 70 + DUEL_OPEN_EXTRA / 2) duelBubble(b, peteX, DUEL_DECK - 24, L.intro); else duelLabel(b, "LEVEL " + duelLevelNo(D.lv) + ": " + L.name.toUpperCase().replace(/^THE /, ""), 24, "#ffd23f", true), duelLabel(b, "SWORDS UP!", 36, "#ffd23f"); }
+  if (a && a.kind === "enter" && a.t >= 12 && a.t <= 66) { duelLabel(b, "LEVEL " + duelLevelNo(D.lv), 22, "#9ff07a", true); duelLabel(b, L.name.toUpperCase(), 33, "#ffd23f"); }
   if (a && a.kind === "enter" && a.t > 114 + DUEL_OPEN_EXTRA / 2) duelLabel(b, "SWORDS UP!", 24, "#ffd23f");
-  if (a && a.kind === "restart") { if (D.lv > 1 && a.t < 40) duelLabel(b, "LEVEL " + D.lv + " AGAIN!", 24, "#ff8a6a"); else duelLabel(b, "SWORDS UP!", 24, "#ffd23f"); }
+  if (a && a.kind === "restart") { if (D.lv > 1 && a.t < 40) duelLabel(b, "LEVEL " + duelLevelNo(D.lv) + " AGAIN!", 24, "#ff8a6a"); else duelLabel(b, "SWORDS UP!", 24, "#ffd23f"); }
   if (label && at < 0.85) duelLabel(b, label, 88, labelCol);   // under the fighters: the problem sits in the sky above them now
   // HUD: lives, the level, and the track (3 back = Rex goes over, FWD_WIN forward = Pete loses the level)
   b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(0, 0, DUEL_W, 10);
   const lives = Progress.J.lives; for (let i = 0; i < Math.min(lives, 6); i++) spr(b, S.heart, 3 + i * 9, 2, false);
   if (lives > 6) { b.font = ArcadeKit.fontS; b.fillStyle = "#fff"; b.fillText("+" + (lives - 6), 58, 8); }
-  b.font = ArcadeKit.fontS; b.fillStyle = "#ffd23f"; b.fillText("LV " + D.lv + "/" + DUEL_N, 68, 8);
+  b.font = ArcadeKit.fontS; b.fillStyle = "#ffd23f"; b.fillText("LV " + duelLevelNo(D.lv), 68, 8);   // Joe t286u: levels 41-44 (the 4 squares still show 1-4)
   for (let k = 0; k < DUEL_N; k++) duelRect(b, k < D.lv - 1 ? "#9ff07a" : k === D.lv - 1 ? "#ffd23f" : "#5a6070", 100 + k * 5, 4, 3, 3);
   const n = DUEL.BACK_LOSE + C.FWD_WIN + 1, sw = n > 10 ? 7 : 9, x0 = DUEL_W - 4 - n * sw;
   for (let s = -DUEL.BACK_LOSE; s <= C.FWD_WIN; s++) { const x = x0 + (s + DUEL.BACK_LOSE) * sw; b.fillStyle = s === D.p ? "#ffd23f" : s < 0 ? "#ff8a6a" : s > 0 ? "#9ff07a" : "#ffffff"; b.fillRect(x, 3, s === D.p ? 6 : 4, s === D.p ? 5 : 4); }
@@ -2771,10 +2915,12 @@ document.addEventListener("click", e => {
   if (a === "signout") return signOut();
   if (a === "board") { const fromTP = G.overlay === "teacher"; if (fromTP) overlay(null); return showBoard().then(() => { if (fromTP) teacherPanel(); }); }   // from teacher tools: hide the panel, bring it back after
   if (a === "tveil") return attractPress();
+  if (a === "tcont") return openingContinue();
   if (a === "tsay") return titleSayFinish();
   if (a === "tmute") { settings.sound = !settings.sound; lset(LK.settings, settings); if (!settings.sound) { BGM.stop(150); IntroTheme.stop(150); } else audio(); $$(".tmute").forEach(x => { x.textContent = settings.sound ? "🔊" : "🔇"; }); if (settings.sound && ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); return; }
   if (a === "intro-replay") return replayIntro();
   if (a === "intro-skip") { if (INTRO) INTRO.finish(); return; }
+  if (a === "ending-proceed") { if (INTRO) INTRO.finish(); return; }
   if (a === "ending-replay") { titleStarted = true; overlay(null); G.tp = null; if (!Progress.cur) Progress.loginGuest(); return introScreen("ending"); }
   if (a === "title") { duelStop(); overlay(null); hold("pause", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; return titleScreen(); }
   if (a === "map") { clearTimeout(loseScreen.t); arcCleanup(); return mapScreen(); }
@@ -2868,7 +3014,7 @@ window.__FF = {
   arcTest(eng, key) { if (!Progress.cur) Progress.loginGuest(); if (key) return arcScreen(eng, key, true); const b = arcLevel(ENGINE_AT_STOP.indexOf(eng) + 1, 1); return arcScreen(b.engine, b.layout, true); },
   arcTestStop(stop, level) { if (!Progress.cur) Progress.loginGuest(); const b = arcLevel(stop, level || 1); return arcScreen(b.engine, b.layout, true); }, ENGINE_AT_STOP,
   arcTestMenu, ARCADE_LAYOUTS,
-  blip, get blips() { return BLIPS; }, BLIP_VOL, BLIP_EVERY, BLIP_DUR, BLIP_ATK, BLIP_PITCH, typedBlips, TITLE_SAY, titleSayFinish, typePauseMs, TYPE_MS, TYPE_PAUSE_COMMA, TYPE_PAUSE_END, TYPE_PAUSE_ELLIPSIS, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, attractEnd, attractPress, attractShow, get attract() { return attractLive() ? { step: ATTR.step, show: ATTR.show, fromIdle: !!ATTR.fromIdle } : null; }, get freshOpen() { return FRESH_OPEN; }, ATTRACT_MS, ATTRACT_FIRST_MS, ATTRACT_IDLE_MS, ATTRACT_FLASH_MS, attractIdleGo, attractHasPage2, attractCover, attractUncover, flashScores, levelWon, levelWonLabel, rexIconSrc, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
+  blip, get blips() { return BLIPS; }, BLIP_VOL, BLIP_EVERY, BLIP_DUR, BLIP_ATK, BLIP_PITCH, typedBlips, TITLE_SAY, titleSayFinish, typePauseMs, TYPE_MS, TYPE_PAUSE_COMMA, TYPE_PAUSE_END, TYPE_PAUSE_ELLIPSIS, bgm: BGM, introTheme: IntroTheme, rotateCheck, titleNarration, sfx: SFX, streakFreq, mathClockBeat, get mathClockTicks() { return mathClockTicks; }, arcCleanup, arcPause, get intro() { return INTRO; }, Scenes, sceneStop, syncScene, introScreen, introSeen, titleStart, replayIntro, attractEnd, attractPress, openingContinue, get opening() { return OPEN ? { ready: OPEN.ready, started: !!OPEN.t0, music: OPEN.music, replay: OPEN.replay } : null; }, get openingLog() { return OPENLOG; }, OPEN_SCORES_MS, OPEN_NARR_MS, OPEN_FADE_S, attractShow, get attract() { return attractLive() ? { step: ATTR.step, show: ATTR.show, fromIdle: !!ATTR.fromIdle } : null; }, get freshOpen() { return FRESH_OPEN; }, ATTRACT_MS, ATTRACT_FIRST_MS, ATTRACT_IDLE_MS, ATTRACT_FLASH_MS, attractIdleGo, attractHasPage2, attractCover, attractUncover, flashScores, levelWon, levelWonLabel, rexIconSrc, INTRO_LINES, ENDING_LINES, EPISODES, arcLevel,
   // jump straight into the stop-1 Climb (Harbor Heist) with n lives
   climb(n) { const J = Progress.J; Object.assign(J, { op: 0, stop: ENGINE_AT_STOP.indexOf("climb") + 1, phase: "arcade", lives: n == null ? 3 : n, carry: 0, lastCarry: 0, done: false }); Progress.save(); overlay(null); return arcadeScreen(); },
   afterBeat,

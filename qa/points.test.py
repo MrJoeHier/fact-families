@@ -158,7 +158,7 @@ with sync_playwright() as p:
     check(page.evaluate("__FF.E.PTS.MISSION") == 20000 and page.evaluate("'DUEL_WIN' in __FF.E.PTS") is False, "no separate 1000 for Pete into the drink any more")
     page.screenshot(path=OUT + "points-desktop-mission.png")
     page.click('[data-act="msn-go"]'); page.wait_for_timeout(300)
-    check(page.evaluate("__FF.G.overlay") == "duelwin", "Continue -> the duel win card")
+    check(page.evaluate("__FF.G.screen") == "intro" and page.evaluate("__FF.intro.kind") == "ending", "Continue -> straight to the mom ending")
     k = page.evaluate("() => { const r = __FF.Progress.cur; return [__FF.E.addPoints(r, 20000, 'mission'), __FF.E.addPoints(r, 1000, 'duel')]; }")
     check(k[0] == 0, "the mission bonus pays once ever (pay key 'mission')")
 

@@ -87,12 +87,19 @@ const FFEngine = (() => {
   // Shuffle-bag "cycle": every fact still in play goes in once per cycle, a missed fact (weight 2) twice.
   function refill(st, rem, rng) { const add = []; rem.forEach(f => { for (let k = 0; k < (st.w[f.id] || 1); k++) add.push(f.id); }); st.bag = shuffle(add, rng).concat(st.bag); }
   function remaining(st, pool) { return pool.filter(f => !st.done[f.id]); }
-  // FORM GATE (Joe 2026-12-02): a form B item ("__ + 2 = 4", "2 + __ = 4") may only be drawn once THAT FACT's form A ("2 + 2 = __") has
-  // exploded. The pool still lists both forms from landmark 6 on (so the "Facts conquered" count and the operation bonus cover all of them),
-  // but the gate is applied per fact every time a problem is picked, so a student with no form A mastered only ever sees form A.
+  // FORM GATE (Joe 2026-12-02 t265: "second and third way problems appear only after all the first way of that operation have been exploded").
+  // A form B item ("__ + 2 = 4" = B0, "2 + __ = 4" = B1) may only be drawn once EVERY form A item ("2 + 2 = __") of its own operation (f.op)
+  // has exploded (opFirstMastered). The pool still lists both forms from landmark 6 on (so the "Facts conquered" count and the operation
+  // bonus cover all of them), but the gate is applied every time a problem is picked. On mixed stops st is the mixedState proxy, so
+  // st.done[id] reads each operation's own mastery. memo (optional) caches the per-operation answer within one pick.
   function formAId(f) { const p = f.id.split(":"); return p[0] + ":A:" + p.slice(2).join(":"); }
-  function formReady(st, f) { return f.form !== "B" || !!st.done[formAId(f)]; }
-  function eligible(st, pool) { return remaining(st, pool).filter(f => formReady(st, f)); }
+  function formReady(st, f, memo) {
+    if (f.form !== "B") return true;
+    const op = f.op || f.id.slice(0, f.id.indexOf(":")), m = memo || {};
+    if (!(op in m)) m[op] = opFirstMastered(st, op);
+    return m[op];
+  }
+  function eligible(st, pool) { const memo = {}; return remaining(st, pool).filter(f => formReady(st, f, memo)); }
   // Returns the next item. When every item in this pool has exploded, it keeps drilling with a light REVIEW:
   // a random exploded item (item.review = true in the result). See grade() for how review answers count.
   function pick(st, pool, rng, key) {
@@ -100,7 +107,9 @@ const FFEngine = (() => {
     const rem = eligible(st, pool);
     if (!rem.length) {
       if (!pool.length) return null;
-      let f; for (let i = 0; i < 4; i++) { f = pool[Math.floor(rng() * pool.length)]; if (f.id !== st.last || pool.length === 1) break; }
+      // review never draws a locked form B: if some operation's first way isn't all exploded (form A outside this pool), its form B stays out
+      const memo = {}, open = pool.filter(f => formReady(st, f, memo)), rv = open.length ? open : pool;
+      let f; for (let i = 0; i < 4; i++) { f = rv[Math.floor(rng() * rv.length)]; if (f.id !== st.last || rv.length === 1) break; }
       st.last = f.id; return Object.assign({}, f, { review: true });
     }
     const byId = {}; rem.forEach(f => { byId[f.id] = f; });
@@ -130,7 +139,7 @@ const FFEngine = (() => {
       const m = m0 + 1; delete st.w[id];
       if (m >= STEPS_TO_EXPLODE) {
         st.done[id] = 1; delete st.m[id]; st.bag = st.bag.filter(x => x !== id);
-        if (id.split(":")[1] === "A") ["B0", "B1"].forEach(b => { const bid = id.replace(":A:", ":" + b + ":"); if (st.bag.indexOf(bid) < 0 && !st.done[bid]) st.bag.splice(Math.floor(rng() * (st.bag.length + 1)), 0, bid); });   // this fact's form B is now unlocked: slip it into the current cycle (pick() drops it if it isn't in this pool)
+        if (id.split(":")[1] === "A" && opFirstMastered(st, id.slice(0, id.indexOf(":")))) ["B0", "B1"].forEach(b => { const bid = id.replace(":A:", ":" + b + ":"); if (st.bag.indexOf(bid) < 0 && !st.done[bid]) st.bag.splice(Math.floor(rng() * (st.bag.length + 1)), 0, bid); });   // the LAST form A of this operation just exploded, so its form B is unlocked: slip this fact's B0/B1 into the current cycle (pick() drops any not in this pool)
         return { kind: "quick", step: m, exploded: true }; }
       st.m[id] = m; return { kind: "quick", step: m, exploded: false };
     }

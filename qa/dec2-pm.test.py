@@ -60,12 +60,20 @@ with sync_playwright() as p:
             if ev("__FF.cur()"): ev("__FF.solve(300)")
             ev("__FF.duelFinish()")
     page.wait_for_timeout(300)
-    check(ev("__FF.G.overlay") == "arctestend" and "Rowboat Duel cleared" in page.inner_text("#overlay-root") and "All 44" in page.inner_text("#overlay-root"), "winning level 4 shows the Arcade Test card 'Rowboat Duel cleared / All 44 levels' (no mission screen)")
-    page.screenshot(path=OUT + "dec2pm-A-duel-test-cleared.png")
-    check(ev("localStorage.getItem('ff.guest.v2')") == before and ev("__FF.points") == pts0, "nothing was saved: the guest save is byte-for-byte what it was, points unchanged")
+    page.wait_for_function("__FF.msn && __FF.msn.ready", timeout=9000)
+    check(ev("!!__FF.msn") and "MISSION ACCOMPLISHED" in page.inner_text(".msn") and "Test run: no points" in page.inner_text(".msn") and ev("__FF.msn.got") == 0, "winning level 4 in Arcade Test shows Mission Accomplished (test run, 0 points), not the cleared card")
+    page.screenshot(path=OUT + "dec2pm-A-duel-test-mission.png")
+    page.click('[data-act="msn-go"]'); page.wait_for_timeout(600)
+    check(ev("__FF.G.screen") == "intro" and ev("__FF.intro.kind") == "ending", "Continue -> the mom ending")
+    check(ev("localStorage.getItem('ff.guest.v2')") == before and ev("__FF.points") == pts0, "nothing saved during the test ending: guest save byte-for-byte unchanged, points unchanged")
+    page.click(".iskip"); page.wait_for_function("__FF.intro && __FF.intro.phase === 'theend'", timeout=5000)
+    check(page.inner_text(".iproceed") == "Proceed to Episode II", "THE END frame has the Proceed to Episode II button")
+    page.click(".iproceed"); page.wait_for_timeout(600)
+    check(ev("__FF.G.overlay") == "arctest", "Proceed returns to the Arcade Test menu")
+    check(ev("localStorage.getItem('ff.guest.v2')") == before and ev("__FF.points") == pts0 and ev("JSON.stringify(__FF.J)") != "null", "after the ending: the real save is exactly as before")
     check(ev("__FF.J.stop") != 11 or True, "journey intact (%s)" % ev("JSON.stringify(__FF.J)")[:80])
     # out of lives
-    page.locator('[data-act="arctest-play"]').first.click(); page.wait_for_timeout(400)
+    page.locator('.arclev[data-stop="11"][data-level="1"]').click(); page.wait_for_timeout(400)
     ev("__FF.duelManual(true)")
     n = 0
     while ev("!!__FF.G.D") and n < 60:
@@ -118,7 +126,7 @@ with sync_playwright() as p:
     START_ARC = "([s, l]) => { __FF.Progress.cur || __FF.Progress.loginGuest(); __FF.arcCleanup(); const b = __FF.arcLevel(s, l); __FF.arcTest(b.engine, b.layout); __FF.arc.destroy(); let n = 0; while (__FF.arc.S.mode !== 'play' && n++ < 800) __FF.arc.steps(1); }"
     names = ev("[1, 2, 3, 4].map(l => __FF.arcLevel(6, l).layout)")
     titles = ev("[1, 2, 3, 4].map(l => __FF.ARCADE_LAYOUTS.runner[__FF.arcLevel(6, l).layout].title)")
-    titles = [__import__("re").sub(r" \d/\d$", "", t) for t in titles]
+    titles = [__import__("re").sub(r"^Level \d+: | \(\d of \d\)$", "", t) for t in titles]
     check(titles == ["River Crossing", "Rope Bridges", "Jungle Gauntlet", "Boar Charge"] and "Jungle Path" not in titles, "LM6 levels: %s (the old easy Jungle Path is gone, 4 levels kept)" % titles)
     ev(START_ARC, [6, 1]); ev("() => { const a = __FF.arc; a.rex.inv = 1e9; a.rex.x = 100; a.rex.y = 164 > a.rex.y ? a.rex.y : a.rex.y; a.steps(2); }")
     inq = ev("__FF.arc.rex.quick"); y0 = ev("__FF.arc.rex.y")

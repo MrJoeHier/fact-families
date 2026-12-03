@@ -1,5 +1,5 @@
 # Form gate QA: python3 qa/format-gate.test.py [base_url]   screenshots -> $OUT
-# Joe 2026-12-02: a form B problem ("__ x 2 = 4", "2 x __ = 4") may only appear once THAT fact's form A ("2 x 2 = __") has exploded.
+# Joe 2026-12-02 t265: a form B problem ("__ x 2 = 4", "2 x __ = 4") may only appear once EVERY form A ("2 x 2 = __") of that operation has exploded.
 # Checked where problems are really drawn: math minutes (landmarks 6-10, mixed too) and the final duel at all four levels.
 # A student with no form A mastered must still get a valid pool (form A only).
 import sys, os, functools
@@ -28,17 +28,21 @@ with sync_playwright() as p:
         seen = ev(DRAW, 24)
         check(len(seen) >= 20 and all(s[1] == 2 and ":A:" in s[0] for s in seen), "landmark %d (%s, pool %d): %d problems, every one is form A (answer after the equals)" % (stop, ev("__FF.G.op"), pool, len(seen)))
         if stop == 6: page.screenshot(path=OUT + "math-minute-stop6-formA.png")
-    print("== after mastering SOME form A facts, only those facts' form B can show up")
-    MASTER = """() => { const st = __FF.Progress.opState('add'); __FF.E.itemsFor('add', 'A').forEach((f, i) => { if (i % 2 === 0) st.done[f.id] = 1; }); __FF.Progress.save(); }"""   # every second fact's form A is mastered
-    even = set(f for f in ev("__FF.E.itemsFor('add', 'A').filter((f, i) => i % 2 === 0).map(f => f.id.slice(6))"))   # base ids "x,y" of the mastered facts
+    print("== half of addition's form A mastered: still no form B; all of it mastered: form B opens")
+    def master(every):
+        return """() => { const st = __FF.Progress.opState('add'); __FF.E.itemsFor('add', 'A').forEach((f, i) => { if (i %% %d === 0) st.done[f.id] = 1; }); __FF.Progress.save(); }""" % every
     got = []
-    for r in range(10):
-        ev("__FF.reset(); __FF.guest(); __FF.jump(0, 6)"); ev(MASTER); ev("__FF.goStop()"); ev("__FF.startRound()")
+    for r in range(6):
+        ev("__FF.reset(); __FF.guest(); __FF.jump(0, 6)"); ev(master(2)); ev("__FF.goStop()"); ev("__FF.startRound()")
         got += ev(DRAW, 24)
-    bs = [g for g in got if g[1] != 2]; base = lambda i: i.split(":")[2]
-    check(len(bs) >= 30, "once many form A facts are mastered, form B does show up (%d of %d problems)" % (len(bs), len(got)))
-    check(all(base(g[0]) in even for g in bs), "...but only for facts whose form A is mastered (no locked fact's form B)")
-    check(all(base(g[0]) not in even for g in got if g[1] == 2 and not g[2]), "mastered form A items are not asked again")
+    check(len(got) >= 100 and all(g[1] == 2 and ":A:" in g[0] for g in got), "half of addition's first way mastered: %d problems, no form B at all" % len(got))
+    got = []
+    for r in range(4):
+        ev("__FF.reset(); __FF.guest(); __FF.jump(0, 6)"); ev(master(1)); ev("__FF.goStop()"); ev("__FF.startRound()")
+        got += ev(DRAW, 24)
+    bs = [g for g in got if g[1] != 2]
+    check(len(bs) >= 60 and all(g[0].startswith("add:B") for g in bs), "all of addition's first way mastered: form B (2nd and 3rd ways) shows up (%d of %d problems)" % (len(bs), len(got)))
+    check(all(g[1] != 2 or g[2] for g in got), "mastered form A items are not asked again (only as review)")
     print("== the final duel, all four levels")
     for lv in (1, 2, 3, 4):
         ev("([n]) => { __FF.reset(); __FF.guest(); __FF.duelLevel(n); __FF.duelManual(true); __FF.duelFinish(); }", [lv]); page.wait_for_timeout(300)
@@ -50,6 +54,10 @@ with sync_playwright() as p:
     seen = ev("""() => { const out = []; for (let i = 0; i < 60; i++) { const c = __FF.cur(); if (!c) break; out.push([c.id, c.pos]); __FF.duelNext(); } return out; }""")
     if True:
         bb = [s for s in seen if s[1] != 2]
-        check(all(mast.get(s[0].replace(":B0:", ":A:").replace(":B1:", ":A:")) for s in bb), "duel level 2 with half the form A facts mastered: form B only for mastered facts (%d form B)" % len(bb))
+        check(len(seen) >= 30 and not bb, "duel level 2 with half of every operation's form A mastered: no form B at all (%d problems, %d form B)" % (len(seen), len(bb)))
+    ev("() => { const st = __FF.Progress.opState('add'); __FF.E.itemsFor('add', 'A').forEach(f => { st.done[f.id] = 1; }); __FF.G.st.bag = []; __FF.G.st.bagKey = null; }")
+    seen = ev("""() => { const out = []; for (let i = 0; i < 80; i++) { const c = __FF.cur(); if (!c) break; out.push([c.id, c.pos]); __FF.duelNext(); } return out; }""")
+    bb = [s for s in seen if s[1] != 2]
+    check(len(bb) > 0 and all(s[0].startswith("add:B") for s in bb), "duel: addition's first way all mastered -> addition form B appears, other operations' form B stay locked (%d form B: %s)" % (len(bb), sorted(set(s[0].split(':')[0] for s in bb))))
     check(not errs, "no page errors %s" % errs[:2]); br.close()
 print("FAILED: %d" % len(fails)); sys.exit(1 if fails else 0)

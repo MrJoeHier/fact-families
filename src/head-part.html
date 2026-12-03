@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
-<title>Man vs. Math: Fact Families Treasure Hunt</title>
+<title>Man vs. Math: Fact Families Adventure</title>
 <meta name="theme-color" content="#0b0805">
 <meta name="apple-mobile-web-app-title" content="Fact Families">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -410,6 +410,11 @@ body.duel #duelwrap #tag { display:none; }
 .tveil.attract.talk { justify-content:flex-start; padding-left:2vw; }
 .tveil.attract.talk > .tprompt { font-size:clamp(11px, 1.4vw, 18px); padding:12px 16px; border-width:3px; }
 .tveil.attract.talk .tscores { --sf:clamp(9px, min(1.4vw, 2vh), 16px); padding-bottom:calc(3.5vh + clamp(96px, 19vh, 170px) + 14px + env(safe-area-inset-bottom)); }
+.tveil.attract.seq > .tprompt { visibility:hidden; animation:none; }   /* the opening is running (Joe t281u): no PRESS ANY KEY any more; the Continue button takes over when Rex is done */
+.tcont { position:absolute; z-index:9; left:2vw; bottom:calc(3.5vh + env(safe-area-inset-bottom)); min-height:56px; padding:0 28px; white-space:nowrap; cursor:pointer; font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(18px, 3.2vmin, 26px); color:#3a0a06; background:#f3c65a; border:3px solid #3a0a06; border-radius:12px; box-shadow:0 5px 0 #8a5a0a; animation:tcontin .5s ease-out both; }   /* same yellow pixel button as Skip / Proceed to Episode II; sits bottom-left, clear of Rex's speech box (bottom-right) */
+.tcont:active { transform:translateY(3px); box-shadow:0 2px 0 #8a5a0a; }
+@keyframes tcontin { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce) { .tcont { animation:none; } }
 
 .tscores .tsh { font-size:calc(var(--sf) * 2); line-height:1.2; color:#ffd43b; text-shadow:0 .12em 0 #8a5a0a, 0 0 .9em rgba(255,212,59,.45); letter-spacing:.06em; text-align:center; }
 .tscores .tss { font-size:calc(var(--sf) * .85); color:#7fd6ff; text-align:center; margin-top:.7em; letter-spacing:.04em; }
@@ -426,14 +431,16 @@ body.duel #duelwrap #tag { display:none; }
 .tscores .tsr .tx, .tscores .tst .tx { width:40px; height:40px; display:flex; align-items:center; justify-content:center; }
 .tscores .tst .tx { height:auto; }
 .tscores .trex { width:28px; height:40px; image-rendering:pixelated; image-rendering:crisp-edges; vertical-align:middle; }
-.sbnm .trex { width:22px; height:32px; image-rendering:pixelated; image-rendering:crisp-edges; vertical-align:middle; }
 .tscores .tsr.me, .tscores .tsr.you { outline:.15em solid #ffd43b; background:rgba(255,212,59,.12); animation:sblink .7s steps(1, end) infinite; }
-.tscores .tsr .nm em, .sbnm em { color:#ffd43b; font-style:normal; margin-left:.4em; font-size:.85em; }
+.tscores .tsr:not(.empty) .nm { display:flex; align-items:baseline; text-overflow:clip; }   /* Joe 2026-12-02 t271: dotted leader from the name across to LEVEL WON / POINTS */
+.tscores .tsr .nmt { font-weight:inherit; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tscores .tsr .ld { flex:1 1 0; min-width:.8em; height:.18em; margin:0 .1em 0 .55em; background:repeating-linear-gradient(to right, #6f82cc 0 .18em, transparent .18em .54em); image-rendering:pixelated; }
+.tscores .tsr.top .ld { background:repeating-linear-gradient(to right, #b8952a 0 .18em, transparent .18em .54em); }
+.tscores .tsr .nm em { color:#ffd43b; font-style:normal; margin-left:.4em; font-size:.85em; }
 @keyframes sblink { 0%, 55% { outline-color:#ffd43b; background:rgba(255,212,59,.18); } 55.01%, 100% { outline-color:transparent; background:rgba(255,212,59,.04); } }
 .acover { position:fixed; inset:0; z-index:180; background:#0b0805; }
 .acover .cscreen.title { width:100%; height:100%; }
 .acover .tveil.attract { cursor:pointer; }
-.sbnm .trex { margin-right:8px; }
 .tmute { position:absolute; z-index:6; top:calc(12px + env(safe-area-inset-top)); right:12px; width:54px; height:54px; border-radius:50%; border:2px solid #f3c65a; background:rgba(20,12,4,.72); font-size:24px; cursor:pointer; }
 .trow { display:flex; gap:10px; } .trow .tarc { flex:1 1 0; }
 .tintro small { white-space:nowrap; }
@@ -444,6 +451,8 @@ body.duel #duelwrap #tag { display:none; }
 .ibox { position:relative; width:100%; box-sizing:border-box; min-height:clamp(110px, 21vh, 190px); background:#0b1638; border:4px solid #fff; outline:4px solid #0b1638; border-radius:6px; padding:30px 18px 18px; color:#fff;
   font-family:"Arcade MVM", monospace; font-size:clamp(12px, 1.75vw, 19px); line-height:1.75; text-align:left; }
 .ibox[hidden] { display:none; }
+.itext, .mst { white-space:pre-line; }
+.ibox.long { font-size:clamp(11px, 1.4vw, 16px); line-height:1.55; padding-top:26px; }   /* a line Joe split over 4+ lines: a bit smaller so the box stays on screen */   /* Joe t287u: a new line in his doc = a new line on screen */
 /* Rex's typed story on the title screen (no voice): same look as the intro's speech box, bottom right (the buttons are bottom left), tap to finish / go on */
 .tsay { position:absolute; z-index:8; right:2vw; bottom:calc(3.5vh + env(safe-area-inset-bottom)); width:min(54vw, 700px); box-sizing:border-box; min-height:clamp(96px, 19vh, 170px);
   background:#0b1638; border:4px solid #fff; outline:4px solid #0b1638; border-radius:6px; padding:28px 18px 16px; color:#fff; cursor:pointer;
@@ -456,6 +465,11 @@ body.duel #duelwrap #tag { display:none; }
 .inext { position:absolute; right:12px; bottom:6px; color:#ffd43b; opacity:0; } .inext.show { opacity:1; animation:breathe 1s infinite; }
 .iskip { position:absolute; z-index:7; top:calc(12px + env(safe-area-inset-top)); right:12px; min-height:48px; padding:0 16px; border-radius:12px; border:2px solid #3a0a06; background:#f3c65a; color:#3a0a06; font-family:"Arcade MVM", monospace; font-size:16px; font-weight:700; cursor:pointer; box-shadow:0 3px 0 #8a5a0a; }
 .cscreen.intro .tmute, .imute { right:auto; left:12px; }   /* mute at top-left so it never covers Skip */
+.iproceed { position:absolute; z-index:7; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%); min-height:56px; padding:0 28px; font-size:clamp(18px, 3.2vmin, 26px); white-space:nowrap; animation:iproceedin .5s ease-out both; }   /* Joe 2026-12-02 t272u: the button on the THE END frame */
+.iproceed { font-family:"Arcade MVM", monospace; font-weight:400; color:#3a0a06; background:#f3c65a; border:3px solid #3a0a06; border-radius:12px; box-shadow:0 5px 0 #8a5a0a; }
+.iproceed[hidden] { display:none; }
+@keyframes iproceedin { from { opacity:0; transform:translateX(-50%) translateY(14px); } to { opacity:1; transform:translateX(-50%); } }
+@media (prefers-reduced-motion:reduce) { .iproceed { animation:none; } }
 .ihint { position:absolute; bottom:calc(10px + env(safe-area-inset-bottom)); left:0; right:0; text-align:center; color:#7f8ab0; font:13px/1.4 system-ui, sans-serif; }
 @media (max-aspect-ratio: 1/1) { .iwrap { width:94vw; } .ibox { min-height:clamp(150px, 24vh, 260px); font-size:clamp(13px, 2.6vw, 22px); } }
 /* points: header chip, map / arcade pills, "+N" pop-ups */
@@ -489,32 +503,26 @@ body.duel #duelwrap #tag { display:none; }
 .achint { font-size:.85rem; color:#5a4630; margin:4px 0; text-align:center; }
 .acmsg { min-height:1.3em; margin:8px 0 2px; font-weight:700; font-size:.95rem; } .acmsg.bad { color:#b3261e; } .acmsg.ok { color:#2e6b2e; }
 .mtrophy { font-size:1.05rem; padding:0 10px; }
-/* the scoreboard: full screen, parchment rows, opens at the top */
-.sb { position:fixed; inset:0; z-index:300; display:flex; align-items:center; justify-content:center; padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
-  background:radial-gradient(ellipse at 50% 30%, rgba(40,26,12,.88), rgba(10,6,2,.96)); animation:fadeIn .2s; }
-.sbwrap { width:min(980px, 100%); max-height:100%; display:flex; flex-direction:column; background:#f3e3bf; border:3px solid #7a5a2a; border-radius:18px; box-shadow:0 18px 50px rgba(0,0,0,.5); overflow:hidden; }
-.sbhead { padding:14px 16px 8px; text-align:center; background:linear-gradient(#e9d3a3, #f3e3bf); border-bottom:2px solid #c9a76a; }
-.sbtitle { font-family:"Cinzel MVM", Georgia, serif; font-weight:900; font-size:clamp(1.3rem, 3.4vw, 2rem); color:#3b2a1a; }
-.sbsub { font-size:.85rem; color:#6a5236; margin-top:2px; }
-.sbcue { display:inline-block; margin-top:8px; padding:5px 14px; border-radius:999px; background:#3b2a1a; color:#ffd23f; font-weight:800; }
-.sbscroll { flex:1 1 auto; overflow:auto; -webkit-overflow-scrolling:touch; min-height:120px; }
-.sbt { width:100%; border-collapse:separate; border-spacing:0; font-size:clamp(.9rem, 1.9vw, 1.1rem); color:#2a1d10; }
-.sbt thead th { position:sticky; top:0; z-index:1; background:#3b2a1a; color:#ffe9a8; font-weight:800; padding:9px 8px; text-align:left; font-size:.85em; white-space:nowrap; }
-.sbt td { padding:9px 8px; border-bottom:1px solid rgba(122,90,42,.25); vertical-align:middle; }
-.sbr.a td { background:#fbf1d8; } .sbr.b td { background:#efdcb0; }
-.sbr.me td { background:#fff2b0; box-shadow:inset 0 3px 0 #e0a800, inset 0 -3px 0 #e0a800; } .sbr.me td:first-child { box-shadow:inset 3px 3px 0 #e0a800, inset 0 -3px 0 #e0a800; } .sbr.me td:last-child { box-shadow:inset -3px 3px 0 #e0a800, inset 0 -3px 0 #e0a800; }
-.sbr.hid td { opacity:.55; }
-.sbrk { width:3em; text-align:center !important; font-weight:900; color:#7a5a2a; }
-.sbnm .nm { font-weight:800; } .sbnm em { margin-left:8px; font-style:normal; font-size:.72em; font-weight:900; background:#e0a800; color:#2a1d10; padding:2px 7px; border-radius:999px; vertical-align:2px; }
-.sbhid { color:#7a6a50; font-size:.75em; }
-.sbwh .lm { font-weight:700; } .sbwh small { display:block; font-size:.78em; color:#6a5236; }
-.sbpt { text-align:right !important; font-weight:900; color:#9a4a00; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.sbfx { text-align:right !important; white-space:nowrap; font-variant-numeric:tabular-nums; } .sbfx small { color:#7a6a50; font-size:.75em; }
-.sbtc { white-space:nowrap; } .sbtc button { margin:2px; min-height:34px; padding:0 9px; border-radius:8px; border:1px solid #7a5a2a; background:#fffaf0; font-weight:700; cursor:pointer; } .sbtc button.danger { color:#b3261e; }
-.sbempty { padding:28px 10px; text-align:center; color:#6a5236; font-weight:700; }
-.sbfoot { display:flex; gap:10px; justify-content:center; padding:10px; border-top:2px solid #c9a76a; background:#ead6a8; }
-.sbfoot .big { min-width:200px; }
-@media (max-width: 600px) { .sbt th.sbfx, .sbt td.sbfx small { font-size:.75em; } .sbsub { font-size:.75rem; } }
+/* the scoreboard from the trophy button (Joe 2026-12-03 t279u: "the exact same board from the beginning"): it IS the opening HIGH SCORES screen. Same art behind it, same .tveil.attract / .tscores / .tsr markup and CSS,
+   same 10 rows and yellow prompt position; the only change is the prompt's label (CONTINUE ▶). The "Level passed!" tag floats at the very top edge and the teacher tools are a slim strip fixed to the bottom edge,
+   so neither moves the title, the rows or the prompt. */
+.sb { position:fixed; inset:0; z-index:300; background:#0b0805; animation:fadeIn .2s; }
+.sb .cscreen.title { width:100%; height:100%; animation:none; }
+.sb .tveil.attract { cursor:default; }
+.sb .tveil.attract .tscores { pointer-events:auto; }
+.sb .tveil.attract > .tprompt { cursor:pointer; }
+.sb .tprompt .sbgo { display:inline-block; text-align:center; } .sb .tprompt i { font-style:normal; line-height:0; }   /* same box as the opening prompt: as wide as its label, and the ▶ glyph's fallback font can't make it taller */
+.sb .tsr[data-uid] { cursor:pointer; }
+.sb .tsr.hid { opacity:.45; } .sb .tsr.hid .rk { color:#ff8fb1; }
+.sb .tsr.sel { outline:.15em solid #ff8fb1; background:rgba(255,143,177,.14); }
+.sb .sbcue { position:absolute; top:calc(.7vh + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:3; pointer-events:none; white-space:nowrap; font-family:"Arcade MVM", monospace; font-size:clamp(9px, min(1.25vw, 2vh), 14px); line-height:1.2;
+  padding:.3em .9em; border:.2em solid #ff8fb1; background:#05070f; color:#9fe4ff; letter-spacing:.04em; text-transform:uppercase; }
+.sb .sbstrip { position:absolute; left:0; right:0; bottom:0; z-index:6; box-sizing:border-box; display:flex; align-items:center; gap:.6em; min-height:30px; padding:2px calc(8px + env(safe-area-inset-right)) calc(2px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+  background:rgba(5,7,15,.96); border-top:2px solid #2a3a7a; font-family:"Arcade MVM", monospace; font-size:clamp(9px, min(1.1vw, 1.8vh), 13px); color:#9fe4ff; text-transform:uppercase; white-space:nowrap; overflow:hidden; }
+.sb .sbstrip button { flex:none; min-height:26px; padding:0 .8em; border-radius:0; border:.15em solid #6f82cc; background:#05070f; color:#9fe4ff; font:inherit; text-transform:uppercase; cursor:pointer; }
+.sb .sbstrip button.danger { color:#ff8fb1; border-color:#ff8fb1; }
+.sb .sbstrip .sbsel { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; color:#fff; } .sb .sbstrip .sbsel b { color:#ff8fb1; font-weight:400; }
+.sb .sbstrip .sbhint { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; color:#7f8ab0; }
 
 /* ---- 8-bit map screen ---- */
 .cscreen.map { background:#0e1630 repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 2px, transparent 2px 4px); }

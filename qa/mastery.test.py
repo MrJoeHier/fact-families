@@ -110,7 +110,7 @@ with sync_playwright() as p:
             page.screenshot(path=OUT + "lose-math-time.png")
             page.click("text=Try again"); page.wait_for_timeout(300)
             ev(page, "__FF.endRound(false, 'strength')"); page.wait_for_timeout(900)
-            check("OUT OF STRENGTH" in page.inner_text("#cine"), "math strength-lose uses the new lose screen")
+            check("TOO MANY MISTAKES!" in page.inner_text("#cine"), "math strength-lose uses the new lose screen")
             page.screenshot(path=OUT + "lose-math-strength.png")
             ev(page, "__FF.mapScreen(); __FF.jump(0, 2); __FF.J.phase = 'arcade'; __FF.J.lives = 1"); page.wait_for_timeout(200)
             ev(page, "__FF.arcadeLost()")

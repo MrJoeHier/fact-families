@@ -9,8 +9,9 @@ const MAP_U = 4;
 const mpE = FFEngine, mpEsc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const MAP_RULES = ["Get the same fact three times quickly.", "Mastered facts will eventually explode."];
 // one story, one voyage: the direction line for each leg of the trip (shown in the map's info bar, not on the map itself)
-const MAP_LEG = ["Sneak across the harbor", "Board the Black Factor", "Creep below deck", "Climb to the crow's nest", "Swim to the wreck",
-  "Follow the island trail", "Scale Skull Rock", "Dig through the crystal caves", "Race down Danger Mountain", "Hop across the lagoon"];
+// Joe's doc (t287u): the map banner uses each landmark's official name
+const MAP_LEG = ["Port Town Chase", "Aboard the Black Factor", "The Treasure Hold", "Crow's Nest Climb", "Shipwreck Reef",
+  "Skull Island", "Cliffs of Insanity", "Crystal Caves", "Danger Mountain", "Shark Lagoon"];
 const MC = { ink: "#14101c", gold: "#f8c83a", cream: "#f8ecc8", navy: "#1d2b53",
   deep: "#1c4fa0", sea: "#2160b8", sea2: "#2f8fd8", shal: "#59c5ec", foam: "#d8f8f8", wave: "#3f7fd8",
   lag0: "#2fb8aa", lag1: "#62e0cc", lag2: "#c4fbe8" };

@@ -48,6 +48,16 @@ const ArcadeKit = (() => {
   // Small text (6px) is drawn with our own crisp 5x5 pixel letters instead of the 8px arcade font shrunk down, where B and D,
   // or O and Q, blur into each other ("RUBY" could read "RUDY"). Same 6px advance per letter, so every bubble keeps its size.
   const GLYPH5 = {"A": 18415150, "B": 16301615, "C": 31491134, "D": 16303663, "E": 32554047, "F": 1096767, "G": 32039998, "H": 18415153, "I": 32641183, "J": 6594844, "K": 18128177, "L": 32539681, "M": 18405233, "N": 18667121, "O": 15255086, "P": 1097263, "Q": 23385646, "R": 18136623, "S": 16267326, "T": 4329631, "U": 15255089, "V": 4539953, "W": 18732593, "X": 18157905, "Y": 4329809, "Z": 32575775, "0": 15324974, "1": 14815366, "2": 32553487, "3": 16267791, "4": 8682793, "5": 16268351, "6": 15252526, "7": 4334111, "8": 15252014, "9": 15235630, "!": 4198532, "?": 4207150, ".": 4194304, ",": 2228224, "'": 132, "\"": 330, "-": 14336, "+": 145536, ":": 131200, "/": 1118480, "(": 8523912, ")": 2232450, "&": 23386406, "=": 459200, "*": 332096, "×": 332096, "÷": 4208644, "%": 17895697, "#": 11512810, "<": 8521864, ">": 2236546};
+  const TITLE_W = 224 - 44;   // level titles wrap inside this width, clear of the pause button in the top corner
+  function wrapText(b, text, maxW) {   // "\n" starts a new line; a line wider than maxW breaks between words ("(3 of 4)" stays together)
+    const out = [];
+    String(text).split("\n").forEach(par => {
+      let cur = "";
+      (par.match(/\([^)]*\)|\S+/g) || [""]).forEach(word => { const t = cur ? cur + " " + word : word; if (cur && b.measureText(t).width > maxW) { out.push(cur); cur = word; } else cur = t; });
+      out.push(cur);
+    });
+    return out;
+  }
   function pixelFont(ctx) {
     const fill = ctx.fillText.bind(ctx), meas = ctx.measureText.bind(ctx), small = () => /^6px/.test(ctx.font);
     ctx.measureText = t => small() ? { width: String(t).length * 6 } : meas(t);
@@ -124,12 +134,16 @@ const ArcadeKit = (() => {
     };
     G.win = () => { if (S.mode === "play") G.setMode("win"); };
     G.stepOnly = () => step();   // one fixed-timestep update without drawing (test bots)
-    G.centerText = (text, y, color, size) => {
-      b.font = size === "s" ? fontS : font; const w = b.measureText(text).width, x = Math.round((W - w) / 2);
-      b.fillStyle = "#000"; b.fillText(text, x + 1, y + 1); b.fillStyle = color; b.fillText(text, x, y);
+    // Joe t286u/t287u: an empty line ("" = Joe cleared it) draws nothing; a line too wide for the field wraps between words (up: extra lines go above y, so READY! stays put)
+    G.centerText = (text, y, color, size, up, maxW) => {
+      if (!text) return;
+      b.font = size === "s" ? fontS : font; const lines = wrapText(b, text, maxW || W - 6), lh = size === "s" ? 8 : 10;
+      lines.forEach((l, i) => { const yy = up ? y - (lines.length - 1 - i) * lh : y + i * lh, w = b.measureText(l).width, x = Math.round((W - w) / 2);
+        b.fillStyle = "#000"; b.fillText(l, x + 1, yy + 1); b.fillStyle = color; b.fillText(l, x, yy); });
     };
-    G.bubble = (x, y, text) => {   // "\n" in the text makes a two-line bubble (it grows upward)
-      b.font = fontS; const lines = String(text).split("\n"), hh = 4 + 8 * lines.length, w = Math.ceil(Math.max(...lines.map(l => b.measureText(l).width))) + 8;
+    G.bubble = (x, y, text) => {   // "\n" in the text makes a two-line bubble (it grows upward); a very long line wraps; "" draws nothing
+      if (!text) return;
+      b.font = fontS; const lines = wrapText(b, text, W - 16), hh = 4 + 8 * lines.length, w = Math.ceil(Math.max(...lines.map(l => b.measureText(l).width))) + 8;
       const bx = clamp(Math.round(x - w / 2), 2, W - w - 2), by = Math.max(16, Math.round(y - hh));
       b.fillStyle = "#fff"; b.fillRect(bx, by, w, hh); b.fillStyle = "#000"; b.fillRect(bx, by, w, 1); b.fillRect(bx, by + hh - 1, w, 1); b.fillRect(bx, by, 1, hh); b.fillRect(bx + w - 1, by, 1, hh);
       lines.forEach((l, i) => b.fillText(l, bx + 4, by + 9 + 8 * i));
@@ -216,9 +230,11 @@ const ArcadeKit = (() => {
       spr(b, SPR.coin, 52, 3, false); b.fillStyle = "#fff"; b.fillText(S.coins + "/" + hooks.coinTotal(), 62, 10);
       if (hooks.hud) hooks.hud(b);
       const sc = String(RP ? opts.hudScore() : S.score).padStart(6, "0"); b.font = font; b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
-      if (S.mode === "ready" && !(K.introFrames && !S.deaths && S.t < K.introFrames - 75)) { G.centerText(layout.title.toUpperCase(), 120, "#ffd23f"); G.centerText(S.deaths ? "TRY AGAIN!" : "READY!", 134, "#fff"); if (layout.hint && !S.deaths) G.centerText(layout.hint, 148, "#9fd3ff", "s"); }
+      if (S.mode === "ready" && !(K.introFrames && !S.deaths && S.t < K.introFrames - 75)) { const ry = (hooks && hooks.readyY) || 120, TT = layout.title.toUpperCase(); b.font = font;
+        const tn = wrapText(b, TT, TITLE_W).length - 1, up = ry - tn * 10 >= 24, dy = up ? 0 : tn * 10;   // a 2-line title grows up, or down (and READY! with it) when it would hit the HUD
+        G.centerText(TT, ry, "#ffd23f", null, up, TITLE_W); G.centerText(S.deaths ? "TRY AGAIN!" : "READY!", ry + 14 + dy, "#fff"); if (layout.hint && !S.deaths) G.centerText(layout.hint, ry + 28 + dy, "#9fd3ff", "s"); }
       if (S.mode === "over") drawAwayTitle(b, W, S.t, H);
-      if (S.mode === "win" && S.t > K.winFrames - 110) { G.centerText("STAGE CLEAR!", 128, "#ffd23f"); G.centerText(layout.winLine || "WELL DONE, REX!", 142, "#fff", "s"); }
+      if (S.mode === "win" && S.t > K.winFrames - 110) { G.centerText("STAGE CLEAR!", 128, "#ffd23f"); G.centerText(layout.winLine != null ? layout.winLine : "WELL DONE, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); G.centerText("PAUSED", 128, "#fff"); }
       blitShake(ctx, buf, canvas, S.t, S.mode === "over");
     }
@@ -273,6 +289,6 @@ const ArcadeKit = (() => {
     if (t > 10 || t <= 0) return null;
     return t > 5 ? "s" + Math.ceil(t) : "h" + (Math.ceil(t * 2) / 2);
   }
-  return { countdownBeat, W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, drawAwayTitle, blitShake, FINAL_OVER_FRAMES: 84, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
+  return { wrapText, TITLE_W, countdownBeat, W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, drawAwayTitle, blitShake, FINAL_OVER_FRAMES: 84, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
 })();
 /*KIT-END*/

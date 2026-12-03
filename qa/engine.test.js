@@ -68,7 +68,7 @@ t("pool change (stop 5 -> 6) starts a fresh cycle", () => {
   E.pick(st, E.poolFor("add", 5), r, "add:A"); assert.equal(st.bag.length, 195);
   E.pick(st, E.poolFor("add", 6), r, "add:AB"); assert.equal(st.bag.length, 195, "no form A mastered: only the form A items are in the cycle"); assert.equal(st.bagKey, "add:AB");
 });
-// Joe 2026-12-02: form B (missing operand) only after THAT fact's form A has exploded, at every landmark, in math rounds and the duel
+// Joe 2026-12-02 t265: form B (missing operand, the 2nd and 3rd ways) only after EVERY form A of that operation has exploded, at every landmark, in math rounds and the duel
 t("form gate: a student with no form A mastered gets form A only, even at landmarks 6-10 (valid pool)", () => {
   for (const [op, stop] of [["add", 6], ["sub", 7], ["div", 8], ["mul", 9], ["mixed", 10], ["add", 10]]) {
     const st = op === "mixed" ? E.mixedState(E.newState("mixed"), (() => { const S = {}; return o => S[o] || (S[o] = E.newState(o)); })()) : E.newState(op), r = rngFrom(40 + stop), pool = E.poolFor(op, stop);
@@ -76,29 +76,41 @@ t("form gate: a student with no form A mastered gets form A only, even at landma
     for (let i = 0; i < 500; i++) { const f = E.pick(st, pool, r, E.poolKey(op, stop)); assert(f.form === "A" && f.pos === 2 && !f.review, op + " " + stop + ": drew " + f.id); }
   }
 });
-t("form gate: a fact's form B unlocks only when that fact's form A explodes (per fact, not per level)", () => {
-  const st = E.newState("add"), r = rngFrom(41), pool = E.poolFor("add", 6), a = "add:A:2,2", b0 = "add:B0:2,2", b1 = "add:B1:2,2";
-  assert(!E.formReady(st, pool.find(f => f.id === b0)) && !E.formReady(st, pool.find(f => f.id === b1)));
-  for (let i = 0; i < 3; i++) E.grade(st, a, true, 1, r);   // 3 quick right answers: form A of 2 + 2 explodes
-  assert(st.done[a] && E.formReady(st, pool.find(f => f.id === b0)) && E.formReady(st, pool.find(f => f.id === b1)), "both B forms of 2 + 2 are unlocked");
-  assert(!E.formReady(st, pool.find(f => f.id === "add:B0:2,3")) && !E.formReady(st, pool.find(f => f.id === "add:B1:3,2")), "other facts' form B stay locked");
-  const seen = {}; for (let i = 0; i < 4000; i++) { const f = E.pick(st, pool, r, "add:AB"); seen[f.id] = 1; if (f.form === "B") assert(f.x === 2 && f.y === 2, "form B drawn for another fact: " + f.id); }
-  assert(seen[b0] && seen[b1], "the unlocked form B items do get asked"); assert(!seen[a], "the exploded form A is not asked again");
-  assert.equal(E.eligible(st, pool).length, 195 + 2);
+const masterA = (st, op, every) => E.itemsFor(op, "A").forEach((f, i) => { if (i % every === 0) st.done[f.id] = 1; });
+t("form gate: half of addition's form A exploded -> still no addition form B", () => {
+  const st = E.newState("add"), r = rngFrom(41), pool = E.poolFor("add", 6); masterA(st, "add", 2);
+  assert(st.done["add:A:2,2"] && !E.formReady(st, pool.find(f => f.id === "add:B0:2,2")) && !E.formReady(st, pool.find(f => f.id === "add:B1:2,2")), "even a mastered fact's form B stays locked");
+  assert(!E.opFirstMastered(st, "add"));
+  for (let i = 0; i < 3000; i++) { const f = E.pick(st, pool, r, "add:AB"); assert(f.form === "A" && !st.done[f.id], "drew " + f.id); }
+  assert.equal(E.eligible(st, pool).length, 98);
 });
-t("form gate: a form B item slips into the current cycle right after its form A explodes", () => {
-  const st = E.newState("add"), r = rngFrom(42), pool = E.poolFor("add", 6); E.pick(st, pool, r, "add:AB");
+t("form gate: the last addition form A explodes -> addition form B opens (and slips into the cycle); subtraction form B stays locked", () => {
+  const S = {}, stateOf = o => S[o] || (S[o] = E.newState(o)), mx = E.mixedState(E.newState("mixed"), stateOf), r = rngFrom(42), pool = E.poolFor("mixed", 10);
+  const addA = E.itemsFor("add", "A"); addA.slice(1).forEach(f => { S.add = stateOf("add"); S.add.done[f.id] = 1; });
+  masterA(stateOf("sub"), "sub", 2);   // subtraction: only half its first way
+  E.pick(mx, pool, r, "mixed:AB");
+  assert(!E.formReady(mx, pool.find(f => f.id === "add:B0:2,3")), "one addition form A left: addition form B still locked");
+  const last = addA[0].id; for (let i = 0; i < 3; i++) E.grade(mx, last, true, 1, r);
+  assert(S.add.done[last] && E.opFirstMastered(stateOf("add"), "add"));
+  const b0 = last.replace(":A:", ":B0:"), b1 = last.replace(":A:", ":B1:");
+  assert(mx.bag.includes(b0) || mx.bag.includes(b1), "the last fact's form B slipped into the cycle");
+  assert(E.formReady(mx, pool.find(f => f.id === "add:B0:2,3")) && E.formReady(mx, pool.find(f => f.id === "add:B1:3,2")), "every addition form B is open");
+  assert(!E.formReady(mx, pool.find(f => f.id === "sub:B0:5,2")) && !E.formReady(mx, pool.find(f => f.form === "B" && f.op === "sub")), "subtraction form B stays locked");
+  const seen = { add: 0, sub: 0 }; for (let i = 0; i < 3000; i++) { const f = E.pick(mx, pool, r, "mixed:AB"); if (f.form === "B") { assert(f.op === "add", "locked form B drawn: " + f.id); seen.add++; } }
+  assert(seen.add > 0, "addition form B does get asked");
+});
+t("form gate: the per-fact slip waits for the whole first way", () => {
+  const st = E.newState("add"), r = rngFrom(43), pool = E.poolFor("add", 6); E.pick(st, pool, r, "add:AB");
   for (let i = 0; i < 3; i++) E.grade(st, "add:A:5,4", true, 1, r);
-  assert(st.bag.includes("add:B0:5,4") && st.bag.includes("add:B1:5,4"), "B0 and B1 of 5 + 4 are in the bag");
+  assert(!st.bag.includes("add:B0:5,4") && !st.bag.includes("add:B1:5,4"), "5 + 4 exploded but addition's first way isn't done: no form B in the bag");
 });
-t("form gate: shared across mixed stops, and review (everything mastered) still works", () => {
-  const S = {}, stateOf = o => S[o] || (S[o] = E.newState(o)), mx = E.mixedState(E.newState("mixed"), stateOf), r = rngFrom(43), pool = E.poolFor("mixed", 10);
-  for (let i = 0; i < 3; i++) E.grade(mx, "mul:A:6,7", true, 1, r);   // exploded via the mixed state, stored in the x state
-  assert(S.mul.done["mul:A:6,7"]);
-  const seen = new Set(); for (let i = 0; i < 2500; i++) { const f = E.pick(mx, pool, r, "mixed:AB"); if (f.form === "B") seen.add(f.id); }
-  assert([...seen].every(id => id === "mul:B0:6,7" || id === "mul:B1:6,7"), "only 6 x 7's form B appears: " + [...seen].slice(0, 4));
-  const st = E.newState("add"); E.poolFor("add", 6).forEach(f => { st.done[f.id] = 1; });
-  const f = E.pick(st, E.poolFor("add", 6), r, "add:AB"); assert(f.review, "everything exploded: light review");
+t("form gate: review never draws a locked form B; full mastery still reviews", () => {
+  const st = E.newState("add"), r = rngFrom(44), pool = E.poolFor("add", 6).filter(f => f.form === "B" || f.y < 7);   // a pool whose form A is only part of the first way
+  pool.filter(f => f.form === "A").forEach(f => { st.done[f.id] = 1; });
+  assert(!E.opFirstMastered(st, "add") && E.eligible(st, pool).length === 0);
+  for (let i = 0; i < 500; i++) { const f = E.pick(st, pool, r, "x"); assert(f.review && f.form === "A", "review drew " + f.id); }
+  const st2 = E.newState("add"); E.poolFor("add", 6).forEach(f => { st2.done[f.id] = 1; });
+  const f = E.pick(st2, E.poolFor("add", 6), r, "add:AB"); assert(f.review, "everything exploded: light review");
 });
 t("missed item gets slipped back into the current cycle", () => {
   const st = E.newState("add"), r = rngFrom(8), pool = E.poolFor("add", 1);

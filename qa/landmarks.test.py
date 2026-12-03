@@ -14,7 +14,7 @@ fails = []
 def check(cond, msg):
     print(("  ok  " if cond else "  FAIL ") + msg)
     if not cond: fails.append(msg)
-MAPLEG = ["Sneak across the harbor", "Board the Black Factor", "Creep below deck", "Climb to the crow's nest", "Swim to the wreck", "Follow the island trail", "Scale Skull Rock", "Dig through the crystal caves", "Race down Danger Mountain", "Hop across the lagoon"]
+MAPLEG = ["Port Town Chase", "Aboard the Black Factor", "The Treasure Hold", "Crow's Nest Climb", "Shipwreck Reef", "Skull Island", "Cliffs of Insanity", "Crystal Caves", "Danger Mountain", "Shark Lagoon"]   # Joe 2026-12-03: the info bar uses the landmark names
 NAMES = ["Port Town Chase", "Aboard the Black Factor", "The Treasure Hold", "Crow's Nest Climb", "Shipwreck Reef", "Skull Island", "Cliffs of Insanity", "Crystal Caves", "Danger Mountain", "Shark Lagoon"]
 ENGINES = ["crossing", "runner", "cave", "climb", "crossing", "runner", "climb", "cave", "runner", "crossing"]
 OPS = ["add", "sub", "mul", "div", "mixed", "add", "sub", "div", "mul", "mixed"]
@@ -47,7 +47,7 @@ with sync_playwright() as p:
     check(rec.get("map") == 2 and rec["coins"] == {} and [j["stop"], j["level"], j["phase"], j["lives"]] == [3, 2, "arcade", 4] and rec["treasure"] == 7 and rec["pools"]["add"]["done"].get("add:A:3,4"),
           "old save migrated: stop 3 level 2 arcade, 4 lives, 7 treasure and mastered facts kept, old coin lists cleared, map=2")
     t = page.inner_text("#cine")
-    check("Creep below deck" in t and "Continue to the arcade" in t, "map: Landmark 3 · Creep below deck, arcade waiting")
+    check("The Treasure Hold" in t and "Continue to the arcade" in t, "map: Landmark 3 · The Treasure Hold, arcade waiting")
     ev("__FF.reset(); __FF.guest(); __FF.mapScreen()"); page.wait_for_timeout(300)
 
     # ---- 2. campaign order + map ----
@@ -56,13 +56,13 @@ with sync_playwright() as p:
     check(got == [[e, o] for e, o in zip(ENGINES, OPS)], "games + math per landmark: %s" % got)
     svg = ev("document.querySelector('.mapsvg').textContent")
     check(not any(n in svg for n in MAPLEG) and "Rowboat" not in svg and "RoboDuel" not in svg and page.locator(".mapsvg .stop").count() == 11, "map: numbers only (no leg plaques, no duel name), 11 stops")
-    check("Sneak across the harbor" in page.inner_text("#cine"), "the leg's direction line is still in the map's info bar")
-    check(wait_contains(page, "#mstext", "Black Factor") and wait_contains(page, "#mstext", "Port Town", 2000), "stop 1 story banner: Pete snatches the map in Port Town, the Black Factor")
+    check("Port Town Chase" in page.inner_text("#cine"), "the landmark name is in the map's info bar")
+    check(wait_contains(page, "#mstext", "snatched the treasure map") and wait_contains(page, "#mstext", "sails away on his ship", 3000), "stop 1 story banner: Pete snatched the treasure map (Joe's doc text)")
     page.screenshot(path=OUT + "map-landmark-1.png")
     # the Rowboat Duel (stop 11): banner; jumped there with no lives, so a math minute comes first
     ev("__FF.jump(0, 11)"); page.wait_for_timeout(300)
     t = page.inner_text("#cine")
-    check("Face Pete" in t and "Rowboat" not in t and wait_contains(page, "#mstext", "Catch him and duel him for it!") and page.locator('[data-act="stop"]').count() == 1, "stop 11 banner: Face Pete (no lives yet -> math round button)")
+    check("Face off" in t and "Rowboat" not in t and wait_contains(page, "#mstext", "Catch him and duel him for it!") and page.locator('[data-act="stop"]').count() == 1, "stop 11 banner: Face off (no lives yet -> math round button)")
     page.screenshot(path=OUT + "map-rowboat-duel.png")
     ev("__FF.reset(); __FF.guest(); __FF.mapScreen()"); page.wait_for_timeout(200)
     # teacher tools: 11 buttons (10 landmarks + duel)
@@ -79,12 +79,12 @@ with sync_playwright() as p:
         open_level(1, lv); ev("() => { const a = __FF.arc; a.steps(90); }")
         canvas("L1-port-town-chase-%d-%s.png" % (lv, LV1[lv - 1]))
         info = ev("[__FF.arc.layout.title, __FF.arc.layout.hint]")
-        check(info[0].startswith(["Port Town Street", "Harbor Docks", "Fish Wharf", "The Black Factor"][lv - 1]) and info[0].endswith("%d/4" % lv), "Port Town Chase level %d title: %s" % (lv, info))
+        check(info[0] == "Level %d: %s (%d of 4)" % (lv, ["Look Both Ways", "Harbor Docks", "Fish Wharf", "Stowaway"][lv - 1], lv), "Port Town Chase level %d title: %s" % (lv, info))
     for lv in (1, 2, 3, 4):
         open_level(2, lv); ev("(sc) => { const a = __FF.arc; a.holdHazards(false); a.teleport(sc, 30); a.steps(60); }", [1, 1, 0, 3][lv - 1])
         canvas("L2-black-factor-%d-%s.png" % (lv, LV2[lv - 1]))
         info = ev("[__FF.arc.layout.title, __FF.arc.layout.skin.scene]")
-        check(info[0] == ["The Stern", "The Main Mast", "The Cargo Deck", "The Bow"][lv - 1] + " %d/4" % lv and info[1] == ["stern", "mast", "cargo", "bow"][lv - 1], "Black Factor level %d: %s" % (lv, info))
+        check(info[0] == "Level %d: %s (%d of 4)" % (4 + lv, ["The Stern", "The Main Mast", "The Cargo Deck", "The Bow"][lv - 1], lv) and info[1] == ["stern", "mast", "cargo", "bow"][lv - 1], "Black Factor level %d: %s" % (lv, info))
     open_level(2, 1); ev("() => __FF.arc.teleport(0, 30)"); canvas("L2-black-factor-1-stern-cabin-and-wheel.png")
 
     # ---- 4. cutscene beats ----
@@ -114,7 +114,7 @@ with sync_playwright() as p:
     check(hidden == ["slide", True], "Rex follows Pete down the rope and disappears below (%s)" % hidden)
     ev("() => { const a = __FF.arc; a.resume(); }"); page.wait_for_timeout(1800)
     t = page.inner_text("#overlay-root")
-    check(ev("__FF.G.overlay") == "arcwin" and "Aboard the Black Factor cleared" in t and "slid down a rope" in t, "stage-clear card: Pete slid down a rope into the hold, Rex followed")
+    check(ev("__FF.G.overlay") == "arcwin" and "Aboard the Black Factor cleared" in t and "Follow him below!" in t, "stage-clear card: Follow him below! (Joe's doc text)")
     page.screenshot(path=OUT + "beat-L2-end-7-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
     skip_score_flash(page)
@@ -134,13 +134,13 @@ with sync_playwright() as p:
         open_level(3, lv); ev("() => { const a = __FF.arc; a.steps(200); }")
         canvas("L3-treasure-hold-%s.png" % LV3[lv - 1])
         info = ev("[__FF.arc.layout.title, __FF.arc.guards().filter(g => g.kind !== 'rat').length, __FF.arc.guards().filter(g => g.kind === 'rat').length, __FF.arc.layout.skin.scene]")
-        check(info[0] == ["The Lower Hold", "Crate Stacks", "Hammock Ropes", "Cargo Maze"][lv - 1] + " %d/4" % lv and info[1] == [1, 1, 2, 2][lv - 1] and info[2] == [1, 1, 0, 0][lv - 1] and info[3] == "hold",
+        check(info[0] == "Level %d: %s (%d of 4)" % (8 + lv, ["The Lower Hold", "Crate Stacks", "Hammock Ropes", "Cargo Maze"][lv - 1], lv) and info[1] == [1, 1, 2, 2][lv - 1] and info[2] == [1, 1, 0, 0][lv - 1] and info[3] == "hold",
               "Treasure Hold level %d: %s (deckhands, rats)" % (lv, info))
     for lv in (1, 2, 3, 4):
         open_level(4, lv); ev("() => { const a = __FF.arc; a.steps(330); }")
         canvas("L4-crows-nest-%s.png" % LV4[lv - 1])
         info = ev("[__FF.arc.layout.title, __FF.arc.layout.skin.scene, __FF.arc.K.barrelEvery, !!__FF.arc.layout.mop, __FF.arc.K.gullEvery > 0, (__FF.arc.layout.sails || []).length, __FF.arc.K.sway]")
-        check(info[0] == ["Lower Rigging", "Broken Ratlines", "Yardarm Gaps", "The Crow's Nest"][lv - 1] + " %d/4" % lv and info[1] == "mast" and info[2] == 2 and info[3]
+        check(info[0] == "Level %d: %s (%d of 4)" % (12 + lv, ["Lower Rigging", "Broken Ratlines", "Yardarm Gaps", "The Crow's Nest"][lv - 1], lv) and info[1] == "mast" and info[2] == 2 and info[3]
               and info[4] == (lv >= 3) and (info[5] > 0) == (lv == 3) and (info[6] > 0) == (lv == 4), "Crow's Nest level %d: %s (barrels, mop, gulls, sails, sway)" % (lv, info))
     # power-up, gulls, sails, sway
     open_level(4, 1)
@@ -161,7 +161,7 @@ with sync_playwright() as p:
     check(max(r) - min(r) > 6, "The Crow's Nest: the mast sways, so the yardarm's tilt changes (%s)" % r)
     # landmark 3 intro + footsteps ending in the real journey
     open_level(3, 1, False); ev("() => { const a = __FF.arc; while (a.S.t < 60) a.steps(1); }"); canvas("beat-L3-intro-grab-the-gold.png")
-    check(ev("__FF.arc.S.mode") == "ready" and "FIND PIRATE PETE" in ev("__FF.arc.layout.intro"), "Treasure Hold level 1 intro: 'Grab the gold, then find Pirate Pete!'")
+    check(ev("__FF.arc.layout.intro") is None and not ev("__FF.arc.K.introFrames"), "Treasure Hold level 1: no intro line (Joe cleared it in the doc)")
     ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 3, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
     page.wait_for_timeout(300); ev("__FF.arc.pause()")
     ev("""() => { const a = __FF.arc; let n = 0; while (a.S.mode !== 'play' && n++ < 400) a.steps(1); a.holdGuards(true); a.collectAllBut(0); a.applyCollected([]); const g = a.gold.find(q => !q.got); a.teleport(12, 3); a.input.up = true; let k = 0; while (a.S.mode === 'play' && k++ < 400) a.steps(1); a.input.up = false; }""")
@@ -197,19 +197,19 @@ with sync_playwright() as p:
 
     # ---- 4c. landmark 5: Shipwreck Reef ----
     print("== Shipwreck Reef")
-    LV5 = ["1-floating-wreckage", "2-tide-flats", "3-wreckage-field", "4-surf-zone"]
+    LV5 = ["1-floating-wreckage", "2-shark-waters", "3-wreckage-field", "4-surf-zone"]
     for lv in (1, 2, 3, 4):
         open_level(5, lv); ev("() => { const a = __FF.arc; a.steps(150); }")
         canvas("L5-shipwreck-reef-%s.png" % LV5[lv - 1])
         info = ev("[__FF.arc.layout.title, __FF.arc.layout.goal.type, __FF.arc.layout.startDeck]")
-        check(info == [["Floating Wreckage", "Tide Flats", "Wreckage Field", "The Surf Zone"][lv - 1] + " %d/4" % lv, "beach", "wreck"], "Shipwreck Reef level %d: %s" % (lv, info))
+        check(info == ["Level %d: %s (%d of 4)" % (16 + lv, ["Floating Wreckage", "Shark Waters", "Wreckage Field", "The Surf Zone"][lv - 1], lv), "beach", "wreck"], "Shipwreck Reef level %d: %s" % (lv, info))
     def find_clock(js):
         ev("(js) => { const a = __FF.arc, f = new Function('a', 'c', 'return ' + js); let c = a.clock(); for (let k = 0; k < 3000; k++) if (f(a, c + k)) { a.setClock(c + k); break; } a.holdTraffic(true); }", js)
-    open_level(5, 2); find_clock("a.tideState(8, c) === 'warn' && a.tideState(6, c) === 'wet'"); ev("() => __FF.arc.teleport(2, 10)"); canvas("L5-shipwreck-reef-tide-coming-in.png")
+    open_level(5, 2); find_clock("true"); ev("() => __FF.arc.teleport(2, 10)"); canvas("L5-shipwreck-reef-shark-waters.png")
     open_level(5, 3); find_clock("a.diveState(3, 0, c) === 'warn' && a.diveState(8, 2, c) === 'under'"); ev("() => __FF.arc.teleport(7, 9)"); canvas("L5-shipwreck-reef-wreck-sinking-and-jellyfish.png")
     open_level(5, 4); find_clock("a.waveState(6, c) === 'warn' && a.waveState(3, c) === 'sweep'"); ev("() => __FF.arc.teleport(7, 9)"); canvas("L5-shipwreck-reef-big-waves.png")
     open_level(5, 1, False); ev("() => { const a = __FF.arc; while (a.S.t < 60) a.steps(1); }"); canvas("beat-L5-intro-we-hit-a-reef.png")
-    check(ev("__FF.arc.S.mode") == "ready" and "REEF" in ev("__FF.arc.layout.intro"), "Shipwreck Reef level 1 intro: 'We hit a reef! Hop to the beach!'")
+    check(ev("__FF.arc.layout.intro") is None, "Shipwreck Reef level 1: no intro line (Joe cleared it in the doc)")
     ev("() => { const a = __FF.arc; a.steps(5); a.pressJump && a.pressJump(); a.input.jumpQ = 8; a.steps(1); }")
     check(ev("[__FF.arc.S.mode, __FF.arc.rex.row]") == ["play", 12], "a HOP tap skips the reef intro (and Rex doesn't hop)")
     # level 4 end in the real journey: Rex reaches the beach, Pete runs into the jungle, boot prints
@@ -237,7 +237,7 @@ with sync_playwright() as p:
         open_level(6, lv); ev("(sc) => { const a = __FF.arc; a.teleport(sc, 20); a.tick(100); }", SHOT6[lv - 1])
         canvas("L6-skull-island-%s.png" % LV6[lv - 1])
         info = ev("[__FF.arc.layout.title, __FF.arc.layout.skin.scene, __FF.arc.layout.screens.length]")
-        check(info == [["River Crossing", "Rope Bridges", "Jungle Gauntlet", "Boar Charge"][lv - 1] + " %d/4" % lv, ["river", "bridge", "jungle", "ruins"][lv - 1], 6], "Skull Island level %d: %s" % (lv, info))
+        check(info == ["Level %d: %s (%d of 4)" % (20 + lv, ["River Crossing", "Rope Bridges", "Jungle Gauntlet", "Boar Charge"][lv - 1], lv), ["river", "bridge", "jungle", "ruins"][lv - 1], 6], "Skull Island level %d: %s" % (lv, info))
     # every coin can be reached (search bot with hazards held, starting from the left of the coin's screen), and none by just running the trail
     COIN_BOT = r"""(i) => { const a = __FF.arc, c = a.coinList[i]; a.holdHazards(true); a.clearBarrels(); a.coinList.forEach(q => { q.got = false; }); a.S.coins = 0; a.S.lives = 99;
       a.teleport(c.scr, 8); a.rex.inv = 999; const ACTS = [[], ["right"], ["left"], ["right", "jump"], ["jump"], ["left", "jump"]];
@@ -319,13 +319,13 @@ with sync_playwright() as p:
         ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L6-end-%s.png" % nm)
     ev("() => __FF.arc.resume()"); page.wait_for_timeout(2200)
     t = page.inner_text("#overlay-root")
-    check(ev("__FF.G.overlay") == "arcwin" and "Skull Island cleared" in t and "Skull Rock" in t, "stage-clear card: the boot prints led to Skull Rock")
+    check(ev("__FF.G.overlay") == "arcwin" and "Skull Island cleared" in t and "Cliffs of Insanity" in t, "stage-clear card: the boot prints led to the Cliffs of Insanity")
     page.screenshot(path=OUT + "beat-L6-end-5-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
     skip_score_flash(page)
     check(ev("[__FF.J.stop, __FF.J.level, __FF.J.phase]") == [7, 1, "math"], "-> map at landmark 7, Cliffs of Insanity")
     page.screenshot(path=OUT + "map-landmark-7.png")
-    check(wait_contains(page, "#mstext", "Skull Rock"), "landmark 7 banner: the trail ends at Skull Rock")
+    check(wait_contains(page, "#mstext", "Cliffs of Insanity"), "landmark 7 banner: the trail ends at the Cliffs of Insanity")
 
     # ---- Landmark 7: Cliffs of Insanity (climb, subtraction), 4 levels up the face of Skull Rock beside the waterfall ----
     print("== landmark 7: Cliffs of Insanity")
@@ -334,7 +334,7 @@ with sync_playwright() as p:
     for lv in (1, 2, 3, 4):
         open_level(7, lv)
         info = ev("(() => { const a = __FF.arc, L = a.layout; return { title: L.title, scene: L.skin.scene, crumble: a.floors.filter(f => f.crumble).length, spray: (L.spray || []).length, coco: a.K.cocoEvery, exit: L.capExit }; })()")
-        check(info["title"] == T7[lv - 1] + " %d/4" % lv and info["scene"] == "cliff", "level %d is %s on the Skull Rock cliff (%s)" % (lv, T7[lv - 1], info))
+        check(info["title"] == "Level %d: %s (%d of 4)" % (24 + lv, T7[lv - 1], lv) and info["scene"] == "cliff", "level %d is %s on the Skull Rock cliff (%s)" % (lv, T7[lv - 1], info))
         ev("() => { const a = __FF.arc; a.rex.inv = 9999; a.steps(260); }"); canvas("L7-cliffs-%s.png" % LV7[lv - 1])
     # boulders: Pete rolls rocks (boulder sprite on the cliff), level 1 is slow
     open_level(7, 1)
@@ -365,7 +365,7 @@ with sync_playwright() as p:
     ev("() => { const a = __FF.arc; let n = 0; while (n++ < 400 && !a.S.balls.some(b => b.coco && b.y > 100)) a.steps(1); }"); canvas("L7-cliffs-bouncing-coconut.png")
     # intro: "The trail ends at Skull Rock! Up the vines!"; a JUMP tap skips it
     open_level(7, 1, False); ev("() => { const a = __FF.arc; while (a.S.t < 60) a.steps(1); }"); canvas("beat-L7-intro-trail-ends-at-skull-rock.png")
-    check(ev("__FF.arc.S.mode") == "ready" and "SKULL ROCK" in ev("__FF.arc.layout.intro"), "Cliffs level 1 intro: 'The trail ends at Skull Rock! Up the vines!'")
+    check(ev("__FF.arc.S.mode") == "ready" and "CLIFFS OF INSANITY" in ev("__FF.arc.layout.intro"), "Cliffs level 1 intro: 'The trail ends at the Cliffs of Insanity! Up the vines!'")
     ev("() => { const a = __FF.arc; a.steps(5); a.pressJump(); a.steps(1); }")
     check(ev("[__FF.arc.S.mode, __FF.arc.rex.state]") == ["play", "ground"], "a JUMP tap skips the Cliffs intro (and doesn't make Rex jump)")
     # level 4 end in the real journey: Pete runs into the cave in the skull's mouth
@@ -377,7 +377,7 @@ with sync_playwright() as p:
         ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L7-end-%s.png" % nm)
     ev("() => __FF.arc.resume()"); page.wait_for_timeout(2400)
     t = page.inner_text("#overlay-root")
-    check(ev("__FF.G.overlay") == "arcwin" and "Cliffs of Insanity cleared" in t and "Skull Rock" in t, "stage-clear card: Pete ran into the cave in Skull Rock's mouth (%s)" % t[:120].replace("\n", " "))
+    check(ev("__FF.G.overlay") == "arcwin" and "Cliffs of Insanity cleared" in t and "Crystal Cave" in t, "stage-clear card: Pete ran into the Crystal Cave (%s)" % t[:120].replace("\n", " "))
     page.screenshot(path=OUT + "beat-L7-end-5-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
     skip_score_flash(page)
@@ -393,7 +393,7 @@ with sync_playwright() as p:
         open_level(8, lv)
         # Joe 2026-12-02: The Crystal Room (L3) gets a bat so it is harder than Crisscross (L2)
         info = ev("(() => { const a = __FF.arc, L = a.layout; return { title: L.title, scene: L.skin.scene, gorillas: a.guards().filter(g => g.kind === 'gorilla').length, bats: a.guards().filter(g => g.kind === 'bat').length, ruby: a.gold.filter(g => g.ruby).length}; })()")
-        check(info["title"] == T8[lv - 1] + " %d/4" % lv and info["scene"] == "crystal" and info["gorillas"] == [1, 1, 2, 2][lv - 1] and info["bats"] == [0, 2, 1, 1][lv - 1] and info["ruby"] == (1 if lv == 4 else 0),
+        check(info["title"] == "Level %d: %s (%d of 4)" % (28 + lv, T8[lv - 1], lv) and info["scene"] == "crystal" and info["gorillas"] == [1, 1, 2, 2][lv - 1] and info["bats"] == [0, 2, 1, 1][lv - 1] and info["ruby"] == (1 if lv == 4 else 0),
               "level %d is %s in the crystal caves (%s)" % (lv, T8[lv - 1], info))
         ev("() => { const a = __FF.arc; a.rex.inv = 9999; a.tick(200); }"); canvas("L8-crystal-caves-%s.png" % LV8[lv - 1])
     # Gorilla Guardians fall into dug holes, grumble and climb back out
@@ -452,11 +452,11 @@ with sync_playwright() as p:
     # ---- Landmark 9: Danger Mountain (runner), 4 levels down the mountain to Shark Lagoon ----
     print("== landmark 9: Danger Mountain")
     LV9 = ["1-jungle-trail", "2-rocky-slope", "3-canyon-crossing", "4-the-mud-slide"]
-    T9 = ["Jungle Trail", "Rocky Slope", "Canyon Crossing", "The Mud Slide"]
+    T9 = ["Jungle Trail", "Rocky Canyon", "Canyon Crossing", "The Mud Slide"]   # Joe 2026-12-03 doc: Rocky Canyon
     for lv in (1, 2, 3, 4):
         open_level(9, lv); ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 30); a.tick(4); }"); canvas("L9-danger-mountain-%s.png" % LV9[lv - 1])
         info = ev("[__FF.arc.layout.title, !!__FF.arc.layout.skin.mountain, __FF.arc.layout.skin.scene, __FF.arc.layout.screens.length, __FF.arc.coinList.length]")
-        check(info == [T9[lv - 1] + " %d/4" % lv, True, ["trail", "rocky", "canyon", "mud"][lv - 1], 6, 12], "Danger Mountain level %d: %s" % (lv, info))
+        check(info == ["Level %d: %s (%d of 4)" % (32 + lv, T9[lv - 1], lv), True, ["trail", "rocky", "canyon", "mud"][lv - 1], 6, 12], "Danger Mountain level %d: %s" % (lv, info))
         walked = ev(WALK6); miss = []
         for i in range(8):
             open_level(9, lv); r = ev(COIN_BOT, i)
@@ -497,9 +497,9 @@ with sync_playwright() as p:
     open_level(9, 4); ev("() => { const a = __FF.arc; a.holdHazards(true); a.teleport(1, 40); a.tick(10); }"); canvas("L9-danger-mountain-mud-slide.png")
     # intro: "Got to catch that Pirate Pete!"; a JUMP tap skips it
     open_level(9, 1, False); ev("() => { const a = __FF.arc; while (a.S.t < 60) a.steps(1); }"); canvas("beat-L9-intro-got-to-catch-pirate-pete.png")
-    check(ev("__FF.arc.S.mode") == "ready" and "CATCH THAT" in ev("__FF.arc.layout.intro"), "Danger Mountain level 1 intro: 'Got to catch that Pirate Pete!'")
-    ev("() => { const a = __FF.arc; a.steps(5); a.pressJump(); a.steps(1); }")
-    check(ev("[__FF.arc.S.mode, __FF.arc.rex.state]") == ["play", "ground"], "a JUMP tap skips the Danger Mountain intro")
+    check(ev("__FF.arc.layout.intro") is None, "Danger Mountain level 1: no intro line (Joe cleared it in the doc)")
+    ev("() => { const a = __FF.arc; let n = 0; while (a.S.mode === 'ready' && n++ < 200) a.steps(1); }")
+    check(ev("[__FF.arc.S.mode, __FF.arc.rex.state, __FF.arc.S.t <= 2]") == ["play", "ground", True], "no Danger Mountain intro now: the plain READY runs straight into play")
     # level 4 end in the real journey: the lagoon shore, Pete rows away with the ruby chest, Rex: he's getting away!
     ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 9, level: 4, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
     page.wait_for_timeout(300); ev("__FF.arc.pause()")
@@ -522,33 +522,36 @@ with sync_playwright() as p:
 
     # ---- Landmark 10: Shark Lagoon (crossing), 4 levels across the lagoon to Pete's rowboat ----
     print("== landmark 10: Shark Lagoon")
-    LV10 = ["1-mangrove-roots", "2-mangrove-channel", "3-open-lagoon", "4-catch-pete"]
+    LV10 = ["1-open-lagoon", "2-gator-channel", "3-sandbar-shallows", "4-catch-pete"]   # Joe 2026-12-02 t254 reorder
     for lv in (1, 2, 3, 4):
         open_level(10, lv); ev("() => { const a = __FF.arc; a.steps(150); }")
         canvas("L10-shark-lagoon-%s.png" % LV10[lv - 1])
         info = ev("[__FF.arc.layout.title, __FF.arc.layout.goal.type, __FF.arc.coinList.length]")
-        check(info == [["Mangrove Roots", "Mangrove Channel", "Open Lagoon", "Catch Pete"][lv - 1] + " %d/4" % lv, "rowboat" if lv == 4 else "mangrove", 4], "Shark Lagoon level %d: %s" % (lv, info))
+        check(info == ["Level %d: %s (%d of 4)" % (36 + lv, ["Open Lagoon", "Gator Channel", "Sandbar Shallows", "Catch Pete"][lv - 1], lv), "rowboat" if lv == 4 else "mangrove", 4], "Shark Lagoon level %d: %s" % (lv, info))
     # shark fins: a splash, never a bite
-    open_level(10, 1)
-    r = ev("""() => { const a = __FF.arc, R = 3, fx = a.laneAt(R).fins; let c = a.clock(); for (let k = 0; k < 6000; k++) { const P = fx.count * fx.spacing; const v = (((fx.offset + fx.dir * fx.speed * a.K.speedMul * (c + k)) % P) + P) % P - fx.len + fx.len / 2; if (v > 40 && v < 190 && a.platformAt(R, v, c + k) && a.platformAt(R, v, c + k + 1)) { a.setClock(c + k); a.teleportX(v, R); break; } }
+    open_level(10, 3)
+    r = ev("""() => { const a = __FF.arc, R = 1, fx = a.laneAt(R).fins; let c = a.clock(); for (let k = 0; k < 6000; k++) { const P = fx.count * fx.spacing; const v = (((fx.offset + fx.dir * fx.speed * a.K.speedMul * (c + k)) % P) + P) % P - fx.len + fx.len / 2; if (v > 40 && v < 190 && a.platformAt(R, v, c + k) && a.platformAt(R, v, c + k + 1)) { a.setClock(c + k); a.teleportX(v, R); break; } }
       a.rex.inv = 0; a.steps(1); return { mode: a.S.mode, text: a.S.dieText, kind: a.S.dieKind }; }""")
     check(r["mode"] == "dying" and r["text"] == "SPLASH!" and r["kind"] == "splash", "a shark fin = a splash, never a bite (%s)" % r)
-    open_level(10, 1); find_clock("(() => { const fx = a.laneAt(9).fins, P = fx.count * fx.spacing, v = (((fx.offset + fx.dir * fx.speed * a.K.speedMul * c) % P) + P) % P; return v > 80 && v < 140; })()"); ev("() => __FF.arc.teleport(7, 12)"); canvas("L10-shark-lagoon-shark-fin.png")
+    open_level(10, 3); find_clock("(() => { const fx = a.laneAt(9).fins, P = fx.count * fx.spacing, v = (((fx.offset + fx.dir * fx.speed * a.K.speedMul * c) % P) + P) % P; return v > 80 && v < 140; })()"); ev("() => __FF.arc.teleport(7, 12)"); canvas("L10-shark-lagoon-shark-fin.png")
     # still rocks: they never move, Rex can stand on one for 3 s
-    open_level(10, 1)
-    r = ev("() => { const a = __FF.arc, R = 2, x0 = a.items(R)[2]; a.teleportX(x0 + 11, R); a.rex.inv = 0; let n = 0; while (a.S.mode === 'play' && n++ < 180) a.steps(1); return { mode: a.S.mode, still: a.items(R)[2] === x0, x: a.rex.x - x0 }; }")
+    open_level(10, 2)
+    r = ev("() => { const a = __FF.arc, R = 1, x0 = a.items(R)[2]; a.teleportX(x0 + 11, R); a.rex.inv = 999; let n = 0; while (a.S.mode === 'play' && n++ < 180) a.steps(1); return { mode: a.S.mode, still: a.items(R)[2] === x0, x: a.rex.x - x0 }; }")
     check(r["mode"] == "play" and r["still"] and r["x"] == 11, "a lagoon rock stays put and holds Rex (%s)" % r)
     # dolphins leap in arcs and carry Rex up with them
     open_level(10, 2)
-    r = ev("""() => { const a = __FF.arc, R = 5, l = a.laneAt(R); let c = a.clock(); for (let k = 0; k < 3000; k++) { const x = a.items(R, c + k)[1]; if (a.leapH(R, 1, c + k) === 0 && a.leapH(R, 1, c + k + 20) > 0 && x > 20 && x < 90) { a.setClock(c + k); break; } }
+    r = ev("""() => { const a = __FF.arc, R = 9, l = a.laneAt(R); let c = a.clock(); for (let k = 0; k < 3000; k++) { const x = a.items(R, c + k)[1]; if (a.leapH(R, 1, c + k) === 0 && a.leapH(R, 1, c + k + 20) > 0 && x > 20 && x < 90) { a.setClock(c + k); break; } }
       a.teleportX(a.items(R)[1] + l.len / 2, R); a.rex.inv = 0; let top = 0, n = 0; while (a.S.mode === 'play' && n++ < 90) { a.steps(1); top = Math.max(top, a.leapH(R, 1)); } return { mode: a.S.mode, top: Math.round(top) }; }""")
     check(r["mode"] == "play" and r["top"] >= 10, "a dolphin leaps in an arc with Rex riding it (%s)" % r)
-    open_level(10, 2); find_clock("a.leapH(5, 1, c) > 10 && a.items(5, c)[1] > 60 && a.items(5, c)[1] < 150"); ev("() => { const a = __FF.arc; a.teleportX(a.items(5)[1] + 16, 5); a.draw(); }"); canvas("L10-shark-lagoon-dolphin-leap.png")
-    # whirlpools pull a rider toward their middle
-    open_level(10, 3)
-    r = ev("() => { const a = __FF.arc, R = 2, l = a.laneAt(R), w = l.whirl[0]; const base = l.dir * l.speed * a.K.speedMul; return { left: +(a.carry(R, w.x - 20) - base).toFixed(2), right: +(a.carry(R, w.x + 20) - base).toFixed(2), off: +(a.carry(R, w.x + w.w + 10) - base).toFixed(2) }; }")
-    check(r["left"] > 0 and r["right"] < 0 and r["off"] == 0, "a whirlpool pulls Rex sideways toward its middle (%s)" % r)
-    open_level(10, 3); ev("() => { const a = __FF.arc; a.teleport(7, 6); a.steps(30); }"); canvas("L10-shark-lagoon-whirlpools.png")
+    open_level(10, 2); find_clock("a.leapH(9, 1, c) > 10 && a.items(9, c)[1] > 60 && a.items(9, c)[1] < 150"); ev("() => { const a = __FF.arc; a.teleportX(a.items(9)[1] + 16, 9); a.draw(); }"); canvas("L10-shark-lagoon-dolphin-leap.png")
+    # whirlpools (Joe 2026-12-02 t254): a fixed dark eye in the lane; touching it = WHIRLPOOL!, no invisible sideways pull
+    open_level(10, 1)
+    r = ev("() => { const a = __FF.arc, R = 2, l = a.laneAt(R), w = l.whirl[0], base = l.dir * l.speed * a.K.speedMul; return { eye: a.hazardAt(R, w.x + 3) != null, clear: a.hazardAt(R, w.x + w.core + 6) == null, pull: +(a.carry(R, w.x - 5) - base).toFixed(3) }; }")
+    check(r["eye"] and r["clear"] and r["pull"] == 0, "a whirlpool's eye is deadly, just beside it is safe, and it no longer drags Rex sideways (%s)" % r)
+    r = ev("""() => { const a = __FF.arc, R = 2, w = a.laneAt(R).whirl[0]; let c = a.clock(); for (let k = 0; k < 3000; k++) if (a.platformAt(R, w.x, c + k) && a.platformAt(R, w.x, c + k + 1)) { a.setClock(c + k); break; }
+      a.teleportX(w.x, R); a.rex.inv = 0; a.steps(1); return [a.S.mode, a.S.dieText]; }""")
+    check(r == ["dying", "WHIRLPOOL!"], "riding a lily into the whirlpool's eye = WHIRLPOOL! (%s)" % r)
+    open_level(10, 1); ev("() => { const a = __FF.arc; a.teleport(7, 6); a.steps(30); }"); canvas("L10-shark-lagoon-whirlpools.png")
     # Pete's rowboat rocks back and forth; landing in it wins, missing it = SPLASH
     open_level(10, 4)
     r = ev("""() => { const a = __FF.arc, c0 = a.clock(); let mn = 1e9, mx = -1e9; for (let k = 0; k < 900; k++) { const x = a.boatX(c0 + k); mn = Math.min(mn, x); mx = Math.max(mx, x); }
@@ -559,7 +562,7 @@ with sync_playwright() as p:
     check(r == ["dying", "SPLASH!"], "missing Pete's rowboat = SPLASH (%s)" % r)
     # intro: "He's getting away! Hop across the lagoon!"; a HOP tap skips it
     open_level(10, 1, False); ev("() => { const a = __FF.arc; while (a.S.t < 60) a.steps(1); }"); canvas("beat-L10-intro-hes-getting-away.png")
-    check(ev("__FF.arc.S.mode") == "ready" and "GETTING AWAY" in ev("__FF.arc.layout.intro"), "Shark Lagoon level 1 intro: 'He's getting away! Hop across the lagoon!'")
+    check(ev("__FF.arc.layout.intro") is None, "Shark Lagoon level 1: no intro line (Joe cleared it in the doc)")
     ev("() => { const a = __FF.arc; a.steps(5); a.input.jumpQ = 8; a.steps(1); }")
     check(ev("[__FF.arc.S.mode, __FF.arc.rex.row]") == ["play", 12], "a HOP tap skips the lagoon intro (and Rex doesn't hop)")
     # level 4 end in the real journey: Rex jumps into Pete's rowboat, swords up -> the Rowboat Duel
@@ -572,7 +575,7 @@ with sync_playwright() as p:
         ev("(t) => { const a = __FF.arc; while (a.S.t < t && !a.S.ended) a.steps(1); }", t); canvas("beat-L10-end-%s.png" % nm)
     ev("() => __FF.arc.resume()"); page.wait_for_timeout(2400)
     t = page.inner_text("#overlay-root")
-    check(ev("__FF.G.overlay") == "arcwin" and "Shark Lagoon cleared" in t and "rowboat" in t and "Rowboat Duel" in t, "stage-clear card: Rex jumped into Pete's rowboat, swords up (%s)" % t[:140].replace("\n", " "))
+    check(ev("__FF.G.overlay") == "arcwin" and "Shark Lagoon cleared" in t and "rowboat" in t and "To Face off" in t, "stage-clear card: Rex jumped into Pete's rowboat, swords up (%s)" % t[:140].replace("\n", " "))
     page.screenshot(path=OUT + "beat-L10-end-4-card.png")
     page.click('[data-act="arc-next"]'); page.wait_for_timeout(500)
     skip_score_flash(page)
@@ -632,17 +635,19 @@ with sync_playwright() as p:
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); page.wait_for_timeout(100)
     check(st == "climb", "iPad: holding the d-pad up climbs the rope ladder (%s)" % st)
     # Shipwreck Reef: HOP button and the d-pad on a sandbar
-    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 5, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
+    ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 5, level: 3, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
     page.wait_for_timeout(700); tap("#jumpb"); page.wait_for_timeout(200)
     check(wait_play(), "iPad: tapping HOP during the reef intro skips to play")
-    ev("() => { const a = __FF.arc; a.holdTraffic(true); a.teleport(7, 8); }"); page.wait_for_timeout(100)
-    tap("#jumpb", 60); page.wait_for_timeout(400)
-    r1 = ev("__FF.arc.rex.row")
+    ev("() => { const a = __FF.arc; a.holdTraffic(true); a.teleport(7, 9); }"); page.wait_for_timeout(100)   # (level 3: row 9 is the sandbar; row 8 above it is water)
     b = page.locator("#dpad").bounding_box(); x, y = b["x"] + b["width"] * 0.88, b["y"] + b["height"] / 2
     x0 = ev("__FF.arc.rex.x"); cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 4}]}); page.wait_for_timeout(150)
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); page.wait_for_timeout(300)
     page.screenshot(path=OUT + "ipad-shipwreck-reef-touch.png")
-    check(r1 == 7 and ev("__FF.arc.rex.x") > x0, "iPad: HOP hops up a row and the d-pad hops right on the sandbar (row %s)" % r1)
+    dx_ok = ev("__FF.arc.rex.x") > x0
+    ev("() => { const a = __FF.arc; a.holdTraffic(true); a.teleport(7, 9); }"); page.wait_for_timeout(100)
+    tap("#jumpb", 60); page.wait_for_timeout(400)
+    r1 = ev("__FF.arc.rex.row")
+    check(r1 == 8 and dx_ok, "iPad: HOP hops up a row and the d-pad hops right on the sandbar (row %s)" % r1)
     # Skull Island: JUMP skips the intro, JUMP jumps, the d-pad runs (and wades through quicksand)
     ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 6, level: 2, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
     wait_play(); ev("__FF.arc.holdHazards(true)")
@@ -693,7 +698,8 @@ with sync_playwright() as p:
     # Shark Lagoon: HOP skips the intro, then hops Rex up onto the lily pads
     ev("""(() => { __FF.reset(); __FF.guest(); Object.assign(__FF.J, { op: 0, stop: 10, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); })()""")
     page.wait_for_timeout(900); tap("#jumpb"); page.wait_for_timeout(200)
-    check(wait_play(), "iPad: tapping HOP during the lagoon intro skips to play")
+    check(wait_play(), "iPad: tapping HOP during READY starts play (no lagoon intro now; a crossing's first tap also hops)")
+    ev("() => { const a = __FF.arc; a.rex.inv = 99; a.teleportX(a.rex.x, 12); a.steps(30); }")
     ev("() => { const a = __FF.arc; let c = a.clock(); for (let k = 0; k < 3000; k++) if (a.items(11, c + k).some(x => Math.abs(x + 15 - a.rex.x) < 2)) { a.setClock(c + k); break; } }")
     tap("#jumpb", 60); page.wait_for_timeout(400)
     r10 = ev("[__FF.arc.rex.row, __FF.arc.S.mode]"); page.screenshot(path=OUT + "ipad-shark-lagoon-touch.png")

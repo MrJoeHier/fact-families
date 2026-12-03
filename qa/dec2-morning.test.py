@@ -38,8 +38,8 @@ with sync_playwright() as p:
     ev("__FF.arc.draw()"); page.screenshot(path=OUT + "dec2-crow-tip-end.png")
 
     print("== 2 Shipwreck Reef: the last crab row (just before the beach) is doubled")
-    lanes = ev("""() => ['reefWreckage', 'reefTideFlats', 'reefWreckField', 'reefSurf'].map(k => { const cr = __FF.ARCADE_LAYOUTS.crossing[k].lanes.filter(l => l.kind === 'crab').sort((a, b) => a.row - b.row)[0]; return [cr.row, cr.count]; })""")
-    check(lanes == [[1, 6], [5, 6], [1, 6], [1, 4]], "crab row nearest the beach (row, count) per level: L1 1/6 (was 3), L2 5/6 (was 3), L3 1/6 (was 3), L4 1/4 (was 2): %s" % lanes)
+    lanes = ev("""() => ['reefWreckage', 'reefTideFlats', 'reefWreckField', 'reefSurf'].map(k => { const cr = __FF.ARCADE_LAYOUTS.crossing[k].lanes.filter(l => l.kind === 'crab').sort((a, b) => a.row - b.row)[0]; return cr ? [cr.row, cr.count] : null; })""")
+    check(lanes == [None, None, [1, 6], [1, 4]], "crab row nearest the beach (row, count) per level: L1 and L2 are all sea now (Dec 2 pm, no crabs), L3 1/6 (was 3), L4 1/4 (was 2): %s" % lanes)
     check(ev("Object.keys(__FF.ARCADE_LAYOUTS.crossing).filter(k => k.startsWith('lagoon')).every(k => !__FF.ARCADE_LAYOUTS.crossing[k].lanes.some(l => l.kind === 'crab'))"), "Shark Lagoon (landmark 10) has no crabs, so the note is about Shipwreck Reef")
 
     print("== 3 LM6.2 Rope Bridges (was 6.3): the monkey and the birds stay; the coconut just obeys gravity")

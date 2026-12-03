@@ -45,9 +45,9 @@ with sync_playwright() as p:
         page.goto(BASE); page.wait_for_timeout(2200)
         page.screenshot(path=OUT + name + "-1-title.png")
         page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.click("text=Play as Guest", force=True); page.wait_for_timeout(700); page.evaluate("__FF.setAnim(0)")
-        check(page.evaluate("__FF.G.screen") == "map" and "Pirate Island" in page.inner_text("#cine") and "Sneak across the harbor" in page.inner_text("#cine") and "Rowboat" not in page.inner_text("#cine"), "start -> map, Pirate Island (Addition) with the voyage directions")
+        check(page.evaluate("__FF.G.screen") == "map" and "Episode I" in page.inner_text("#cine") and "Port Town Chase" in page.inner_text("#cine") and "Rowboat" not in page.inner_text("#cine"), "start -> map, Episode I with Landmark 1 · Port Town Chase")
         page.wait_for_timeout(3600)
-        check("snatched the treasure map right here in Port Town" in page.inner_text("#mstext") and fits(page, ".mstory") and fits(page, ".mbar .big"), "stop 1 story banner typed on the map, banner + button on screen")
+        check("Pirate Pete snatched the treasure map!" in page.inner_text("#mstext") and fits(page, ".mstory") and fits(page, ".mbar .big"), "stop 1 story banner typed on the map, banner + button on screen")
         page.screenshot(path=OUT + name + "-2b-map-story.png")
         if name == "desktop":
             page.click(".mstory"); page.wait_for_timeout(400)
@@ -84,8 +84,8 @@ with sync_playwright() as p:
         page.wait_for_timeout(400)
         # stop 6: the mix (form A + missing first/second, once that fact's form A is mastered)
         page.evaluate("__FF.jump(0, 6)"); page.wait_for_timeout(500)
-        # (form B only shows for facts whose form A has exploded, so master half of the form A facts first; qa/format-gate.test.py covers the gate itself)
-        page.evaluate("() => { const st = __FF.Progress.opState('add'); __FF.E.itemsFor('add', 'A').forEach((f, i) => { if (i % 2 === 0) st.done[f.id] = 1; }); __FF.Progress.save(); }")
+        # (form B only shows once every addition form A has exploded, so master all of them first; qa/format-gate.test.py covers the gate itself)
+        page.evaluate("() => { const st = __FF.Progress.opState('add'); __FF.E.itemsFor('add', 'A').forEach(f => { st.done[f.id] = 1; }); __FF.Progress.save(); }")   # Joe t265: form B only once ALL of addition's form A is exploded
         page.click("text=Go to Landmark 6"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
         seen = set()
         for i in range(25):
@@ -100,9 +100,9 @@ with sync_playwright() as p:
         if name == "desktop":
             for i in range(60):
                 c = page.evaluate("__FF.cur()"); seen.add(c["pos"])
-                if seen >= {0, 1, 2}: break
+                if seen >= {0, 1}: break
                 page.evaluate("__FF.solve(2500)"); page.wait_for_timeout(300)
-            check(seen >= {0, 1, 2}, "stop 6 mixes answer-after-= and missing first/second: %s" % sorted(seen))
+            check(seen >= {0, 1}, "stop 6 with addition's first way all exploded mixes missing first and missing second: %s" % sorted(seen))
             page.keyboard.press("Escape"); page.wait_for_timeout(200); page.click("text=Quit to map"); page.wait_for_timeout(300)
             page.evaluate("__FF.reset(); __FF.jump(0, 1)"); page.wait_for_timeout(400)
             page.click("text=Go to Landmark 1"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
@@ -162,7 +162,7 @@ with sync_playwright() as p:
             def crossing_win():
                 wait_play()
                 page.evaluate("""(() => { const a = __FF.arc; a.rex.inv = 99; const l = a.laneAt(1);
-                  if (l && l.type === 'water') { let c = a.clock(); for (let k = 0; k < 4000; k++) if (a.platformAt(1, 112, c + k) && !a.platformAt(1, 112, c + k).head && a.platformAt(1, 112, c + k + 1) && !a.platformAt(1, 112, c + k + 1).head) { a.setClock(c + k); break; } a.holdTraffic(true); a.teleportX(112, 1); }
+                  if (l && l.type === 'water') { let c = a.clock(); for (let k = 0; k < 4000; k++) if (a.platformAt(1, 112, c + k) && !a.platformAt(1, 112, c + k).head && a.platformAt(1, 112, c + k + 1) && !a.platformAt(1, 112, c + k + 1).head && (a.boatX(c + k) == null || (a.boatX(c + k) <= 100 && a.boatX(c + k) + 56 >= 124))) {   /* Pete's rowboat (Shark Lagoon L4) must be under the hop too */ a.setClock(c + k); break; } a.holdTraffic(true); a.teleportX(112, 1); }
                   else { a.holdTraffic(true); a.teleport(7, 1); }
                   a.input.tap = 'up'; })()""")
                 for i in range(60):
@@ -172,7 +172,7 @@ with sync_playwright() as p:
             check("Level 1 cleared" in page.inner_text("#overlay-root") and page.evaluate("[__FF.J.stop, __FF.J.level, __FF.J.lives]") == [1, 2, L1 - 1], "level 1 cleared -> stop 1 level 2, lives kept (%s)" % page.evaluate("[__FF.J.stop, __FF.J.level, __FF.J.lives, __FF.G.overlay]"))
             page.screenshot(path=OUT + "desktop-9b-level-cleared.png")
             page.click('[data-act="arc-nextlevel"]'); page.wait_for_timeout(500)
-            check(page.evaluate("__FF.arc.engine") == "crossing" and "2/4" in page.evaluate("__FF.arc.layout.title") and page.evaluate("__FF.arc.S.lives") == L1 - 1, "level 2 of Port Town Chase starts with the same lives (%s)" % page.evaluate("__FF.arc.layout.title"))
+            check(page.evaluate("__FF.arc.engine") == "crossing" and "(2 of 4)" in page.evaluate("__FF.arc.layout.title") and page.evaluate("__FF.arc.S.lives") == L1 - 1, "level 2 of Port Town Chase starts with the same lives (%s)" % page.evaluate("__FF.arc.layout.title"))
             page.evaluate("__FF.J.level = 4; __FF.arcadeScreen()"); page.wait_for_timeout(500); crossing_win()
             check("Port Town Chase cleared" in page.inner_text("#overlay-root") and "Black Factor set sail" in page.inner_text("#overlay-root"), "level 4 cleared -> stop cleared card (Rex leaped aboard the Black Factor)")
             page.click('[data-act="arc-next"]'); page.wait_for_timeout(300)
@@ -180,7 +180,7 @@ with sync_playwright() as p:
             check(page.evaluate("[__FF.J.stop, __FF.J.level, __FF.J.lives, __FF.J.carry, __FF.J.phase]") == [2, 1, 0, L1 - 1, "math"], "level 4 beaten -> stop 2 level 1, %d lives carried, math minute first" % (L1 - 1))
             page.wait_for_timeout(1700)
             check("Carried over: %d" % (L1 - 1) in page.inner_text("#cine"), "map shows carried-over lives")
-            check(wait_contains(page, "#mstext", "Catch Pete and dodge everything he throws at you!"), "stop 2 story banner (Aboard the Black Factor)")
+            check(wait_contains(page, "#mstext", "Chase Pete and dodge what he throws at you!"), "stop 2 story banner (Aboard the Black Factor)")
             page.screenshot(path=OUT + "desktop-10-map-stop2.png")
             page.click("text=Go to Landmark 2"); page.wait_for_timeout(400)
             check("Carried over: %d" % (L1 - 1) in page.inner_text("#overlay-root"), "start card shows carried-over lives")
@@ -206,7 +206,7 @@ with sync_playwright() as p:
             check(page.evaluate("__FF.G.overlay") == "start" and "landmark 2" in page.inner_text("#overlay-root").lower(), "one tap back to a landmark-2 math round")
             page.click("text=Go!"); page.wait_for_timeout(300); finish_round(page, 1000)
             page.click("text=To Aboard the Black Factor"); page.wait_for_timeout(400)
-            check(page.evaluate("__FF.arc.engine") == "runner" and "3/4" in page.evaluate("__FF.arc.layout.title"), "math win -> resumes the Black Factor at level 3 (%s)" % page.evaluate("__FF.arc.layout.title"))
+            check(page.evaluate("__FF.arc.engine") == "runner" and "(3 of 4)" in page.evaluate("__FF.arc.layout.title"), "math win -> resumes the Black Factor at level 3 (%s)" % page.evaluate("__FF.arc.layout.title"))
             page.evaluate("__FF.jump(0, 2)"); page.wait_for_timeout(300); page.click("text=Go to Landmark 2"); page.wait_for_timeout(300)
             # timer and strength losses
             page.click("text=Go!"); page.wait_for_timeout(300)
@@ -218,14 +218,14 @@ with sync_playwright() as p:
             check(page.evaluate("__FF.timeLeft() > 59"), "try again = fresh minute")
             for i in range(9): page.evaluate("__FF.wrong(500)"); page.wait_for_timeout(60)
             page.wait_for_timeout(300)
-            check("OUT OF STRENGTH" in page.inner_text("#cine"), "9 mistakes -> lose")
+            check("TOO MANY MISTAKES!" in page.inner_text("#cine"), "9 mistakes -> lose")
             # teacher tools by long-press
             page.wait_for_timeout(2100); page.click("#cine .lquit[data-act=\"map\"]"); page.wait_for_timeout(500)
             box = page.locator("#mtitle").bounding_box(); page.mouse.move(box["x"] + 20, box["y"] + 10); page.mouse.down(); page.wait_for_timeout(1200); page.mouse.up(); page.wait_for_timeout(200)
             check(page.evaluate("__FF.G.overlay") == "teacher", "long-press map title opens teacher tools")
             page.screenshot(path=OUT + "desktop-14-teacher.png")
             page.click('[data-tpstop="6"]'); page.click('[data-act="tp-jump"]'); page.wait_for_timeout(400)
-            check("follow the island trail" in page.inner_text("#cine").lower() and page.evaluate("__FF.J.stop") == 6, "teacher jump to stop 6 (Skull Island)")
+            check("skull island" in page.inner_text("#cine").lower() and page.evaluate("__FF.J.stop") == 6, "teacher jump to stop 6 (Skull Island)")
             # review mode
             page.evaluate("__FF.teacherPanel()"); page.wait_for_timeout(200); page.click("text=Explode all facts"); page.click("text=Close"); page.wait_for_timeout(200)
             page.click("text=Go to Landmark 6"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
@@ -243,7 +243,7 @@ with sync_playwright() as p:
             # stop 10 level 4 -> Rowboat Duel -> dinner ending -> quest complete
             page.evaluate("__FF.jump(0, 10); __FF.J.level = 4"); page.wait_for_timeout(300); page.click("text=Go to Landmark 10"); page.wait_for_timeout(300); page.click("text=Go!"); page.wait_for_timeout(300)
             finish_round(page, 1000); page.click("text=To Shark Lagoon"); page.wait_for_timeout(400)
-            check(page.evaluate("__FF.arc.engine") == "crossing" and "4/4" in page.evaluate("__FF.arc.layout.title"), "stop 10 = Shark Lagoon (Crossing) level 4")
+            check(page.evaluate("__FF.arc.engine") == "crossing" and "(4 of 4)" in page.evaluate("__FF.arc.layout.title"), "stop 10 = Shark Lagoon (Crossing) level 4")
             for i in range(60):
                 if page.evaluate("__FF.arc.S.mode") == "play": break
                 page.wait_for_timeout(100)
@@ -251,14 +251,14 @@ with sync_playwright() as p:
             for i in range(40):
                 if page.evaluate("__FF.G.overlay") == "arcwin": break
                 page.wait_for_timeout(200)
-            check("Rowboat Duel" in page.inner_text("#overlay-root"), "stop 10 level 4 cleared -> 'To the Rowboat Duel' button")
+            check("To Face off" in page.inner_text("#overlay-root"), "stop 10 level 4 cleared -> 'To Face off' button")
             page.click('[data-act="arc-next"]'); page.wait_for_timeout(600)
             skip_score_flash(page)
             check(page.evaluate("__FF.J.stop") == 11 and page.evaluate("__FF.J.phase") == "math" and page.evaluate("__FF.J.lives") == 0 and page.evaluate("__FF.J.carry") > 0 and page.locator('[data-act="duel"]').count() == 0, "-> map at the Rowboat Duel: leftover lives carried, math minute still comes first")
             page.click('[data-act="stop"]'); page.wait_for_timeout(400); page.click("text=Go!"); page.wait_for_timeout(300)
             finish_round(page, 1000)
-            check(page.evaluate("[__FF.J.phase, __FF.J.lives > 0]") == ["arcade", True] and "To the Rowboat Duel" in page.inner_text("#overlay-root"), "the duel's math minute earns its lives")
-            page.click("text=To the Rowboat Duel")
+            check(page.evaluate("[__FF.J.phase, __FF.J.lives > 0]") == ["arcade", True] and "To Face off" in page.inner_text("#overlay-root"), "the duel's math minute earns its lives")
+            page.click("text=To Face off")
             try: page.wait_for_function("__FF.duel && __FF.duel.phase === 'fight'", timeout=9000)   # (Dec 2 pm: the opening words stay up 2 s longer)
             except Exception: pass
             check(page.evaluate("__FF.duel && __FF.duel.phase") == "fight", "the Rowboat Duel starts")
@@ -266,11 +266,11 @@ with sync_playwright() as p:
             page.evaluate("""() => { __FF.duelManual(true); let n = 0; while (__FF.duel && __FF.duel.phase !== 'done' && n++ < 40) { if (__FF.duel.phase === 'fight' && __FF.cur()) __FF.solve(500); __FF.duelFinish(); } }""")
             page.wait_for_function("__FF.msn && __FF.msn.ready", timeout=8000)
             check(page.evaluate("!!__FF.msn"), "fast answers win the duel -> the Mission Accomplished screen"); page.screenshot(path=OUT + "desktop-15b-mission-accomplished.png")
-            page.click('[data-act="msn-go"]'); page.wait_for_timeout(400)
-            check(page.evaluate("__FF.G.overlay") == "duelwin", "Continue -> the duel win card")
-            page.click('[data-act="duel-home"]'); page.wait_for_timeout(600)
-            check(page.evaluate("__FF.intro.kind") == "ending", "duel won -> dinner ending")
-            page.click(".iskip"); skip_score_flash(page)
+            page.click('[data-act="msn-go"]'); page.wait_for_timeout(600)
+            check(page.evaluate("__FF.intro.kind") == "ending" and page.evaluate("__FF.G.overlay") is None, "Continue -> straight to the dinner ending")
+            page.click(".iskip"); page.wait_for_function("__FF.intro && __FF.intro.phase === 'theend'", timeout=5000)
+            check(page.inner_text(".iproceed") == "Proceed to Episode II", "THE END frame: Proceed to Episode II")
+            page.click(".iproceed"); skip_score_flash(page)
             check(page.evaluate("__FF.J.done") is True and "quest complete" in page.inner_text("#cine").lower(), "after the ending: quest complete on the map")
             page.screenshot(path=OUT + "desktop-16-quest-complete.png")
             page.reload(); page.wait_for_timeout(1500)
