@@ -476,8 +476,8 @@ function renderTimer() {
 }
 function renderHeader(drain) { syncScene();
   const R = G.R;
-  $("#h-lvname").textContent = G.st ? "Episode I · Landmark " + G.stop + " · " + stopName(0, G.stop) : "Fact Families Adventure";
-  $("#h-level").textContent = G.st ? ({ add: "Add", sub: "Sub", mul: "Mult", div: "Div", mixed: "Mixed" })[G.op] + " · Landmark " + G.stop : "";
+  $("#h-lvname").textContent = G.st ? questLevelLabel(G.stop, journeyLevel()) : "";
+  $("#h-level").textContent = "";   // Joe t318u: no operation or landmark in the header
   $("#h-prob").textContent = R ? Math.min(R.solved + 1, E.PROBLEMS_PER_ROUND) + "/" + E.PROBLEMS_PER_ROUND : "";
   const s = R ? R.strength : 100, m = $("#h-meter");
   m.querySelector(".fillbar").style.width = s + "%"; m.querySelector(".fillbar").style.background = meterColor(s);
@@ -1099,7 +1099,7 @@ function titlePlayLabel() {   // saved progress on this device -> "Continue · L
   const r = lget(LK.guest, null), j = r && r.journey && r.journey.v === 3 ? r.journey : null;
   if (!j || (j.stop === 1 && (j.level || 1) === 1 && j.phase === "math" && !r.treasure)) return "Play as Guest";
   if (j.done || j.stop > E.STOPS) return "Continue · quest complete";
-  return "Continue · Landmark " + j.stop + ", level " + (j.level || 1);
+  return "Continue · " + questLevelLabel(j.stop, j.level || 1);
 }
 function titleScreen(opts) {
   opts = opts || {};
@@ -1118,14 +1118,15 @@ const titleBtns = () => titleMain() + '<div class="trow"><button class="tarc" da
 const titleNote = () => (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span>';
 // title buttons: guest-only while the cloud is off; with accounts: sign in / play as me, guest, scoreboard
 function titleMain() {
-  if (!FFCloud.enabled()) return '<button class="tstart" data-act="guest">' + titlePlayLabel() + "</button>";
+  const scoreBtn = '<button class="tarc tsmall" data-act="board">🏆 Scoreboard</button>';
+  if (!FFCloud.enabled()) return '<button class="tstart" data-act="guest">' + titlePlayLabel() + '</button><div class="trow tacct">' + scoreBtn + "</div>";
   const u = FFCloud.user;
-  // teacher preview (not open to students yet): the normal guest button, plus one small sign-in button; no scoreboard until a teacher signs in
-  if (FFCloud.gated && !u) return '<button class="tstart" data-act="guest">' + titlePlayLabel() + '</button><div class="trow tacct"><button class="tarc tsmall" data-act="signin">🔑 Teacher preview · sign in' + (FFCloud.down ? " (can't reach it · try again)" : "") + "</button></div>";
+  // teacher preview: guest play, teacher sign-in, and the scoreboard (guests see this device's best, or that the online board opens soon)
+  if (FFCloud.gated && !u) return '<button class="tstart" data-act="guest">' + titlePlayLabel() + '</button><div class="trow tacct"><button class="tarc tsmall" data-act="signin">🔑 Teacher preview · sign in' + (FFCloud.down ? " (can't reach it · try again)" : "") + "</button>" + scoreBtn + "</div>";
   const main = u ? '<button class="tstart" data-act="play-acct">▶ Play as ' + esc(FFCloud.name || FFCloud.nameFromUser(FFCloud.username)) + "</button>"
     : '<button class="tstart" data-act="signin">' + (FFCloud.ready ? "Sign in to save your scores" : FFCloud.down ? "Can't reach the scoreboard · Try again" : "Connecting to the scoreboard…") + "</button>";
   return main + '<div class="trow tacct">' + (u ? '<button class="tarc tsmall" data-act="signout">Sign out</button>' : '<button class="tarc tsmall" data-act="guest">' + titlePlayLabel() + "</button>") +
-    '<button class="tarc tsmall" data-act="board">🏆 Scoreboard</button></div>';
+    scoreBtn + "</div>";
 }
 function titleStart() {   // first tap on a fresh open: unlock audio, Rex tells the start of the story, then the mom intro always plays
   attractStop(); titleStarted = true; const v = document.querySelector(".tveil"); if (v) v.remove();
@@ -1276,7 +1277,10 @@ function attractEnd(clean) {
 // the tap or key: fresh open — first press starts the music and Rex on the title picture, then the mom intro; idle-on-title — back to the menu at once
 
 function attractTitleHTML() {
-  return '<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.title + ')"></div><img class="hero" src="' + ASSETS.title + '" alt=""><div class="tgrad"></div>' + attractVeil() + "</div>";
+  // Joe t318u: the idle cover shows the same MAN vs. MATH / Fact Families Adventure title as the opening title screen.
+  return '<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.title + ')"></div><img class="hero" src="' + ASSETS.title + '" alt=""><div class="tgrad"></div>' +
+    '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">Fact Families Adventure</div></div>' +
+    attractVeil() + "</div>";
 }
 // mid-game idle: cover the current screen with the silent title/scores loop; the game is paused underneath and a key/tap puts the player right back
 function attractCover() {
@@ -1783,16 +1787,16 @@ function mapScreen(rexFrom) {
   const tabs = "", unusedTabs = EPISODES.map((ep, i) => '<span class="optab' + (i === J.op && !J.done ? " on" : "") + (i < J.op || (J.done && !ep.soon) ? " done" : "") + (ep.soon ? " soon" : "") + '">' + (i < J.op || (J.done && !ep.soon) ? "✓ " : "") + esc(ep.tab || ep.name) + (ep.soon ? " · soon" : "") + "</span>").join("");
   let info, btn;
   if (J.done) { info = "<b>Quest complete!</b> Rex brought the map and the Ruby Treasure home."; btn = '<button class="big primary" data-act="ending-replay">Watch the ending ▶</button>'; }
-  else if (J.stop === E.END_STOP) { const ready = J.phase === "arcade" && J.lives > 0; info = "<b>Landmark " + E.END_STOP + " · Face off</b> · Mixed · " + (ready ? J.lives + " " + (J.lives === 1 ? "life" : "lives") + " to face off" : "a math minute earns lives to face off" + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""));
+  else if (J.stop === E.END_STOP) { const ready = J.phase === "arcade" && J.lives > 0; info = "<b>" + esc(questLevelLabel(E.END_STOP, J.level || 1)) + "</b> · " + (ready ? J.lives + " " + (J.lives === 1 ? "life" : "lives") + " to face off" : "a math minute earns lives to face off" + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""));
     btn = ready ? '<button class="big primary" data-act="duel">Face off ▶</button>' : '<button class="big primary" data-act="stop">Math round to face off ▶</button>'; }
-  else if (J.phase === "arcade") { info = "<b>Landmark " + J.stop + " · " + esc(MAP_LEG[J.stop - 1]) + "</b> arcade level " + (J.level || 1) + " of " + E.LEVELS + " · " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " waiting"; btn = '<button class="big primary" data-act="arcade">Continue to the arcade ▶</button>'; }
-  else { info = "<b>Landmark " + J.stop + " · " + esc(MAP_LEG[J.stop - 1]) + "</b> · " + opName(G.op) + ((J.level || 1) > 1 ? " · arcade level " + J.level + " waiting" : "") + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""); btn = '<button class="big primary" data-act="stop">Go to Landmark ' + J.stop + " ▶</button>"; }
+  else if (J.phase === "arcade") { info = "<b>" + esc(questLevelLabel(J.stop, J.level || 1)) + "</b> · " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " waiting"; btn = '<button class="big primary" data-act="arcade">Continue to the arcade ▶</button>'; }
+  else { info = "<b>" + esc(questLevelLabel(J.stop, J.level || 1)) + "</b>" + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""); btn = '<button class="big primary" data-act="stop">Go ▶</button>'; }
   const conq = J.done ? "" : '<span class="mconq">Facts conquered ' + E.conquered(G.st, G.pool) + "/" + G.pool.length + "</span>";
   const story = storyFor(J);
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk"><span>' + esc(story.head) + (J.carry ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + "</span>" + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
-  cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Episode I · Quest complete" : "Episode I" + '<small>Landmark ' + Math.min(J.stop, E.END_STOP) + " · " + (J.stop > 10 ? "Face off" : opName(G.op)) + "</small>") + '</div><div class="optabs">' + tabs + "</div>" +
-    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + (FFCloud.boardVisible() ? '<button class="marc mtrophy" data-act="board" aria-label="Scoreboard">🏆</button>' : "") + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
-    '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom, Progress.best.done ? E.END_STOP : Progress.best.stop) + '</div>' + (J.done ? "" : '<p class="mrules">' + MAP_RULES.map(esc).join("<br>") + "</p>") + (Progress.best.done || Progress.best.stop > 1 ? '<p class="mhint">Tap a green landmark to play it again</p>' : "") + '<div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
+  cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Fact Families Adventure · Quest complete" : "Fact Families Adventure") + '</div><div class="optabs">' + tabs + "</div>" +
+    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="marc mtrophy" data-act="board" aria-label="Scoreboard">🏆 Scoreboard</button>' + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
+    '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom, Progress.best.done ? E.END_STOP : Progress.best.stop) + '</div>' + (J.done ? "" : '<p class="mrules">' + MAP_RULES.map(esc).join("<br>") + "</p>") + (Progress.best.done || Progress.best.stop > 1 ? '<p class="mhint">Tap a green spot to play it again</p>' : "") + '<div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
     // gentle zoom toward Rex's stop
@@ -1903,7 +1907,7 @@ function roundStartCard() {
   duelStop(); hold("menu", true); cine(null); G.R = null; G.cur = null; renderEq(); renderPips(); renderConq(); renderHeader(); setMsg("");
   // the landmark, the two short rule lines (MAP_RULES), the facts counter and the buttons: no title, goal line, answer-format example or fast-answer/explode explainer
   const carry = Progress.J.carry || 0;
-  overlay('<div class="kick">' + esc(EPISODES[Progress.J.op].name) + " · Landmark " + Math.min(Progress.J.stop, E.END_STOP) + "</div>" +
+  overlay('<div class="kick">' + esc(questLevelLabel(Math.min(Progress.J.stop, E.END_STOP), Progress.J.level || 1)) + "</div>" +
     (Progress.J.stop < (Progress.best.done ? E.END_STOP : Progress.best.stop) ? "<p class=\"replnote\">You've been here before! Now's a chance to master more facts, collect any coins you missed, and earn some bonus points...</p>" : "") +
     '<p class="pxrule">' + MAP_RULES.map(esc).join("<br>") + "</p>" +
     (carry ? '<div class="carry big-carry">Carried over: ' + carry + " " + (carry === 1 ? "life" : "lives") + "</div>" : "") +
@@ -1998,7 +2002,7 @@ function livesHtml(l, carry) {   // earned lives plus leftover lives carried fro
   return '<div class="lives"><div><span>Base life</span><span>1</span></div>' +
     "<div><span>Time bonus<small>" + Math.floor(G.R.leftAtEnd) + " s left · 1 per " + E.SECS_PER_LIFE + " s</small></span><span>+" + l.time + "</span></div>" +
     "<div><span>Perfect bonus<small>No mistakes</small></span><span>+" + l.strength + "</span></div>" +   // Joe 2026-12-02: the line under Perfect bonus reads "No mistakes"
-    (carry ? '<div class="carry"><span>Carried over<small>left over from the last landmark</small></span><span>+' + carry + "</span></div>" : "") +
+    (carry ? '<div class="carry"><span>Carried over<small>left over from earlier</small></span><span>+' + carry + "</span></div>" : "") +
     '<div class="tot"><span>Total lives' + (carry ? "<small>" + carry + " carried + " + earned + " earned</small>" : "") + "</span><span>" + total + "</span></div></div>";
 }
 function ptsHtml(R) {   // this round's points on the win card
@@ -2010,10 +2014,10 @@ function ptsHtml(R) {   // this round's points on the win card
 function winCard(l) {
   hold("menu", true); SFX.win(); confetti(innerWidth / 2, innerHeight / 3, 60);
   const R = G.R;
-  overlay('<div class="kick">' + opName(G.op) + " · Landmark " + G.stop + "</div><h1>Round passed!</h1>" +
+  overlay('<div class="kick">' + esc(questLevelLabel(G.stop, journeyLevel())) + "</div><h1>Round passed!</h1>" +
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
     livesHtml(l, R.carry) + ptsHtml(R) + '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
-    '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(Progress.J.stop === E.END_STOP ? "Face off" : stopName(Progress.J.op, G.stop)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>', "win");
+    '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>', "win");
 }
 function arcadeScreen() {
   if (Progress.J.stop === E.END_STOP && !Progress.J.done) return duelScreen();
@@ -2026,8 +2030,8 @@ function arcadeLost() {
   // retry card only: the illustrated lose-arcade picture is intentionally skipped (asset stays in the repo).
   // The sting and big yellow "PETE GOT AWAY!" already played on the frozen arcade screen.
   hold("menu", true); cine(null);
-  overlay('<div class="kick">Landmark ' + Progress.J.stop + '</div><h1>Out of lives!</h1>' +
-    "<p>Pete got away this time! Back to your math at Landmark " + Progress.J.stop + " to earn more lives.</p>" +
+  overlay('<div class="kick">' + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + '</div><h1>Out of lives!</h1>' +
+    "<p>Pete got away this time! Back to your math for " + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + " to earn more lives.</p>" +
     '<div class="btnrow"><button class="big primary" data-act="stop">Math round ▶</button><button class="big secondary" data-act="map">Map</button></div>', "arclose");
 }
 function loseScreen(reason) {
@@ -2045,7 +2049,7 @@ function pauseMenu() {
   hold("pause", true); renderTimer();
   overlay('<h1>Paused</h1><p>The clock is stopped.</p>' +
     '<div class="toggle"><span>Sound</span><button data-act="sound" class="' + (settings.sound ? "on" : "") + '">' + (settings.sound ? "On" : "Off") + "</button></div>" +
-    '<div class="btnrow"><button class="big primary" data-act="resume">Resume</button><button class="big secondary" data-act="quit">Quit to map</button><button class="big secondary" data-act="title">Title</button></div>', "pause");
+    '<div class="btnrow"><button class="big primary" data-act="resume">Resume</button><button class="big secondary" data-act="board">🏆 Scoreboard</button><button class="big secondary" data-act="quit">Quit to map</button><button class="big secondary" data-act="title">Title</button></div>', "pause");
 }
 function resume() { overlay(null); hold("pause", false); renderTimer(); }
 // after an arcade is beaten: back to the map (Rex walks on; the next landmark's story banner shows there)
@@ -2053,9 +2057,9 @@ function afterBeat(from) { mapScreen(from); }
 // story banner on the journey map: parchment strip at the bottom, text typed letter by letter
 function storyFor(J) {
   const ep = EPISODES[J.op]; if (J.done) return null;
-  if (J.stop === E.END_STOP) return ep.endStory ? { head: "Landmark " + E.END_STOP + " · Face off · Mixed", text: ep.endStory } : null;
+  if (J.stop === E.END_STOP) return ep.endStory ? { head: questLevelLabel(E.END_STOP, J.level || 1), text: ep.endStory } : null;
   if (J.phase !== "math" || !ep.story || !ep.story[J.stop - 1]) return null;
-  return { head: "Landmark " + J.stop + " · " + MAP_LEG[J.stop - 1] + " · " + opName(E.opAtStop(J.stop)) + ((J.level || 1) > 1 ? " · level " + J.level : ""), text: ep.story[J.stop - 1] };
+  return { head: questLevelLabel(J.stop, J.level || 1), text: ep.story[J.stop - 1] };
 }
 function typeStory(el, text, delay) {
   let i = 0, tok = ++typeStory.tok; typeStory.c = { n: 0 }; clearTimeout(typeStory.t); el.textContent = "";
@@ -2108,6 +2112,7 @@ function arcScreen(eng, key, test) {
     '<div class="archint" id="archint">' + C.hint + (test ? " · Arcade Test" : "") + "</div>" +
     '<div class="arcmenu" id="arcmenu" hidden><div class="arcmbox"><div class="ax">PAUSED</div><button class="big primary" data-act="arc-resume">Resume</button>' +
     (test ? '<button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button>' : '<button class="big secondary" data-act="arc-map">Back to map</button>') +
+    '<button class="big secondary" data-act="board">🏆 Scoreboard</button>' +
     '<button class="big secondary" data-act="title">Title</button>' +
     '<div class="toggle"><span>Sound</span><button data-act="sound" class="' + (settings.sound ? "on" : "") + '">' + (settings.sound ? "On" : "Off") + "</button></div>" +
     '<div class="as small">Lives left: <span id="arclives"></span>' + (test ? "" : " · Leaving keeps them") + "</div></div></div></div>", "climb");
@@ -2143,18 +2148,42 @@ function arcWinCard(eng, layout, st, from, lvPts, rePts) {
   hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 70);
   const J = Progress.J, sameStop = J.stop === from, last = J.stop === E.END_STOP;
   const lvl = sameStop ? J.level - 1 : E.LEVELS;
-  overlay('<div class="kick">Episode I · Landmark ' + from + " · Level " + lvl + " of " + E.LEVELS + "</div><h1>" + (sameStop ? "Level " + lvl + " cleared!" : esc(stopName(0, from)) + " cleared!") + "</h1>" +
-    "<p>" + (sameStop ? "Pete is still ahead! On to level " + J.level + " of " + esc(stopName(0, from)) + "." : esc(layout.cardText || ARC_CARD[eng])) + "</p>" +
+  overlay('<div class="kick">' + esc(questLevelLabel(from, lvl)) + "</div><h1>" + esc(questLevelLabel(from, lvl)) + " cleared!</h1>" +
+    "<p>" + (sameStop ? "Pete is still ahead! On to " + esc(questLevelLabel(from, J.level)) + "." : esc(layout.cardText || ARC_CARD[eng])) + "</p>" +
     '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span>" + (Progress.noPoints ? "<span><b>" + st.score + "</b>score</span>" : "") + "<span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
-    (!sameStop && J.carry ? '<div class="carry big-carry">' + J.carry + " " + (J.carry === 1 ? "life" : "lives") + " carry over to the next landmark</div>" : "") +
-    (Progress.noPoints ? "" : '<div class="ptsum">' + (lvPts ? "<span>Level " + lvl + " passed <b>+" + fmtPts(lvPts) + "</b></span>" : rePts ? '<span class="repass">Level ' + lvl + " again · <b>+" + fmtPts(rePts) + "</b> re-pass points</span>" : "<span>Level " + lvl + " already paid</span>") + '<span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
-    '<div class="btnrow">' + (sameStop ? '<button class="big primary" data-act="arc-nextlevel">Level ' + J.level + " ▶</button>" + '<button class="big secondary" data-act="map">Map</button>'
-      : '<button class="big primary" data-act="arc-next" data-from="' + from + '">' + (last ? "To Face off ▶" : "Follow the map ▶") + "</button>") + "</div>", "arcwin");
+    (!sameStop && J.carry ? '<div class="carry big-carry">' + J.carry + " " + (J.carry === 1 ? "life" : "lives") + " carry over</div>" : "") +
+    (Progress.noPoints ? "" : '<div class="ptsum">' + (lvPts ? "<span>" + esc(questLevelLabel(from, lvl)) + " passed <b>+" + fmtPts(lvPts) + "</b></span>" : rePts ? '<span class="repass">' + esc(questLevelLabel(from, lvl)) + " again · <b>+" + fmtPts(rePts) + "</b> re-pass points</span>" : "<span>" + esc(questLevelLabel(from, lvl)) + " already paid</span>") + '<span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
+    '<div class="btnrow">' + (sameStop ? '<button class="big primary" data-act="arc-nextlevel">' + esc(questLevelLabel(from, J.level)) + " ▶</button>" + '<button class="big secondary" data-act="map">Map</button>'
+      : '<button class="big primary" data-act="arc-next" data-from="' + from + '">' + (last ? "To " + esc(questLevelLabel(E.END_STOP, 1)) + " ▶" : "Follow the map ▶") + "</button>") + "</div>", "arcwin");
   if (lvPts) ptsPop(lvPts, "#overlay-root .ptsum", "level " + lvl); else if (rePts) ptsPop(rePts, "#overlay-root .ptsum", "re-pass");
 }
 // ---- 40 arcade screens: stop n uses its engine's hand-made level, made harder with knobs and changed layouts per level ----
 // tier 0..6: stops 1-5 start at tier 0, stops 6-10 at tier 3; +1 per level.
 const arcLevelNo = (stop, level) => (stop - 1) * E.LEVELS + level;   // 1-44 straight through (Joe t286u)
+// Joe t318u/t319u: name levels, not landmarks. "Level 2: Harbor Docks". Continuous 1-44. No "(1 of 4)", no Episode I.
+function questLevelNo(stop, level) {
+  level = Math.max(1, level || 1);
+  if (stop >= E.END_STOP) return typeof duelLevelNo === "function" ? duelLevelNo(Math.min(level, DUEL_N)) : (E.STOPS * E.LEVELS + Math.min(level, 4));
+  return arcLevelNo(stop, Math.min(level, E.LEVELS));
+}
+function questLevelName(stop, level) {
+  level = Math.max(1, level || 1);
+  if (stop >= E.END_STOP) return (DUEL_LEVELS[Math.min(DUEL_N, level) - 1] || {}).name || "The Rowboat";
+  const built = arcLevel(stop, Math.min(level, E.LEVELS));
+  const lay = ARCADE_LAYOUTS[built.engine] && ARCADE_LAYOUTS[built.engine][built.layout];
+  let title = (lay && lay.title) || stopName(0, stop);
+  return String(title).replace(/^Level \d+:\s*/, "").replace(/\s*\(\d+ of \d+\)\s*$/, "");
+}
+function questLevelLabel(stop, level) {
+  return "Level " + questLevelNo(stop, level) + ": " + questLevelName(stop, level);
+}
+function journeyLevel() {
+  return (Progress.J && Progress.J.level) || 1;
+}
+function mapRangeLabel(stop) {
+  const a = (stop - 1) * E.LEVELS + 1, b = stop * E.LEVELS;
+  return a + "-" + b;
+}
 function arcLevel(stop, level) {
   const engine = ENGINE_AT_STOP[stop - 1], key = "s" + stop + "l" + level, L = ARCADE_LAYOUTS[engine];
   if (L[key]) return { engine, layout: key };
@@ -2164,7 +2193,7 @@ function arcLevel(stop, level) {
   const lay = JSON.parse(JSON.stringify(B)); lay.skin = B.skin;   // skins can hold canvases/functions: keep the same object
   lay.knobs = Object.assign({}, B.knobs);
   // Joe t286u: levels are numbered straight through the quest, 1-40 here (41-44 = the duel): "Level 5: The Stern (1 of 4)"
-  lay.title = "Level " + arcLevelNo(stop, level) + ": " + (B.title || name) + " (" + level + " of " + E.LEVELS + ")"; lay.level = level; lay.stop = stop;
+  lay.title = "Level " + arcLevelNo(stop, level) + ": " + (B.title || name); lay.level = level; lay.stop = stop;   // Joe t318u: no "(1 of 4)"
   lay.winLine = B.winLine || "";   // Joe t287u: only the win lines he wrote show under STAGE CLEAR! (the old "ON TO LEVEL N!" lines are gone)
   if (lay.intro === "" && !(engine === "runner" && lay.introKind !== "prints")) { delete lay.intro; delete lay.knobs.introFrames; }   // a story line Joe cleared: no wait for it either
   lay.cardText = ARC_STOP_CARD[stop - 1];
@@ -2217,12 +2246,12 @@ function arcTestMenu() {
   const rows = [];
   for (let s = 1; s <= E.STOPS; s++) {
     const eng = ENGINE_AT_STOP[s - 1], info = ENGINE_INFO[eng], name = stopName(0, s);
-    const btns = [1, 2, 3, 4].map(lv => '<button class="arclev" data-act="arctest-play" data-eng="' + eng + '" data-stop="' + s + '" data-level="' + lv + '" aria-label="' + esc(name) + " level " + lv + '">' + lv + "</button>").join("");
-    rows.push('<div class="arcrow"><div class="aln"><b>' + s + ". " + esc(name) + '</b><small>' + esc(info.name) + '</small></div><div class="arclevels">' + btns + '</div></div>');
+    const btns = [1, 2, 3, 4].map(lv => '<button class="arclev" data-act="arctest-play" data-eng="' + eng + '" data-stop="' + s + '" data-level="' + lv + '" aria-label="' + esc(questLevelLabel(s, lv)) + '">' + questLevelNo(s, lv) + "</button>").join("");
+    rows.push('<div class="arcrow"><div class="aln"><b>Levels ' + mapRangeLabel(s) + '</b><small>' + esc(questLevelName(s, 1)) + " – " + esc(questLevelName(s, 4)) + '</small></div><div class="arclevels">' + btns + '</div></div>');
   }
-  { const btns = [1, 2, 3, 4].map(lv => '<button class="arclev" data-act="arctest-play" data-stop="' + E.END_STOP + '" data-level="' + lv + '" aria-label="' + esc(endName(0)) + " level " + lv + '">' + lv + "</button>").join("");
-    rows.push('<div class="arcrow"><div class="aln"><b>' + E.END_STOP + ". " + esc(endName(0)) + '</b><small>Duel (answers on the keypad)</small></div><div class="arclevels">' + btns + "</div></div>"); }
-  overlay('<div class="kick">Arcade Test · 3 lives · no math</div><h2>Every landmark, every level</h2><div class="arctable" id="arctable">' + rows.join("") +
+  { const btns = [1, 2, 3, 4].map(lv => '<button class="arclev" data-act="arctest-play" data-stop="' + E.END_STOP + '" data-level="' + lv + '" aria-label="' + esc(questLevelLabel(E.END_STOP, lv)) + '">' + questLevelNo(E.END_STOP, lv) + "</button>").join("");
+    rows.push('<div class="arcrow"><div class="aln"><b>Levels ' + mapRangeLabel(E.END_STOP) + '</b><small>' + esc(questLevelName(E.END_STOP, 1)) + " – " + esc(questLevelName(E.END_STOP, 4)) + '</small></div><div class="arclevels">' + btns + "</div></div>"); }
+  overlay('<div class="kick">Arcade Test · 3 lives · no math</div><h2>All 44 levels</h2><div class="arctable" id="arctable">' + rows.join("") +
     '</div><p style="font-size:.82rem;margin-top:10px">Each button plays that exact journey level. Test runs don\'t change the journey or the treasure total.</p><div class="btnrow"><button class="big secondary" data-act="arctest-close">Close</button><button class="big secondary" data-act="title">Title</button></div>', "arctest");
 }
 // Joe 2026-12-02: in Arcade Test, passing a level starts the next one by itself (LM n level 1 -> 2 -> 3 -> 4 -> LM n+1 level 1 ... through
@@ -2530,7 +2559,7 @@ function duelBoard(show, mid, lift) {
 function duelAria() { const D = G.D; if (D) D.cv.setAttribute("aria-label", "Face off level " + duelLevelNo(D.lv) + ": Rex and Pirate Pete sword-fight on " + DUEL_LEVELS[D.lv - 1].name.toLowerCase()); }
 function duelHint() {
   const C = duelCfg();
-  setMsg("Level " + duelLevelNo(C.lv) + " (" + C.lv + " of " + DUEL_N + "): under " + C.STRIKE_SECS + " s pushes Pete back. He strikes at " + C.CLASH_SECS + " s!", "good");
+  setMsg(questLevelLabel(E.END_STOP, C.lv) + ": under " + C.STRIKE_SECS + " s pushes Pete back. He strikes at " + C.CLASH_SECS + " s!", "good");
 }
 // QA / teacher preview: jump the running duel to level n (1-4), Pete and Rex run in and it's swords up
 function duelGoLevel(n) {
@@ -2549,8 +2578,8 @@ function duelStop(keepTest) {   // keepTest: the Arcade Test duel is won and goe
 }
 function duelHeader() {
   const D = G.D; if (!D) return;
-  $("#h-lvname").textContent = "Episode I · Landmark " + E.END_STOP + " · Face off · Level " + duelLevelNo(D.lv) + " (" + D.lv + " of " + DUEL_N + ") · " + DUEL_LEVELS[D.lv - 1].name;
-  $("#h-level").textContent = "Mixed · ♥ " + Progress.J.lives;
+  $("#h-lvname").textContent = questLevelLabel(E.END_STOP, D.lv);
+  $("#h-level").textContent = "♥ " + Progress.J.lives;
   renderPts(); duelTimer();
 }
 function duelTimer() {
@@ -2655,7 +2684,7 @@ function duelLose() {   // Rex goes over the edge; Pete laughs; Rex climbs back 
 function duelOut() {   // out of lives: a math minute earns more, then the duel starts over (sting already played on the last life)
   if (DUELT) return afterSafe(() => duelTestEnd(false));
   duelStop(); hold("menu", true);
-  afterSafe(() => overlay('<div class="kick">Face off · Landmark ' + E.END_STOP + '</div><h1>Out of lives!</h1><p>Pete got away this time. A math minute earns more lives, then the duel starts over at level 1.</p>' +
+  afterSafe(() => overlay('<div class="kick">' + esc(questLevelLabel(E.END_STOP, Progress.J.level || 1)) + '</div><h1>Out of lives!</h1><p>Pete got away this time. A math minute earns more lives, then the duel starts over at ' + esc(questLevelLabel(E.END_STOP, 1)) + '.</p>' +
     '<div class="btnrow"><button class="big primary" data-act="stop">Math round ▶</button><button class="big secondary" data-act="map">Map</button></div>', "duelout"));
 }
 function duelWin() {   // level 4: Pete tumbles into the lagoon; Rex rows home with the ruby treasure
@@ -2676,7 +2705,7 @@ function duelWin() {   // level 4: Pete tumbles into the lagoon; Rex rows home w
 function duelPause() {
   if (!G.D || G.overlay) return;
   hold("pause", true); duelTimer();
-  overlay('<h1>Paused</h1><p>The duel is on hold.</p><div class="btnrow"><button class="big primary" data-act="duel-resume">Resume</button><button class="big secondary" data-act="map">Quit to map</button></div>', "pause");
+  overlay('<h1>Paused</h1><p>The duel is on hold.</p><div class="btnrow"><button class="big primary" data-act="duel-resume">Resume</button><button class="big secondary" data-act="board">🏆 Scoreboard</button><button class="big secondary" data-act="map">Quit to map</button></div>', "pause");
 }
 // ---- drawing (224 x 96 pixels, scaled up crisp) ----
 function duelBubble(b, x, y, text) {
@@ -3027,7 +3056,7 @@ document.addEventListener("click", e => {
   if (a === "arctest-close") { overlay(null); return; }
   if (a === "arctest-map") { overlay(null); arcCleanup(); ARCT = null; if (!Progress.cur) Progress.loginGuest(); return mapScreen(); }
   if (a === "arc-map") { arcCleanup(); return mapScreen(); }
-  if (a === "arc-next") { overlay(null); const from = +t.dataset.from; return flashScores({ cue: "Landmark cleared!" }).then(() => afterBeat(from)); }
+  if (a === "arc-next") { overlay(null); const from = +t.dataset.from; return flashScores({ cue: questLevelLabel(from, E.LEVELS) + " cleared!" }).then(() => afterBeat(from)); }
   if (a === "resume") return resume();
   if (a === "quit") { hold("pause", false); G.R.over = true; return roundStartCard(); }
   if (a === "sound") { settings.sound = !settings.sound; lset(LK.settings, settings); t.classList.toggle("on", settings.sound); t.textContent = settings.sound ? "On" : "Off"; if (!settings.sound) { BGM.stop(150); IntroTheme.stop(150); } else if (ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); SFX.step(); return; }

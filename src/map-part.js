@@ -286,7 +286,7 @@ function mapSvg(opIdx, stopNow, rexFrom, bestStop) {
   // stops
   P.forEach((p, i) => {
     const n = i + 1, end = n === mpE.END_STOP, passed = n <= bestStop && n !== stopNow, cur = n === stopNow, fill = passed ? "#3fb04c" : cur ? MC.gold : "#f0e8d0";
-    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '"' + (passed ? ' role="button" tabindex="0" aria-label="Go to landmark ' + n + '"' : "") + ' transform="translate(' + p[0] + " " + p[1] + ')">';
+    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '"' + (passed ? ' role="button" tabindex="0" aria-label="Go to levels ' + ((n - 1) * mpE.LEVELS + 1) + "-" + (n * mpE.LEVELS) + '"' : "") + ' transform="translate(' + p[0] + " " + p[1] + ')">';
     if (end) {   // the last landmark: a checkered flag on a pole, planted on the spit of sand across the lagoon
       const FX = 48, cell = 16, cols = 4, rows = 3, fy = -108, off = [0, 4, 4, 0];
       s += '<path class="hit" transform="translate(28 -44)" d="' + mpDisc(14) + '" fill="#000" fill-opacity="0"/>';
@@ -296,14 +296,21 @@ function mapSvg(opIdx, stopNow, rexFrom, bestStop) {
       let ink = "", sq = "";
       for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) { const x = FX + 8 + c * cell, y = fy + r * cell + off[c];
         ink += '<rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="' + (cell + 8) + '" height="' + (cell + 8) + '"/>'; sq += '<rect x="' + x + '" y="' + y + '" width="' + cell + '" height="' + cell + '" fill="' + ((r + c) % 2 ? MC.ink : "#ffffff") + '"/>'; }
-      s += '<g fill="' + MC.ink + '">' + ink + "</g>" + sq + "</g>";
+      s += '<g fill="' + MC.ink + '">' + ink + "</g>" + sq;
+      const er = ((n - 1) * mpE.LEVELS + 1) + "-" + (n * mpE.LEVELS);
+      const ew = 22 * u, eh = 11 * u, ex = FX + 36, ey = 18;
+      s += '<rect x="' + (ex - ew / 2 - 4) + '" y="' + (ey - eh / 2 - 4) + '" width="' + (ew + 8) + '" height="' + (eh + 8) + '" fill="' + MC.ink + '"/><rect x="' + (ex - ew / 2) + '" y="' + (ey - eh / 2) + '" width="' + ew + '" height="' + eh + '" fill="' + fill + '"/>';
+      s += '<text x="' + ex + '" y="' + (ey + 6) + '" text-anchor="middle" class="snum" fill="' + MC.ink + '" style="font-size:16px">' + er + "</text></g>";
       return;
     }
     s += '<path class="hit" d="' + mpDisc(12) + '" fill="#000" fill-opacity="0"/>';
     if (cur) s += '<path class="ring" d="' + mpDisc(10) + '" fill="' + MC.gold + '" opacity=".55"/>';
-    s += '<path d="' + mpDisc(8) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(6) + '" fill="' + fill + '"/><rect x="-16" y="-20" width="8" height="4" fill="#fff" opacity=".7"/><rect x="-20" y="-16" width="4" height="8" fill="#fff" opacity=".7"/>';
-    if (passed) s += '<g fill="#fff" transform="translate(0 -4)">' + [[-12, 0], [-8, 4], [-4, 8], [0, 4], [4, 0], [8, -4], [12, -8]].map(([x, y]) => '<rect x="' + x + '" y="' + y + '" width="8" height="8"/>').join("") + "</g>";
-    else s += '<text y="' + (n > 9 ? 8 : 12) + '" text-anchor="middle" class="snum" fill="' + MC.ink + '" style="font-size:' + (n > 9 ? 16 : 24) + 'px">' + n + "</text>";
+    // Joe t318u option C: markers show the level range, not a stop number that looks like a level number. 1-4, 5-8, ... 37-40.
+    const range = ((n - 1) * mpE.LEVELS + 1) + "-" + (n * mpE.LEVELS);
+    const pw = 22 * u, ph = 11 * u;   // wide enough for "37-40" in the pixel font
+    s += '<rect x="' + (-pw / 2 - 4) + '" y="' + (-ph / 2 - 4) + '" width="' + (pw + 8) + '" height="' + (ph + 8) + '" fill="' + MC.ink + '"/><rect x="' + (-pw / 2) + '" y="' + (-ph / 2) + '" width="' + pw + '" height="' + ph + '" fill="' + fill + '"/>';
+    s += '<text y="6" text-anchor="middle" class="snum" fill="' + MC.ink + '" style="font-size:16px">' + range + "</text>";
+    if (passed) s += '<g fill="#fff" transform="translate(' + (pw / 2 - 2) + ' ' + (-ph / 2 - 10) + ')">' + [[-6, 0], [-3, 3], [0, 6], [3, 3], [6, 0], [9, -3], [12, -6]].map(([x, y]) => '<rect x="' + x + '" y="' + y + '" width="4" height="4"/>').join("") + "</g>";
     s += "</g>";
   });
   s += mapShopSvg(Ly);

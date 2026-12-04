@@ -37,7 +37,7 @@ const ClimbEngine = (() => {
     crumbleFrames: 120, crumbleBack: 300, cocoEvery: 0, sprayPush: 0.9, sprayWarn: 40, introFrames: 0
   };
   const PAL = { q: "#9a958a", Q: "#6a655b", u: "#c9c4b6", d: "#7a4a22", D: "#4a2a10", c: "#a8703a", H: "#6b3e1f", S: "#f1c27d", B: "#3b2412", E: "#1a1a1a", K: "#c8b273", k: "#9c8a52", G: "#5d7a3a", P: "#6b5232", O: "#3a2a1a",
-    T: "#1d1d24", W: "#f2f2f2", R: "#c0392b", r: "#a8321f", Y: "#f3c65a", N: "#2c3e6b", L: "#151519", l: "#8a8fa0", g: "#3fae49", y: "#ffd23f", e: "#e74c3c", o: "#c98a12", h: "#ff4d6d" };
+    T: "#1d1d24", W: "#f2f2f2", v: "#2f6f96", z: "#4e96bc", R: "#c0392b", r: "#a8321f", Y: "#f3c65a", N: "#2c3e6b", L: "#151519", l: "#8a8fa0", g: "#3fae49", y: "#ffd23f", e: "#e74c3c", o: "#c98a12", h: "#ff4d6d" };
   const TOP = ["...HHHH...", "..HHHHHHH.", "..HHSSSSH.", "..HSSSESS.", "..HSSSSSS.", "..HBSSSSB.", "...BBBBB..", "...GGGGG..",
     "..KKKKKKK.", ".KKKkKKKKS", ".SKKkKKKK.", "..KKkKKK.."];
   const SPR = {
@@ -65,7 +65,8 @@ const ClimbEngine = (() => {
     mop: ["...P.", "...P.", "...P.", "...P.", "...P.", "...P.", "...P.", "..PPP", ".WWWW", "WWWWW", "W.W.W"],
     frond: ["g...g...g", ".gg.g.gg.", "..ggGgg..", ".gggGggg.", "..gGGGg..", "...gPg...", "....P....", "....P....", "....P....", "....P....", "....P...."],   // Joe t246u: a palm frond (LM7.3) instead of a mop
     goatA: ["......D.D..", ".......D.D.", ".......D.D.", "..kKKKKKKK.", "KKKKKKKKKKE", "kkKKKKKKKKW", "..P.P..P.P.", "..P.P..P.P."], goatB: ["......D.D..", ".......D.D.", ".......D.D.", "..kKKKKKKK.", "KKKKKKKKKKE", "kkKKKKKKKKW", ".P.P....P.P", ".P.P....P.P"],   // Joe t250u: longer horns (3 rows tall, tips curving back); the body stays small
-    gullUp: ["W.......W", ".WW...WW.", "...WWWWy.", "....W...."], gullDn: [".........", "...WWWWy.", ".WWW.WWW.", "W.......W"]
+    gullUp: ["W.......W", ".WW...WW.", "...WWWWy.", "....W...."], gullDn: [".........", "...WWWWy.", ".WWW.WWW.", "W.......W"],
+    gullUpCliff: ["W.........W", "WW.......WW", ".WWz...zWW.", "..zWWvvWzy.", "...zvvvz..."], gullDnCliff: ["...........", "..WWWWWWWWy", ".WWWzvvzWWW", "WWz.....zWW", ".W.......W."]
   };
   function spr(c, s, x, y, flip) {
     const w = s[0].length;
@@ -478,9 +479,10 @@ const ClimbEngine = (() => {
       S.coinList.forEach(c => { if (c.got) return; const cy = floors[c.floor].y(c.x) - c.h; spr(b, (S.frame >> 4) % 4 === 3 ? SPR.coinThin : SPR.coin, c.x - 3, cy - 3 + (((S.frame >> 4) & 1) ? 0 : -1), false); });
       drawCaptain(S.t);
       S.goats.forEach(g => spr(b, (f0 >> 3) & 1 ? SPR.goatA : SPR.goatB, g.x - 5, g.y - 8, g.dir < 0));
-      S.gulls.forEach(g => { const gs = (f0 >> 3) & 1 ? SPR.gullUp : SPR.gullDn;
-        if (sk.scene === "cliff") { const dk = gs.map(r => r.replace(/W/g, "E")); [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(o => spr(b, dk, g.x - 4 + o[0], g.y - 2 + o[1], g.dir < 0)); }   // Joe t247u (LM7): a dark outline so the white gull shows against the pale waterfall (gulls fly through it from either side again)
-        spr(b, gs, g.x - 4, g.y - 2, g.dir < 0); });
+      S.gulls.forEach(g => { let gs = (f0 >> 3) & 1 ? SPR.gullUp : SPR.gullDn;
+        const cliff = sk.scene === "cliff";
+        if (cliff) gs = (f0 >> 3) & 1 ? SPR.gullUpCliff : SPR.gullDnCliff;   // Joe t325u: white gull, no black outline. Blue underside keeps it visible on the pale waterfall.
+        spr(b, gs, g.x - (cliff ? 5 : 4), g.y - (cliff ? 2 : 2), g.dir < 0); });
       S.balls.forEach(bl => { spr(b, bl.coco ? SPR.coco : bl.barrel ? SPR.barrel : bl.bounce ? SPR.bball : sk.boulders ? SPR.boulder : SPR.ball, bl.x - (bl.coco ? 3 : 4), bl.y - (bl.coco ? 3 : 4), ((bl.rot >> 3) & 1) === 1); if (bl.bounce && bl.state === "roll") { b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(Math.round(bl.x) - 3, Math.round(floors[bl.floor].y(clamp(bl.x, floors[bl.floor].x1, floors[bl.floor].x2))) - 1, 6, 1); } });
       // Rex
       const blink = rex.inv > 0 && S.mode === "play" && (S.frame >> 2) & 1;
@@ -566,6 +568,16 @@ const ClimbEngine = (() => {
       if (S.mode === "over") ArcadeKit.drawAwayTitle(b, W, S.t, H);
       if (S.mode === "win" && S.t > K.winFrames - 110) { centerText("STAGE CLEAR!", 128, "#ffd23f"); centerText(layout.winLine != null ? layout.winLine : "AFTER HIM, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); centerText("PAUSED", 128, "#fff"); }
+      // Joe t323u: keep "Level N: Name" at the top of arcade screens during play. The 13 px HUD is full, so a slim strip sits just under it.
+      if (layout.title && S.mode !== "ready" && S.mode !== "over") {
+        const TT = String(layout.title).toUpperCase();
+        b.font = fontS;
+        const tw = b.measureText(TT).width;
+        b.fillStyle = "rgba(0,0,0,.62)";
+        b.fillRect(0, 13, W, 8);
+        b.fillStyle = "#ffd23f";
+        b.fillText(TT, Math.round((W - tw) / 2), 19);
+      }
       ArcadeKit.blitShake(ctx, buf, canvas, S.t, S.mode === "over");
     }
     // fixed-timestep loop (60 updates per second)
@@ -718,7 +730,7 @@ const CROWS_BY_LEVEL = ["lowerRigging", "brokenRatlines", "yardarmGaps", "crowsN
    Pete rolls boulders down (and later bouncing coconuts). Layouts are written per ledge row: levels[] = { x1, x2, yl, yr, flow, segs (gaps), crumble }
    and cliffLayout() cuts them into floor segments (crumbly pieces are their own segments) and maps ladders/coins/Pete onto them. ---- */
 const CLIMB_SKIN_CLIFF = { scene: "cliff", ropeLadders: true, boulders: true, fallX: 200, sky: ["#3b2a5a", "#6a3d6e", "#a85a6a", "#e08a5e", "#f6b86a"], cloud: "rgba(255,214,170,.55)",
-  rock: "#8f8b80", rock2: "#88847a", rockDark: "#6a665d", rockLight: "#aaa598", moss: "#5f8a3c", mossDark: "#466b2a", eye: "#2a2620", fall: "#bfe6f6", fallHi: "#ffffff",
+  rock: "#8f8b80", rock2: "#88847a", rockDark: "#6a665d", rockLight: "#aaa598", moss: "#5f8a3c", mossDark: "#466b2a", eye: "#2a2620", fall: "#bfe6f6", fallHi: "#d7eef8",
   jungle: "#2f5a2c", ledge: "#6e5a42", ledgeDark: "#352a1e", mossTop: "#78b844", crack: "#a8875a", ladder: "#3f8a2e", rung: "#7cc04a", vineRope: "#3f8a2e", sea: "#3a8ab0", foam: "#e8f6ff" };
 function cliffLayout(o) {
   const floors = [], rows = [];

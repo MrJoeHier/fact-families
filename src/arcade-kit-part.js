@@ -242,6 +242,16 @@ const ArcadeKit = (() => {
       if (S.mode === "over") drawAwayTitle(b, W, S.t, H);
       if (S.mode === "win" && S.t > K.winFrames - 110) { G.centerText("STAGE CLEAR!", 128, "#ffd23f"); G.centerText(layout.winLine != null ? layout.winLine : "WELL DONE, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); G.centerText("PAUSED", 128, "#fff"); }
+      // Joe t323u: keep "Level N: Name" at the top of arcade screens during play. The 13 px HUD is full, so a slim strip sits just under it.
+      if (layout.title && S.mode !== "ready" && S.mode !== "over") {
+        const TT = String(layout.title).toUpperCase();
+        b.font = fontS;
+        const tw = b.measureText(TT).width;
+        b.fillStyle = "rgba(0,0,0,.62)";
+        b.fillRect(0, 13, W, 8);
+        b.fillStyle = "#ffd23f";
+        b.fillText(TT, Math.round((W - tw) / 2), 19);
+      }
       blitShake(ctx, buf, canvas, S.t, S.mode === "over");
     }
     let raf = 0, last = 0, acc = 0, alive = true;

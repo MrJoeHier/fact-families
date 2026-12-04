@@ -319,9 +319,13 @@ const RunnerEngine = (() => {
         barrels.forEach(bl => { if (bl.live && !rex.over.includes(bl.id) && Math.abs(bl.x - rex.x) < 6 && bl.y > rex.y) rex.over.push(bl.id); });
         if (rex.y > DECK + (scr().bridges ? 18 : 8)) return G.die("fall", null, layout.skin.scene === "river" ? "SPLASH!" : null);
       }
-      // screen flips (Pitfall style)
-      if (rex.x > W - 3) { if (scrI < last) goScreen(scrI + 1, 6); else rex.x = W - 3; }
-      if (rex.x < 3) { if (scrI > 0) goScreen(scrI - 1, W - 6); else rex.x = 3; }
+      // screen flips (Pitfall style). Joe t324u: while Rex is hanging, the rope can swing him past an edge
+      // (LM6.3 last screen, first rope reaches x about -5). goScreen does not drop the rope, so the next frames
+      // kept flipping backward until the first screen. Stay on this screen until he lets go.
+      if (rex.state !== "hang") {
+        if (rex.x > W - 3) { if (scrI < last) goScreen(scrI + 1, 6); else rex.x = W - 3; }
+        if (rex.x < 3) { if (scrI > 0) goScreen(scrI - 1, W - 6); else rex.x = 3; }
+      }
       const hb = hitBarrel(); if (hb) { rex.over = []; return G.die("hit", hb.x); }
       const hz = hitHazards(); if (hz) { rex.over = []; return G.die("hit", hz.x, hz.text); }
       if (rex.landedT > 0 && --rex.landedT === 0 && rex.over.length) { const n = rex.over.length; rex.over = []; G.S.jumps += n; G.bonus(K.jumpPoints * n, rex.x, rex.y - 18); }

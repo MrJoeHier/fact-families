@@ -404,8 +404,10 @@ body.duel #duelwrap #tag { display:none; }
 @keyframes tblink { 0%, 62% { opacity:1; } 62.01%, 100% { opacity:.12; } }
 .tveil.attract .tscores { position:absolute; inset:0; z-index:1; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:0;
   padding:calc(4vh + env(safe-area-inset-top)) 3vw calc(4vh + 86px + env(safe-area-inset-bottom)); background:rgba(5,7,15,.94); color:#fff; font-family:"Arcade MVM", monospace; text-align:left;
-  --sf:clamp(9px, min(1.55vw, 2.5vh), 18px); font-size:var(--sf); opacity:0; pointer-events:none; transition:opacity .5s ease; }
+  --sf:clamp(13px, 2.85vh, 34px); --icon-h:clamp(44px, 6.4vh, 84px); font-size:var(--sf); opacity:0; pointer-events:none; transition:opacity .5s ease; }
 .tveil.attract[data-show^="scores"] .tscores { opacity:1; }
+.tveil.attract .tscores:has(.tss) { padding-bottom:calc(3.5vh + 108px + env(safe-area-inset-bottom)); }   /* guest note under HIGH SCORES: leave room for PRESS ANY KEY / Continue */
+.tveil.attract .tscores:has(.tss) .tsr { min-height:0; }
 /* once the music and Rex's typed speech box (bottom right) are going: the prompt moves to the bottom left and the score rows stay above the box */
 .tveil.attract.talk { justify-content:flex-start; padding-left:2vw; }
 .tveil.attract.talk > .tprompt { font-size:clamp(11px, 1.4vw, 18px); padding:12px 16px; border-width:3px; }
@@ -418,7 +420,8 @@ body.duel #duelwrap #tag { display:none; }
 
 .tscores .tsh { font-size:calc(var(--sf) * 2); line-height:1.2; color:#ffd43b; text-shadow:0 .12em 0 #8a5a0a, 0 0 .9em rgba(255,212,59,.45); letter-spacing:.06em; text-align:center; }
 .tscores .tss { font-size:calc(var(--sf) * .85); color:#7fd6ff; text-align:center; margin-top:.7em; letter-spacing:.04em; }
-.tscores .tst, .tscores .tsr { display:grid; grid-template-columns:4.4em 40px minmax(0, 1.4fr) 8.2em 7.5em; gap:.7em; align-items:center; width:min(94vw, 58em); box-sizing:border-box; padding:.12em .8em; }
+.tscores .tst, .tscores .tsr { display:grid; grid-template-columns:4.4em var(--icon-h) minmax(0, 1.4fr) 8.2em 7.5em; gap:.7em; align-items:center; width:min(97vw, 74em); box-sizing:border-box; padding:.12em .8em; }
+.tscores .tsr { flex:1 1 auto; min-height:calc(var(--icon-h) + .15em); }   /* Joe 2026-12-04 t317u/t321u: scale the scoreboard up to fill the screen, stopping above the prompt */
 .tscores .tst { color:#ff8fb1; border-bottom:.2em solid #2a3a7a; margin-top:.55em; } .tscores .tst span { font-size:.85em; }
 .tscores .tsr { line-height:1.3; border-bottom:.1em solid rgba(255,255,255,.07); }
 .tscores .tsr .rk { color:#ffd43b; } .tscores .tsr:nth-child(even) { background:rgba(255,255,255,.04); }
@@ -426,11 +429,11 @@ body.duel #duelwrap #tag { display:none; }
 .tscores .tsr .wh { color:#9fe4ff; } .tscores .tsr .pt, .tscores .tst .pt { text-align:right; color:#fff; font-variant-numeric:tabular-nums; }
 .tscores .tsr.top .nm, .tscores .tsr.top .pt { color:#ffd43b; }
 .tscores .tsr.empty { color:#3d4a7a; } .tscores .tsr.empty .rk, .tscores .tsr.empty .wh, .tscores .tsr.empty .pt { color:#3d4a7a; }
-@media (max-aspect-ratio: 1/1) { .tscores .tst, .tscores .tsr { grid-template-columns:3.4em 40px minmax(0, 1fr) 5.2em 6em; gap:.6em; } }
+@media (max-aspect-ratio: 1/1) { .tscores .tst, .tscores .tsr { grid-template-columns:3.4em var(--icon-h) minmax(0, 1fr) 5.2em 6em; gap:.6em; } }
 
-.tscores .tsr .tx, .tscores .tst .tx { width:40px; height:40px; display:flex; align-items:center; justify-content:center; }
+.tscores .tsr .tx, .tscores .tst .tx { width:var(--icon-h); height:var(--icon-h); display:flex; align-items:center; justify-content:center; }
 .tscores .tst .tx { height:auto; }
-.tscores .trex { width:28px; height:40px; image-rendering:pixelated; image-rendering:crisp-edges; vertical-align:middle; }
+.tscores .trex { width:calc(var(--icon-h) * .7); height:var(--icon-h); image-rendering:pixelated; image-rendering:crisp-edges; vertical-align:middle; }
 .tscores .tsr.me, .tscores .tsr.you { outline:.15em solid #ffd43b; background:rgba(255,212,59,.12); animation:sblink .7s steps(1, end) infinite; }
 .tscores .tsr:not(.empty) .nm { display:flex; align-items:baseline; text-overflow:clip; }   /* Joe 2026-12-02 t271: dotted leader from the name across to LEVEL WON / POINTS */
 .tscores .tsr .nmt { font-weight:inherit; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -717,7 +720,7 @@ body.duel #duelwrap #tag { display:none; }
 <body>
 <div id="app">
   <header>
-    <div class="brand"><span class="mvm">MAN <i>vs.</i> MATH</span> <small id="h-lvname">Fact Families</small></div>
+    <div class="brand"><span class="mvm">Fact Families Adventure</span> <small id="h-lvname"></small></div>
     <div class="chips">
       <div class="chip"><span id="h-level">L1 · Rd 1</span></div>
       <div class="pie timer" id="h-time" aria-label="Time left"><div class="wedge"></div><span class="tv">1:00</span></div>
