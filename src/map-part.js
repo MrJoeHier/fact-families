@@ -31,7 +31,7 @@ const MAP_LAYOUT = {
     // Danger Mountain is a long range painted by hand (mpRange): Skull Rock is its front face at the left, the ruby cave is down at its foot, and stop 9 is on the highest snowy peak
     pier: [.075, .80, .205], hills: [[.80, .30, 34, .3], [.60, .55, 16, .26], [.93, .55, 12, .26]],
     rock: [.635, .409], crystal: [.775, .445], compass: [.075, .17], serpent: [.45, .24],
-    houses: [[.012, .66], [.043, .68], [.075, .66], [.02, .73], [.05, .75], [.03, .82], [.045, .90], [.09, .92], [.07, .72]], boat: [.82, .745] }
+    houses: [[.012, .66], [.043, .68], [.075, .66], [.02, .73], [.05, .75], [.03, .82], [.07, .72]], shop: [5, 187], boat: [.82, .745] }
 };
 const MAP_ART = {};
 function mpHash(x, y, s) { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -221,13 +221,46 @@ function mapPixelArt() {
   const big = document.createElement("canvas"); big.width = w * MAP_U; big.height = h * MAP_U; const bc = big.getContext("2d"); bc.imageSmoothingEnabled = false; bc.drawImage(cvs, 0, 0, w * MAP_U, h * MAP_U);
   return (MAP_ART[key] = big.toDataURL("image/png"));
 }
-let MAP_REX = null;
-function mapRexSprite() {   // a small 8-bit pixel Rex, the player marker
-  if (MAP_REX) return MAP_REX; const K = ArcadeKit, cv = document.createElement("canvas"); cv.width = 16; cv.height = 22; const c = cv.getContext("2d");
-  K.paintRex(c, K.SPR.stand, 3, 5, false); const d = c.getImageData(0, 0, 16, 22).data; let x0 = 16, x1 = 0, y0 = 22, y1 = 0;
-  for (let y = 0; y < 22; y++) for (let x = 0; x < 16; x++) if (d[(y * 16 + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+const MAP_REX = {};
+function mapRexSprite() {   // a small 8-bit pixel Rex, the player marker, in the outfit he is wearing (capes and props too)
+  const k = Wardrobe.current || "classic"; if (MAP_REX[k]) return MAP_REX[k];
+  const K = ArcadeKit, CW = 28, CH = 32, cv = document.createElement("canvas"); cv.width = CW; cv.height = CH; const c = cv.getContext("2d");
+  K.paintRex(c, K.SPR.stand, 9, 10, false); const d = c.getImageData(0, 0, CW, CH).data; let x0 = CW, x1 = 0, y0 = CH, y1 = 0;
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (d[(y * CW + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const bw = x1 - x0 + 1, bh = y1 - y0 + 1, big = document.createElement("canvas"); big.width = bw * 5; big.height = bh * 5; const b = big.getContext("2d"); b.imageSmoothingEnabled = false; b.drawImage(cv, x0, y0, bw, bh, 0, 0, bw * 5, bh * 5);
-  return (MAP_REX = { url: big.toDataURL("image/png"), w: bw * 5, h: bh * 5 });
+  // dx: where his body's middle sits in the image, so a cape or a prop doesn't push him off his stop
+  return (MAP_REX[k] = { url: big.toDataURL("image/png"), w: bw * 5, h: bh * 5, dx: (14 - x0) * 5 });
+}
+// Rex's Outfit Shop in Port Town (Joe 2026-12-03): a little pixel shop with a gold SHOP sign, a striped awning, a window with a shirt
+// on show and a door. It is its own SVG button (data-act="shop") drawn over the map art; landmark stops and the route don't move.
+const MAP_SHOP = { w: 32, h: 28 };
+let MAP_SHOP_ART = null;
+function mapShopArt() {
+  if (MAP_SHOP_ART) return MAP_SHOP_ART;
+  const W = MAP_SHOP.w, H = MAP_SHOP.h, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d");
+  const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+  // wall and roof line
+  R(2, 12, 28, 16, MC.ink); R(3, 13, 26, 14, "#e8c890"); for (let y = 15; y < 27; y += 3) R(3, y, 26, 1, "#d0a868");
+  // window with a gold shirt on show
+  R(4, 15, 11, 9, MC.ink); R(5, 16, 9, 7, "#59c5ec"); R(5, 16, 9, 1, "#d8f8f8");
+  R(7, 17, 5, 1, MC.gold); R(6, 18, 7, 1, MC.gold); R(6, 19, 1, 1, MC.gold); R(12, 19, 1, 1, MC.gold); R(8, 18, 3, 5, MC.gold); R(9, 17, 1, 1, MC.ink);
+  // door with a gold knob
+  R(18, 15, 9, 12, MC.ink); R(19, 16, 7, 11, "#8a5a2b"); R(22, 16, 1, 11, "#6a3e1e"); R(24, 21, 1, 1, MC.gold);
+  // striped awning with a scalloped edge
+  R(0, 7, 32, 6, MC.ink); for (let x = 1; x < 31; x++) { const col = Math.floor((x - 1) / 3) % 2 ? MC.cream : "#2f6fb0"; R(x, 8, 1, 4, col); if ((x - 1) % 3 !== 2) R(x, 12, 1, 1, col); }
+  // gold SHOP sign board
+  R(2, 0, 28, 8, MC.ink); R(3, 1, 26, 6, MC.gold); R(3, 6, 26, 1, "#c98a12");
+  mpText5(c, "SHOP", 5, 1, MC.ink);
+  const big = document.createElement("canvas"); big.width = W * MAP_U; big.height = H * MAP_U; const b = big.getContext("2d"); b.imageSmoothingEnabled = false; b.drawImage(cv, 0, 0, W * MAP_U, H * MAP_U);
+  return (MAP_SHOP_ART = big.toDataURL("image/png"));
+}
+function mapShopSvg(Ly) {
+  const u = MAP_U, at = (Ly.L.shop || [5, 187]), x = at[0] * u, y = at[1] * u, w = MAP_SHOP.w * u, h = MAP_SHOP.h * u;
+  return '<g class="mshop" data-act="shop" role="button" tabindex="0" aria-label="Outfit Shop" transform="translate(' + x + " " + y + ')">' +
+    '<rect class="hit" x="-12" y="-44" width="' + (w + 24) + '" height="' + (h + 52) + '" fill="#000" fill-opacity="0"/>' +
+    '<image href="' + mapShopArt() + '" width="' + w + '" height="' + h + '" style="image-rendering:pixelated"/>' +
+    // a gold coin bobbing over the sign
+    '<g class="mshopcoin" transform="translate(' + (w / 2) + ' -24)"><path d="' + mpDisc(4) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" fill="' + MC.gold + '"/><rect x="-4" y="-8" width="4" height="12" fill="#fff6b0"/><rect x="4" y="-4" width="4" height="8" fill="#c98a12"/></g></g>';
 }
 const mpDiscC = {};
 function mpDisc(r) {   // a pixel disc of radius r art pixels, as one path on the 4-unit grid
@@ -273,9 +306,10 @@ function mapSvg(opIdx, stopNow, rexFrom, bestStop) {
     else s += '<text y="' + (n > 9 ? 8 : 12) + '" text-anchor="middle" class="snum" fill="' + MC.ink + '" style="font-size:' + (n > 9 ? 16 : 24) + 'px">' + n + "</text>";
     s += "</g>";
   });
+  s += mapShopSvg(Ly);
   // Rex marker: a small pixel Rex hopping along the route (never a photo)
   const at = P[Math.min(stopNow, mpE.END_STOP) - 1], from = rexFrom ? P[rexFrom - 1] : at, rs = mapRexSprite();
-  s += '<g id="rexm" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.w / 2) + " " + (-R - rs.h - 24) + ')">' +
+  s += '<g id="rexm" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.dx) + " " + (-R - rs.h - 24) + ')">' +
     '<image href="' + rs.url + '" width="' + rs.w + '" height="' + rs.h + '" style="image-rendering:pixelated"/></g>' +
     '<g transform="translate(0 ' + (-R - 20) + ')" fill="' + MC.gold + '" stroke="' + MC.ink + '" stroke-width="4" paint-order="stroke"><rect x="-12" y="-4" width="24" height="4"/><rect x="-8" y="0" width="16" height="4"/><rect x="-4" y="4" width="8" height="4"/></g></g>';
   return s + "</svg>";

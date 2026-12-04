@@ -655,6 +655,63 @@ body.duel #duelwrap #tag { display:none; }
 #rotate .rothead { font-family:"Arcade MVM", "Courier New", monospace; font-size:clamp(1.1rem, 5.2vw, 1.9rem); line-height:1.35; color:#f8c83a; text-shadow:3px 3px 0 #000; }
 #rotate .rotsub { margin-top:14px; font-family:"Arcade MVM", "Courier New", monospace; font-size:clamp(.62rem, 2.8vw, .95rem); line-height:1.7; color:#f8ecc8; }
 @media (prefers-reduced-motion: reduce) { #rotate .rottab { animation:none; transform:rotate(90deg); } }
+/* ===== Rex's Outfit Shop (Joe 2026-12-03): the shop building on the map + the store screen ===== */
+.mapsvg .mshop { cursor:pointer; }
+.mapsvg .mshop:hover image, .mapsvg .mshop:focus image { filter:brightness(1.12); }
+.mapsvg .mshop:focus { outline:none; }
+.mapsvg .mshopcoin { animation:mshopBob 1.4s steps(4) infinite; }
+@keyframes mshopBob { 0%, 100% { translate:0 0; } 50% { translate:0 -8px; } }
+.cscreen.shop { flex-direction:column; align-items:stretch; justify-content:flex-start; color:#3b2a1a; font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+  background:radial-gradient(ellipse at 50% 20%, #5a3b20 0%, #3a2615 60%, #1a0f07 100%); }
+.shop .shead { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:calc(8px + env(safe-area-inset-top)) 16px 8px; color:#f6e7c4; border-bottom:1px solid rgba(0,0,0,.45); box-shadow:0 1px 0 rgba(255,220,160,.12); }
+.shop .ttl { font-family:"Cinzel MVM","Copperplate",Georgia,serif; font-weight:900; font-size:clamp(1.2rem, 2.6vw, 1.7rem); color:#f3c65a; text-shadow:0 2px 0 #1c1008; letter-spacing:.03em; white-space:nowrap; line-height:1.1; }
+.shop .ttl small { display:block; font-size:.42em; letter-spacing:.14em; color:#e9d6ad; }
+.shop .chips { display:flex; gap:10px; margin-left:auto; align-items:center; }
+.shop .chip { display:flex; align-items:center; gap:8px; background:rgba(0,0,0,.32); border:1px solid rgba(243,198,90,.45); border-radius:14px; padding:6px 12px; white-space:nowrap; }
+.shop .chip b { font-size:1.35rem; color:#ffe08a; font-variant-numeric:tabular-nums; }
+.shop .chip span { font-size:.78rem; line-height:1.15; color:#e9d6ad; font-weight:700; }
+.shop .coin { display:inline-block; width:22px; height:22px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #fff4b0 0 18%, #ffd23f 19% 62%, #c98a12 63%); box-shadow:0 0 0 2px #7a4a0a; flex:0 0 auto; }
+.shop .coin.sm { width:15px; height:15px; box-shadow:0 0 0 1.5px #7a4a0a; vertical-align:-2px; }
+.shop .shmap { display:flex; align-items:center; gap:6px; min-height:46px; padding:0 14px; border-radius:12px; background:rgba(0,0,0,.28); border:1px solid rgba(243,198,90,.55); color:#f6e7c4; font-size:1.3rem; cursor:pointer; font-family:inherit; }
+.shop .shmap span { font-size:.95rem; font-weight:800; }
+.shop .sbody { flex:1; min-height:0; display:flex; gap:16px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); }
+.shop .mirror { flex:0 0 clamp(170px, 19vw, 240px); display:flex; flex-direction:column; align-items:center; border-radius:16px; padding:14px 12px; text-align:center;
+  background:radial-gradient(ellipse at 50% 38%, #fff6dc 0%, #f1e2bf 45%, #d9bf8a 100%); box-shadow:inset 0 0 30px rgba(120,75,20,.4), 0 0 0 3px #1f140b, 0 0 0 7px #8a5d32; }
+.shop .mirror .stand { position:relative; flex:1; min-height:0; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 55%, rgba(255,255,255,.75), rgba(255,255,255,0) 62%); }
+.shop .mirror canvas { position:relative; z-index:1; width:min(100%, 176px); height:auto; image-rendering:pixelated; image-rendering:crisp-edges; }
+.shop .mirror .shadow { width:70%; height:22px; margin-top:-20px; border-radius:50%; background:radial-gradient(ellipse, rgba(90,55,20,.55), rgba(90,55,20,0) 70%); }
+.shop .mirror .lbl { font-family:"Cinzel MVM",Georgia,serif; font-weight:900; font-size:.75rem; letter-spacing:.16em; color:#8a5d32; }
+.shop .mirror .now { font-family:"Cinzel MVM",Georgia,serif; font-weight:900; font-size:1.2rem; margin:2px 0 6px; }
+.shop .rows { flex:1; min-width:0; overflow:auto; -webkit-overflow-scrolling:touch; display:flex; flex-direction:column; gap:14px; padding:6px 10px 10px 6px; }
+.shop .row { position:relative; flex:0 0 auto; border-radius:14px; padding:10px 12px 12px; background:linear-gradient(#f3e6c6,#e8d3a6); box-shadow:0 0 0 3px #1f140b, 0 0 0 6px var(--rim,#8a5d32), 0 6px 14px rgba(0,0,0,.4); }
+.shop .row .rh { display:flex; align-items:baseline; gap:10px; margin-bottom:8px; font-family:"Cinzel MVM",Georgia,serif; font-weight:900; }
+.shop .row .rn { font-size:1.15rem; color:#5a2e14; letter-spacing:.04em; }
+.shop .row .rt { font-size:.7rem; letter-spacing:.16em; color:#8a5d32; }
+.shop .row .rp { margin-left:auto; font-family:-apple-system,"Segoe UI",system-ui,sans-serif; font-weight:800; color:#5a2e14; white-space:nowrap; }
+.shop .items { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:8px; }
+.shop .item { position:relative; display:flex; flex-direction:column; align-items:center; border-radius:12px; padding:6px 4px; background:radial-gradient(ellipse at 50% 35%, #fffaf0, #f0dfb8); border:2px solid #c8a873; }
+.shop .item canvas { margin:2px 0 4px; width:min(100%, 88px); height:auto; image-rendering:pixelated; image-rendering:crisp-edges; }
+.shop .item .nm { font-weight:800; font-size:.78rem; text-align:center; line-height:1.15; min-height:2.3em; display:flex; align-items:center; }
+.shop .item .code { position:absolute; top:5px; right:6px; font-size:.62rem; font-weight:800; color:#7a6446; }
+.shop .item .act { margin-top:4px; width:100%; min-height:36px; border-radius:11px; border:none; font-weight:800; font-size:.82rem; display:flex; align-items:center; justify-content:center; gap:6px;
+  background:linear-gradient(#4f8a3c,#2f6b2a); color:#fff; box-shadow:0 3px 0 rgba(0,0,0,.25); font-family:inherit; cursor:pointer; }
+.shop .item .act.own { background:#efe3c4; color:#3b2a1a; border:1px solid #b49a6c; box-shadow:none; }
+.shop .item .act.wear { background:linear-gradient(#f3c65a,#d18f1c); color:#3b2a1a; cursor:default; }
+.shop .item .act.need { background:#d8ccb2; color:#7a6446; box-shadow:none; cursor:default; }
+.shop .item.wearing { border-color:#d18f1c; box-shadow:0 0 0 3px rgba(243,198,90,.6); }
+.shop .item .tag { position:absolute; top:6px; left:6px; font-size:.62rem; font-weight:800; background:#3d8b3a; color:#fff; border-radius:999px; padding:2px 7px; }
+.shop .row.locked { background:linear-gradient(#4a3420,#33230f); }
+.shop .row.locked .rn { color:#e9d6ad; } .shop .row.locked .rt, .shop .row.locked .rp { color:#cdb88f; }
+.shop .door { position:relative; height:118px; border-radius:60px 60px 10px 10px; display:grid; place-items:center;
+  background:repeating-linear-gradient(90deg, #6b4423 0 22px, #5a381c 22px 24px); box-shadow:inset 0 0 0 5px #2a1a0e, inset 0 0 0 8px #8a5d32, inset 0 0 30px rgba(0,0,0,.5); }
+.shop .door::before { content:""; position:absolute; right:16%; top:52%; width:9px; height:9px; border-radius:50%; background:#f3c65a; box-shadow:0 0 0 2px #7a4a0a; }
+.shop .door .q { font-family:"Cinzel MVM",Georgia,serif; font-weight:900; font-size:3.8rem; color:#f3c65a; text-shadow:0 3px 0 #1c1008, 0 0 18px rgba(243,198,90,.45); line-height:1; }
+.shop .door .lock { position:absolute; bottom:10px; font-size:1.25rem; }
+.shop .row.r5 .door { background:repeating-linear-gradient(90deg, #143a5a 0 22px, #0e2c46 22px 24px); box-shadow:inset 0 0 0 5px #08182a, inset 0 0 0 8px #d4a020, inset 0 0 30px rgba(0,0,0,.5); }
+.shop .row.r5 .door .q { color:#7fe0ff; text-shadow:0 3px 0 #08182a, 0 0 22px rgba(90,200,255,.6); }
+.shop .row.r1 { --rim:#8a5d32; } .shop .row.r2 { --rim:#3b6ea8; } .shop .row.r3 { --rim:#1f7a7a; } .shop .row.r4 { --rim:#d4a020; } .shop .row.r5 { --rim:#1f8ab0; }
+@media (orientation: landscape) and (max-height: 600px) { .shop .sbody { padding-top:8px; } .shop .mirror canvas { width:min(100%, 120px); } .shop .door { height:90px; } .shop .door .q { font-size:2.6rem; } }
+@media (max-width: 760px) { .shop .ttl small { display:none; } .shop .chip span { display:none; } .shop .shmap span { display:none; } .shop .mirror { flex-basis:130px; } }
 </style>
 </head>
 <body>

@@ -330,10 +330,20 @@ const newRec = () => ({ id: "guest", name: "Guest", v: 2, map: 2, pools: {}, jou
 function normRec(r) {
   r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3;
   r.points = r.points || { total: 0, paid: {} };
+  r.shop = shopNorm(r.shop);
   // map v2 (final story plan, 2026-11-30): same 10 stops and the same math at each stop, but most stops changed game, so the
   // per-level collected-coin lists (indices into the old game's coins) are cleared. Stop, level, lives, treasure and facts all stay.
   if ((r.map || 1) < 2) { r.coins = {}; r.map = 2; r.ts = Date.now(); }
   return r;
+}
+/* ---- Outfit Shop save (inside the record, so a signed-in player's ff_users.data JSON carries it; guests keep it on this device) ----
+   shop: { spent, owned: [ids], open: [collection numbers], wearing }. Coins to spend = coins found (treasure) - spent.
+   Spending never touches points or treasure. A collection opens when coins to spend reach its unlock amount and stays open. */
+function shopNorm(sh) {
+  sh = sh && typeof sh === "object" ? sh : {};
+  const ok = id => !!Wardrobe.byId[id];
+  return { spent: Math.max(0, Math.floor(+sh.spent || 0)), owned: Array.isArray(sh.owned) ? sh.owned.filter((id, i, a) => ok(id) && id !== "classic" && a.indexOf(id) === i) : [],
+    open: Array.isArray(sh.open) ? sh.open.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [1], wearing: ok(sh.wearing) ? sh.wearing : "classic" };
 }
 const Progress = {
   cur: null, mode: "guest", db: LocalDB, name: "Guest",
@@ -610,14 +620,14 @@ function opmWaves(op, layer, len, me) {
   for (let i = 0; i < waves; i++) setTimeout(() => { if (opmOn !== me || !layer.isConnected) return; layer.innerHTML = ""; opmFx(op, layer); }, i * 3300);
 }
 /* ---- pixel Rex's victory dance (the arcade sprite, never the photo), beat-synced to the operation's song ----
-   Outfit hook: rexOutfit() picks an entry in REX_OUTFITS (palette overrides for the body sprite and the hat). There is no outfit
-   system yet, so it is always "default" (the classic explorer look); a future outfit picker only has to set settings.outfit. */
-const REX_OUTFITS = { default: {} };
-function rexOutfit() { const k = settings && settings.outfit; return REX_OUTFITS[k] ? k : "default"; }
+   Outfit hook: rexOutfit() is the outfit Rex wears (Progress.cur.shop.wearing, bought in the Outfit Shop; "default" = the classic
+   explorer look). REX_OUTFITS maps every outfit id; Wardrobe.dress (outfits-part.js) paints it onto any arcade Rex pose. */
+const REX_OUTFITS = { default: {} }; Wardrobe.OUTFITS.forEach(o => { REX_OUTFITS[o.id] = o; });
+function rexOutfit() { const sh = Progress.cur && Progress.cur.shop, k = sh && sh.wearing; return REX_OUTFITS[k] ? k : "default"; }
+Wardrobe.setCurrent(() => rexOutfit());
 function paintRexOutfit(c, sprite, x, y, flip, outfit) {   // (x, y) = top-left of a 10-wide, 16-tall body, as ArcadeKit.paintRex
-  const K = ArcadeKit, o = REX_OUTFITS[outfit] || REX_OUTFITS.default, pal = Object.assign({}, K.REX_PAL, o.pal || {});
-  if (sprite === "cheer") K.spr(c, opmCheer(), x - 1, y - 4, flip, pal); else K.spr(c, K.SPR[sprite], x, y, flip, pal);
-  K.spr(c, K.SPR.hat, x - 2, y - 2, flip, Object.assign({}, K.PAL, o.hat || {}));
+  const K = ArcadeKit, k = REX_OUTFITS[outfit] ? outfit : "default";
+  if (sprite === "cheer") K.paintRex(c, opmCheer(), x, y, flip, { outfit: k, sx: -1, sy: -4 }); else K.paintRex(c, K.SPR[sprite], x, y, flip, { outfit: k });
 }
 const OPM_CV = { w: 44, h: 34 };
 const OPM_STAR = { add: "#ffd23f", sub: "#9fe8ff", mul: "#ff8cff", div: "#b8ff7a" };
@@ -1186,7 +1196,7 @@ function attractRowHTML(r, i, opts) {
   const me = !!(opts.meId && r && r.uid === opts.meId);
   const rankI = r && r._rank ? r._rank - 1 : i;
   return '<div class="tsr' + (r ? "" : " empty") + (i === 0 && r && !r._you && !r.hidden ? " top" : "") + (me ? " me" : "") + (r && r._you ? " you" : "") + (r && r.hidden ? " hid" : "") + (r && opts.sel && r.uid === opts.sel ? " sel" : "") + '"' + (r && opts.pick && r.uid && r.uid !== "guest" ? ' data-uid="' + esc(r.uid) + '"' : "") + ">" +
-    '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" src="' + rexIconSrc(r.outfit) + '">' : "") + "</span>" +
+    '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" src="' + rexIconSrc(r.outfit || (me || r._you || r.uid === "guest" || (FFCloud.uid && r.uid === FFCloud.uid) ? rexOutfit() : undefined)) + '">' : "") + "</span>" +
     '<span class="nm">' + (r ? '<b class="nmt">' + esc(r.name) + (me ? " <em>YOU</em>" : "") + '</b><i class="ld" aria-hidden="true"></i>' : "- - -") + '</span><span class="wh">' + (r ? levelWonLabel(r) : "—") + '</span><span class="pt">' + (r ? fmtPts(r.points) : "0") + "</span></div>";
 }
 // the high-score rows: the online board when it is open to this device, otherwise this device's own best (or an empty table)
@@ -1813,6 +1823,74 @@ function teacherPanel() {
     '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · family</button>").join("") + "</div>" +
     '<div class="btnrow"><button class="big secondary" data-act="tp-msn">🏴‍☠️ Mission Accomplished screen</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
+}
+
+/* ================= Rex's Outfit Shop (Joe 2026-12-03, t305u-t312u) =================
+   Opened from the shop building in Port Town on the journey map. 5 collections of 10 cards (5 wide, 2 rows), Classic Explorer
+   free as the first Explorer Basics card. Only coin prices are shown: no scoring talk, no "opens at", no progress bars.
+   Buying spends coins to spend (treasure - shop.spent); points and treasure never go down. Locked collections show their name,
+   a lock and closed doors. The unlock amounts (Wardrobe.ROWS[].unlock) stay in code. */
+const SHOP_OK = new WeakSet();   // shop objects already normalized (so callers holding one keep editing the live save)
+function shopState() { const r = Progress.cur; if (!r.shop || !SHOP_OK.has(r.shop)) { r.shop = shopNorm(r.shop); SHOP_OK.add(r.shop); } return r.shop; }
+function shopWallet() { return Math.max(0, Math.floor(Progress.cur.treasure || 0) - shopState().spent); }
+function shopOpenRows() {   // a collection opens when coins to spend reach its amount, and stays open after spending
+  const sh = shopState(), w = shopWallet(); let ch = false;
+  Wardrobe.ROWS.forEach(R => { if (w >= R.unlock && sh.open.indexOf(R.n) < 0) { sh.open.push(R.n); ch = true; } });
+  if (ch) { sh.open.sort(); Progress.save(); }
+  return sh.open;
+}
+function shopOwns(id) { return id === "classic" || shopState().owned.indexOf(id) >= 0; }
+function shopBuy(id) {
+  const o = Wardrobe.byId[id]; if (!o || !Progress.cur) return;
+  if (shopOwns(id)) return shopWear(id);
+  const sh = shopState(), price = Wardrobe.priceOf(id);
+  if (shopOpenRows().indexOf(o.row) < 0 || shopWallet() < price) { SFX.bump(); return; }
+  sh.spent += price; sh.owned.push(id); sh.wearing = id;   // a new outfit goes straight on
+  Progress.save(); Progress.sync(); SFX.coin(); shopRender();
+}
+function shopWear(id) {
+  if (!Progress.cur || !Wardrobe.byId[id] || !shopOwns(id)) return;
+  shopState().wearing = id; Progress.save(); Progress.sync(); SFX.step(); shopRender();
+}
+function shopScreen() {
+  if (!Progress.cur) return;
+  overlay(null);
+  cine('<div class="cscreen shop" id="shop"><div class="shead"><div class="ttl">Rex\'s Outfit Shop<small>PIRATE ISLAND OUTFITTERS</small></div>' +
+    '<div class="chips"><div class="chip"><span class="coin"></span><b id="shopwallet">0</b><span>coins<br>to spend</span></div>' +
+    '<button class="shmap" data-act="map" aria-label="Back to map">🗺️<span>Map</span></button></div></div>' +
+    '<div class="sbody"><div class="mirror"><div class="stand"><canvas class="spr" id="shopmirror"></canvas><div class="shadow"></div></div>' +
+    '<div class="info"><div class="lbl">REX IS WEARING</div><div class="now" id="shopwearing"></div></div></div><div class="rows" id="shoprows"></div></div></div>', "shop");
+  shopRender();
+}
+function shopRender() {
+  const host = document.getElementById("shoprows"); if (!host || !Progress.cur) return;
+  const keep = host.scrollTop, open = shopOpenRows(), sh = shopState(), wallet = shopWallet();
+  let h = "";
+  Wardrobe.ROWS.forEach(R => {
+    if (open.indexOf(R.n) < 0) {
+      h += '<div class="row r' + R.n + ' locked" data-row="' + R.n + '"><div class="rh"><span class="rt">ROW ' + R.n + '</span><span class="rn">' + esc(R.name) + '</span><span class="rp">🔒</span></div>' +
+        '<div class="items doors">' + '<div class="door"><span class="q">?</span><span class="lock">🔒</span></div>'.repeat(5) + "</div></div>";
+      return;
+    }
+    const cards = (R.n === 1 ? [{ o: Wardrobe.CLASSIC, code: "Free", price: 0 }] : []).concat(Wardrobe.OUTFITS.filter(o => o.row === R.n).map((o, i) => ({ o, code: R.n + "-" + (i + 1), price: R.price })));
+    h += '<div class="row r' + R.n + '" data-row="' + R.n + '"><div class="rh"><span class="rt">ROW ' + R.n + '</span><span class="rn">' + esc(R.name) + '</span><span class="rp"><span class="coin sm"></span> ' + R.price + ' each</span></div><div class="items">' +
+      cards.map(c => {
+        const o = c.o, own = shopOwns(o.id), wear = sh.wearing === o.id || (o.id === "classic" && !REX_OUTFITS[sh.wearing]);
+        let btn;
+        if (wear) btn = '<button class="act wear" disabled>✓ Wearing</button>';
+        else if (own) btn = '<button class="act own" data-act="shop-wear" data-id="' + o.id + '">Wear</button>';
+        else if (wallet >= c.price) btn = '<button class="act" data-act="shop-buy" data-id="' + o.id + '">Buy <span class="coin sm"></span> ' + c.price + "</button>";
+        else btn = '<button class="act need" disabled aria-label="' + c.price + ' coins"><span class="coin sm"></span> ' + c.price + "</button>";
+        return '<div class="item' + (wear ? " wearing" : "") + '" data-id="' + o.id + '">' + (own && !wear && o.id !== "classic" ? '<span class="tag">Yours</span>' : "") + '<span class="code">' + c.code + '</span><canvas class="spr"></canvas><div class="nm">' + esc(o.name) + "</div>" + btn + "</div>";
+      }).join("") + "</div></div>";
+  });
+  host.innerHTML = h;
+  host.querySelectorAll(".item").forEach(it => Wardrobe.drawCard(it.querySelector("canvas"), Wardrobe.byId[it.dataset.id], 4));
+  host.scrollTop = keep;
+  const w = Wardrobe.byId[sh.wearing] || Wardrobe.CLASSIC;
+  Wardrobe.drawCard(document.getElementById("shopmirror"), w, 8);
+  document.getElementById("shopwearing").textContent = w.name;
+  document.getElementById("shopwallet").textContent = wallet;
 }
 
 /* ================= flow ================= */
@@ -2625,7 +2703,7 @@ let duelBuf = null;
 function duelRexTurned(b, x, y, spr, tw, sword, swoosh) {
   if (!duelBuf) { duelBuf = document.createElement("canvas"); duelBuf.width = duelBuf.height = 56; }
   const q = duelBuf.getContext("2d"); q.imageSmoothingEnabled = false; q.clearRect(0, 0, 56, 56);
-  ArcadeKit.paintRex(q, spr, 28 - 5, 28 - 8, false); if (sword && sword !== "none") duelSword(q, 28 + 5, 28 - 1, 1, sword);
+  ArcadeKit.paintRex(q, spr, 28 - 5, 28 - 8, false, { noHand: true }); if (sword && sword !== "none") duelSword(q, 28 + 5, 28 - 1, 1, sword);
   b.save(); b.translate(Math.round(x), Math.round(y) - 8); b.rotate(tw.ang); b.scale(tw.sx, 1); b.drawImage(duelBuf, -28, -28); b.restore();
   if (swoosh >= 0) {   // the sword sweeps a full circle around him (seen from a little above): a bright crescent trails the tip
     const ph = swoosh * 2 * Math.PI, cy = Math.round(y) - 9, cx = Math.round(x);
@@ -2843,7 +2921,7 @@ function duelDraw() {
   D.dbg = { peteX, peteY, rexX, rexY, peteShow, rexShow, peteFlip, fade, rexSw, peteSw, rexTip: rexSw === "out" ? rexX + 17 : null, peteTip: peteSw === "out" ? peteX - 18 : null, peteBody: peteX - 6, rexBody: rexX + 5 };   // read by the QA hook only
   if (peteShow) { spr(b, peteSpr, Math.round(peteX) - 7, Math.round(peteY) - 19, peteFlip); if (parrotOn) spr(b, (f >> 3) & 1 ? S.parrot : S.parrot2, Math.round(peteX) + (peteFlip ? 1 : -7), Math.round(peteY) - 23, peteFlip);
     if (peteSw !== "none") duelSword(b, Math.round(peteX) - 6, Math.round(peteY) - 9, -1, peteSw); }
-  if (rexShow) { if (rexTw) duelRexTurned(b, rexX, rexY, rexSpr, rexTw, rexSw, swoosh); else { ArcadeKit.paintRex(b, rexSpr, Math.round(rexX) - 5, Math.round(rexY) - 16, rexFlip); if (rexSw !== "none") duelSword(b, Math.round(rexX) + 5, Math.round(rexY) - 9, 1, rexSw); }
+  if (rexShow) { if (rexTw) duelRexTurned(b, rexX, rexY, rexSpr, rexTw, rexSw, swoosh); else { ArcadeKit.paintRex(b, rexSpr, Math.round(rexX) - 5, Math.round(rexY) - 16, rexFlip, { noHand: true }); if (rexSw !== "none") duelSword(b, Math.round(rexX) + 5, Math.round(rexY) - 9, 1, rexSw); }
     if (D.drip > 0 && L.water && (f & 3) === 0) { b.fillStyle = "#bfe6ff"; b.fillRect(Math.round(rexX) - 4 + ((f >> 2) % 9), Math.round(rexY) - 6 + ((f >> 1) % 6), 1, 2); } }
   if (ox) b.restore();
   if (fade > 0) { b.fillStyle = "rgba(11,24,48," + Math.min(1, fade).toFixed(2) + ")"; b.fillRect(0, 0, DUEL_W, DUEL_H); }
@@ -2897,6 +2975,7 @@ document.addEventListener("pointerdown", e => {
   e.preventDefault(); audio(); press(k); keyAct(k.dataset.key);
 });
 document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches(".mapsvg .stop.passed")) { e.preventDefault(); audio(); moveToLandmark(+e.target.dataset.stop); } });
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches(".mapsvg .mshop")) { e.preventDefault(); audio(); shopScreen(); } });
 document.addEventListener("click", e => {
   const stopEl = e.target.closest(".mapsvg .stop.passed");   // a landmark Rex has already passed: play it again (Joe-approved replay)
   if (stopEl) { audio(); return void moveToLandmark(+stopEl.dataset.stop); }
@@ -2924,6 +3003,9 @@ document.addEventListener("click", e => {
   if (a === "ending-replay") { titleStarted = true; overlay(null); G.tp = null; if (!Progress.cur) Progress.loginGuest(); return introScreen("ending"); }
   if (a === "title") { duelStop(); overlay(null); hold("pause", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; return titleScreen(); }
   if (a === "map") { clearTimeout(loseScreen.t); arcCleanup(); return mapScreen(); }
+  if (a === "shop") { SFX.step(); return shopScreen(); }
+  if (a === "shop-buy") return shopBuy(t.dataset.id);
+  if (a === "shop-wear") return shopWear(t.dataset.id);
   if (a === "stop") { SFX.step(); return goStop(); }
   if (a === "mstart") { SFX.step(); syncFromJourney(); cine(null); return startRound(); }   // one tap on the story banner starts the math
   if (a === "go" || a === "again") { SFX.step(); return startRound(); }
@@ -2996,7 +3078,7 @@ window.__FF = {
   FFCloud, showBoard, afterSignIn, signOut, accountScreen, boardRows, get SB() { return SB; },
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
   showMission, previewMission, closeMission, msnSong, get msn() { return msnOn; }, msnDraw: msnDrawScene, MSN_REX_SAYS, MSN_PETE_SAYS, MSN_PETE_GO, arcTestEnd, ARC_TEST_NEXT_MS, duelFit,
-  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS,
+  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopOpenRows, shopBuy, shopWear,
   // QA: render an operation's mastery song offline through the same tone()/noise() synth and master gain (for the .wav previews)
   opmRender(op, sr) { sr = sr || 44100; const keep = [AC, master, settings.sound], len = Math.ceil((opmSong(op).len + 0.6) * sr);
     AC = new OfflineAudioContext(2, len, sr); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); settings.sound = true;

@@ -131,6 +131,10 @@ const FFCloud = (() => {
     const ap = out.points || { total: 0, paid: {} }, gp = g.points || { total: 0, paid: {} };
     out.points = { total: Math.max(ap.total || 0, gp.total || 0), paid: Object.assign({}, gp.paid || {}, ap.paid || {}) };
     out.treasure = Math.max(out.treasure || 0, g.treasure || 0);
+    if (g.shop) {   // Outfit Shop: outfits and opened collections are united, coins spent = the larger, keep the account's outfit unless it is the classic one
+      const as = out.shop || {}, gs = g.shop, uni = (x, y) => Array.from(new Set((x || []).concat(y || [])));
+      out.shop = { spent: Math.max(as.spent || 0, gs.spent || 0), owned: uni(as.owned, gs.owned), open: uni(as.open, gs.open).sort(), wearing: as.wearing && as.wearing !== "classic" ? as.wearing : (gs.wearing || as.wearing || "classic") };
+    }
     out.reach = Math.max(out.reach || 0, g.reach || 0); out.reachPos = Math.max(out.reachPos || 0, g.reachPos || 0);
     out.ts = Date.now();
     return out;

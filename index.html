@@ -655,6 +655,63 @@ body.duel #duelwrap #tag { display:none; }
 #rotate .rothead { font-family:"Arcade MVM", "Courier New", monospace; font-size:clamp(1.1rem, 5.2vw, 1.9rem); line-height:1.35; color:#f8c83a; text-shadow:3px 3px 0 #000; }
 #rotate .rotsub { margin-top:14px; font-family:"Arcade MVM", "Courier New", monospace; font-size:clamp(.62rem, 2.8vw, .95rem); line-height:1.7; color:#f8ecc8; }
 @media (prefers-reduced-motion: reduce) { #rotate .rottab { animation:none; transform:rotate(90deg); } }
+/* ===== Rex's Outfit Shop (Joe 2026-12-03): the shop building on the map + the store screen ===== */
+.mapsvg .mshop { cursor:pointer; }
+.mapsvg .mshop:hover image, .mapsvg .mshop:focus image { filter:brightness(1.12); }
+.mapsvg .mshop:focus { outline:none; }
+.mapsvg .mshopcoin { animation:mshopBob 1.4s steps(4) infinite; }
+@keyframes mshopBob { 0%, 100% { translate:0 0; } 50% { translate:0 -8px; } }
+.cscreen.shop { flex-direction:column; align-items:stretch; justify-content:flex-start; color:#3b2a1a; font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+  background:radial-gradient(ellipse at 50% 20%, #5a3b20 0%, #3a2615 60%, #1a0f07 100%); }
+.shop .shead { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:calc(8px + env(safe-area-inset-top)) 16px 8px; color:#f6e7c4; border-bottom:1px solid rgba(0,0,0,.45); box-shadow:0 1px 0 rgba(255,220,160,.12); }
+.shop .ttl { font-family:"Cinzel MVM","Copperplate",Georgia,serif; font-weight:900; font-size:clamp(1.2rem, 2.6vw, 1.7rem); color:#f3c65a; text-shadow:0 2px 0 #1c1008; letter-spacing:.03em; white-space:nowrap; line-height:1.1; }
+.shop .ttl small { display:block; font-size:.42em; letter-spacing:.14em; color:#e9d6ad; }
+.shop .chips { display:flex; gap:10px; margin-left:auto; align-items:center; }
+.shop .chip { display:flex; align-items:center; gap:8px; background:rgba(0,0,0,.32); border:1px solid rgba(243,198,90,.45); border-radius:14px; padding:6px 12px; white-space:nowrap; }
+.shop .chip b { font-size:1.35rem; color:#ffe08a; font-variant-numeric:tabular-nums; }
+.shop .chip span { font-size:.78rem; line-height:1.15; color:#e9d6ad; font-weight:700; }
+.shop .coin { display:inline-block; width:22px; height:22px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #fff4b0 0 18%, #ffd23f 19% 62%, #c98a12 63%); box-shadow:0 0 0 2px #7a4a0a; flex:0 0 auto; }
+.shop .coin.sm { width:15px; height:15px; box-shadow:0 0 0 1.5px #7a4a0a; vertical-align:-2px; }
+.shop .shmap { display:flex; align-items:center; gap:6px; min-height:46px; padding:0 14px; border-radius:12px; background:rgba(0,0,0,.28); border:1px solid rgba(243,198,90,.55); color:#f6e7c4; font-size:1.3rem; cursor:pointer; font-family:inherit; }
+.shop .shmap span { font-size:.95rem; font-weight:800; }
+.shop .sbody { flex:1; min-height:0; display:flex; gap:16px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); }
+.shop .mirror { flex:0 0 clamp(170px, 19vw, 240px); display:flex; flex-direction:column; align-items:center; border-radius:16px; padding:14px 12px; text-align:center;
+  background:radial-gradient(ellipse at 50% 38%, #fff6dc 0%, #f1e2bf 45%, #d9bf8a 100%); box-shadow:inset 0 0 30px rgba(120,75,20,.4), 0 0 0 3px #1f140b, 0 0 0 7px #8a5d32; }
+.shop .mirror .stand { position:relative; flex:1; min-height:0; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 55%, rgba(255,255,255,.75), rgba(255,255,255,0) 62%); }
+.shop .mirror canvas { position:relative; z-index:1; width:min(100%, 176px); height:auto; image-rendering:pixelated; image-rendering:crisp-edges; }
+.shop .mirror .shadow { width:70%; height:22px; margin-top:-20px; border-radius:50%; background:radial-gradient(ellipse, rgba(90,55,20,.55), rgba(90,55,20,0) 70%); }
+.shop .mirror .lbl { font-family:"Cinzel MVM",Georgia,serif; font-weight:900; font-size:.75rem; letter-spacing:.16em; color:#8a5d32; }
+.shop .mirror .now { font-family:"Cinzel MVM",Georgia,serif; font-weight:900; font-size:1.2rem; margin:2px 0 6px; }
+.shop .rows { flex:1; min-width:0; overflow:auto; -webkit-overflow-scrolling:touch; display:flex; flex-direction:column; gap:14px; padding:6px 10px 10px 6px; }
+.shop .row { position:relative; flex:0 0 auto; border-radius:14px; padding:10px 12px 12px; background:linear-gradient(#f3e6c6,#e8d3a6); box-shadow:0 0 0 3px #1f140b, 0 0 0 6px var(--rim,#8a5d32), 0 6px 14px rgba(0,0,0,.4); }
+.shop .row .rh { display:flex; align-items:baseline; gap:10px; margin-bottom:8px; font-family:"Cinzel MVM",Georgia,serif; font-weight:900; }
+.shop .row .rn { font-size:1.15rem; color:#5a2e14; letter-spacing:.04em; }
+.shop .row .rt { font-size:.7rem; letter-spacing:.16em; color:#8a5d32; }
+.shop .row .rp { margin-left:auto; font-family:-apple-system,"Segoe UI",system-ui,sans-serif; font-weight:800; color:#5a2e14; white-space:nowrap; }
+.shop .items { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:8px; }
+.shop .item { position:relative; display:flex; flex-direction:column; align-items:center; border-radius:12px; padding:6px 4px; background:radial-gradient(ellipse at 50% 35%, #fffaf0, #f0dfb8); border:2px solid #c8a873; }
+.shop .item canvas { margin:2px 0 4px; width:min(100%, 88px); height:auto; image-rendering:pixelated; image-rendering:crisp-edges; }
+.shop .item .nm { font-weight:800; font-size:.78rem; text-align:center; line-height:1.15; min-height:2.3em; display:flex; align-items:center; }
+.shop .item .code { position:absolute; top:5px; right:6px; font-size:.62rem; font-weight:800; color:#7a6446; }
+.shop .item .act { margin-top:4px; width:100%; min-height:36px; border-radius:11px; border:none; font-weight:800; font-size:.82rem; display:flex; align-items:center; justify-content:center; gap:6px;
+  background:linear-gradient(#4f8a3c,#2f6b2a); color:#fff; box-shadow:0 3px 0 rgba(0,0,0,.25); font-family:inherit; cursor:pointer; }
+.shop .item .act.own { background:#efe3c4; color:#3b2a1a; border:1px solid #b49a6c; box-shadow:none; }
+.shop .item .act.wear { background:linear-gradient(#f3c65a,#d18f1c); color:#3b2a1a; cursor:default; }
+.shop .item .act.need { background:#d8ccb2; color:#7a6446; box-shadow:none; cursor:default; }
+.shop .item.wearing { border-color:#d18f1c; box-shadow:0 0 0 3px rgba(243,198,90,.6); }
+.shop .item .tag { position:absolute; top:6px; left:6px; font-size:.62rem; font-weight:800; background:#3d8b3a; color:#fff; border-radius:999px; padding:2px 7px; }
+.shop .row.locked { background:linear-gradient(#4a3420,#33230f); }
+.shop .row.locked .rn { color:#e9d6ad; } .shop .row.locked .rt, .shop .row.locked .rp { color:#cdb88f; }
+.shop .door { position:relative; height:118px; border-radius:60px 60px 10px 10px; display:grid; place-items:center;
+  background:repeating-linear-gradient(90deg, #6b4423 0 22px, #5a381c 22px 24px); box-shadow:inset 0 0 0 5px #2a1a0e, inset 0 0 0 8px #8a5d32, inset 0 0 30px rgba(0,0,0,.5); }
+.shop .door::before { content:""; position:absolute; right:16%; top:52%; width:9px; height:9px; border-radius:50%; background:#f3c65a; box-shadow:0 0 0 2px #7a4a0a; }
+.shop .door .q { font-family:"Cinzel MVM",Georgia,serif; font-weight:900; font-size:3.8rem; color:#f3c65a; text-shadow:0 3px 0 #1c1008, 0 0 18px rgba(243,198,90,.45); line-height:1; }
+.shop .door .lock { position:absolute; bottom:10px; font-size:1.25rem; }
+.shop .row.r5 .door { background:repeating-linear-gradient(90deg, #143a5a 0 22px, #0e2c46 22px 24px); box-shadow:inset 0 0 0 5px #08182a, inset 0 0 0 8px #d4a020, inset 0 0 30px rgba(0,0,0,.5); }
+.shop .row.r5 .door .q { color:#7fe0ff; text-shadow:0 3px 0 #08182a, 0 0 22px rgba(90,200,255,.6); }
+.shop .row.r1 { --rim:#8a5d32; } .shop .row.r2 { --rim:#3b6ea8; } .shop .row.r3 { --rim:#1f7a7a; } .shop .row.r4 { --rim:#d4a020; } .shop .row.r5 { --rim:#1f8ab0; }
+@media (orientation: landscape) and (max-height: 600px) { .shop .sbody { padding-top:8px; } .shop .mirror canvas { width:min(100%, 120px); } .shop .door { height:90px; } .shop .door .q { font-size:2.6rem; } }
+@media (max-width: 760px) { .shop .ttl small { display:none; } .shop .chip span { display:none; } .shop .shmap span { display:none; } .shop .mirror { flex-basis:130px; } }
 </style>
 </head>
 <body>
@@ -1006,7 +1063,13 @@ const ArcadeKit = (() => {
       c.fillStyle = P[ch] || PAL[ch] || ch; c.fillRect(Math.round(x) + i, Math.round(y) + r, 1, 1);
     }
   }
-  function paintRex(c, s, x, y, flip) { spr(c, s, x, y, flip, REX_PAL); spr(c, SPR.hat, x - 2, y - 2, flip); }
+  // the outfit shop (outfits-part.js) sets a dresser that paints Rex's worn outfit; it returns false for the classic explorer look
+  let dresser = null;
+  const setDresser = fn => { dresser = fn; };
+  function paintRex(c, s, x, y, flip, opt) {
+    if (dresser && dresser(c, s, x, y, flip, opt)) return;
+    spr(c, s, x + ((opt && opt.sx) || 0), y + ((opt && opt.sy) || 0), flip, REX_PAL); spr(c, SPR.hat, x - 2, y - 2, flip);
+  }
   function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
   const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
   const font = '8px "Arcade MVM", monospace', fontS = '6px "Arcade MVM", monospace';
@@ -1254,9 +1317,101 @@ const ArcadeKit = (() => {
     if (t > 10 || t <= 0) return null;
     return t > 5 ? "s" + Math.ceil(t) : "h" + (Math.ceil(t * 2) / 2);
   }
-  return { wrapText, TITLE_W, countdownBeat, W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, drawAwayTitle, blitShake, FINAL_OVER_FRAMES: 84, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
+  return { wrapText, TITLE_W, countdownBeat, W, H, PAL, REX_PAL, SPR, spr, paintRex, setDresser, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, drawAwayTitle, blitShake, FINAL_OVER_FRAMES: 84, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
 })();
 /*KIT-END*/
+/* ================= Rex's Outfit Shop: the wardrobe (Joe 2026-12-03, t305u-t312u) =================
+   50 shop cards in 5 collections of 10 (5 wide x 2 rows each): Explorer Basics = Classic Explorer (free, always owned) + 9,
+   then 10 each in First Mate Essentials, Captain's Collection, King's Closet and Legends of the Sea.
+   The outfit art is the Dec 3 review set (ff-store-review-dec3): a palette, body-row overrides on the 10x16 Rex sprite, a hat,
+   back layers (capes, wings) and front layers (props, plumes), plus a shop-only aura. Coordinates are in the review's
+   22x26 frame where the body starts at (4, 6); the game draws layers relative to the body, so subtract (4, 6).
+   In the arcade games, the map, the scoreboard icon and the duel, ArcadeKit.paintRex calls Wardrobe.dress (setDresser):
+     stand: everything but the aura;  walk / jump: same top and colors, the legs keep their walking / jumping shape in the
+     outfit's leg and boot colors, props at the feet (skates, a hockey stick) are left off;  climb / hang (Rex seen from the back
+     or hanging by his hands): the outfit's colors and hat only, no capes or hand props;  duel: no hand props (Rex holds his sword).
+   The unlock rule lives only in code and is never shown to kids: a collection opens when the wallet reaches ROWS[n].unlock
+   (0 / 40 / 90 / 140 / 180 coins to spend) and stays open after spending. */
+const WARDROBE_DATA = {"rows":[{"n":1,"name":"Explorer Basics","price":10,"unlock":0},{"n":2,"name":"First Mate Essentials","price":25,"unlock":40},{"n":3,"name":"Captain's Collection","price":45,"unlock":90},{"n":4,"name":"King's Closet","price":70,"unlock":140},{"n":5,"name":"Legends of the Sea","price":100,"unlock":180}],"classic":{"id":"classic","row":1,"name":"Classic Explorer","pal":{}},"outfits":[{"id":"jungle","row":1,"name":"Jungle Scout","pal":{"K":"#6f8f3a","k":"#55702a","G":"#d0342c","P":"#b59a63","O":"#4a2a10","c":"#6f8f3a","D":"#3d5a22"},"hat":{"g":["....cccc....","...cccccc...","..cccccccc..",".DDDDDDDDDD.","cccccccccccc"],"x":3,"y":3}},{"id":"sunset","row":1,"name":"Sunset Trekker","pal":{"K":"#ef8a3c","k":"#c8662a","G":"#2f6fb0","P":"#3b5ea8","O":"#5a3214","c":"#f4e8c8","D":"#e0602a"}},{"id":"breeze","row":1,"name":"Beach Breeze","pal":{"K":"#8fd0f0","k":"#5aa6cf","G":"#ffffff","P":"#f2ead6","O":"#a0662a","c":"#f2df9e","D":"#2f6fb0"},"body":{"14":"..SS..SS.."}},{"id":"desert","row":1,"name":"Desert Ranger","pal":{"K":"#efd7a4","k":"#d8bb80","G":"#7a4a22","P":"#4a2a10","O":"#2a1a0e","c":"#cfc8b8","D":"#3b2412","d":"#8a5a2a"},"body":{"8":"..ddKKKdd.","9":".dddkKdddS","10":".SddkKddd.","11":"..ddkKdd.."}},{"id":"mint","row":1,"name":"Pine Scout","pal":{"K":"#7fd8b0","k":"#4fb088","G":"#ffffff","P":"#2f5a3a","O":"#4a2a10","c":"#c9a26a","D":"#2f8a5a"}},{"id":"oceanscout","row":1,"name":"Ocean Scout","pal":{"K":"#1f9aa8","k":"#157680","G":"#ffd23f","P":"#555f6a","O":"#2a2a2a","c":"#2c4a7a","D":"#ffd23f"}},{"id":"sunnyday","row":1,"name":"Sunny Day","pal":{"K":"#ffe14a","k":"#e0b820","G":"#ff9a2e","P":"#3b6fb8","O":"#6a3a14","c":"#f2df9e","D":"#ff9a2e"},"body":{"14":"..SS..SS.."}},{"id":"midnighthiker","row":1,"name":"Midnight Hiker","pal":{"K":"#2a3a6e","k":"#1d2a52","G":"#9fd3ff","P":"#1a1a22","O":"#0e0e12","c":"#8a8fa0","D":"#2a3a6e"}},{"id":"coppertrail","row":1,"name":"Copper Trail","pal":{"K":"#c46a32","k":"#9a4e22","G":"#f4e8c8","P":"#6b4226","O":"#3a2412","c":"#5a3a22","D":"#3a2412"}},{"id":"sailor","row":2,"name":"Sailor Stripes","pal":{"W":"#f7f7f2","b":"#2f5fa8","G":"#d0342c","P":"#2c3e6b","O":"#1a1a1a","c":"#2c3e6b","D":"#f2f2f2"},"body":{"8":"..WWWWWWW.","9":".bbbbbbbbS","10":".SWWWWWWW.","11":"..bbbbbb.."}},{"id":"hunter","row":2,"name":"Treasure Hunter","pal":{"K":"#f3e3c0","d":"#6b3e1f","L":"#2a1a0e","y":"#ffd23f","c":"#5a3a1c","D":"#2a1a0e","P":"#7a6446","G":"#c0392b","R":"#f0d9a0","e":"#d0342c"},"body":{"8":"..ddKKKdd.","9":".dddKKdydS","10":".SddKKddd.","11":"..LLyLLL.."},"front":[{"g":["dRRd","deRd"],"x":14,"y":14}]},{"id":"ranger","row":2,"name":"Rainforest Ranger","pal":{"K":"#3f8f3a","k":"#2a6a28","g":"#8edb63","G":"#f3c65a","P":"#5d4a2a","O":"#3a2a1a","c":"#5a7a2e","D":"#c9a26a"},"body":{"8":"..KKKKKKK.","9":".KgKKgKKKS","10":"KKKgKKKgKK","11":"KKgKKgKKgK"},"front":[{"g":["..g",".gg","gg.","g.."],"x":14,"y":1}]},{"id":"tropicponcho","row":2,"name":"Tropic Poncho","pal":{"K":"#ff9f2e","k":"#d9741a","g":"#2fb5a8","G":"#2fb5a8","P":"#3b5ea8","O":"#5a3214","c":"#f2df9e","D":"#2fb5a8"},"body":{"8":"..KKKKKKK.","9":".KKKKKKKKS","10":"KKgKKKgKKK","11":"KgKkKgKkKg","12":"..PPgPPP.."}},{"id":"snorkel","row":2,"name":"Snorkel Scout","pal":{"K":"#2fb7d6","k":"#1f8aa8","G":"#ffffff","P":"#2a5a9a","O":"#ff8a1f","l":"#1a1a1a","w":"#9fe8ff","Q":"#ff8a1f","q":"#d96a00"},"body":{"15":"OOOO..OOOO"},"noHat":true,"front":[{"g":["lwwwwl","llllll"],"x":6,"y":7},{"g":["Q","Q","Q","Q","Q","Q","q"],"x":5,"y":4},{"g":["QQQ"],"x":5,"y":3}]},{"id":"waverider","row":2,"name":"Wave Rider","pal":{"K":"#18a0b0","k":"#0d6f80","W":"#0d3b66","G":"#18a0b0","P":"#ff7a3d","O":"#f1c27d","b":"#ffe14a","h":"#ff4d8d"},"body":{"8":"..WWWWWWW.","9":".KKKkKKKKS","10":".SWWWWWWW.","11":"..KKkKKK..","12":"..PhPPhP..","13":"..PP..PP..","14":"..SS..SS..","15":"..SSS.SSS."},"hat":{"g":["..bbbbbbb","bb......."],"x":4,"y":7},"noHat":true},{"id":"keeper","row":2,"name":"Lighthouse Keeper","pal":{"Q":"#f7c600","q":"#c99a00","G":"#f7c600","P":"#2c3e6b","O":"#1a1a1a","L":"#2a2a2a","l":"#3a3a3a","y":"#fff27a","Y":"#ffb000"},"body":{"8":"..QQQQQQQ.","9":".QQqLQQQQS","10":".SQqLQQQQ.","11":".QQqLQQQQ.","12":".QQQQQQQQ.","14":"..OO..OO.."},"hat":{"g":["....QQQQQQ......","...QQQQQQQQ.....","...qqqqqqqq.....",".QQQQQQQQQQQQQ..","QQQ.........QQQQ","............QQQ."],"x":1,"y":4},"front":[{"g":[".l.","lyl","lYl","lll"],"x":4,"y":17}],"glow":[{"x":5.5,"y":19,"r":3.2,"c":"rgba(255,230,120,.55)"}]},{"id":"chef","row":2,"name":"Galley Chef","pal":{"K":"#fafafa","k":"#d6dde6","W":"#ffffff","D":"#3a7fd0","b":"#3a7fd0","G":"#3a7fd0","P":"#3a5ea8","O":"#2a2a2a","s":"#7a8296","l":"#aab2c4","w":"#ffffff"},"body":{"8":"..KKKKKKK.","9":".KKKkbKKKS","10":".SKKkKKKK.","11":"..KKkbKK..","12":"..KKKKKK..","13":"..KKKbKK.."},"hat":{"g":["..WW.WWW..",".WWWWWWWW.",".WWWWWWWW.","..WWWWWW..","..DDDDDD.."],"x":4,"y":2},"front":[{"g":["w..w",".w.w."],"x":14,"y":11},{"g":["ssssss","llllll",".ssss."],"x":14,"y":13}]},{"id":"whale","row":2,"name":"Whale Watcher","pal":{"K":"#6fb8e8","k":"#4a90c0","W":"#ffffff","M":"#ffffff","c":"#3a7fd0","D":"#ffffff","G":"#ffffff","P":"#2a3a5a","O":"#2a2a2a","l":"#2a2a32","L":"#7a8296"},"body":{"8":"..KWWWWWK.","9":".KKKkKKKKS","10":".SKKkKKKK.","11":"..KKkKKK..","12":"..KKKKKK..","13":"..WWWWWW.."},"hat":{"g":["...MMM...","..ccccc..",".ccccccc.","ccccccccc","DDDDDDDDD"],"x":5,"y":3},"front":[{"g":["lllll","lL.Ll"],"x":14,"y":14}]},{"id":"storm","row":2,"name":"Storm Chaser","pal":{"x":"#6c7a89","X":"#9aa7b4","y":"#ffe14a","G":"#2a2a2a","P":"#2a2a2a","O":"#3b2412","c":"#3b4652","D":"#ffe14a"},"body":{"8":"..xxxxxxx.","9":".xxxxyxxxS","10":".Sxxyyxxx.","11":"..xyxxxx..","12":"..xxxxxx.."},"front":[{"g":[".y","y."],"x":11,"y":4}]},{"id":"captain","row":3,"name":"Harbor Captain","pal":{"N":"#1f2f5a","Y":"#ffd23f","y":"#ffd23f","W":"#ffffff","P":"#f4f4f0","G":"#ffffff","O":"#1a1a1a","L":"#151519"},"body":{"8":"..NNNNNNN.","9":".NNYNNYNNS","10":".SNYNNYNN.","11":"..NYNNYN..","12":"..NNNNNN.."},"hat":{"g":["...WWWWWW...","..WWWWWWWW..",".WWWWyyWWWW.",".NNNNNNNNNN.",".LLLLLLLLLL."],"x":3,"y":3},"front":[{"g":["YY"],"x":5,"y":14},{"g":["YY"],"x":12,"y":14}]},{"id":"navigator","row":3,"name":"Star Navigator","pal":{"A":"#1f8a8a","a":"#145656","Y":"#ffd23f","G":"#f2f2f2","P":"#3b2a1a","O":"#2a1a0e","c":"#145656","D":"#ffd23f","o":"#b8862a"},"body":{"8":"..AAAAAAA.","9":".AAYAAAAAS","10":".SAYAAAAA.","11":".AAYAAAAA.","12":".AAAAAAAA."},"front":[{"g":["..oo",".YYo","YYY.","oY.."],"x":14,"y":11}]},{"id":"admiral","row":3,"name":"Admiral Rex","pal":{"K":"#f4efe0","k":"#d8d0b8","Y":"#ffd23f","y":"#ffd23f","W":"#f8f8f4","N":"#1f2f5a","L":"#1a1a1a","G":"#1f2f5a","P":"#1f2f5a","O":"#1a1a1a"},"body":{"8":"..YKKYKKY.","9":".KKKkYKKKS","10":".SKKkYKKK.","11":"..KKkYKK..","12":"..KKKYKK..","13":"..kkkYkk.."},"hat":{"g":["...WWWWWW...","..WWWWWWWW..",".WWWWyyWWWW.",".NNNNNNNNNN.",".LLLLLLLLLL."],"x":3,"y":3},"front":[{"g":["S"],"x":14,"y":15},{"g":[".YYY.","..Y..","YYYYY","..Y..","Y.Y.Y",".YYY."],"x":13,"y":12}]},{"id":"topskipper","row":3,"name":"Top Hat Skipper","pal":{"K":"#2f6b3a","k":"#1f4a28","Y":"#ffd23f","D":"#1a1a22","G":"#ffd23f","P":"#2a2a32","O":"#1a1a1a","w":"#fff6c0","L":"#c0392b"},"body":{"8":"..KKKYKKK.","9":".KKKkKKKKS","10":".SKKkYKKK.","11":"..KKkKKK..","12":"..KKKYKK..","13":"..KKKKKK.."},"hat":{"g":["...DDDDD...","...DDDDD...","...DDDDD...","...YYYYY...","DDDDDDDDDDD"],"x":4,"y":2},"front":[{"g":[".YY.","YwLY","YLwY",".YY."],"x":14,"y":13}]},{"id":"commodore","row":3,"name":"Flag Commodore","pal":{"K":"#6a3fa0","k":"#4a2a78","Y":"#ffd23f","y":"#ffd23f","W":"#4b2a7a","N":"#ffd23f","L":"#2a1a3a","G":"#ffd23f","P":"#2a2a3a","O":"#1a1a1a","d":"#8a5a2a","F":"#2f9bd6","w":"#ffffff"},"body":{"8":"..YKKYKKY.","9":".KKKkYKKKS","10":".SKKkYKKK.","11":"..KKkYKK..","12":"..KKKYKK..","13":"..KKKYKK.."},"hat":{"g":["...WWWWWW...","..WWWWWWWW..",".WWWWyyWWWW.",".NNNNNNNNNN.",".LLLLLLLLLL."],"x":3,"y":3},"front":[{"g":["dFFFF","dFwFF","dFFF.","dFF..","d....","d....","d....","d....","d....","d...."],"x":14,"y":8}]},{"id":"moon","row":3,"name":"Midnight Captain","pal":{"K":"#1c2350","k":"#141a3d","W":"#ffffff","G":"#c8cfe0","P":"#141a3d","O":"#c8cfe0","c":"#c8cfe0","D":"#1c2350","V":"#aeb6cc","L":"#dfe4f2","y":"#fff3a8"},"body":{"9":".KKWKKKKKS","10":".SKKKKWKK.","11":"..WKKKKK.."},"back":[{"g":["..VVVVVVVV..",".VVVVVVVVVV.",".VVVVVVVVVV.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","WLWWLWWLWWLW"],"x":3,"y":13}],"front":[{"g":[".y","y.",".y"],"x":8,"y":4}],"aura":{"c":["#ffffff","#bcd0ff"],"bg":"rgba(150,170,255,.34)"}},{"id":"pearl","row":3,"name":"Frost Captain","pal":{"K":"#f4f1e6","k":"#d9d3c2","W":"#ffffff","G":"#d6dde8","P":"#2c3e5a","O":"#1a2740","N":"#c8cfe0","y":"#ffffff","L":"#e8eef6","V":"#243e68"},"body":{"8":"..KKKKKKK.","9":".KKKNKNKKS","10":".SKKkWKKK.","11":"..KKkNKK..","12":"..PPPPPP.."},"hat":{"g":["...WWWWWW...","..WWWWWWWW..",".WWWWyyWWWW.",".NNNNNNNNNN.",".LLLLLLLLLL."],"x":3,"y":3},"back":[{"g":["..VVVVVVVV..",".VVVVVVVVVV.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VWVWVWVWVWVW"],"x":3,"y":13}],"aura":{"c":["#ffffff","#d6e4f2","#c9e0ff"],"bg":"rgba(170,200,230,.36)"}},{"id":"dragon","row":3,"name":"Dragon-Scale Champion","pal":{"Z":"#1fae64","z":"#11683c","Y":"#ffd23f","e":"#e0115f","G":"#ffd23f","P":"#11683c","O":"#5a3214","I":"#d9a520"},"body":{"8":"..ZZZZZZZ.","9":".ZzZzeZzZS","10":".SZzZzZzZ.","11":"..zZzZzZ.."},"hat":{"g":[".I..........I.","..I.ZZZZZZ.I..","...ZZZZZZZZ...","...YYYeeYYY...","ZZZZZZZZZZZZZZ",".ZZ........ZZ."],"x":2,"y":3},"back":[{"g":["ZZ..............ZZ","ZZZ............ZZZ",".ZZZ..........ZZZ.",".ZZZZ........ZZZZ.","..ZzZ........ZzZ..","..ZzZ........ZzZ..","...Zz........zZ...","....z........z...."],"x":0,"y":11}],"aura":{"c":["#d6ffb0","#ffd23f","#4fff9a"],"bg":"rgba(70,230,130,.38)"}},{"id":"thunder","row":3,"name":"Thunder Champion","pal":{"K":"#8fa3b8","k":"#6a7e94","y":"#ffe14a","G":"#ffe14a","P":"#4a5a6a","O":"#2a2f3a","c":"#8fa3b8","D":"#ffe14a","V":"#566578","W":"#ffffff"},"body":{"8":"..KKKKKKK.","9":".KKKkyKKKS","10":".SKKyKKKK.","11":"..KKkyKK..","12":"..PPPPPP.."},"hat":{"g":["....yy....","...yy.....","..ccccc...",".ccccccc..",".DDDDDDD.."],"x":5,"y":3},"back":[{"g":["..VVVVVVVV..",".VVVVVVVVVV.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","yyyyyyyyyyyy"],"x":3,"y":13}],"aura":{"c":["#ffffff","#ffe14a","#bcd8ff"],"bg":"rgba(255,230,90,.36)"}},{"id":"bronze","row":3,"name":"Bronze Champion","pal":{"K":"#cd7f32","k":"#a0601e","W":"#ffe0a0","G":"#ffd23f","P":"#8a5a2a","O":"#5a3214","L":"#ffd23f","V":"#d9602a","Y":"#ffd23f"},"body":{"8":"..KKKKWKK.","9":".KKKWKKKKS","10":".SKKkKKKK.","11":"..GGGGGG..","12":"..PPPPPP.."},"hat":{"g":["LL.L.L.LL","LLLLLLLLL",".L.....L."],"x":5,"y":5},"noHat":true,"back":[{"g":["..VVVVVVVV..",".VVVVVVVVVV.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","YYYYYYYYYYYY"],"x":3,"y":13}],"aura":{"c":["#ffe0a0","#ff9a3c","#ffd23f"],"bg":"rgba(255,150,60,.38)"}},{"id":"blackknight","row":4,"name":"Black Knight","pal":{"K":"#2b303a","k":"#1b1e25","D":"#0f1115","W":"#8c96aa","c":"#363c48","L":"#050608","Y":"#ffd23f"},"body":{"6":"...DDDDD..","7":"...KKKKK..","8":".KWKKKKKK.","9":"KKWKkKKKKk","10":".kKKkKKKKK","11":"..KKKKKK..","12":"..DYYYYD..","13":".KKKKKKKK.","14":".KWK..KWK.","15":".DDDD.DDDD"},"hat":{"g":["...ccccc...",".cWcccccc..","cWcccccccc.","ccccDDDDDDD","ccccDLcLcLD","ccccDLcLcLD","ccccDLcLcLD","ccccDDDDDDD",".DDDDDDDDD."],"x":5,"y":3},"noHat":true,"back":[],"aura":{"c":["#ffffff","#9aa6bf","#ffd23f"],"bg":"rgba(120,140,180,.38)","sp":[[1,6],[17,3],[18,15],[0,18],[15,22],[3,1],[19,9],[0,11],[5,24],[12,0],[18,21],[8,24]]}},{"id":"goldknight","row":4,"name":"Gold Knight","pal":{"K":"#f2c230","k":"#c9930f","D":"#946006","W":"#fff7c8","c":"#ffd23f","L":"#3a2400","Y":"#fff1a8"},"body":{"6":"...DDDDD..","7":"...KKKKK..","8":".KWKKKKKK.","9":"KKWKkKKKKk","10":".kKKkKKKKK","11":"..KKKKKK..","12":"..DYYYYD..","13":".KKKKKKKK.","14":".KWK..KWK.","15":".DDDD.DDDD"},"hat":{"g":["...ccccc...",".cWcccccc..","cWcccccccc.","ccccDDDDDDD","ccccDLcLcLD","ccccDLcLcLD","ccccDLcLcLD","ccccDDDDDDD",".DDDDDDDDD."],"x":5,"y":3},"noHat":true,"back":[],"aura":{"c":["#fff6b0","#ffd23f","#ffffff"],"bg":"rgba(255,210,60,.45)","sp":[[1,6],[17,3],[18,15],[0,18],[15,22],[3,1],[19,9],[0,11],[5,24],[12,0],[18,21],[8,24]]}},{"id":"whiteknight","row":4,"name":"White Knight","pal":{"K":"#f3f5f9","k":"#c3cad6","D":"#8e98a8","W":"#ffffff","c":"#f7f9fc","L":"#2a3040","Y":"#ffd23f","p":"#d0342c"},"body":{"6":"...DDDDD..","7":"...KKKKK..","8":".KWKKKKKK.","9":"KKWKkKKKKk","10":".kKKkKKKKK","11":"..KKKKKK..","12":"..DYYYYD..","13":".KKKKKKKK.","14":".KWK..KWK.","15":".DDDD.DDDD"},"hat":{"g":["...ccccc...",".cWcccccc..","cWcccccccc.","ccccDDDDDDD","ccccDLcLcLD","ccccDLcLcLD","ccccDLcLcLD","ccccDDDDDDD",".DDDDDDDDD."],"x":5,"y":3},"noHat":true,"back":[],"front":[{"g":["..pp",".ppp","pp.."],"x":6,"y":0}],"aura":{"c":["#ffffff","#d6e4f2","#ffd23f"],"bg":"rgba(200,215,240,.45)","sp":[[1,6],[17,3],[18,15],[0,18],[15,22],[3,1],[19,9],[0,11],[5,24],[12,0],[18,21],[8,24]]}},{"id":"redknight","row":4,"name":"Red Knight","pal":{"K":"#c8302a","k":"#8e1c18","D":"#5a0e0c","W":"#ff9c8c","c":"#d8443a","L":"#1a0606","Y":"#ffd23f","p":"#ffd23f"},"body":{"6":"...DDDDD..","7":"...KKKKK..","8":".KWKKKKKK.","9":"KKWKkKKKKk","10":".kKKkKKKKK","11":"..KKKKKK..","12":"..DYYYYD..","13":".KKKKKKKK.","14":".KWK..KWK.","15":".DDDD.DDDD"},"hat":{"g":["...ccccc...",".cWcccccc..","cWcccccccc.","ccccDDDDDDD","ccccDLcLcLD","ccccDLcLcLD","ccccDLcLcLD","ccccDDDDDDD",".DDDDDDDDD."],"x":5,"y":3},"noHat":true,"back":[],"front":[{"g":["..pp",".ppp","pp.."],"x":6,"y":0}],"aura":{"c":["#ffd23f","#ffffff","#ff8a6a"],"bg":"rgba(230,80,60,.38)","sp":[[1,6],[17,3],[18,15],[0,18],[15,22],[3,1],[19,9],[0,11],[5,24],[12,0],[18,21],[8,24]]}},{"id":"rosegold","row":4,"name":"Emerald Knight","pal":{"K":"#1f8a4c","k":"#146636","G":"#ffd23f","P":"#0f4a28","O":"#0a2e18","Y":"#ffd23f","y":"#ffd23f","c":"#25a058","D":"#c9a012","L":"#0a2e18","V":"#0e5a34","W":"#d6ffb0"},"body":{"8":".KKKKKKKK.","9":"KKKKkKKKKS","10":".SKKkKKKKK","11":"..KKYYKK..","12":"..KYYYYK..","13":"..PPPPPP..","14":"..PP..PP..","15":"..OOO.OOO."},"hat":{"g":["...ccccc...",".cWcccccc..","cWcccccccc.","ccccDDDDDDD","ccccDLcLcLD","ccccDLcLcLD","ccccDLcLcLD","ccccDDDDDDD",".DDDDDDDDD."],"x":5,"y":3},"noHat":true,"back":[{"g":["..VVVVVVVV..",".VVVVVVVVVV.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","YYYYYYYYYYYY"],"x":3,"y":13}],"aura":{"c":["#d6ffb0","#3dcc70","#ffd23f"],"bg":"rgba(40,180,90,.42)","sp":[[1,6],[17,3],[18,15],[0,18],[15,22],[3,1],[19,9],[0,11],[5,24],[12,0],[18,21],[8,24]]}},{"id":"rainbow","row":4,"name":"Copper Knight","pal":{"K":"#c46a32","k":"#9a4e22","G":"#ffd23f","P":"#7a3e1c","O":"#4a2410","Y":"#ffd23f","y":"#ffe08a","c":"#d27a3e","D":"#8a5a22","L":"#2a1408","V":"#6b3a1c","W":"#ffe0b8"},"body":{"8":".KKKKKKKK.","9":"KKKKkKKKKS","10":".SKKkKKKKK","11":"..KKYYKK..","12":"..KYYYYK..","13":"..PPPPPP..","14":"..PP..PP..","15":"..OOO.OOO."},"hat":{"g":["...ccccc...",".cWcccccc..","cWcccccccc.","ccccDDDDDDD","ccccDLcLcLD","ccccDLcLcLD","ccccDLcLcLD","ccccDDDDDDD",".DDDDDDDDD."],"x":5,"y":3},"noHat":true,"back":[{"g":["..VVVVVVVV..",".VVVVVVVVVV.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","YYYYYYYYYYYY"],"x":3,"y":13}],"aura":{"c":["#ffe0a0","#e08a3c","#ffd23f"],"bg":"rgba(220,130,50,.42)","sp":[[1,6],[17,3],[18,15],[0,18],[15,22],[3,1],[19,9],[0,11],[5,24],[12,0],[18,21],[8,24]]}},{"id":"crystal","row":4,"name":"Crystal Emperor","pal":{"K":"#bfe9ff","k":"#7cc8f0","W":"#ffffff","G":"#e8f8ff","P":"#7cc8f0","O":"#3a7fb0","U":"#9fe3ff","u":"#4fb3e8","b":"#2f6fb0","V":"rgba(160,230,255,.6)","L":"#ffffff"},"body":{"8":"..WKKKKKW.","9":".KWkKKkWKS","10":".SKkWWkKK.","11":"..KkKKkK.."},"hat":{"g":["U..UU..U","UW.UU.WU","UUUbbUUU","UuUUUUuU","UUUUUUUU"],"x":5,"y":2},"noHat":true,"back":[{"g":["..VVVVVVVV..",".VVVVVVVVVV.",".VVVVVVVVVV.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","WLWWLWWLWWLW"],"x":3,"y":13}],"aura":{"c":["#ffffff","#9fe3ff","#d8f6ff"],"bg":"rgba(120,220,255,.42)"}},{"id":"sapphire","row":4,"name":"Sapphire Sovereign","pal":{"l":"#0e1a4a","K":"#2447b8","k":"#1a3590","G":"#ffffff","P":"#1a2f8a","O":"#0e1a4a","Y":"#ffd23f","b":"#4aa0ff","V":"#1a2f8a","W":"#ffffff","L":"#1a1a1a","w":"#ffffff","y":"#ffd23f"},"body":{"8":"..KKKWKKK.","9":".KKKkWKKKS","10":".SKKkWKKK.","11":"..YYYWYY..","12":"..KKKWKK..","13":"..WWWWWW.."},"hat":{"g":["Y..Y.Y..Y","YY.YYYYY.","YYbYYYbYY","YYYYYYYYY"],"x":5,"y":3},"noHat":true,"back":[{"g":["..WWWWWWWW..",".WWWWWWWWWW.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","LWLWLWLWLWLW"],"x":3,"y":13}],"front":[{"g":["S"],"x":14,"y":15},{"g":["..ll..",".lbbl.","lbwbbl","lbbbbl",".lbbl.","..ll.."],"x":14,"y":13}],"aura":{"c":["#ffffff","#7fc8ff","#ffd23f"],"bg":"rgba(70,130,255,.46)","sp":[[1,6],[17,3],[18,15],[0,18],[15,22],[3,1],[19,9],[0,11],[5,24],[12,0],[18,21],[8,24]]}},{"id":"sunburst","row":4,"name":"Sunburst Emperor","pal":{"l":"#c06a00","K":"#ffd23f","k":"#e0a800","G":"#fff27a","P":"#e08a10","O":"#8a4a0a","y":"#ffe97a","Y":"#ffb000","e":"#ff7a2e","V":"#ff8a1f","W":"#ffffff","o":"#e0a800"},"body":{"8":"..KKKeKKK.","9":".KKKkeKKKS","10":".SKKkeKKK.","11":"..YYYeYY..","12":"..KKKeKK..","13":"..KKKeKK.."},"hat":{"g":["y..y.y..y",".y.yyy.y.","..yyyyy..",".YYYeYYY.","YYYYYYYYY"],"x":5,"y":2},"noHat":true,"back":[{"g":["..yyyyyyyy..",".yyyyyyyyyy.","VVVVVVVVVVVV","VVeVVVeVVVeV","VVeVVVeVVVeV","VVeVVVeVVVeV","VVeVVVeVVVeV","VVeVVVeVVVeV","VVeVVVeVVVeV","yyyyyyyyyyyy"],"x":3,"y":13}],"front":[{"g":["S"],"x":14,"y":15},{"g":["..ll..",".lyyl.","lywyyl","lyyyyl",".lyyl.","..ll.."],"x":14,"y":13}],"aura":{"c":["#fff27a","#ff9a2e","#ffffff"],"bg":"rgba(255,190,40,.5)","sp":[[1,6],[17,3],[18,15],[0,18],[15,22],[3,1],[19,9],[0,11],[5,24],[12,0],[18,21],[8,24]]}},{"id":"oceanemp","row":4,"name":"Ocean Emperor","pal":{"l":"#0a6a7a","K":"#0f5a78","k":"#0a3f58","G":"#ffd23f","P":"#0a3f58","O":"#ffd23f","Y":"#ffd23f","h":"#2f7fe8","W":"#ffffff","V":"#1a9a8a","o":"#ffd23f","w":"#ffffff","p":"#f5e6ff"},"body":{"8":"..KKKYKKK.","9":".KKKkYKKKS","10":".SKKkYKKK.","11":"..YYYYYY..","12":"..KKKYKK..","13":"..YYYYYY.."},"hat":{"g":["h.W.h.W.h","hhWhhhWhh",".YYYYYYY.",".YYYYYYY."],"x":5,"y":3},"noHat":true,"back":[{"g":["..YYYYYYYY..",".YYYYYYYYYY.","VVVVVVVVVVVV","VWVVVWVVVWVV","WVVVWVVVWVVV","VVVWVVVWVVVW","VVWVVVWVVVWV","VWVVVWVVVWVV","WVVVWVVVWVVV","WYWYWYWYWYWY"],"x":3,"y":13}],"front":[{"g":["S"],"x":14,"y":15},{"g":["..ll..",".lppl.","lpwppl","lppppl",".lppl.","..ll.."],"x":14,"y":13}],"aura":{"c":["#9ffff0","#ffd23f","#ffffff"],"bg":"rgba(60,220,200,.46)","sp":[[1,6],[17,3],[18,15],[0,18],[15,22],[3,1],[19,9],[0,11],[5,24],[12,0],[18,21],[8,24]]}},{"id":"sea_home","row":5,"name":"Seahawks Home","pal":{"K":"#0b2a4a","k":"#061a30","A":"#69be28","P":"#a5acaf","s":"#0b2a4a","O":"#1a1a1a","T":"#0b2a4a","t":"#69be28","l":"#a5acaf","e":"#111","G":"#69be28","o":"#7a4a22","W":"#ffffff"},"body":{"8":"KKKKKKKKK.","9":"AKKKKAAKKS","10":".SKKKAAKK.","11":"..KKKKKK..","12":"..PPPPPP..","13":"..PP..PP..","14":"..ss..ss..","15":"..OOO.OOO."},"hat":{"g":["...ttttt...",".TTTTTTTT..","TTTTTTTTTT.","TTTTTTTTTTT","TTTTTTTTTTl","TTT.......l","TTT....llll","TTT.......l",".TT....llll"],"x":5,"y":3},"noHat":true,"front":[{"g":[".oo.","oWWo",".oo."],"x":14,"y":14}]},{"id":"sea_away","row":5,"name":"Seahawks Away","pal":{"K":"#f7f8f6","k":"#d6dbe0","A":"#0b2a4a","P":"#0b2a4a","s":"#69be28","O":"#1a1a1a","T":"#0b2a4a","t":"#a5acaf","l":"#a5acaf","e":"#111","G":"#0b2a4a"},"body":{"8":"KKKKKKKKK.","9":"AKKKKAAKKS","10":".SKKKAAKK.","11":"..KKKKKK..","12":"..PPPPPP..","13":"..PP..PP..","14":"..ss..ss..","15":"..OOO.OOO."},"hat":{"g":["...ttttt...",".TTTTTTTT..","TTTTTTTTTT.","TTTTTTTTTTT","TTTTTTTTTTl","TTT.......l","TTT....llll","TTT.......l",".TT....llll"],"x":5,"y":3},"noHat":true},{"id":"sea_grey","row":5,"name":"Seahawks Wolf Grey","pal":{"K":"#a5acaf","k":"#7f878a","A":"#0b2a4a","P":"#0b2a4a","s":"#0b2a4a","O":"#1a1a1a","c":"#0b2a4a","D":"#69be28","M":"#69be28","G":"#0b2a4a"},"body":{"8":"KKKKKKKKK.","9":"AKKKKAAKKS","10":".SKKKAAKK.","11":"..KKKKKK..","12":"..PPPPPP.."},"hat":{"g":["...MMM...","..ccccc..",".ccccccc.","ccccccccc","DDDDDDDDD"],"x":5,"y":3}},{"id":"mar_home","row":5,"name":"Mariners Home","pal":{"K":"#f7f7f2","k":"#d8dde2","n":"#0c2c56","A":"#005c5c","P":"#f7f7f2","s":"#0c2c56","O":"#1a1a1a","q":"#0c2c56","Q":"#005c5c","G":"#0c2c56"},"body":{"8":"..KKKKKKK.","9":".KKKnKAAKS","10":".SKKnKAAK.","11":"..KKnKKK..","12":"..nnnnnn..","13":"..PP..PP..","14":"..ss..ss..","15":"..OOO.OOO."},"hat":{"g":["..qqqqq.....",".qqqqqqq....","qqqqAqqqq...","qqqqqqqqqQQQ"],"x":5,"y":4},"noHat":true},{"id":"mar_teal","row":5,"name":"Mariners Teal","pal":{"K":"#005c5c","k":"#004444","n":"#0c2c56","A":"#c4ced4","P":"#c4ced4","s":"#005c5c","O":"#1a1a1a","q":"#0c2c56","Q":"#0c2c56","G":"#c4ced4","d":"#8a5a2a","D":"#5a3a1c"},"body":{"8":"..nKKKKKn.","9":".nKKnKAAKS","10":".SKKnKAAK.","11":"..KKnKKK..","12":"..nnnnnn..","13":"..PP..PP..","14":"..ss..ss..","15":"..OOO.OOO."},"hat":{"g":["..qqqqq.....",".qqqqqqq....","qqqqAqqqq...","qqqqqqqqqQQQ"],"x":5,"y":4},"noHat":true,"front":[{"g":[".dd","dDdd","dddd",".dd."],"x":2,"y":15}]},{"id":"kra_home","row":5,"name":"Kraken Home","pal":{"K":"#001628","k":"#000c18","I":"#99d9d9","A":"#99d9d9","r":"#e9072b","P":"#001628","s":"#001628","O":"#111","q":"#355464","T":"#2d5a78","t":"#99d9d9","w":"rgba(200,240,255,.75)","l":"#cfd8dc","d":"#2a2a2a","G":"#99d9d9"},"body":{"7":"...IIIII..","8":".IKKKKKKI.","9":"KKKKKAAKKq","10":".qKKKAAKKK","11":".IIIIIIII.","12":".rrrrrrrr.","13":"..PP..PP..","14":"..ss..ss..","15":".OOOO.OOOO"},"hat":{"g":["..TTTTTT...",".TTTTTTTTT.","TTTTTTTTTTT","TTttttttTTT","TTT.....www","TTT.....www","TT........."],"x":5,"y":4},"noHat":true,"front":[{"g":["llll.llll"],"x":5,"y":22},{"g":["d","d","d","d","d","d","d","d","dddd"],"x":14,"y":14}]},{"id":"kra_away","row":5,"name":"Kraken Away","pal":{"K":"#f4f8fa","k":"#cfdbe0","I":"#001628","A":"#001628","r":"#e9072b","P":"#001628","s":"#99d9d9","O":"#111","q":"#001628","c":"#99d9d9","D":"#001628","M":"#e9072b","l":"#cfd8dc","G":"#001628"},"body":{"7":"...IIIII..","8":".IKKKKKKI.","9":"KKKKKAAKKq","10":".qKKKAAKKK","11":".IIIIIIII.","12":".rrrrrrrr.","13":"..PP..PP..","14":"..ss..ss..","15":".OOOO.OOOO"},"hat":{"g":["...MMM...","..ccccc..",".ccccccc.","ccccccccc","DDDDDDDDD"],"x":5,"y":3},"front":[{"g":["llll.llll"],"x":5,"y":22}]},{"id":"tidal","row":5,"name":"Tide Breaker","pal":{"K":"#2ec4c4","k":"#1a8f95","W":"#e0fbff","G":"#e0fbff","P":"#1a6f8f","O":"#0e4a6a","h":"#ffd23f","V":"#2a6fd0"},"body":{"8":"..KKKKKKK.","9":".KKWkKKWKS","10":".SWKkKWKK.","11":"..KKkWKK..","12":"..PPWPPP.."},"hat":{"g":["..h.h.h.h..",".hhhhhhhhh.",".hhWhhWhhh.","..hhhhhhh.."],"x":5,"y":3},"noHat":true,"back":[{"g":["..VVVVVVVV..",".VVVVVVVVVV.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VWWVWWVWWVWW"],"x":3,"y":13}],"aura":{"c":["#e0fbff","#6fe8f0","#ffffff"],"bg":"rgba(70,220,230,.38)"}},{"id":"sunstone","row":5,"name":"Sunstone Hero","pal":{"K":"#ffb02e","k":"#e08a10","G":"#fff27a","P":"#d9801a","O":"#8a4a0a","y":"#fff27a","Y":"#ffd23f","V":"#ff8a2e","W":"#ffffff","e":"#e74c3c"},"body":{"8":"..KKKKKKK.","9":".KKKkyKKKS","10":".SKKkWKKK.","11":"..KKkKKK..","12":"..PPPPPP.."},"hat":{"g":["y...y.y...y",".y..yyy..y.","..yyyyyyy..","yyYYYYYYYyy"],"x":5,"y":3},"noHat":true,"back":[{"g":["..VVVVVVVV..",".VVVVVVVVVV.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","YYYYYYYYYYYY"],"x":3,"y":13}],"aura":{"c":["#fff27a","#ff9a3c","#ffffff"],"bg":"rgba(255,170,50,.42)"}},{"id":"comet","row":5,"name":"Comet Rider","pal":{"K":"#5b3fb8","k":"#3f2a8a","y":"#ffd23f","G":"#ffd23f","P":"#2a1a5a","O":"#ffd23f","c":"#3f2a8a","D":"#ffd23f","V":"#2a2a7a","W":"#ffffff","u":"#7fd8ff"},"body":{"8":"..KKKKKKK.","9":".KKKyKKKKS","10":".SKKkKyKK.","11":"..KykKKK..","12":"..PPPPPP.."},"hat":{"g":["....y.....","...cyc....","..ccccc...",".ccccccc..","DDDDDDDDD."],"x":5,"y":3},"back":[{"g":["..VVVVVVVV..",".VVVVVVVVVV.","VVVuuVVVuuVV","VVuuVVVuuVVV","VuuVVVuuVVVu","uuVVVuuVVVuu","uVVVuuVVVuuV","VVVuuVVVuuVV","VVuuVVVuuVVV","VuuVVVuuVVVu"],"x":3,"y":13}],"aura":{"c":["#ffd23f","#b9a0ff","#7fd8ff"],"bg":"rgba(150,110,255,.38)"}}],"base":{"PAL":{"H":"#6b3e1f","S":"#f1c27d","B":"#f1c27d","E":"#1a1a1a","K":"#c8b273","k":"#9c8a52","G":"#5d7a3a","P":"#6b5232","O":"#3a2a1a","W":"#f2f2f2","R":"#c0392b","Y":"#f3c65a","N":"#2c3e6b","L":"#151519","l":"#8a8fa0","g":"#3fae49","y":"#ffd23f","e":"#e74c3c","o":"#c98a12","h":"#ff4d6d","b":"#2f6fb0","w":"#9fd3ff","r":"#8a1f14","d":"#7a4a22","D":"#4a2a10","c":"#d9a066","s":"#5b5b66"},"BODY":["...HHHH...","..HHHHHHH.","..HHSSSSH.","..HSSSESS.","..HSSSSSS.","..HBSSSSB.","...BBBBB..","...GGGGG..","..KKKKKKK.",".KKKkKKKKS",".SKKkKKKK.","..KKkKKK..","..PPPPPP..","..PP..PP..","..PP..PP..","..OOO.OOO."],"HAT":["....cccccc....","...cccccccc...","...DDDDDDDD...","cccccccccccccc",".cc........cc."],"SPARK":[[1,6],[17,3],[18,15],[0,18],[15,22],[3,1]]}};
+const Wardrobe = (() => {
+  const K = ArcadeKit, D = WARDROBE_DATA, BX = 4, BY = 6;
+  const ROWS = D.rows, CLASSIC = D.classic, OUTFITS = D.outfits, ALL = [CLASSIC].concat(OUTFITS), byId = {};
+  ALL.forEach(o => { byId[o.id] = o; });
+  const priceOf = id => { const o = byId[id]; if (!o || o.id === "classic") return 0; const R = ROWS.find(r => r.n === o.row); return R ? R.price : 0; };
+  let current = () => "classic";
+  /* ---- shop card / mirror renderer (the review sheet's renderer, with aura glow and sparkles) ---- */
+  const FW = 22, FH = 26, OX = 2, OY = 1, PAL = D.base.PAL, BODY = D.base.BODY, HAT = D.base.HAT, SPARK = D.base.SPARK;
+  function put(ctx, grid, x, y, pal, s) {
+    for (let r = 0; r < grid.length; r++) for (let i = 0; i < grid[r].length; i++) {
+      const ch = grid[r][i]; if (ch === ".") continue;
+      ctx.fillStyle = pal[ch] || PAL[ch] || "#f0f"; ctx.fillRect((OX + x + i) * s, (OY + y + r) * s, s, s);
+    }
+  }
+  function drawCard(cv, o, s, opts) {
+    opts = opts || {}; cv.width = FW * s; cv.height = FH * s; const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false;
+    const pal = Object.assign({}, PAL, o.pal || {}), tw = opts.tw || 0;
+    if (o.aura) { const gx = (OX + 9) * s, gy = (OY + 13) * s, gr = ctx.createRadialGradient(gx, gy, s, gx, gy, 12 * s);
+      gr.addColorStop(0, o.aura.bg); gr.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = gr; ctx.fillRect(0, 0, cv.width, cv.height); }
+    (o.back || []).forEach(L => put(ctx, L.g, L.x, L.y, pal, s));
+    put(ctx, BODY.map((row, i) => (o.body && o.body[i]) || row), BX, BY, pal, s);
+    if (!o.noHat || o.hat) { const h = o.hat || { g: HAT, x: BX - 2, y: BY - 2 }; put(ctx, h.g, h.x, h.y, pal, s); }
+    (o.front || []).forEach(L => put(ctx, L.g, L.x, L.y, pal, s));
+    (o.glow || []).forEach(g => { const gr = ctx.createRadialGradient((OX + g.x) * s, (OY + g.y) * s, 0, (OX + g.x) * s, (OY + g.y) * s, g.r * s); gr.addColorStop(0, g.c); gr.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = gr; ctx.fillRect(0, 0, cv.width, cv.height); });
+    if (o.aura) (o.aura.sp || SPARK).forEach(([x, y], i) => {
+      const c = o.aura.c[(i + tw) % o.aura.c.length], big = (i + tw) % 3 !== 0; ctx.fillStyle = c;
+      const px = (OX + x) * s, py = (OY + y) * s, u = s;
+      ctx.fillRect(px, py, u, u); if (big) { ctx.fillRect(px - u, py, u, u); ctx.fillRect(px + u, py, u, u); ctx.fillRect(px, py - u, u, u); ctx.fillRect(px, py + u, u, u); }
+    });
+    return cv;
+  }
+  /* ---- the game sprite: outfit layered onto the arcade Rex poses ---- */
+  const prepC = {};
+  function prep(id) {
+    if (prepC[id]) return prepC[id];
+    const o = byId[id], SPR = K.SPR, pal = Object.assign({}, K.REX_PAL, o.pal || {});
+    const body = SPR.stand.map((r, i) => (o.body && o.body[i]) || r);
+    const at = (r, cols, dflt) => { for (const c of cols) { const v = body[r] && body[r][c]; if (v && v !== "." && v !== "S") return v; } return dflt; };
+    const leg = at(14, [2, 3, 6, 7], "P"), boot = at(15, [2, 3, 6, 7], "O");
+    const legs = (pose) => SPR[pose].map((r, i) => i < 13 ? body[i] : r.replace(/P/g, leg).replace(/O/g, boot));
+    const col = ch => pal[ch] || K.PAL[ch] || ch;
+    // seen from the back / other poses: Rex's own letters get the outfit's main colors
+    const cnt = {}; for (let r = 8; r <= 11; r++) for (const ch of body[r]) if (ch !== "." && ch !== "S") cnt[ch] = (cnt[ch] || 0) + 1;
+    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]), main = top[0] || "K", second = top[1] || main;
+    const back = Object.assign({}, pal, { K: col(main), k: col(second), P: col(leg), O: col(boot), G: col(at(7, [4, 5, 3], "G")) });
+    const rel = L => ({ g: L.g, x: L.x - BX, y: L.y - BY, h: L.g.length, w: L.g[0].length });
+    const hat = o.hat ? rel(o.hat) : (o.noHat ? null : { g: K.SPR.hat, x: -2, y: -2, h: 5, w: 14 });
+    return (prepC[id] = { pal, back, stand: body, walk: legs("walk"), jump: legs("jump"), hat, backL: (o.back || []).map(rel), frontL: (o.front || []).map(rel) });
+  }
+  function poseOf(s) {
+    const S = K.SPR;
+    if (s === S.stand) return "stand"; if (s === S.walk) return "walk"; if (s === S.jump) return "jump";
+    if (s === S.climb) return "climb"; if (s === S.hang) return "hang";
+    if (s.length < 16 && s[0] === S.stand[0]) return "head";
+    return "other";
+  }
+  // (x, y) = top-left of the 10x16 body. opt: { outfit, noHand, sx, sy } (sx/sy: where a non-standard sprite such as the cheer pose starts)
+  function dress(c, s, x, y, flip, opt) {
+    opt = opt || {};
+    const id = opt.outfit != null ? opt.outfit : current();
+    if (!id || id === "classic" || id === "default" || !byId[id]) return false;
+    const P = prep(id), pose = poseOf(s);
+    const lay = (L, pal) => K.spr(c, L.g, x + (flip ? 10 - L.x - L.w : L.x), y + L.y, flip, pal);
+    let rows = null, keepBack = false, front = () => true;
+    if (pose === "stand") { rows = P.stand; keepBack = true; }
+    else if (pose === "walk" || pose === "jump") { rows = P[pose]; keepBack = true; front = L => L.y + L.h <= 15; }
+    else if (pose === "head") { rows = P.stand.slice(0, s.length); front = L => L.y + L.h <= 0; }
+    else front = L => L.y + L.h <= 0;
+    if (opt.noHand) { const f0 = front; front = L => f0(L) && L.y + L.h <= 7; }
+    if (keepBack) P.backL.forEach(L => lay(L, P.pal));
+    if (rows) K.spr(c, rows, x, y, flip, P.pal);
+    else K.spr(c, s, x + (opt.sx || 0), y + (opt.sy || 0), flip, P.back);
+    if (P.hat) lay(P.hat, P.pal);
+    P.frontL.forEach(L => { if (front(L)) lay(L, P.pal); });
+    return true;
+  }
+  if (K.setDresser) K.setDresser(dress);
+  return { ROWS, CLASSIC, OUTFITS, ALL, byId, priceOf, drawCard, dress, poseOf, setCurrent(fn) { current = fn; }, get current() { return current(); } };
+})();
 /*CLIMB-START*/
 /* Climb arcade engine (Donkey Kong style). Engine + data: a layout object holds floors, ladders, coins, skin and
    difficulty knobs, so later Climb stops (5, 10, other episodes) are new data only. Draws pixel art into a 224x256 buffer.
@@ -4471,7 +4626,7 @@ const MAP_LAYOUT = {
     // Danger Mountain is a long range painted by hand (mpRange): Skull Rock is its front face at the left, the ruby cave is down at its foot, and stop 9 is on the highest snowy peak
     pier: [.075, .80, .205], hills: [[.80, .30, 34, .3], [.60, .55, 16, .26], [.93, .55, 12, .26]],
     rock: [.635, .409], crystal: [.775, .445], compass: [.075, .17], serpent: [.45, .24],
-    houses: [[.012, .66], [.043, .68], [.075, .66], [.02, .73], [.05, .75], [.03, .82], [.045, .90], [.09, .92], [.07, .72]], boat: [.82, .745] }
+    houses: [[.012, .66], [.043, .68], [.075, .66], [.02, .73], [.05, .75], [.03, .82], [.07, .72]], shop: [5, 187], boat: [.82, .745] }
 };
 const MAP_ART = {};
 function mpHash(x, y, s) { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -4661,13 +4816,46 @@ function mapPixelArt() {
   const big = document.createElement("canvas"); big.width = w * MAP_U; big.height = h * MAP_U; const bc = big.getContext("2d"); bc.imageSmoothingEnabled = false; bc.drawImage(cvs, 0, 0, w * MAP_U, h * MAP_U);
   return (MAP_ART[key] = big.toDataURL("image/png"));
 }
-let MAP_REX = null;
-function mapRexSprite() {   // a small 8-bit pixel Rex, the player marker
-  if (MAP_REX) return MAP_REX; const K = ArcadeKit, cv = document.createElement("canvas"); cv.width = 16; cv.height = 22; const c = cv.getContext("2d");
-  K.paintRex(c, K.SPR.stand, 3, 5, false); const d = c.getImageData(0, 0, 16, 22).data; let x0 = 16, x1 = 0, y0 = 22, y1 = 0;
-  for (let y = 0; y < 22; y++) for (let x = 0; x < 16; x++) if (d[(y * 16 + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+const MAP_REX = {};
+function mapRexSprite() {   // a small 8-bit pixel Rex, the player marker, in the outfit he is wearing (capes and props too)
+  const k = Wardrobe.current || "classic"; if (MAP_REX[k]) return MAP_REX[k];
+  const K = ArcadeKit, CW = 28, CH = 32, cv = document.createElement("canvas"); cv.width = CW; cv.height = CH; const c = cv.getContext("2d");
+  K.paintRex(c, K.SPR.stand, 9, 10, false); const d = c.getImageData(0, 0, CW, CH).data; let x0 = CW, x1 = 0, y0 = CH, y1 = 0;
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (d[(y * CW + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const bw = x1 - x0 + 1, bh = y1 - y0 + 1, big = document.createElement("canvas"); big.width = bw * 5; big.height = bh * 5; const b = big.getContext("2d"); b.imageSmoothingEnabled = false; b.drawImage(cv, x0, y0, bw, bh, 0, 0, bw * 5, bh * 5);
-  return (MAP_REX = { url: big.toDataURL("image/png"), w: bw * 5, h: bh * 5 });
+  // dx: where his body's middle sits in the image, so a cape or a prop doesn't push him off his stop
+  return (MAP_REX[k] = { url: big.toDataURL("image/png"), w: bw * 5, h: bh * 5, dx: (14 - x0) * 5 });
+}
+// Rex's Outfit Shop in Port Town (Joe 2026-12-03): a little pixel shop with a gold SHOP sign, a striped awning, a window with a shirt
+// on show and a door. It is its own SVG button (data-act="shop") drawn over the map art; landmark stops and the route don't move.
+const MAP_SHOP = { w: 32, h: 28 };
+let MAP_SHOP_ART = null;
+function mapShopArt() {
+  if (MAP_SHOP_ART) return MAP_SHOP_ART;
+  const W = MAP_SHOP.w, H = MAP_SHOP.h, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d");
+  const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+  // wall and roof line
+  R(2, 12, 28, 16, MC.ink); R(3, 13, 26, 14, "#e8c890"); for (let y = 15; y < 27; y += 3) R(3, y, 26, 1, "#d0a868");
+  // window with a gold shirt on show
+  R(4, 15, 11, 9, MC.ink); R(5, 16, 9, 7, "#59c5ec"); R(5, 16, 9, 1, "#d8f8f8");
+  R(7, 17, 5, 1, MC.gold); R(6, 18, 7, 1, MC.gold); R(6, 19, 1, 1, MC.gold); R(12, 19, 1, 1, MC.gold); R(8, 18, 3, 5, MC.gold); R(9, 17, 1, 1, MC.ink);
+  // door with a gold knob
+  R(18, 15, 9, 12, MC.ink); R(19, 16, 7, 11, "#8a5a2b"); R(22, 16, 1, 11, "#6a3e1e"); R(24, 21, 1, 1, MC.gold);
+  // striped awning with a scalloped edge
+  R(0, 7, 32, 6, MC.ink); for (let x = 1; x < 31; x++) { const col = Math.floor((x - 1) / 3) % 2 ? MC.cream : "#2f6fb0"; R(x, 8, 1, 4, col); if ((x - 1) % 3 !== 2) R(x, 12, 1, 1, col); }
+  // gold SHOP sign board
+  R(2, 0, 28, 8, MC.ink); R(3, 1, 26, 6, MC.gold); R(3, 6, 26, 1, "#c98a12");
+  mpText5(c, "SHOP", 5, 1, MC.ink);
+  const big = document.createElement("canvas"); big.width = W * MAP_U; big.height = H * MAP_U; const b = big.getContext("2d"); b.imageSmoothingEnabled = false; b.drawImage(cv, 0, 0, W * MAP_U, H * MAP_U);
+  return (MAP_SHOP_ART = big.toDataURL("image/png"));
+}
+function mapShopSvg(Ly) {
+  const u = MAP_U, at = (Ly.L.shop || [5, 187]), x = at[0] * u, y = at[1] * u, w = MAP_SHOP.w * u, h = MAP_SHOP.h * u;
+  return '<g class="mshop" data-act="shop" role="button" tabindex="0" aria-label="Outfit Shop" transform="translate(' + x + " " + y + ')">' +
+    '<rect class="hit" x="-12" y="-44" width="' + (w + 24) + '" height="' + (h + 52) + '" fill="#000" fill-opacity="0"/>' +
+    '<image href="' + mapShopArt() + '" width="' + w + '" height="' + h + '" style="image-rendering:pixelated"/>' +
+    // a gold coin bobbing over the sign
+    '<g class="mshopcoin" transform="translate(' + (w / 2) + ' -24)"><path d="' + mpDisc(4) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" fill="' + MC.gold + '"/><rect x="-4" y="-8" width="4" height="12" fill="#fff6b0"/><rect x="4" y="-4" width="4" height="8" fill="#c98a12"/></g></g>';
 }
 const mpDiscC = {};
 function mpDisc(r) {   // a pixel disc of radius r art pixels, as one path on the 4-unit grid
@@ -4713,9 +4901,10 @@ function mapSvg(opIdx, stopNow, rexFrom, bestStop) {
     else s += '<text y="' + (n > 9 ? 8 : 12) + '" text-anchor="middle" class="snum" fill="' + MC.ink + '" style="font-size:' + (n > 9 ? 16 : 24) + 'px">' + n + "</text>";
     s += "</g>";
   });
+  s += mapShopSvg(Ly);
   // Rex marker: a small pixel Rex hopping along the route (never a photo)
   const at = P[Math.min(stopNow, mpE.END_STOP) - 1], from = rexFrom ? P[rexFrom - 1] : at, rs = mapRexSprite();
-  s += '<g id="rexm" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.w / 2) + " " + (-R - rs.h - 24) + ')">' +
+  s += '<g id="rexm" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.dx) + " " + (-R - rs.h - 24) + ')">' +
     '<image href="' + rs.url + '" width="' + rs.w + '" height="' + rs.h + '" style="image-rendering:pixelated"/></g>' +
     '<g transform="translate(0 ' + (-R - 20) + ')" fill="' + MC.gold + '" stroke="' + MC.ink + '" stroke-width="4" paint-order="stroke"><rect x="-12" y="-4" width="24" height="4"/><rect x="-8" y="0" width="16" height="4"/><rect x="-4" y="4" width="8" height="4"/></g></g>';
   return s + "</svg>";
@@ -4853,6 +5042,10 @@ const FFCloud = (() => {
     const ap = out.points || { total: 0, paid: {} }, gp = g.points || { total: 0, paid: {} };
     out.points = { total: Math.max(ap.total || 0, gp.total || 0), paid: Object.assign({}, gp.paid || {}, ap.paid || {}) };
     out.treasure = Math.max(out.treasure || 0, g.treasure || 0);
+    if (g.shop) {   // Outfit Shop: outfits and opened collections are united, coins spent = the larger, keep the account's outfit unless it is the classic one
+      const as = out.shop || {}, gs = g.shop, uni = (x, y) => Array.from(new Set((x || []).concat(y || [])));
+      out.shop = { spent: Math.max(as.spent || 0, gs.spent || 0), owned: uni(as.owned, gs.owned), open: uni(as.open, gs.open).sort(), wearing: as.wearing && as.wearing !== "classic" ? as.wearing : (gs.wearing || as.wearing || "classic") };
+    }
     out.reach = Math.max(out.reach || 0, g.reach || 0); out.reachPos = Math.max(out.reachPos || 0, g.reachPos || 0);
     out.ts = Date.now();
     return out;
@@ -5292,10 +5485,20 @@ const newRec = () => ({ id: "guest", name: "Guest", v: 2, map: 2, pools: {}, jou
 function normRec(r) {
   r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3;
   r.points = r.points || { total: 0, paid: {} };
+  r.shop = shopNorm(r.shop);
   // map v2 (final story plan, 2026-11-30): same 10 stops and the same math at each stop, but most stops changed game, so the
   // per-level collected-coin lists (indices into the old game's coins) are cleared. Stop, level, lives, treasure and facts all stay.
   if ((r.map || 1) < 2) { r.coins = {}; r.map = 2; r.ts = Date.now(); }
   return r;
+}
+/* ---- Outfit Shop save (inside the record, so a signed-in player's ff_users.data JSON carries it; guests keep it on this device) ----
+   shop: { spent, owned: [ids], open: [collection numbers], wearing }. Coins to spend = coins found (treasure) - spent.
+   Spending never touches points or treasure. A collection opens when coins to spend reach its unlock amount and stays open. */
+function shopNorm(sh) {
+  sh = sh && typeof sh === "object" ? sh : {};
+  const ok = id => !!Wardrobe.byId[id];
+  return { spent: Math.max(0, Math.floor(+sh.spent || 0)), owned: Array.isArray(sh.owned) ? sh.owned.filter((id, i, a) => ok(id) && id !== "classic" && a.indexOf(id) === i) : [],
+    open: Array.isArray(sh.open) ? sh.open.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [1], wearing: ok(sh.wearing) ? sh.wearing : "classic" };
 }
 const Progress = {
   cur: null, mode: "guest", db: LocalDB, name: "Guest",
@@ -5572,14 +5775,14 @@ function opmWaves(op, layer, len, me) {
   for (let i = 0; i < waves; i++) setTimeout(() => { if (opmOn !== me || !layer.isConnected) return; layer.innerHTML = ""; opmFx(op, layer); }, i * 3300);
 }
 /* ---- pixel Rex's victory dance (the arcade sprite, never the photo), beat-synced to the operation's song ----
-   Outfit hook: rexOutfit() picks an entry in REX_OUTFITS (palette overrides for the body sprite and the hat). There is no outfit
-   system yet, so it is always "default" (the classic explorer look); a future outfit picker only has to set settings.outfit. */
-const REX_OUTFITS = { default: {} };
-function rexOutfit() { const k = settings && settings.outfit; return REX_OUTFITS[k] ? k : "default"; }
+   Outfit hook: rexOutfit() is the outfit Rex wears (Progress.cur.shop.wearing, bought in the Outfit Shop; "default" = the classic
+   explorer look). REX_OUTFITS maps every outfit id; Wardrobe.dress (outfits-part.js) paints it onto any arcade Rex pose. */
+const REX_OUTFITS = { default: {} }; Wardrobe.OUTFITS.forEach(o => { REX_OUTFITS[o.id] = o; });
+function rexOutfit() { const sh = Progress.cur && Progress.cur.shop, k = sh && sh.wearing; return REX_OUTFITS[k] ? k : "default"; }
+Wardrobe.setCurrent(() => rexOutfit());
 function paintRexOutfit(c, sprite, x, y, flip, outfit) {   // (x, y) = top-left of a 10-wide, 16-tall body, as ArcadeKit.paintRex
-  const K = ArcadeKit, o = REX_OUTFITS[outfit] || REX_OUTFITS.default, pal = Object.assign({}, K.REX_PAL, o.pal || {});
-  if (sprite === "cheer") K.spr(c, opmCheer(), x - 1, y - 4, flip, pal); else K.spr(c, K.SPR[sprite], x, y, flip, pal);
-  K.spr(c, K.SPR.hat, x - 2, y - 2, flip, Object.assign({}, K.PAL, o.hat || {}));
+  const K = ArcadeKit, k = REX_OUTFITS[outfit] ? outfit : "default";
+  if (sprite === "cheer") K.paintRex(c, opmCheer(), x, y, flip, { outfit: k, sx: -1, sy: -4 }); else K.paintRex(c, K.SPR[sprite], x, y, flip, { outfit: k });
 }
 const OPM_CV = { w: 44, h: 34 };
 const OPM_STAR = { add: "#ffd23f", sub: "#9fe8ff", mul: "#ff8cff", div: "#b8ff7a" };
@@ -6148,7 +6351,7 @@ function attractRowHTML(r, i, opts) {
   const me = !!(opts.meId && r && r.uid === opts.meId);
   const rankI = r && r._rank ? r._rank - 1 : i;
   return '<div class="tsr' + (r ? "" : " empty") + (i === 0 && r && !r._you && !r.hidden ? " top" : "") + (me ? " me" : "") + (r && r._you ? " you" : "") + (r && r.hidden ? " hid" : "") + (r && opts.sel && r.uid === opts.sel ? " sel" : "") + '"' + (r && opts.pick && r.uid && r.uid !== "guest" ? ' data-uid="' + esc(r.uid) + '"' : "") + ">" +
-    '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" src="' + rexIconSrc(r.outfit) + '">' : "") + "</span>" +
+    '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" src="' + rexIconSrc(r.outfit || (me || r._you || r.uid === "guest" || (FFCloud.uid && r.uid === FFCloud.uid) ? rexOutfit() : undefined)) + '">' : "") + "</span>" +
     '<span class="nm">' + (r ? '<b class="nmt">' + esc(r.name) + (me ? " <em>YOU</em>" : "") + '</b><i class="ld" aria-hidden="true"></i>' : "- - -") + '</span><span class="wh">' + (r ? levelWonLabel(r) : "—") + '</span><span class="pt">' + (r ? fmtPts(r.points) : "0") + "</span></div>";
 }
 // the high-score rows: the online board when it is open to this device, otherwise this device's own best (or an empty table)
@@ -6775,6 +6978,74 @@ function teacherPanel() {
     '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · family</button>").join("") + "</div>" +
     '<div class="btnrow"><button class="big secondary" data-act="tp-msn">🏴‍☠️ Mission Accomplished screen</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
+}
+
+/* ================= Rex's Outfit Shop (Joe 2026-12-03, t305u-t312u) =================
+   Opened from the shop building in Port Town on the journey map. 5 collections of 10 cards (5 wide, 2 rows), Classic Explorer
+   free as the first Explorer Basics card. Only coin prices are shown: no scoring talk, no "opens at", no progress bars.
+   Buying spends coins to spend (treasure - shop.spent); points and treasure never go down. Locked collections show their name,
+   a lock and closed doors. The unlock amounts (Wardrobe.ROWS[].unlock) stay in code. */
+const SHOP_OK = new WeakSet();   // shop objects already normalized (so callers holding one keep editing the live save)
+function shopState() { const r = Progress.cur; if (!r.shop || !SHOP_OK.has(r.shop)) { r.shop = shopNorm(r.shop); SHOP_OK.add(r.shop); } return r.shop; }
+function shopWallet() { return Math.max(0, Math.floor(Progress.cur.treasure || 0) - shopState().spent); }
+function shopOpenRows() {   // a collection opens when coins to spend reach its amount, and stays open after spending
+  const sh = shopState(), w = shopWallet(); let ch = false;
+  Wardrobe.ROWS.forEach(R => { if (w >= R.unlock && sh.open.indexOf(R.n) < 0) { sh.open.push(R.n); ch = true; } });
+  if (ch) { sh.open.sort(); Progress.save(); }
+  return sh.open;
+}
+function shopOwns(id) { return id === "classic" || shopState().owned.indexOf(id) >= 0; }
+function shopBuy(id) {
+  const o = Wardrobe.byId[id]; if (!o || !Progress.cur) return;
+  if (shopOwns(id)) return shopWear(id);
+  const sh = shopState(), price = Wardrobe.priceOf(id);
+  if (shopOpenRows().indexOf(o.row) < 0 || shopWallet() < price) { SFX.bump(); return; }
+  sh.spent += price; sh.owned.push(id); sh.wearing = id;   // a new outfit goes straight on
+  Progress.save(); Progress.sync(); SFX.coin(); shopRender();
+}
+function shopWear(id) {
+  if (!Progress.cur || !Wardrobe.byId[id] || !shopOwns(id)) return;
+  shopState().wearing = id; Progress.save(); Progress.sync(); SFX.step(); shopRender();
+}
+function shopScreen() {
+  if (!Progress.cur) return;
+  overlay(null);
+  cine('<div class="cscreen shop" id="shop"><div class="shead"><div class="ttl">Rex\'s Outfit Shop<small>PIRATE ISLAND OUTFITTERS</small></div>' +
+    '<div class="chips"><div class="chip"><span class="coin"></span><b id="shopwallet">0</b><span>coins<br>to spend</span></div>' +
+    '<button class="shmap" data-act="map" aria-label="Back to map">🗺️<span>Map</span></button></div></div>' +
+    '<div class="sbody"><div class="mirror"><div class="stand"><canvas class="spr" id="shopmirror"></canvas><div class="shadow"></div></div>' +
+    '<div class="info"><div class="lbl">REX IS WEARING</div><div class="now" id="shopwearing"></div></div></div><div class="rows" id="shoprows"></div></div></div>', "shop");
+  shopRender();
+}
+function shopRender() {
+  const host = document.getElementById("shoprows"); if (!host || !Progress.cur) return;
+  const keep = host.scrollTop, open = shopOpenRows(), sh = shopState(), wallet = shopWallet();
+  let h = "";
+  Wardrobe.ROWS.forEach(R => {
+    if (open.indexOf(R.n) < 0) {
+      h += '<div class="row r' + R.n + ' locked" data-row="' + R.n + '"><div class="rh"><span class="rt">ROW ' + R.n + '</span><span class="rn">' + esc(R.name) + '</span><span class="rp">🔒</span></div>' +
+        '<div class="items doors">' + '<div class="door"><span class="q">?</span><span class="lock">🔒</span></div>'.repeat(5) + "</div></div>";
+      return;
+    }
+    const cards = (R.n === 1 ? [{ o: Wardrobe.CLASSIC, code: "Free", price: 0 }] : []).concat(Wardrobe.OUTFITS.filter(o => o.row === R.n).map((o, i) => ({ o, code: R.n + "-" + (i + 1), price: R.price })));
+    h += '<div class="row r' + R.n + '" data-row="' + R.n + '"><div class="rh"><span class="rt">ROW ' + R.n + '</span><span class="rn">' + esc(R.name) + '</span><span class="rp"><span class="coin sm"></span> ' + R.price + ' each</span></div><div class="items">' +
+      cards.map(c => {
+        const o = c.o, own = shopOwns(o.id), wear = sh.wearing === o.id || (o.id === "classic" && !REX_OUTFITS[sh.wearing]);
+        let btn;
+        if (wear) btn = '<button class="act wear" disabled>✓ Wearing</button>';
+        else if (own) btn = '<button class="act own" data-act="shop-wear" data-id="' + o.id + '">Wear</button>';
+        else if (wallet >= c.price) btn = '<button class="act" data-act="shop-buy" data-id="' + o.id + '">Buy <span class="coin sm"></span> ' + c.price + "</button>";
+        else btn = '<button class="act need" disabled aria-label="' + c.price + ' coins"><span class="coin sm"></span> ' + c.price + "</button>";
+        return '<div class="item' + (wear ? " wearing" : "") + '" data-id="' + o.id + '">' + (own && !wear && o.id !== "classic" ? '<span class="tag">Yours</span>' : "") + '<span class="code">' + c.code + '</span><canvas class="spr"></canvas><div class="nm">' + esc(o.name) + "</div>" + btn + "</div>";
+      }).join("") + "</div></div>";
+  });
+  host.innerHTML = h;
+  host.querySelectorAll(".item").forEach(it => Wardrobe.drawCard(it.querySelector("canvas"), Wardrobe.byId[it.dataset.id], 4));
+  host.scrollTop = keep;
+  const w = Wardrobe.byId[sh.wearing] || Wardrobe.CLASSIC;
+  Wardrobe.drawCard(document.getElementById("shopmirror"), w, 8);
+  document.getElementById("shopwearing").textContent = w.name;
+  document.getElementById("shopwallet").textContent = wallet;
 }
 
 /* ================= flow ================= */
@@ -7587,7 +7858,7 @@ let duelBuf = null;
 function duelRexTurned(b, x, y, spr, tw, sword, swoosh) {
   if (!duelBuf) { duelBuf = document.createElement("canvas"); duelBuf.width = duelBuf.height = 56; }
   const q = duelBuf.getContext("2d"); q.imageSmoothingEnabled = false; q.clearRect(0, 0, 56, 56);
-  ArcadeKit.paintRex(q, spr, 28 - 5, 28 - 8, false); if (sword && sword !== "none") duelSword(q, 28 + 5, 28 - 1, 1, sword);
+  ArcadeKit.paintRex(q, spr, 28 - 5, 28 - 8, false, { noHand: true }); if (sword && sword !== "none") duelSword(q, 28 + 5, 28 - 1, 1, sword);
   b.save(); b.translate(Math.round(x), Math.round(y) - 8); b.rotate(tw.ang); b.scale(tw.sx, 1); b.drawImage(duelBuf, -28, -28); b.restore();
   if (swoosh >= 0) {   // the sword sweeps a full circle around him (seen from a little above): a bright crescent trails the tip
     const ph = swoosh * 2 * Math.PI, cy = Math.round(y) - 9, cx = Math.round(x);
@@ -7805,7 +8076,7 @@ function duelDraw() {
   D.dbg = { peteX, peteY, rexX, rexY, peteShow, rexShow, peteFlip, fade, rexSw, peteSw, rexTip: rexSw === "out" ? rexX + 17 : null, peteTip: peteSw === "out" ? peteX - 18 : null, peteBody: peteX - 6, rexBody: rexX + 5 };   // read by the QA hook only
   if (peteShow) { spr(b, peteSpr, Math.round(peteX) - 7, Math.round(peteY) - 19, peteFlip); if (parrotOn) spr(b, (f >> 3) & 1 ? S.parrot : S.parrot2, Math.round(peteX) + (peteFlip ? 1 : -7), Math.round(peteY) - 23, peteFlip);
     if (peteSw !== "none") duelSword(b, Math.round(peteX) - 6, Math.round(peteY) - 9, -1, peteSw); }
-  if (rexShow) { if (rexTw) duelRexTurned(b, rexX, rexY, rexSpr, rexTw, rexSw, swoosh); else { ArcadeKit.paintRex(b, rexSpr, Math.round(rexX) - 5, Math.round(rexY) - 16, rexFlip); if (rexSw !== "none") duelSword(b, Math.round(rexX) + 5, Math.round(rexY) - 9, 1, rexSw); }
+  if (rexShow) { if (rexTw) duelRexTurned(b, rexX, rexY, rexSpr, rexTw, rexSw, swoosh); else { ArcadeKit.paintRex(b, rexSpr, Math.round(rexX) - 5, Math.round(rexY) - 16, rexFlip, { noHand: true }); if (rexSw !== "none") duelSword(b, Math.round(rexX) + 5, Math.round(rexY) - 9, 1, rexSw); }
     if (D.drip > 0 && L.water && (f & 3) === 0) { b.fillStyle = "#bfe6ff"; b.fillRect(Math.round(rexX) - 4 + ((f >> 2) % 9), Math.round(rexY) - 6 + ((f >> 1) % 6), 1, 2); } }
   if (ox) b.restore();
   if (fade > 0) { b.fillStyle = "rgba(11,24,48," + Math.min(1, fade).toFixed(2) + ")"; b.fillRect(0, 0, DUEL_W, DUEL_H); }
@@ -7859,6 +8130,7 @@ document.addEventListener("pointerdown", e => {
   e.preventDefault(); audio(); press(k); keyAct(k.dataset.key);
 });
 document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches(".mapsvg .stop.passed")) { e.preventDefault(); audio(); moveToLandmark(+e.target.dataset.stop); } });
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches(".mapsvg .mshop")) { e.preventDefault(); audio(); shopScreen(); } });
 document.addEventListener("click", e => {
   const stopEl = e.target.closest(".mapsvg .stop.passed");   // a landmark Rex has already passed: play it again (Joe-approved replay)
   if (stopEl) { audio(); return void moveToLandmark(+stopEl.dataset.stop); }
@@ -7886,6 +8158,9 @@ document.addEventListener("click", e => {
   if (a === "ending-replay") { titleStarted = true; overlay(null); G.tp = null; if (!Progress.cur) Progress.loginGuest(); return introScreen("ending"); }
   if (a === "title") { duelStop(); overlay(null); hold("pause", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; return titleScreen(); }
   if (a === "map") { clearTimeout(loseScreen.t); arcCleanup(); return mapScreen(); }
+  if (a === "shop") { SFX.step(); return shopScreen(); }
+  if (a === "shop-buy") return shopBuy(t.dataset.id);
+  if (a === "shop-wear") return shopWear(t.dataset.id);
   if (a === "stop") { SFX.step(); return goStop(); }
   if (a === "mstart") { SFX.step(); syncFromJourney(); cine(null); return startRound(); }   // one tap on the story banner starts the math
   if (a === "go" || a === "again") { SFX.step(); return startRound(); }
@@ -7958,7 +8233,7 @@ window.__FF = {
   FFCloud, showBoard, afterSignIn, signOut, accountScreen, boardRows, get SB() { return SB; },
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
   showMission, previewMission, closeMission, msnSong, get msn() { return msnOn; }, msnDraw: msnDrawScene, MSN_REX_SAYS, MSN_PETE_SAYS, MSN_PETE_GO, arcTestEnd, ARC_TEST_NEXT_MS, duelFit,
-  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS,
+  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopOpenRows, shopBuy, shopWear,
   // QA: render an operation's mastery song offline through the same tone()/noise() synth and master gain (for the .wav previews)
   opmRender(op, sr) { sr = sr || 44100; const keep = [AC, master, settings.sound], len = Math.ceil((opmSong(op).len + 0.6) * sr);
     AC = new OfflineAudioContext(2, len, sr); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); settings.sound = true;

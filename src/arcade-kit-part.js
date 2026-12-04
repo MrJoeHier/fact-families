@@ -41,7 +41,13 @@ const ArcadeKit = (() => {
       c.fillStyle = P[ch] || PAL[ch] || ch; c.fillRect(Math.round(x) + i, Math.round(y) + r, 1, 1);
     }
   }
-  function paintRex(c, s, x, y, flip) { spr(c, s, x, y, flip, REX_PAL); spr(c, SPR.hat, x - 2, y - 2, flip); }
+  // the outfit shop (outfits-part.js) sets a dresser that paints Rex's worn outfit; it returns false for the classic explorer look
+  let dresser = null;
+  const setDresser = fn => { dresser = fn; };
+  function paintRex(c, s, x, y, flip, opt) {
+    if (dresser && dresser(c, s, x, y, flip, opt)) return;
+    spr(c, s, x + ((opt && opt.sx) || 0), y + ((opt && opt.sy) || 0), flip, REX_PAL); spr(c, SPR.hat, x - 2, y - 2, flip);
+  }
   function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
   const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
   const font = '8px "Arcade MVM", monospace', fontS = '6px "Arcade MVM", monospace';
@@ -289,6 +295,6 @@ const ArcadeKit = (() => {
     if (t > 10 || t <= 0) return null;
     return t > 5 ? "s" + Math.ceil(t) : "h" + (Math.ceil(t * 2) / 2);
   }
-  return { wrapText, TITLE_W, countdownBeat, W, H, PAL, REX_PAL, SPR, spr, paintRex, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, drawAwayTitle, blitShake, FINAL_OVER_FRAMES: 84, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
+  return { wrapText, TITLE_W, countdownBeat, W, H, PAL, REX_PAL, SPR, spr, paintRex, setDresser, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, drawAwayTitle, blitShake, FINAL_OVER_FRAMES: 84, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
 })();
 /*KIT-END*/
