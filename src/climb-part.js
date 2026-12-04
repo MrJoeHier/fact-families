@@ -18,7 +18,7 @@
    - skin.scene "cliff": sunset, the mossy grey face of Skull Rock, a waterfall (skin.fallX), rocky ledges and vine ladders; skin.boulders draws the
      rolling balls as boulders. layout.caveMouth = { x }: the skull's mouth on the goal ledge; capExit "cave": Pete runs into it at the end.
    - knobs.goatEvery / goatFirst / goatSpeed: a mountain goat trots along Rex's ledge from the far end ("MEH!"); jump it or it bumps him; the mop shoos it (LM7).
-  - knobs.edgeDrop = px: a ball that rolls off a ledge's end drops straight down and lands on the next ledge below (within px of its end) instead of flying off the edge; knobs.ladderNear = px: a ball that rolls past a ladder while Rex is within px of it always takes it (Joe 2026-12-02 pm, LM7).
+  - knobs.edgeDrop = px: a ball that rolls off a ledge's end drops straight down and lands on the next ledge below (within px of its end) instead of flying off the edge; Joe t332u: no aiming. A ball takes a ladder only by that level's ladderChance, which starts at 25% on Level 13 and rises through the climb levels.
    - floor.crumble: a cracked ledge; standing on it for knobs.crumbleFrames shakes it, then it drops away (Rex and boulders fall to the ledge
      below) and grows back after knobs.crumbleBack frames. Never a life on its own.
    - knobs.cocoEvery = n: every n-th throw is a coconut that bounces at random heights and speeds (seeded rng).
@@ -298,7 +298,7 @@ const ClimbEngine = (() => {
           const f = floors[bl.floor], px = bl.x; bl.x += bl.dir * K.ballSpeed; bl.rot += bl.dir;
           for (const L of layout.ladders) {
             if (L.b !== bl.floor || bl.seen.has(L)) continue;
-            if ((px - L.x) * (bl.x - L.x) <= 0) { bl.seen.add(L); if (rng() < K.ladderChance || (K.ladderNear && Math.abs(rex.x - L.x) < K.ladderNear && rex.floor <= bl.floor)) { bl.state = "ladder"; bl.x = L.x; bl.ladder = L; break; } }
+            if ((px - L.x) * (bl.x - L.x) <= 0) { bl.seen.add(L); if (rng() < K.ladderChance) { bl.state = "ladder"; bl.x = L.x; bl.ladder = L; break; } }
           }
           if (bl.state === "roll") { if (bl.x < f.x1 || bl.x > f.x2 || gone(bl.floor)) { bl.state = "fall"; bl.vy = 0.3; if (K.edgeDrop && !gone(bl.floor)) bl.x = clamp(bl.x, f.x1, f.x2); } else { bl.y = f.y(bl.x) - BR; if (bl.bounce) { bl.bt++;
             if (bl.coco && bl.bt >= bl.bp) { bl.bt = 0; bl.bh = K.bounceH * (0.45 + 0.9 * rng()); bl.bp = Math.round(K.bouncePeriod * (0.7 + 0.6 * rng())); }   // a coconut: every hop a new height and length
@@ -690,24 +690,24 @@ Object.assign(CLIMB_LAYOUTS, {
   lowerRigging: Object.assign(climbCopy("harborHeist"), {
     title: "Lower Rigging", hint: "CLIMB! GRAB THE MOP TO SWISH BARRELS", skin: mastSkin({}), mapItem: null, capHasMap: true, capExit: "climb",
     capLine: "COME AND GET ME, LANDLUBBER!", mop: { floor: 2, x: 168 },
-    knobs: { ballSpeed: 0.8, throwEvery: 150, throwJitter: 40, ladderChance: 0.2, maxBalls: 5, firstThrow: 100, barrelEvery: 2, mopFrames: 480 } }),
+    knobs: { ballSpeed: 0.8, throwEvery: 150, throwJitter: 40, ladderChance: 0.25, maxBalls: 5, firstThrow: 100, barrelEvery: 2, mopFrames: 480 } }),
   // L2 Broken Ratlines: snapped rope ladders, and barrels start dropping down the ladders
   brokenRatlines: Object.assign(climbCopy("brokenLadders"), {
     title: "Broken Ratlines", hint: "", skin: mastSkin({ sky: ["#3f4b5c", "#4b586b", "#59677a", "#6d7a8a", "#808c98"], rain: 18 }),
     mapItem: null, capHasMap: true, capExit: "climb", capLine: "YE'LL NEVER MAKE IT!", mop: { floor: 2, x: 120 },
-    knobs: { ballSpeed: 0.95, throwEvery: 125, throwJitter: 40, ladderChance: 0.5, maxBalls: 6, firstThrow: 80, barrelEvery: 2 } }),
+    knobs: { ballSpeed: 0.95, throwEvery: 125, throwJitter: 40, ladderChance: 0.35, maxBalls: 6, firstThrow: 80, barrelEvery: 2 } }),
   // L3 Yardarm Gaps: jump the gaps while seagulls swoop and loose sails push Rex sideways
   yardarmGaps: Object.assign(climbCopy("gapBeams"), {
     title: "Yardarm Gaps", hint: "JUMP THE GAPS! WATCH THE GULLS", skin: mastSkin({ sky: ["#343e4c", "#3e4858", "#4a5566", "#5a6676", "#6c7886"], rain: 40, lightning: 520 }),
     mapItem: null, capHasMap: true, capExit: "climb", capLine: "THE CROW'S NEST BE MINE!", mop: { floor: 4, x: 186 },
     sails: [{ floor: 3, x1: 6, x2: 78, dir: 1, period: 230 }, { floor: 6, x1: 154, x2: 220, dir: -1, period: 260, phase: 100 }],
-    knobs: { ballSpeed: 1.05, throwEvery: 110, throwJitter: 35, ladderChance: 0.4, maxBalls: 6, firstThrow: 75, barrelEvery: 2, gullEvery: 280, gullFirst: 150 } }),
+    knobs: { ballSpeed: 1.05, throwEvery: 110, throwJitter: 35, ladderChance: 0.45, maxBalls: 6, firstThrow: 75, barrelEvery: 2, gullEvery: 280, gullFirst: 150 } }),
   // L4 The Crow's Nest: full storm, the mast sways so the yardarms tilt back and forth; Pete waits in the crow's nest
   crowsNestTop: Object.assign(climbCopy("bounceDeck"), {
     title: "The Crow's Nest", hint: "THE MAST IS SWAYING! HOLD ON!", skin: mastSkin({ sky: ["#22283a", "#2c3346", "#363e52", "#424b60", "#50596e"], cloud: "#1c2230", cloud2: "#2a3142", rain: 70, lightning: 300 }),
     mapItem: null, capHasMap: true, capExit: "crowsNest", capLine: "SAY YE'R PRAYERS!", winLine: "", rexLine: "WHO'S STEERING THE SHIP?", crashLine: "WE'VE HIT A REEF!",
     mop: { floor: 3, x: 112 }, captain: { x: 112, floor: 7, dir: -1 }, mastX: 112,
-    knobs: { ballSpeed: 1.1, throwEvery: 100, throwJitter: 30, ladderChance: 0.4, maxBalls: 7, firstThrow: 70, barrelEvery: 2, bounceEvery: 0, gullEvery: 320, gullFirst: 160, sway: 5, swayPeriod: 280, winFrames: 600 } })
+    knobs: { ballSpeed: 1.1, throwEvery: 100, throwJitter: 30, ladderChance: 0.50, maxBalls: 7, firstThrow: 70, barrelEvery: 2, bounceEvery: 0, gullEvery: 320, gullFirst: 160, sway: 5, swayPeriod: 280, winFrames: 600 } })
 });
 // Joe 2026-12-02 (t232u): on levels 2, 3 and 4 the bottom of the screen is the mast itself, not a ship's deck: the bottom floor (same collision) is drawn as a spar, with no planks or posts under it. Level 1 keeps its deck.
 ["brokenRatlines", "yardarmGaps", "crowsNestTop"].forEach(k => { CLIMB_LAYOUTS[k].mastFoot = true; });
@@ -751,7 +751,7 @@ Object.assign(CLIMB_LAYOUTS, {
     coins: [{ level: 1, x: 214 }, { level: 2, x: 8 }, { level: 3, x: 188 }, { level: 4, x: 184, h: 17 }],
     start: { x: 14 }, captain: { x: 18, dir: 1 }, skin: cliffSkin({ height: 0, sky: ["#4f8fd0", "#6fa6d8", "#93bedf", "#bcd6de", "#e2e2c8"], cloud: "rgba(255,255,255,.7)" }),
     // Joe 2026-12-02 even out the levels: ballSpeed 0.58 -> 0.66, throwEvery 220 -> 195, ladderChance 0.12 -> 0.16
-    knobs: { edgeDrop: 14, ladderNear: 44, ballFallVX: 0.1, goatEvery: 520, goatFirst: 300, ballSpeed: 0.85, throwEvery: 120, throwJitter: 40, ladderChance: 0.45, maxBalls: 6, firstThrow: 100, introFrames: 220, gullEvery: 420, gullFirst: 260 } }),
+    knobs: { edgeDrop: 14, ballFallVX: 0.1, goatEvery: 520, goatFirst: 300, ballSpeed: 0.85, throwEvery: 120, throwJitter: 40, ladderChance: 0.55, maxBalls: 6, firstThrow: 100, introFrames: 220, gullEvery: 420, gullFirst: 260 } }),
   // L2 Broken Cliff Face: cracked ledges crumble if Rex stands on them for 2 seconds (they grow back), snapped vines
   brokenCliff: cliffLayout({
     title: "Broken Cliff Face", hint: "CRACKED LEDGES CRUMBLE!", capExit: "climb", capLine: "COCONUTS FOR YE!",
@@ -761,7 +761,7 @@ Object.assign(CLIMB_LAYOUTS, {
       { x: 180, a: 3, b: 4 }, { x: 60, a: 3, b: 4 }, { x: 96, a: 4, b: 5 }],
     coins: [{ level: 1, x: 188 }, { level: 2, x: 24 }, { level: 3, x: 188 }, { level: 4, x: 188 }],
     start: { x: 10 }, captain: { x: 180, dir: -1 }, skin: cliffSkin({ height: 1, sky: ["#5a6fb0", "#7f88c0", "#b0a0b8", "#e0b890", "#f4d29a"] }),
-    knobs: { edgeDrop: 14, ladderNear: 44, ballFallVX: 0.1, goatEvery: 440, goatFirst: 260, ballSpeed: 1.0, throwEvery: 100, throwJitter: 40, ladderChance: 0.55, maxBalls: 7, firstThrow: 80, gullEvery: 340, gullFirst: 200 } }),   // ballSpeed 0.78 -> 0.8, throwEvery 175 -> 168
+    knobs: { edgeDrop: 14, ballFallVX: 0.1, goatEvery: 440, goatFirst: 260, ballSpeed: 1.0, throwEvery: 100, throwJitter: 40, ladderChance: 0.60, maxBalls: 7, firstThrow: 80, gullEvery: 340, gullFirst: 200 } }),   // ballSpeed 0.78 -> 0.8, throwEvery 175 -> 168
   // L3 Beside the Waterfall: gaps to jump, coconuts that bounce unpredictably, and spray that pushes Rex back down the vines by the falls
   besideFalls: cliffLayout({
     title: "Beside the Waterfall", hint: "PALM FRONDS SWISH YOUR ENEMIES!", capExit: "climb", capLine: "LEAVE OFF FOLLOWING\nME AT ONCE!",
@@ -772,7 +772,7 @@ Object.assign(CLIMB_LAYOUTS, {
     spray: [{ x: 186, a: 0, period: 260, on: 70 }, { x: 184, a: 4, period: 240, on: 60, phase: 120 }, { x: 40, a: 5, period: 420, on: 40, phase: 100 }, { x: 120, a: 8, period: 380, on: 36, phase: 260 }],   // Joe t249u: a:0 / a:4 tie each right-hand spray to its own ladder (before, the x-186 entry shadowed the x-184 one, so the art on the lower vine never pushed and the upper vine pushed without art). Joe t244u: the two upper ladders spray now and then (longer period, shorter burst, different phases)
     coins: [{ level: 1, x: 24 }, { level: 2, x: 190 }, { level: 3, x: 24 }, { level: 4, x: 190, h: 17 }],
     start: { x: 14 }, captain: { x: 18, dir: 1 }, skin: cliffSkin({ height: 2, sky: ["#4a3a72", "#7a4c7e", "#b8687a", "#e8946a", "#f6c27a"] }),
-    knobs: { edgeDrop: 14, ladderNear: 44, ballFallVX: 0.1, goatEvery: 380, goatFirst: 220, ballSpeed: 1.08, throwEvery: 88, throwJitter: 35, ladderChance: 0.6, maxBalls: 8, firstThrow: 70, gullEvery: 300, gullFirst: 160, cocoEvery: 2, bounceH: 18, bouncePeriod: 44 } }),
+    knobs: { edgeDrop: 14, ballFallVX: 0.1, goatEvery: 380, goatFirst: 220, ballSpeed: 1.08, throwEvery: 88, throwJitter: 35, ladderChance: 0.62, maxBalls: 8, firstThrow: 70, gullEvery: 300, gullFirst: 160, cocoEvery: 2, bounceH: 18, bouncePeriod: 44 } }),
   // L4 Up to the Skull: boulders, bouncing coconuts, a crumbly ledge and the spray, all together. Pete runs into the cave in the skull's mouth.
   upToSkull: cliffLayout({
     title: "Up to the Skull", hint: "", capExit: "cave", capLine: "YE'LL NEVER FIND ME IN HERE!", rexLine: "", winLine: "INTO THE CRYSTAL CAVES!",
@@ -787,7 +787,7 @@ Object.assign(CLIMB_LAYOUTS, {
     start: { x: 10 }, captain: { x: 140, dir: -1 }, skin: cliffSkin({ height: 3 }),
     // Joe 2026-12-02 (most of the landmark's time was this level): ballSpeed 0.92 -> 0.86, throwEvery 140 -> 152, maxBalls 5 -> 4, cocoEvery 3 -> 4
     // Joe t252u (too many birds, goats, boulders and coconuts at once): maxBalls 9 -> 5, throwEvery 80 -> 120, firstThrow 60 -> 90, cocoEvery 3 -> 4, gullEvery 260 -> 400, gullFirst 140 -> 240, goatEvery 340 -> 520, goatFirst 200 -> 380 (ballSpeed stays 1.12); mopFrames 600 for the palm frond
-    knobs: { edgeDrop: 14, ladderNear: 44, ballFallVX: 0.1, goatEvery: 520, goatFirst: 380, ballSpeed: 1.12, throwEvery: 120, throwJitter: 30, ladderChance: 0.65, maxBalls: 5, firstThrow: 90, gullEvery: 400, gullFirst: 240, cocoEvery: 4, bounceH: 18, bouncePeriod: 44, winFrames: 330, mopFrames: 600 } })
+    knobs: { edgeDrop: 14, ballFallVX: 0.1, goatEvery: 520, goatFirst: 380, ballSpeed: 1.12, throwEvery: 120, throwJitter: 30, ladderChance: 0.65, maxBalls: 5, firstThrow: 90, gullEvery: 400, gullFirst: 240, cocoEvery: 4, bounceH: 18, bouncePeriod: 44, winFrames: 330, mopFrames: 600 } })
 });
 const CLIFF_BY_LEVEL = ["mossyLedges", "brokenCliff", "besideFalls", "upToSkull"];
 /*CLIMB-END*/
