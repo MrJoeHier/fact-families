@@ -17,7 +17,7 @@
    Cliffs of Insanity extras (Skull Rock, landmark 7):
    - skin.scene "cliff": sunset, the mossy grey face of Skull Rock, a waterfall (skin.fallX), rocky ledges and vine ladders; skin.boulders draws the
      rolling balls as boulders. layout.caveMouth = { x }: the skull's mouth on the goal ledge; capExit "cave": Pete runs into it at the end.
-   - knobs.goatEvery / goatFirst / goatSpeed: a mountain goat trots along Rex's ledge from the far end ("MEH!"); jump it or it bumps him; the mop shoos it (LM7).
+   - knobs.goatEvery / goatFirst / goatSpeed: a mountain goat walks in from the far screen edge along Rex's ledge row (hopping gaps) ("MEH!"); jump it or it bumps him; the mop shoos it (LM7).
   - knobs.edgeDrop = px: a ball that rolls off a ledge's end drops straight down and lands on the next ledge below (within px of its end) instead of flying off the edge; Joe t332u: no aiming. A ball takes a ladder only by that level's ladderChance, which starts at 25% on Level 13 and rises through the climb levels.
    - floor.crumble: a cracked ledge; standing on it for knobs.crumbleFrames shakes it, then it drops away (Rex and boulders fall to the ledge
      below) and grows back after knobs.crumbleBack frames. Never a life on its own.
@@ -325,16 +325,26 @@ const ClimbEngine = (() => {
       S.gulls.forEach(g => { g.x += g.dir * K.gullSpeed;  const f = floors[g.floor]; g.y = f.y(clamp(g.x, f.x1, f.x2)) - (14 + 10 * Math.sin(g.x / 15 + g.ph)); });
       S.gulls = S.gulls.filter(g => g.x > -14 && g.x < W + 14);
     }
+    // Joe t341u: goats walk in from off the screen edge (they used to pop up at the end of Rex's ledge piece, mid-screen beside a gap or a crumbly patch)
+    // and walk the whole ledge row: over a gap, past a ledge end or a fallen crumbly patch they bound across in a hop, then they leave off the far edge.
+    const goatRow = i => floors[i].row ?? "f" + i, rowPieces = r => floors.map((f, i) => i).filter(i => goatRow(i) === r);
+    function goatY(g) {
+      const ps = rowPieces(g.row), line = floors[ps[0]].y(g.x), on = ps.find(i => g.x >= floors[i].x1 && g.x <= floors[i].x2 && !gone(i));
+      if (on != null) { g.floor = on; return floors[on].y(g.x); }
+      let a = -14, z = W + 14; ps.forEach(i => { if (gone(i)) return; const f = floors[i]; if (f.x2 <= g.x) a = Math.max(a, f.x2); if (f.x1 >= g.x) z = Math.min(z, f.x1); });
+      const t = (g.x - a) / (z - a), h = clamp((z - a) * 0.35, 6, 16); return line - 4 * h * t * (1 - t);
+    }
     function updateGoats() {   // Joe 2026-12-02 pm (LM7): a mountain goat trots along Rex's ledge from the far end: jump it (a bump like any other hazard)
       if (!K.goatEvery) return;
       if (--S.goatT <= 0) {
         S.goatT = K.goatEvery; const fl = rex.floor;
         if (rex.state === "ground" && fl !== layout.goalFloor && !gone(fl) && S.goats.length < 2) {
-          const f = floors[fl], dir = rex.x < (f.x1 + f.x2) / 2 ? -1 : 1; S.goatN++; S.goats.push({ x: dir > 0 ? f.x1 + 1 : f.x2 - 1, y: 0, dir, floor: fl }); sfx("squawk"); fx("text", dir > 0 ? f.x1 + 14 : f.x2 - 14, f.y(dir > 0 ? f.x1 : f.x2) - 16, "MEH!");
+          const dir = rex.x < W / 2 ? -1 : 1, g = { x: dir > 0 ? -8 : W + 8, y: 0, dir, floor: fl, row: goatRow(fl) }; g.y = goatY(g); S.goatN++; S.goats.push(g); sfx("squawk");
+          fx("text", dir > 0 ? 18 : W - 18, floors[fl].y(dir > 0 ? 18 : W - 18) - 16, "MEH!");
         }
       }
-      S.goats.forEach(g => { const f = floors[g.floor]; g.x += g.dir * K.goatSpeed; g.y = f.y(clamp(g.x, f.x1, f.x2)); if (gone(g.floor)) g.x = -99; });
-      S.goats = S.goats.filter(g => g.x > floors[g.floor].x1 - 8 && g.x < floors[g.floor].x2 + 8);
+      S.goats.forEach(g => { if (g.row == null) g.row = goatRow(g.floor); g.x += g.dir * K.goatSpeed; g.y += clamp(goatY(g) - g.y, -3, 3); });
+      S.goats = S.goats.filter(g => g.x > -12 && g.x < W + 12);
     }
     function updateMop() {
       const m = layout.mop;
@@ -600,7 +610,7 @@ const ClimbEngine = (() => {
       // test helpers
       teleport(x, floor) { rex.x = x; rex.floor = floor; rex.y = floors[floor].y(x); rex.state = "ground"; rex.ladder = null; rex.cleared = []; rex.landedT = 0; },
       spawnBallAt(x, floor, dir) { const f = floors[floor]; S.balls.push({ id: S.nextId++, x, y: f.y(x) - BR, floor, state: "roll", dir, vy: 0, rot: 0, seen: new Set() }); },
-      spawnGoatAt(x, floor, dir) { S.goats.push({ x, y: floors[floor].y(x), dir, floor }); },
+      spawnGoatAt(x, floor, dir) { const g = { x, y: 0, dir, floor, row: goatRow(floor) }; g.y = goatY(g); S.goats.push(g); },
       clearBalls() { S.balls = []; }, holdThrows(v) { S.throwT = v ? 1e9 : K.firstThrow; },
       // search-bot helpers: step without drawing, and rewindable snapshots
       tick(n) { for (let i = 0; i < n; i++) step(); },
@@ -739,7 +749,7 @@ function cliffLayout(o) {
     (lv.segs || [[lv.x1, lv.x2]]).forEach(([a, b]) => {
       const cuts = (lv.crumble || []).filter(c => c[0] >= a && c[1] <= b).sort((p, q) => p[0] - q[0]); let x = a; const pieces = [];
       cuts.forEach(c => { if (c[0] > x) pieces.push([x, c[0], false]); pieces.push([c[0], c[1], true]); x = c[1]; }); if (x < b) pieces.push([x, b, false]);
-      pieces.forEach(([p, q, cr]) => { const f = { x1: p, x2: q, yl: yAt(p), yr: yAt(q) }; if (lv.flow) f.flow = lv.flow; if (cr) f.crumble = true; ids.push(floors.length); floors.push(f); });
+      pieces.forEach(([p, q, cr]) => { const f = { x1: p, x2: q, yl: yAt(p), yr: yAt(q), row: li }; if (lv.flow) f.flow = lv.flow; if (cr) f.crumble = true; ids.push(floors.length); floors.push(f); });
     });
     rows.push(ids);
   });
