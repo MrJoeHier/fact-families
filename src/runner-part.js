@@ -217,7 +217,7 @@ const RunnerEngine = (() => {
     function ropeEnd(rp, f) { const a = rp.amp * Math.sin((f + (rp.phase || 0)) * 2 * Math.PI / rp.period); return { x: rp.px + rp.len * Math.sin(a), y: rp.py + rp.len * Math.cos(a), a }; }
     function resetBarrels() {
       barrels = []; const bs = scr().barrels; if (!bs || !bs.count) return;
-      for (let i = 0; i < bs.count; i++) barrels.push({ x: W + 10, y: DECK - BR, vy: 0, rot: 0, dir: -1, delay: 60 + i * G.K.barrelGap, live: false, id: Math.random(), mk: i });   // mk: which monkey throws this one
+      for (let i = 0; i < bs.count; i++) barrels.push({ x: W + 10, y: DECK - BR, vy: 0, rot: 0, dir: -1, delay: 60 + i * (bs.stagger != null ? bs.stagger : G.K.barrelGap), live: false, id: Math.random(), mk: i });   // mk: which monkey throws this one   // (barrels.stagger: the gap between the first throws, Joe t340u)
       if (bs.opening && barrels.length) Object.assign(barrels[0], { live: true, x: bs.opening, delay: 0, turned: false });   // Joe t236u (LM6.1 screen 1 only: barrels.opening = x): the first roller is already out and rolling at the start, no waiting for it to cross the screen
     }
     function respawn() { rex.x = 16; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.noGrab = null; rex.over = []; rex.face = 1; rex.needJumpUp = false; time = G.K.timeLimit * 60; resetBarrels(); }
@@ -240,6 +240,8 @@ const RunnerEngine = (() => {
       const bs0 = scr().barrels; if (!(bs0 || barrels.length) || !hazards) return; const sp = ((bs0 && bs0.speed) || 0) * G.K.speedMul;
       barrels.forEach(bl => { const bs = bl.coco ? { kind: "coconut" } : bs0; if (!bs) return;   // (bl.coco: a QA coconut let go on any screen)
         if (!bl.live) { if (bs.kind === "boar" && barrels.some(o => o !== bl && o.live)) return;   // one boar at a time: the next one only counts down once the last is gone (also while it is off-screen turning)
+          // Joe t340u (LM6.3 last screen only: screen.safe = { x2, off }): while Rex is on the start ledge (x < x2), or his state is one of off (hanging on a rope / in the air), the monkeys hold their coconuts and the wait stops counting down; the next throw is 30+ frames after he is back on his feet away from the ledge
+          if (bs.kind === "coconut" && scr().safe && (rex.x < scr().safe.x2 || (scr().safe.off || []).includes(rex.state))) { bl.delay = Math.max(bl.delay, 30); return; }
           if (--bl.delay <= 0) { bl.live = true; bl.x = scr().captain && bs.kind !== "boar" && bs.kind !== "bird" ? scr().captain.x - 10 : W + 8; bl.y = DECK - BR; bl.vy = 0; bl.dir = -1; bl.turned = false;
           const ms = scr().monkeys; if (bs.kind === "coconut" && ms && ms.length) { const m = ms[(bl.mk || 0) % ms.length]; bl.x = m.x; bl.y = m.y + 8; bl.vy = -0.9; bl.from = m.x; bl.rest = 0; bl.bounced = false;
             bl.dir = rex.x < m.x ? -1 : 1; bl.vx = bl.dir * G.K.coconutSpeed * (G.K.speedMul || 1); G.sfx("throw");
@@ -255,6 +257,7 @@ const RunnerEngine = (() => {
           // rolls a short way and slows to a stop (no steering toward Rex, no hopping over pits: over a pit or a bridge gap it falls in), then it's gone
           const g = G.K.gravity, by = bridgeY(bl.x), solid = by === null ? false : by !== undefined ? true : (!inHole(bl.x) || !!floatAt(bl.x)), ground = (by != null ? by : DECK) - BR;
           bl.vx = bl.vx || 0; bl.x += bl.vx;
+          const sz = scr().safe; if (sz && bl.vx < 0 && bl.x < sz.x2) { G.fx("spark", bl.x, bl.y); bl.live = false; bl.vx = 0; bl.rest = 0; bl.bounced = false; bl.delay = (bs0 && bs0.gap != null ? bs0.gap : G.K.barrelGap) + Math.floor(G.rng() * (bs0 && bs0.jitter != null ? bs0.jitter : G.K.barrelJitter)); return; }   // Joe t340u: a coconut never rolls onto the start ledge (one that lands on its lip just pops)
           const k = (scr().crates || []).find(q => bl.x + 3 > q.x && bl.x - 3 < q.x + q.w && bl.y > DECK - q.h - 2);
           if (k) { bl.x = bl.vx > 0 ? k.x - 3 : k.x + k.w + 3; bl.vx = -bl.vx * 0.5; }   // a crate in the way: it bumps off it
           if (bl.y < ground - 0.01 || bl.vy < 0 || !solid) {   // in the air (or over a pit): fall
@@ -266,7 +269,7 @@ const RunnerEngine = (() => {
             }
           } else { bl.y = ground; bl.vy = 0; bl.vx *= G.K.coconutFric; if (Math.abs(bl.vx) < 0.06) { bl.vx = 0; bl.rest = (bl.rest || 0) + 1; } }
           if (bl.vx) bl.rot += Math.abs(bl.vx) > 0.2 ? 1 : 0;
-          if (bl.rest > 60 || bl.x < -12 || bl.x > W + 12 || bl.y > H + 10) { bl.live = false; bl.rest = 0; bl.bounced = false; bl.vx = 0; bl.delay = G.K.barrelGap + Math.floor(G.rng() * G.K.barrelJitter); }
+          if (bl.rest > 60 || bl.x < -12 || bl.x > W + 12 || bl.y > H + 10) { bl.live = false; bl.rest = 0; bl.bounced = false; bl.vx = 0; bl.delay = (bs0 && bs0.gap != null ? bs0.gap : G.K.barrelGap) + Math.floor(G.rng() * (bs0 && bs0.jitter != null ? bs0.jitter : G.K.barrelJitter)); }   // (barrels.gap / barrels.jitter: this screen's own wait between throws, Joe t340u)
           return;
         }
         // a boar that charged past Rex keeps going off the left side, turns around off-screen and charges back (once), then runs off the right side
@@ -623,7 +626,7 @@ Object.assign(RUNNER_LAYOUTS, {
       { quick: [{ x1: 70, x2: 112 }], crates: [{ x: 150, w: 16, h: 8 }], barrels: { kind: "boar", count: 1, speed: 1.5, gap: 120 }, coins: [{ x: 90, y: 172 }, { x: 190, y: 164 }] },   // Joe t240u: one warthog (was two) on the quicksand+boar screens (this and the screen-3 one lengthenRun copies); t242u: the boar still turns around but only after it runs far off the left of the screen (see boarTurnX), and the next one waits (gap 120)
       { monkeys: [{ x: 40, y: 104 }, { x: 112, y: 104 }, { x: 190, y: 104 }], holes: [{ x1: 80, x2: 112 }, { x1: 150, x2: 176 }], barrels: { kind: "coconut", count: 6, speed: 0 }, coins: [{ x: 113, y: 162 }, { x: 200, y: 164 }] },
       { crates: [{ x: 96, w: 16, h: 9 }], quick: [{ x1: 140, x2: 178 }], barrels: { kind: "boar", count: 1, speed: 1.6, gap: 120 }, coins: [{ x: 60, y: 164 }, { x: 160, y: 172 }] },
-      { holes: [{ x1: 36, x2: 98 }, { x1: 128, x2: 186 }], ropes: [{ px: 67, py: 46, len: 128, amp: 0.6, period: 150 }, { px: 157, py: 46, len: 128, amp: 0.6, period: 150, phase: 40 }], monkeys: [{ x: 30, y: 100 }, { x: 112, y: 100 }, { x: 196, y: 100 }], barrels: { kind: "coconut", count: 5, speed: 0 }, coins: [{ x: 20, y: 164 }, { x: 110, y: 164 }], goal: { x: 206 } }
+      { holes: [{ x1: 36, x2: 98 }, { x1: 128, x2: 186 }], ropes: [{ px: 67, py: 46, len: 128, amp: 0.6, period: 150 }, { px: 157, py: 46, len: 128, amp: 0.6, period: 150, phase: 40 }], monkeys: [{ x: 30, y: 100 }, { x: 112, y: 100 }, { x: 196, y: 100 }], barrels: { kind: "coconut", count: 5, speed: 0, gap: 200, jitter: 80, stagger: 120 }, safe: { x2: 40, off: ["hang", "air"] }, coins: [{ x: 20, y: 164 }, { x: 110, y: 164 }], goal: { x: 206 } }   // Joe t340u (level 23 last screen was too hard): half as many coconuts (the wait between throws 60+0..40 -> 200+0..80 frames, the first ones 120 apart: 1.8 -> 0.93 throws a second), none while Rex is on the start ledge (x < 40) and none while he swings on a rope or flies (safe.off)
     ],
     knobs: { speedMul: 1.25, timeLimit: 120, barrelGap: 60, barrelJitter: 40 }
   },
