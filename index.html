@@ -2260,7 +2260,7 @@ const CLIFF_BY_LEVEL = ["mossyLedges", "brokenCliff", "besideFalls", "upToSkull"
      goal "beach" - palm-tree beach (whole row safe); layout.startDeck "wreck" draws the tilted wreck you start on
    Shark Lagoon adds: kind "rock" (still rocks, speed 0), "lily" (drifting lily pads), "dolphin" (leap { period, dur, stagger }:
      dolphins leap out of the water in arcs, carrying Rex up with them), fins.kind "shark" (a splash, never a bite),
-     whirl: [{ x, w, pull }] whirlpools that pull a rider sideways toward their middle, ground/lane type "roots" (mangrove bank: safe),
+     whirl: [{ x, core, phase? }] whirlpools: a dark eye that comes and goes (in 2.5 s = deadly, fade 0.7 s, gone 2 s, fade-in warning 0.9 s), ground/lane type "roots" (mangrove bank: safe),
      goal "mangrove" (the whole far bank is safe) and goal "rowboat" (boat { len, x1, x2, period }: Pete's rowboat rocks back and
      forth along row 0; landing in it wins, missing it = SPLASH).
    Goal row 0: goal.type "street" | "dock" (the whole row is safe) or "ship" (curved hull: only the flat deck holds you, the
@@ -2470,8 +2470,24 @@ const CrossingEngine = (() => {
     function boatX(clk) { const bt = goal.boat; if (!bt) return null; const k = (clk == null ? clock : clk) * spd(); return bt.x1 + (bt.x2 - bt.x1) * (0.5 - 0.5 * Math.cos(2 * Math.PI * k / bt.period)); }
     // dolphins: height of the leap (0 while swimming)
     function leapH(l, i, clk) { const d = l && l.leap; if (!d) return 0; const p = (((clk == null ? clock : clk) * spd() + i * (d.stagger || 0)) % d.period + d.period) % d.period; return p < d.dur ? Math.sin(Math.PI * p / d.dur) * 12 : 0; }
+    // whirlpools come and go (Joe 2026-12-04 t344u): "in" (deadly) -> "fadeout" -> "out" (calm water: safe, ride through) -> "fadein" (a faint
+    // swirl grows: the warning) -> "in". Only deadly while fully in. Each whirlpool in a level starts at a different point of the cycle
+    // (spread evenly), or w.phase sets it. u = how far in (1 = fully in, 0 = gone).
+    const WHIRL = { inF: 150, outF: 42, goneF: 120, warnF: 54 }, WHIRL_P = WHIRL.inF + WHIRL.outF + WHIRL.goneF + WHIRL.warnF, whirlPh = new Map();
+    { const all = []; layout.lanes.forEach(l => (l.whirl || []).forEach(w => { if (w.core) all.push(w); }));
+      all.forEach((w, k) => whirlPh.set(w, w.phase != null ? w.phase : Math.round(30 + k * WHIRL_P / all.length + (k & 1) * 23))); }
+    function whirlState(l, w, clk) {
+      if (!w) return { st: "in", u: 1 };
+      let p = ((((clk == null ? clock : clk) * spd() + (whirlPh.get(w) || 0)) % WHIRL_P) + WHIRL_P) % WHIRL_P;
+      if (p < WHIRL.inF) return { st: "in", u: 1 }; p -= WHIRL.inF;
+      if (p < WHIRL.outF) return { st: "fadeout", u: 1 - p / WHIRL.outF }; p -= WHIRL.outF;
+      if (p < WHIRL.goneF) return { st: "out", u: 0 }; p -= WHIRL.goneF;
+      return { st: "fadein", u: p / WHIRL.warnF };
+    }
+    // the whirlpool whose dark eye is at x and is fully in right now (touch it = WHIRLPOOL!), or null
+    function whirlHit(l, x, clk) { if (!l || !l.whirl) return null; for (const w of l.whirl) if (w.core && Math.abs(x - w.x) < w.core && whirlState(l, w, clk).st === "in") return w; return null; }
     // whirlpools pull a rider toward their middle
-    function whirlPull(l, x) { if (!l.whirl) return 0; for (const w of l.whirl) { if (!w.pull) continue; const d = w.x - x; if (Math.abs(d) < w.w) return Math.sign(d) * Math.min(Math.abs(d), w.pull); } return 0; }
+    function whirlPull(l, x) { if (!l.whirl) return 0; for (const w of l.whirl) { if (!w.pull || whirlState(l, w).st !== "in") continue; const d = w.x - x; if (Math.abs(d) < w.w) return Math.sign(d) * Math.min(Math.abs(d), w.pull); } return 0; }
     const isGator = (l, i) => !!(l.gators && l.gators.indexOf(i) >= 0);
     const inHead = (l, ix, x) => l.dir > 0 ? x >= ix + l.len - G.K.gatorHead : x <= ix + G.K.gatorHead;
     function platformAt(rr, x, clk) {
@@ -2484,7 +2500,7 @@ const CrossingEngine = (() => {
       const l = laneAt(rr); if (!l) return null; const pad = G.K.hazardPad;
       if (l.wave && waveState(l, clk) === "sweep") return x;
       if (l.type === "dock" || l.type === "road" || (l.type === "sand" && l.kind)) { const xs = itemsOf(l, null, clk); for (const ix of xs) if (x + 5 - pad > ix && x - 5 + pad < ix + l.len) return ix + l.len / 2; }
-      if (l.whirl) for (const w of l.whirl) if (w.core && Math.abs(x - w.x) < w.core) return w.x;   // Joe 2026-12-02 t254: a whirlpool is a fixed, visible spot in the lane; touch its dark eye = sucked under
+      { const w = whirlHit(l, x, clk); if (w) return w.x; }   // Joe 2026-12-02 t254: a whirlpool is a fixed spot in the lane; touch its dark eye while it is in = sucked under (t344u: they fade in and out)
       if (l.fins) { const xs = itemsOf(l, l.fins, clk); for (const ix of xs) if (Math.abs(ix + l.fins.len / 2 - x) < 7) return ix + l.fins.len / 2; }
       return null;
     }
@@ -2552,7 +2568,7 @@ const CrossingEngine = (() => {
       if (hz != null && rex.inv <= 0) {
         const hl = laneAt(rex.hop ? Math.round(rex.hop.fr + (rex.hop.tr - rex.hop.fr) * rex.hop.t / K.hopFrames) : rex.row) || laneAt(rex.row);
         if (hl && hl.wave && waveState(hl) === "sweep") return G.die("splash", null, "WHOOSH!");
-        if (hl && hl.whirl && hl.whirl.some(w => w.core && Math.abs(rex.x - w.x) < w.core)) return G.die("splash", null, "WHIRLPOOL!");
+        if (hl && whirlHit(hl, rex.x)) return G.die("splash", null, "WHIRLPOOL!");
         if (hl && hl.fins && hl.fins.kind === "jelly") return G.die("splash", null, "BOOP!");
         if (hl && hl.fins && hl.fins.kind === "shark") return G.die("splash", null, "SPLASH!");
         if (hl && hl.fins && hl.fins.kind === "crab") return G.die("hit", hz, "SNAP!");   // Joe 2026-12-02 pm: crabs crawl across the lagoon rocks   // a shark fin swims by: splash, never a bite
@@ -2750,12 +2766,19 @@ const CrossingEngine = (() => {
         // whirlpools (Joe 2026-12-02 t254): drawn over whatever floats by, so they never hide under a lily or log. A dark spinning eye
         // (touch it = WHIRLPOOL!) with white spiral arms and a pulsing ring that marks the deadly middle.
         layout.lanes.forEach(l => { if (!l.whirl) return; const y = rowTop(l.row) + 8;
-          l.whirl.forEach(w => { if (!w.core) return; const r = w.core, cx = w.x;
-            b.globalAlpha = 0.8; b.fillStyle = "#0b4f5a"; for (let dy = -4; dy <= 4; dy++) { const hw = Math.round((r + 3) * Math.sqrt(1 - (dy * dy) / 25)); b.fillRect(cx - hw, y + dy, hw * 2, 1); }
-            b.fillStyle = "#06343c"; for (let dy = -2; dy <= 2; dy++) { const hw = Math.round((r - 2) * Math.sqrt(1 - (dy * dy) / 9)); b.fillRect(cx - hw, y + dy, hw * 2, 1); }
-            b.globalAlpha = 1; b.fillStyle = "#e8fbff";
-            for (let arm = 0; arm < 3; arm++) for (let k = 0; k < 7; k++) { const a = -f / 9 + arm * 2.094 + k * 0.5, rad = 2 + k * 1.6; b.fillRect(Math.round(cx + Math.cos(a) * rad * 1.5), Math.round(y + Math.sin(a) * rad * 0.5), k < 5 ? 2 : 1, 1); }
-            if ((f >> 4) & 1) { b.fillStyle = "#ffd23f"; b.fillRect(cx - r - 3, y - 1, 2, 3); b.fillRect(cx + r + 1, y - 1, 2, 3); } }); });
+          // t344u: fully in = the full dark eye; fading out = it shrinks and fades away; out = calm water; fading in (warning) = a faint white
+          // swirl grows from a dot, the dark eye darkens and yellow marks blink fast, so there is time to get off before it is deadly.
+          l.whirl.forEach(w => { if (!w.core) return; const r = w.core, cx = w.x, ws = whirlState(l, w), u = ws.u;
+            if (ws.st === "out") return;
+            const warn = ws.st === "fadein", sz = ws.st === "in" ? 1 : warn ? 0.35 + 0.65 * u : 0.5 + 0.5 * u, eye = ws.st === "in" ? 1 : warn ? u * u : u;
+            if (eye > 0.02) { b.globalAlpha = 0.8 * eye; b.fillStyle = "#0b4f5a"; for (let dy = -4; dy <= 4; dy++) { const hw = Math.round((r + 3) * sz * Math.sqrt(1 - (dy * dy) / 25)); b.fillRect(cx - hw, y + dy, hw * 2, 1); }
+              b.globalAlpha = eye; b.fillStyle = "#06343c"; for (let dy = -2; dy <= 2; dy++) { const hw = Math.round((r - 2) * sz * Math.sqrt(1 - (dy * dy) / 9)); b.fillRect(cx - hw, y + dy, hw * 2, 1); } }
+            b.globalAlpha = ws.st === "in" ? 1 : warn ? 0.35 + 0.65 * u : u; b.fillStyle = "#e8fbff";
+            const arms = ws.st === "in" ? 7 : Math.max(2, Math.round(7 * sz));
+            for (let arm = 0; arm < 3; arm++) for (let k = 0; k < arms; k++) { const a = -f / (warn ? 6 : 9) + arm * 2.094 + k * 0.5, rad = (2 + k * 1.6) * (ws.st === "in" ? 1 : sz); b.fillRect(Math.round(cx + Math.cos(a) * rad * 1.5), Math.round(y + Math.sin(a) * rad * 0.5), k < 5 ? 2 : 1, 1); }
+            b.globalAlpha = 1;
+            if (ws.st === "in" && (f >> 4) & 1) { b.fillStyle = "#ffd23f"; b.fillRect(cx - r - 3, y - 1, 2, 3); b.fillRect(cx + r + 1, y - 1, 2, 3); }
+            if (warn && (f >> 2) & 1) { b.fillStyle = "#ffd23f"; b.fillRect(cx - r - 4, y - 2, 2, 5); b.fillRect(cx + r + 2, y - 2, 2, 5); } }); });
         // big waves: foam builds along the lane (warning), then a white wall of surf sweeps the whole lane
         layout.lanes.forEach(l => { if (!l.wave) return; const st = waveState(l), y = rowTop(l.row);
           if (st === "warn") { b.fillStyle = "#e8f6ff"; const k = (f >> 2) & 1; for (let x = (f % 12) - 12; x < W; x += 12) b.fillRect(x, y - 1 + k, 7, 2); b.fillStyle = "#ffd23f"; if ((f >> 3) & 1) { b.fillRect(2, y + 3, 2, 6); b.fillRect(2, y + 11, 2, 2); b.fillRect(W - 4, y + 3, 2, 6); b.fillRect(W - 4, y + 11, 2, 2); } }
@@ -2824,7 +2847,7 @@ const CrossingEngine = (() => {
         teleportX(x, row) { rex.hop = null; rex.row = row; rex.x = x; rex.y = feet(row); },
         holdTraffic(v) { traffic = !v; },
         setTime(s) { time = s * 60; }, ticks: () => ticks, resetTicks() { ticks = 0; lastBeat = null; }, timeLeft: () => time / 60, clock: () => clock, setClock(v) { clock = v; },
-        platformAt, hazardAt, groundOk, carry, boatX, leapH: (rr, i, clk) => leapH(laneAt(rr), i, clk), tideState: (rr, clk) => tideState(laneAt(rr), clk), waveState: (rr, clk) => waveState(laneAt(rr), clk), diveState: (rr, i, clk) => diveState(laneAt(rr), i, clk), shipRise: x => goal.ship ? shipRise(goal.ship, x) : null,
+        platformAt, hazardAt, groundOk, carry, boatX, leapH: (rr, i, clk) => leapH(laneAt(rr), i, clk), tideState: (rr, clk) => tideState(laneAt(rr), clk), waveState: (rr, clk) => waveState(laneAt(rr), clk), diveState: (rr, i, clk) => diveState(laneAt(rr), i, clk), whirlState: (rr, i, clk) => { const l = laneAt(rr); return l && l.whirl ? whirlState(l, l.whirl[i], clk).st : null; }, whirlPeriod: WHIRL_P, whirlTimes: WHIRL, shipRise: x => goal.ship ? shipRise(goal.ship, x) : null,
         coinPos: i => coinPos(coins[i]), coinList: coins, laneAt, items: (rr, clk) => { const l = laneAt(rr); return l ? itemsOf(l, null, clk) : []; },
         rowOfFeet: () => rex.row, T, rowTop, goal
       })
