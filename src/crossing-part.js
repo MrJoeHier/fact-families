@@ -835,7 +835,7 @@ Object.assign(CROSSING_LAYOUTS, {
       { row: 2, type: "water", kind: "lily", dir: -1, speed: 0.34, len: 38, count: 4, spacing: 64, offset: 19, whirl: [{ x: 112, core: 7 }] },
       { row: 3, type: "water", kind: "dolphin", dir: 1, speed: 0.5, len: 38, count: 3, spacing: 96, offset: 35, leap: { period: 200, dur: 48, stagger: 66 } },
       { row: 4, type: "water", kind: "log", dir: -1, speed: 0.34, len: 70, count: 3, spacing: 112, offset: 51, whirl: [{ x: 60, core: 7 }], fins: { kind: "shark", dir: 1, speed: 0.32, len: 10, count: 1, spacing: 300, offset: 160 } },
-      { row: 5, type: "water", kind: "turtles", dir: -1, speed: 0.38, len: 54, count: 3, spacing: 112, offset: 35, dive: { items: [1], period: 240, warn: 50, under: 70, phase: [60] } },
+      { row: 5, type: "water", kind: "turtles", dir: 1, speed: 0.38, len: 54, count: 3, spacing: 112, offset: 35, dive: { items: [1], period: 240, warn: 50, under: 70, phase: [60] } },   // Joe 2026-12-04 t342u: was dir -1 (the second turtle row up from the start now drifts right)
       { row: 6, type: "roots" },
       { row: 7, type: "water", kind: "lily", dir: 1, speed: 0.34, len: 38, count: 4, spacing: 64, offset: 3, whirl: [{ x: 160, core: 7 }], fins: { kind: "shark", dir: -1, speed: 0.4, len: 10, count: 1, spacing: 300, offset: 100 } },
       { row: 8, type: "water", kind: "turtles", dir: 1, speed: 0.4, len: 54, count: 3, spacing: 112, offset: 67, dive: { items: [0, 2], period: 230, warn: 50, under: 66, phase: [40, 155] } },
