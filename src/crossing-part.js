@@ -552,7 +552,7 @@ const CrossingEngine = (() => {
       hud(b) {
         if (!G.K.timeLimit) return;
         const secs = Math.max(0, Math.ceil(time / 60)), f = G.S.frame;
-        spr(b, ArcadeKit.SPR.clock, 98, 4, false);
+        spr(b, ArcadeKit.SPR.clock, ArcadeKit.CLOCK_X, ArcadeKit.CLOCK_Y, false);
         b.font = G.font;
         b.fillStyle = secs <= 5 && (f >> 3) & 1 ? "#ff6b5a" : secs <= 5 ? "#ffd23f" : "#fff";
         b.fillText(String(secs), 106, 10);

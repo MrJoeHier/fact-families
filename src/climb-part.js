@@ -569,7 +569,7 @@ const ClimbEngine = (() => {
       // HUD
       b.fillStyle = "rgba(0,0,0,.72)"; b.fillRect(0, 0, W, 13); b.font = font;
       spr(b, SPR.heart, 3, 3, false); b.fillStyle = "#fff"; b.fillText("x" + S.lives, 12, 10);
-      spr(b, SPR.coin, 52, 3, false); b.fillText(S.coins + "/" + S.coinList.length, 62, 10);
+      ArcadeKit.hudCoins(b, opts, S.coins); b.font = font;
       const sc = String(RP ? opts.hudScore() : S.score).padStart(6, "0"); b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
       const introOn = S.mode === "ready" && layout.intro && K.introFrames && !S.deaths;
       if (introOn && S.t > 15) bubbleRex(layout.intro);

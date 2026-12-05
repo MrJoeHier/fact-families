@@ -659,7 +659,39 @@ body.duel #duelwrap #tag { display:none; }
 #rotate .rotsub { margin-top:14px; font-family:"Arcade MVM", "Courier New", monospace; font-size:clamp(.62rem, 2.8vw, .95rem); line-height:1.7; color:#f8ecc8; }
 @media (prefers-reduced-motion: reduce) { #rotate .rottab { animation:none; transform:rotate(90deg); } }
 /* ===== Rex's Outfit Shop (Joe 2026-12-03): the shop building on the map + the store screen ===== */
-.mapsvg .mshop { cursor:pointer; }
+.mapsvg .stop.front .ring, .mapsvg .stop.cur .ring { animation:pxBlink 1.2s steps(2, jump-none) infinite; transform-box:fill-box; transform-origin:center; }
+.mapsvg .stop:not(.locked):hover .scirc, .mapsvg .stop:focus-visible .scirc { filter:brightness(1.18); } .mapsvg .stop.locked { cursor:pointer; } .mapsvg .stop:focus { outline:none; }
+.mapsvg .stop:focus-visible .scirc { filter:drop-shadow(0 0 6px #fff); }
+/* the level picker (Joe t352u, slimmed t355u): a light popover beside the tapped landmark */
+.lvpick { position:absolute; z-index:30; width:228px; box-sizing:border-box; background:rgba(16,14,30,.9); color:#f8ecc8; font-family:"Arcade MVM", monospace; border:1px solid #f8c83a; border-radius:3px; box-shadow:0 6px 18px rgba(0,0,0,.45); padding:4px 4px 5px; -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px); }
+.lvhead { display:flex; align-items:center; justify-content:space-between; color:#f8c83a; font-size:.5rem; padding:2px 2px 4px 7px; }
+.lvx { flex:0 0 auto; width:26px; height:22px; margin:-2px -2px -2px 0; border:0; background:none; color:#f8ecc8; font:16px/1 system-ui, sans-serif; cursor:pointer; opacity:.8; }
+.lvx:hover, .lvx:focus-visible { opacity:1; color:#f8c83a; outline:none; }
+.lvrow { display:flex; align-items:center; gap:7px; width:100%; min-height:28px; padding:0 7px; box-sizing:border-box; border:0; border-top:1px solid rgba(248,200,58,.14); background:none; color:#f8ecc8; font:inherit; font-size:.5rem; text-align:left; cursor:pointer; white-space:nowrap; }
+.lvrow b { flex:0 0 auto; font-weight:400; color:#c4fbe8; min-width:2.2em; }
+.lvrow .lvnm { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.lvrow .lvic { flex:0 0 auto; font:12px/1 system-ui, sans-serif; }
+.lvrow.done .lvic { color:#7ee081; } .lvrow.next { color:#ffe9a0; } .lvrow.next .lvic { color:#f8c83a; font-size:10px; }
+.lvrow:hover:not([disabled]), .lvrow:focus-visible { background:rgba(248,200,58,.16); outline:none; }
+.lvrow[disabled] { opacity:.42; cursor:default; } .lvrow[disabled] .lvic { font-size:10px; filter:grayscale(1); }
+.lvtail { position:absolute; width:8px; height:8px; background:rgba(16,14,30,.95); border:1px solid #f8c83a; transform:translateY(-50%) rotate(45deg); }
+.lvpick.toright .lvtail { left:-5px; border-top:0; border-right:0; } .lvpick.toleft .lvtail { right:-5px; border-bottom:0; border-left:0; }
+@media (hover: none) { .lvrow { min-height:32px; } }
+.mapsvg .mshop, .mapsvg .mtroph { cursor:pointer; }
+.mapsvg .mtroph:hover > g, .mapsvg .mtroph:focus > g { filter:brightness(1.15); } .mapsvg .mtroph:focus { outline:none; }
+/* Joe t351u: the map header is one slim strip in the arcade HUD style: coin + wallet on the left, Level N: Name, points in yellow, small buttons */
+.cscreen.map .mtop.mhud { flex-wrap:nowrap; gap:10px; background:rgba(0,0,0,.72); padding:calc(5px + env(safe-area-inset-top)) 12px 5px; font-family:"Arcade MVM", monospace; }
+.cscreen.map .mhud .mhl, .cscreen.map .mhud .mwal { flex:0 0 auto; display:flex; align-items:center; gap:8px; color:#fff; font-size:clamp(.85rem, 1.7vw, 1.15rem); white-space:nowrap; }
+.cscreen.map .mhud .mwal { margin-left:14px; } .cscreen.map .mhud b { font-weight:400; }
+.cscreen.map .mhud .mspr { display:block; flex:0 0 auto; }
+.cscreen.map .mhud .mtitle { align-self:stretch; min-height:28px; flex:1 1 auto; min-width:0; }
+.cscreen.map .mhud .mscore { flex:0 0 auto; color:#ffd23f; font-size:clamp(.85rem, 1.7vw, 1.15rem); letter-spacing:.06em; white-space:nowrap; }
+/* the tools stay small and quiet at the far right so the bar still reads like the arcade HUD */
+.cscreen.map .mhud .mtools { flex:0 0 auto; display:flex; align-items:center; gap:6px; margin-left:10px; padding-left:10px; border-left:1px solid rgba(255,255,255,.15); }
+.cscreen.map .mhud .marc { min-height:26px; padding:0 7px; font-size:.48rem; border:1px solid rgba(248,236,200,.28); background:transparent; box-shadow:none; color:rgba(248,236,200,.7); }
+.cscreen.map .mhud .marc:hover, .cscreen.map .mhud .marc:focus-visible { color:#f8ecc8; border-color:#f8c83a; }
+.cscreen.map .mhud .mdbg { width:26px; height:26px; min-height:26px; font-size:.8rem; opacity:.7; }
+.cscreen.map .mhud .mhome { margin-left:0; }
 .mapsvg .mshop:hover image, .mapsvg .mshop:focus image { filter:brightness(1.12); }
 .mapsvg .mshop:focus { outline:none; }
 .mapsvg .mshopcoin { animation:mshopBob 1.4s steps(4) infinite; }
@@ -715,20 +747,42 @@ body.duel #duelwrap #tag { display:none; }
 .shop .row.r1 { --rim:#8a5d32; } .shop .row.r2 { --rim:#3b6ea8; } .shop .row.r3 { --rim:#1f7a7a; } .shop .row.r4 { --rim:#d4a020; } .shop .row.r5 { --rim:#1f8ab0; }
 @media (orientation: landscape) and (max-height: 600px) { .shop .sbody { padding-top:8px; } .shop .mirror canvas { width:min(100%, 120px); } .shop .door { height:90px; } .shop .door .q { font-size:2.6rem; } }
 @media (max-width: 760px) { .shop .ttl small { display:none; } .shop .chip span { display:none; } .shop .shmap span { display:none; } .shop .mirror { flex-basis:130px; } }
+/* Joe t363u: math-page top bar = the arcade HUD look (same as the map bar) */
+header.hud { background:rgba(0,0,0,.72); gap:14px; padding-top:calc(5px + env(safe-area-inset-top)); padding-bottom:5px; font-family:"Arcade MVM", monospace; }
+header.hud .hleft { flex:0 0 auto; display:flex; align-items:center; gap:14px; }
+header.hud .hlives, header.hud .hwal { display:flex; align-items:center; gap:8px; color:#fff; font-size:clamp(.8rem, 1.6vw, 1.1rem); white-space:nowrap; }
+header.hud b { font-weight:400; } header.hud .hspr svg { display:block; }
+header.hud .brand { flex:1 1 auto; min-width:0; text-align:center; font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.7rem, 1.4vw, .95rem); color:#ffd23f; text-transform:uppercase; letter-spacing:0; text-shadow:2px 2px 0 #14101c; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+header.hud .chips { margin-left:0; flex:0 0 auto; flex-wrap:nowrap; gap:10px; }
+header.hud .htime { display:flex; align-items:center; gap:8px; color:#fff; font-size:clamp(.8rem, 1.6vw, 1.1rem); white-space:nowrap; min-width:4.2em; }
+header.hud .htime.warn .tv { color:#ffd23f; }
+header.hud .htime .tv { font-family:"Arcade MVM", monospace; font-variant-numeric:tabular-nums; }
+header.hud .htime.danger .tv { animation:hudBlink .27s steps(1, end) infinite; } header.hud .htime.paused { opacity:.6; }
+@keyframes hudBlink { 0% { color:#ff6b5a; } 50% { color:#fff; } }
+header.hud .chip.meter { display:flex; align-items:center; gap:7px; background:none; border:0; padding:0; font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.55rem, 1vw, .7rem); color:#fff; }
+header.hud .chip.meter .lbl { display:inline !important; color:#9fd3ff; }
+header.hud .meterbar { width:clamp(50px, 6vw, 90px); height:12px; border-radius:0; border:2px solid #f8ecc8; background:#14101c; box-shadow:2px 2px 0 #000; }
+header.hud .meterbar .fillbar { border-radius:0; background-image:repeating-linear-gradient(90deg, transparent 0 6px, rgba(0,0,0,.35) 6px 8px) !important; background-blend-mode:normal; }
+header.hud .meter .pct { min-width:3.4em; text-align:right; }
+header.hud .hscorechip { background:none; border:0; padding:0; color:#ffd23f; font-size:clamp(.8rem, 1.6vw, 1.1rem); letter-spacing:.06em; white-space:nowrap; }
+header.hud .hscorechip.off { opacity:.45; }
+header.hud .icon-btn { width:34px; height:34px; font-size:.9rem; border-radius:0; background:transparent; border:1px solid rgba(248,236,200,.3); color:rgba(248,236,200,.8); }
+
 </style>
 </head>
 <body>
 <div id="app">
-  <header>
-    <div class="brand"><span class="mvm">Fact Families Adventure</span> <small id="h-lvname"></small></div>
+  <header class="hud">
+    <!-- Joe t363u: the math pages wear the same arcade-style bar as the map: heart x lives and coin + wallet on the left, Level N: Name in the middle, clock / accuracy / score / pause on the right -->
+    <div class="hleft"><span class="hlives" id="h-lives" aria-label="0 lives"><span class="hspr" data-spr="heart"></span><b>x0</b></span><span class="hwal" id="h-wal" aria-label="0 coins"><span class="hspr" data-spr="coin"></span><b>0</b></span></div>
+    <div class="brand" id="h-lvname"></div>
     <div class="chips">
-      <div class="chip"><span id="h-level">L1 · Rd 1</span></div>
-      <div class="pie timer" id="h-time" aria-label="Time left"><div class="wedge"></div><span class="tv">1:00</span></div>
-      <div class="chip"><span class="lbl">Problem</span><span id="h-prob">1/20</span></div>
-      <div class="chip ptschip" id="h-pts" aria-label="0 points"><span class="lbl">Points</span><span class="ptsv">0</span></div>
-      <div class="chip meter" id="h-meter" aria-label="Strength"><span class="lbl">Strength</span><div class="meterbar"><div class="fillbar"></div></div><span class="pct">100%</span></div>
+      <div class="htime timer" id="h-time" aria-label="Time left"><span class="hspr" data-spr="clock"></span><span class="tv">60</span></div>
+      <div class="chip meter" id="h-meter" aria-label="Accuracy"><span class="lbl">ACCURACY</span><div class="meterbar"><div class="fillbar"></div></div><span class="pct">100%</span></div>
+      <div class="ptschip hscorechip" id="h-pts" aria-label="0 points"><span class="hscore">000000</span><span class="ptsv" hidden>0</span></div>
       <button class="icon-btn" id="btn-pause" aria-label="Pause">❚❚</button>
     </div>
+    <span id="h-level" hidden></span><span id="h-prob" hidden></span>
   </header>
   <main id="work">
     <div id="stage">

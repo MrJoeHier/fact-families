@@ -7,7 +7,7 @@ const ArcadeKit = (() => {
   const BASE_KNOBS = { readyFrames: 75, dieFrames: 110, invulnFrames: 60, winFrames: 270, overFrames: 84, coinPoints: 500, jumpPoints: 100 };
   const PAL = { H: "#6b3e1f", S: "#f1c27d", B: "#3b2412", E: "#1a1a1a", K: "#c8b273", k: "#9c8a52", G: "#5d7a3a", P: "#6b5232", O: "#3a2a1a",
     T: "#1d1d24", W: "#f2f2f2", R: "#c0392b", Y: "#f3c65a", N: "#2c3e6b", L: "#151519", l: "#8a8fa0", g: "#3fae49", y: "#ffd23f", e: "#e74c3c",
-    o: "#c98a12", h: "#ff4d6d", b: "#2f6fb0", w: "#9fd3ff", r: "#8a1f14", u: "#3b5ea8", d: "#7a4a22", D: "#4a2a10", c: "#d9a066", s: "#5b5b66" };
+    o: "#c98a12", h: "#ff4d6d", b: "#2f6fb0", w: "#9fd3ff", r: "#8a1f14", u: "#3b5ea8", d: "#7a4a22", D: "#4a2a10", c: "#d9a066", s: "#5b5b66", C: "#fff4d6", a: "#8a8fa0" };
   // in-game Rex is 10 years old: beard pixels (B) become skin, plus the oversized explorer hat
   const REX_PAL = Object.assign({}, PAL, { B: "#f1c27d" });
   const TOP = ["...HHHH...", "..HHHHHHH.", "..HHSSSSH.", "..HSSSESS.", "..HSSSSSS.", "..HBSSSSB.", "...BBBBB..", "...GGGGG..",
@@ -32,7 +32,8 @@ const ArcadeKit = (() => {
     heart: [".hh.hh.", "hhhhhhh", "hhhhhhh", ".hhhhh.", "..hhh..", "...h..."],
     star: ["..y..", ".yyy.", "yyyyy", ".yyy.", ".y.y."],
     drop: [".w.", "www", ".w."],
-    clock: [".WWW.", "WW.WW", "W.WWW", "WWWWW", ".WWW."]
+    // HUD clock (Joe t350u): round cream face, grey rim, dark hands at 12 and 3, ticks at 6 and 9. Drawn at (CLOCK_X, CLOCK_Y).
+    clock: ["..aaaaa..", ".aCCCCCa.", "aCCCECCCa", "aCCCECCCa", "aECCEEECa", "aCCCCCCCa", "aCCCCCCCa", ".aCCECCa.", "..aaaaa.."]
   };
   function spr(c, s, x, y, flip, pal) {
     const w = s[0].length, P = pal || PAL;
@@ -40,6 +41,15 @@ const ArcadeKit = (() => {
       const ch = s[r][flip ? w - 1 - i : i]; if (ch === ".") continue;
       c.fillStyle = P[ch] || PAL[ch] || ch; c.fillRect(Math.round(x) + i, Math.round(y) + r, 1, 1);
     }
+  }
+  // HUD coin readout (Joe t350u): the coin icon is followed by the wallet (coins to spend in the outfit shop), not "got/total".
+  // Journey coins are banked the moment they are picked up, so opts.hudWallet() already counts up live; without it (old callers) it
+  // falls back to this level's count. A long number slides the coin left so it never reaches the clock/timer at x 96.
+  const CLOCK_X = 96, CLOCK_Y = 2;
+  function hudCoins(b, opts, fallback) {
+    const n = typeof opts.hudWallet === "function" ? opts.hudWallet() : fallback, t = String(Math.max(0, Math.floor(n || 0)));
+    b.font = font; const tw = b.measureText(t).width, cx = Math.max(32, Math.min(52, Math.floor(CLOCK_X - 3 - tw - 10)));
+    spr(b, SPR.coin, cx, 3, false); b.fillStyle = "#fff"; b.fillText(t, cx + 10, 10);
   }
   // the outfit shop (outfits-part.js) sets a dresser that paints Rex's worn outfit; it returns false for the classic explorer look
   let dresser = null;
@@ -233,7 +243,7 @@ const ArcadeKit = (() => {
       // HUD
       b.fillStyle = "rgba(0,0,0,.72)"; b.fillRect(0, 0, W, 13); b.font = font;
       spr(b, SPR.heart, 3, 3, false); b.fillStyle = "#fff"; b.fillText("x" + S.lives, 12, 10);
-      spr(b, SPR.coin, 52, 3, false); b.fillStyle = "#fff"; b.fillText(S.coins + "/" + hooks.coinTotal(), 62, 10);
+      hudCoins(b, opts, S.coins);
       if (hooks.hud) hooks.hud(b);
       const sc = String(RP ? opts.hudScore() : S.score).padStart(6, "0"); b.font = font; b.fillStyle = "#ffd23f"; b.fillText(sc, W - 4 - b.measureText(sc).width, 10);
       if (S.mode === "ready" && !(K.introFrames && !S.deaths && S.t < K.introFrames - 75)) { const ry = (hooks && hooks.readyY) || 120, TT = layout.title.toUpperCase(); b.font = font;
@@ -305,6 +315,6 @@ const ArcadeKit = (() => {
     if (t > 10 || t <= 0) return null;
     return t > 5 ? "s" + Math.ceil(t) : "h" + (Math.ceil(t * 2) / 2);
   }
-  return { wrapText, TITLE_W, countdownBeat, W, H, PAL, REX_PAL, SPR, spr, paintRex, setDresser, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, drawAwayTitle, blitShake, FINAL_OVER_FRAMES: 84, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
+  return { hudCoins, CLOCK_X, CLOCK_Y, wrapText, TITLE_W, countdownBeat, W, H, PAL, REX_PAL, SPR, spr, paintRex, setDresser, seeded, clamp, makeGame, font, fontS, pixelFont, GLYPH5, drawAwayTitle, blitShake, FINAL_OVER_FRAMES: 84, jollyRoger, pirateSail, SAIL, JOLLY, JOLLY_S };
 })();
 /*KIT-END*/

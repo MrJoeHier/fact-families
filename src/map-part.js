@@ -63,7 +63,8 @@ function mpDist(src, w, h) {
 function mapLayout() {
   const L = MAP_LAYOUT.wide, w = L.w, h = L.h, px = L.stops.map(p => [Math.round(p[0] * w), Math.round(p[1] * h)]);
   const nestX = px[3][0], deckY = px[1][1] + 4, ship = { left: nestX - 62, len: 88, deckY, m1: nestX - 30, m2: nestX, nestY: deckY - 42 };
-  px[1] = [px[1][0], deckY - 4]; px[2] = [ship.left + 72, deckY + 9]; px[3] = [nestX, ship.nestY];   // stop 3 sits up in the bow (the pointed right-hand end by the bowsprit), not midship
+  // Joe t356u: 5-8 sits up on the stern deck so its round marker never covers the BLACK FACTOR name on the hull
+  px[1] = [px[1][0], deckY - 14]; px[2] = [ship.left + 72, deckY + 9]; px[3] = [nestX, ship.nestY];   // stop 3 sits up in the bow (the pointed right-hand end by the bowsprit), not midship
   return { L, w, h, px, ship };
 }
 const MP_SPR = {
@@ -262,6 +263,26 @@ function mapShopSvg(Ly) {
     // a gold coin bobbing over the sign
     '<g class="mshopcoin" transform="translate(' + (w / 2) + ' -24)"><path d="' + mpDisc(4) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" fill="' + MC.gold + '"/><rect x="-4" y="-8" width="4" height="12" fill="#fff6b0"/><rect x="4" y="-4" width="4" height="8" fill="#c98a12"/></g></g>';
 }
+// Joe t351u: the scoreboard trophy sits on the map art itself, not in the header; Joe t360u: under the compass, in the open water above the town. Same HIGH SCORES board (data-act="board").
+const MAP_TROPHY = ["...GGGGGGGGGG...", ".GGLLGGGGGGDDGG.", ".G.LLGGGGGGDD.G.", ".G.LLGGGGGGDD.G.", "..GGLGGGGGGDGG..", "....LGGGGGGD....",
+  ".....GGGGGD.....", "......GGGD......", ".......GD.......", ".......GD.......", ".....GGGGDD.....", "....DDDDDDDD...."];
+function mapTrophySvg(W) {
+  const u = MAP_U, A = MAP_TROPHY, cols = A[0].length, rows = A.length, tw = cols * u, pw = 26 * u, ph = 7 * u;
+  const cx = 28 * u, y0 = 60 * u, col = { G: MC.gold, L: "#fff6b0", D: "#c98a12" };
+  const on = (r, c) => r >= 0 && r < rows && c >= 0 && c < cols && A[r][c] !== ".";
+  let ink = "", fill = "";
+  for (let r = -1; r <= rows; r++) for (let c = -1; c <= cols; c++) {
+    const x = c * u, y = r * u;
+    if (on(r, c)) fill += '<rect x="' + x + '" y="' + y + '" width="' + u + '" height="' + u + '" fill="' + col[A[r][c]] + '"/>';
+    else if ([-1, 0, 1].some(dr => [-1, 0, 1].some(dc => on(r + dr, c + dc)))) ink += "M" + x + " " + y + "h" + u + "v" + u + "h" + (-u) + "z";
+  }
+  const ty = rows * u + 3 * u;   // the label plaque under the cup
+  return '<g class="mtroph" data-act="board" role="button" tabindex="0" aria-label="Scoreboard" transform="translate(' + cx + " " + y0 + ')">' +
+    '<rect class="hit" x="' + (-pw / 2 - 8) + '" y="-8" width="' + (pw + 16) + '" height="' + (ty + ph + 20) + '" fill="#000" fill-opacity="0"/>' +
+    '<g transform="translate(' + (-tw / 2) + ' 0)"><path d="' + ink + '" fill="' + MC.ink + '"/>' + fill + "</g>" +
+    '<rect x="' + (-pw / 2 - 4) + '" y="' + (ty - 4) + '" width="' + (pw + 8) + '" height="' + (ph + 8) + '" fill="' + MC.ink + '"/><rect x="' + (-pw / 2) + '" y="' + ty + '" width="' + pw + '" height="' + ph + '" fill="' + MC.gold + '"/>' +
+    '<text y="' + (ty + ph / 2 + 6) + '" text-anchor="middle" class="snum" fill="' + MC.ink + '" style="font-size:16px">SCORES</text></g>';
+}
 const mpDiscC = {};
 function mpDisc(r) {   // a pixel disc of radius r art pixels, as one path on the 4-unit grid
   if (mpDiscC[r]) return mpDiscC[r]; const u = MAP_U; let d = "";
@@ -276,7 +297,38 @@ function mpTrail(P) {   // points along the smooth route, snapped to the 4-unit 
       if (acc >= 44) { acc = 0; out.push([Math.round(q[0] / 4) * 4, Math.round(q[1] / 4) * 4, i + 1]); } } }
   return out;
 }
-function mapSvg(opIdx, stopNow, rexFrom, bestStop) {
+// ---- Joe t352u: round landmarks (range + 4 level dots / check when done / lock when not reached yet) and a level picker bubble ----
+// lvState(n, l, best): "done" (before the furthest spot reached), "next" (the furthest spot itself) or "locked" (beyond it)
+function mapLvState(n, l, best) {
+  if (best && best.done) return "done";
+  const a = mpE.bestPos({ stop: n, level: l }), b = mpE.bestPos(best);
+  return a < b ? "done" : a === b ? "next" : "locked";
+}
+const MAP_CHECK = [[0, 0], [8, 8], [16, 16], [24, 8], [32, 0], [40, -8], [48, -16], [56, -24]];   // 12x12 blocks stepped down then up
+function mapStopCircle(n, st, fill, best) {   // st: "done" | "front" | "locked" (front = the furthest landmark: some or none of its dots are filled)
+  const range = ((n - 1) * mpE.LEVELS + 1) + "-" + (n * mpE.LEVELS), ink = MC.ink;
+  let s = '<g class="scirc"><path d="' + mpDisc(13) + '" fill="' + ink + '"/><path d="' + mpDisc(12) + '" fill="' + fill + '"/>';
+  if (st === "done") {
+    s += '<g transform="translate(-34 -2)">' + MAP_CHECK.map(([x, y]) => '<rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="20" height="20" fill="' + ink + '"/>').join("") +
+      MAP_CHECK.map(([x, y]) => '<rect x="' + x + '" y="' + y + '" width="12" height="12" fill="#fff"/>').join("") + "</g>";
+    return s + "</g>";
+  }
+  s += '<text y="-5" text-anchor="middle" class="snum" fill="' + (st === "locked" ? "#4a4a62" : ink) + '" style="font-size:16px">' + range + "</text>";
+  if (st === "locked") {   // a small padlock
+    s += '<g transform="translate(0 10)" fill="#4a4a62"><rect x="-8" y="-4" width="4" height="12"/><rect x="4" y="-4" width="4" height="12"/><rect x="-8" y="-8" width="16" height="4"/><rect x="-12" y="4" width="24" height="16"/><rect x="-2" y="8" width="4" height="8" fill="#c8c8d8"/></g>';
+  } else {
+    for (let l = 1; l <= mpE.LEVELS; l++) { const x = (l - 2.5) * 20 - 6, on = mapLvState(n, l, best) === "done";
+      s += '<rect x="' + x + '" y="9" width="12" height="12" fill="' + ink + '"/><rect x="' + (x + 2) + '" y="11" width="8" height="8" fill="' + (on ? "#3fb04c" : "#f8ecc8") + '"/>'; }
+  }
+  return s + "</g>";
+}
+function mapPickerClose(back) {
+  const el = document.querySelector(".lvpick"); if (!el) return false;
+  const st = el.dataset.stop; el.remove();
+  if (back) { const g = document.querySelector('.mapsvg .stop[data-stop="' + st + '"]'); if (g && g.focus) g.focus({ preventScroll: true }); }
+  return true;
+}
+function mapSvg(opIdx, stopNow, rexFrom, bestStop, bestAt) {
   bestStop = Math.max(stopNow, bestStop || 0);   // landmarks up to the furthest one ever reached are green; tapping any of them (except where Rex stands) moves him there
   const Ly = mapLayout(), W = Ly.w * MAP_U, H = Ly.h * MAP_U, P = Ly.px.map(p => [p[0] * MAP_U, p[1] * MAP_U]), u = MAP_U, R = 8 * u;
   let s = '<svg class="mapsvg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" aria-label="Journey map">' +
@@ -285,35 +337,28 @@ function mapSvg(opIdx, stopNow, rexFrom, bestStop) {
   mpTrail(P).forEach(([x, y, leg]) => { const done = leg < bestStop; s += '<rect x="' + (x - 8) + '" y="' + (y - 8) + '" width="16" height="16" fill="' + MC.ink + '"/><rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" fill="' + (done ? MC.gold : "#fcfcfc") + '"/>'; });
   // stops
   P.forEach((p, i) => {
-    const n = i + 1, end = n === mpE.END_STOP, passed = n <= bestStop && n !== stopNow, cur = n === stopNow, fill = passed ? "#3fb04c" : cur ? MC.gold : "#f0e8d0";
-    s += '<g class="stop' + (passed ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '"' + (passed ? ' role="button" tabindex="0" aria-label="Go to levels ' + ((n - 1) * mpE.LEVELS + 1) + "-" + (n * mpE.LEVELS) + '"' : "") + ' transform="translate(' + p[0] + " " + p[1] + ')">';
-    if (end) {   // the last landmark: a checkered flag on a pole, planted on the spit of sand across the lagoon
+    // Joe t352u: round markers. done = all 4 levels completed (check), front = the furthest landmark (bright, pulsing, dots), locked = not reached yet (dim, padlock).
+    const n = i + 1, end = n === mpE.END_STOP, cur = n === stopNow, ls = [1, 2, 3, 4].map(l => mapLvState(n, l, bestAt));
+    const st = ls.every(x => x === "done") ? "done" : ls.every(x => x === "locked") ? "locked" : "front";
+    const fill = st === "done" ? "#3fb04c" : st === "locked" ? "#9a9cb4" : MC.gold, passed = st === "done";
+    s += '<g class="stop ' + st + (passed ? " passed" : "") + (cur ? " cur" : "") + (st === "front" ? " front" : "") + '" data-stop="' + n + '" role="button" tabindex="0" aria-label="' + (st === "locked" ? "Locked: levels " : "Levels ") + ((n - 1) * mpE.LEVELS + 1) + "-" + (n * mpE.LEVELS) + (passed ? ", completed" : "") + '" transform="translate(' + p[0] + " " + p[1] + ')">';
+    let ox = 0, oy = 0;
+    if (end) {   // the last landmark: a checkered flag on a pole, planted on the spit of sand across the lagoon; its round marker sits by the pole
       const FX = 48, cell = 16, cols = 4, rows = 3, fy = -108, off = [0, 4, 4, 0];
-      s += '<path class="hit" transform="translate(28 -44)" d="' + mpDisc(14) + '" fill="#000" fill-opacity="0"/>';
-      if (cur) s += '<path class="ring" transform="translate(28 -44)" d="' + mpDisc(12) + '" fill="' + MC.gold + '" opacity=".4"/>';
       s += '<path d="' + mpDisc(4) + '" transform="translate(' + (FX + 2) + ' 4)" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" transform="translate(' + (FX + 2) + ' 4)" fill="#f0d890"/>';   // the mound of sand the pole is planted in
       s += '<rect x="' + (FX - 4) + '" y="-120" width="12" height="124" fill="' + MC.ink + '"/><rect x="' + FX + '" y="-116" width="4" height="116" fill="' + MC.cream + '"/><rect x="' + FX + '" y="-120" width="4" height="4" fill="' + MC.gold + '"/>';
       let ink = "", sq = "";
       for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) { const x = FX + 8 + c * cell, y = fy + r * cell + off[c];
         ink += '<rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="' + (cell + 8) + '" height="' + (cell + 8) + '"/>'; sq += '<rect x="' + x + '" y="' + y + '" width="' + cell + '" height="' + cell + '" fill="' + ((r + c) % 2 ? MC.ink : "#ffffff") + '"/>'; }
       s += '<g fill="' + MC.ink + '">' + ink + "</g>" + sq;
-      const er = ((n - 1) * mpE.LEVELS + 1) + "-" + (n * mpE.LEVELS);
-      const ew = 22 * u, eh = 11 * u, ex = FX + 36, ey = 18;
-      s += '<rect x="' + (ex - ew / 2 - 4) + '" y="' + (ey - eh / 2 - 4) + '" width="' + (ew + 8) + '" height="' + (eh + 8) + '" fill="' + MC.ink + '"/><rect x="' + (ex - ew / 2) + '" y="' + (ey - eh / 2) + '" width="' + ew + '" height="' + eh + '" fill="' + fill + '"/>';
-      s += '<text x="' + ex + '" y="' + (ey + 6) + '" text-anchor="middle" class="snum" fill="' + MC.ink + '" style="font-size:16px">' + er + "</text></g>";
-      return;
+      ox = -6; oy = 0;
     }
-    s += '<path class="hit" d="' + mpDisc(12) + '" fill="#000" fill-opacity="0"/>';
-    if (cur) s += '<path class="ring" d="' + mpDisc(10) + '" fill="' + MC.gold + '" opacity=".55"/>';
-    // Joe t318u option C: markers show the level range, not a stop number that looks like a level number. 1-4, 5-8, ... 37-40.
-    const range = ((n - 1) * mpE.LEVELS + 1) + "-" + (n * mpE.LEVELS);
-    const pw = 22 * u, ph = 11 * u;   // wide enough for "37-40" in the pixel font
-    s += '<rect x="' + (-pw / 2 - 4) + '" y="' + (-ph / 2 - 4) + '" width="' + (pw + 8) + '" height="' + (ph + 8) + '" fill="' + MC.ink + '"/><rect x="' + (-pw / 2) + '" y="' + (-ph / 2) + '" width="' + pw + '" height="' + ph + '" fill="' + fill + '"/>';
-    s += '<text y="6" text-anchor="middle" class="snum" fill="' + MC.ink + '" style="font-size:16px">' + range + "</text>";
-    if (passed) s += '<g fill="#fff" transform="translate(' + (pw / 2 - 2) + ' ' + (-ph / 2 - 10) + ')">' + [[-6, 0], [-3, 3], [0, 6], [3, 3], [6, 0], [9, -3], [12, -6]].map(([x, y]) => '<rect x="' + x + '" y="' + y + '" width="4" height="4"/>').join("") + "</g>";
-    s += "</g>";
+    s += '<g transform="translate(' + ox + " " + oy + ')"><path class="hit" d="' + mpDisc(15) + '" fill="#000" fill-opacity="0"/>';
+    if (cur || st === "front") s += '<path class="ring" d="' + mpDisc(15) + '" fill="' + MC.gold + '" opacity="' + (cur ? ".6" : ".4") + '"/>';
+    s += mapStopCircle(n, st, fill, bestAt) + "</g></g>";
   });
   s += mapShopSvg(Ly);
+  s += mapTrophySvg(W);
   // Rex marker: a small pixel Rex hopping along the route (never a photo)
   const at = P[Math.min(stopNow, mpE.END_STOP) - 1], from = rexFrom ? P[rexFrom - 1] : at, rs = mapRexSprite();
   s += '<g id="rexm" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.dx) + " " + (-R - rs.h - 24) + ')">' +

@@ -468,20 +468,29 @@ function syncMathClock() {
 function meterColor(p) { return p > 60 ? "#3d8b3a" : p > 30 ? "#d18f1c" : "#c23b2a"; }
 function renderTimer() {
   const el = $("#h-time"), t = timeLeft();
-  el.querySelector(".tv").textContent = t > 59 ? "1:00" : String(Math.ceil(t));
+  el.querySelector(".tv").textContent = String(Math.max(0, Math.ceil(t)));   // Joe t364u: seconds beside the pixel clock, like the arcade HUD
   el.style.setProperty("--p", Math.max(0, Math.min(1, t / E.ROUND_SECS)).toFixed(4));
   el.classList.toggle("warn", t < 30 && t >= 15); el.classList.toggle("danger", t < 15);
   el.classList.toggle("paused", holds.has("pause") || holds.has("hidden"));
   el.setAttribute("aria-label", "Time left " + Math.ceil(t) + " seconds");
 }
+// Joe t363u: the math-page bar shows the same lives / wallet as the map bar (lives banked for the next arcade run, or carried over)
+function renderHud() {
+  $$("header.hud .hspr").forEach(el => { if (!el.firstChild) el.innerHTML = mapHudSpr(el.dataset.spr); });
+  const J = Progress.cur ? Progress.J : null, lives = J ? (J.phase === "arcade" ? (J.lives || 0) : (J.carry || 0)) : 0, w = Progress.cur ? shopWallet() : 0;
+  const hl = $("#h-lives"), hw = $("#h-wal"); if (!hl || !hw) return;
+  hl.querySelector("b").textContent = "x" + lives; hl.setAttribute("aria-label", lives + (lives === 1 ? " life" : " lives"));
+  hw.querySelector("b").textContent = w; hw.setAttribute("aria-label", w + " coins in your wallet");
+}
 function renderHeader(drain) { syncScene();
   const R = G.R;
   $("#h-lvname").textContent = G.st ? questLevelLabel(G.stop, journeyLevel()) : "";
+  renderHud();
   $("#h-level").textContent = "";   // Joe t318u: no operation or landmark in the header
   $("#h-prob").textContent = R ? Math.min(R.solved + 1, E.PROBLEMS_PER_ROUND) + "/" + E.PROBLEMS_PER_ROUND : "";
   const s = R ? R.strength : 100, m = $("#h-meter");
   m.querySelector(".fillbar").style.width = s + "%"; m.querySelector(".fillbar").style.background = meterColor(s);
-  m.querySelector(".pct").textContent = s + "%"; m.setAttribute("aria-label", "Strength " + s + " percent");
+  m.querySelector(".pct").textContent = s + "%"; m.setAttribute("aria-label", "Accuracy " + s + " percent");   // Joe t364u: players see this meter as Accuracy
   if (drain) { m.classList.remove("drain"); void m.offsetWidth; m.classList.add("drain"); }
   renderPts(); renderTimer();
 }
@@ -494,7 +503,7 @@ function renderConq() {
   if (!G.pool) return;
   const c = E.conquered(G.st, G.pool);
   const el = $("#conq"), duel = document.body.classList.contains("duel");
-  el.classList.toggle("dbar", duel);
+  el.classList.toggle("dbar", duel); el.hidden = !duel;   // Joe t363u/t359u: no overall "Facts conquered N/M" pill on math rounds (the duel keeps its slim bar)
   if (duel) {   // the duel: just a slim progress bar of facts conquered, no numbers
     const pct = G.pool.length ? Math.max(0, Math.min(100, c / G.pool.length * 100)) : 0;
     el.setAttribute("role", "progressbar"); el.setAttribute("aria-label", "Facts conquered"); el.setAttribute("aria-valuemin", "0"); el.setAttribute("aria-valuemax", String(G.pool.length)); el.setAttribute("aria-valuenow", String(c));
@@ -528,6 +537,7 @@ const fmtPts = n => (Math.max(0, Math.floor(+n || 0))).toLocaleString("en-US");
 function renderPts(bump) {
   const v = fmtPts(Progress.points), off = Progress.noPoints;
   $$(".ptsv").forEach(el => { el.textContent = v; });
+  $$(".hscore").forEach(el => { el.textContent = String(Math.max(0, Math.floor(Progress.points || 0))).padStart(6, "0"); });   // Joe t363u: arcade-style 6-digit score in the math bar
   $$(".ptschip").forEach(el => {
     el.classList.toggle("off", off); el.setAttribute("aria-label", off ? "Teacher test: no points" : v + " points");
     if (bump && !off) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
@@ -1778,6 +1788,49 @@ function mapWalkSteps(m) {
   const step = () => { if (document.getElementById("rexm") !== m || performance.now() - t0 > dur - 60) { clearInterval(mapWalkSteps.t); return; } SFX.mapStep(n++ % 2); };
   step(); mapWalkSteps.t = setInterval(step, MAP_STEP_MS * Math.max(0.2, ANIM));
 }
+function mapPickerOpen(n, byKey) {
+  mapPickerClose(false);
+  const scr = document.querySelector(".cscreen.map"), g = document.querySelector('.mapsvg .stop[data-stop="' + n + '"]'); if (!scr || !g) return;
+  const best = Progress.best, first = (n - 1) * E.LEVELS + 1, last = n * E.LEVELS;
+  // Joe t355u: a light popover. One line per level ("17 Floating Wreckage"), a small check / play / lock on the right.
+  const IC = { done: "✓", next: "▶", locked: "🔒" };
+  const rows = [1, 2, 3, 4].map(l => {
+    const st = mapLvState(n, l, best), label = questLevelLabel(n, l);
+    return '<button class="lvrow ' + st + '" ' + (st === "locked" ? 'disabled aria-label="' + esc(label) + ' (locked)"' : 'data-act="pick-level" data-stop="' + n + '" data-level="' + l + '" aria-label="' + esc(label) + (st === "done" ? " (completed)" : "") + '"') +
+      ' title="' + esc(label) + '"><b>' + questLevelNo(n, l) + '</b><span class="lvnm">' + esc(questLevelName(n, l)) + '</span><span class="lvic">' + IC[st] + "</span></button>";
+  }).join("");
+  const box = document.createElement("div"); box.className = "lvpick"; box.dataset.stop = n; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Levels " + first + "-" + last);
+  box.innerHTML = '<div class="lvhead"><span>Levels ' + first + "-" + last + '</span><button class="lvx" data-act="pick-close" aria-label="Close">×</button></div>' + rows + '<i class="lvtail"></i>';
+  scr.appendChild(box);
+  // beside the marker (right, else left), vertically centred on it and kept on screen; the little arrow points at the marker
+  const cs = scr.getBoundingClientRect(), c = (g.querySelector(".scirc") || g).getBoundingClientRect();
+  const cx = (c.left + c.right) / 2 - cs.left, cy = (c.top + c.bottom) / 2 - cs.top, half = (c.right - c.left) / 2, bw = box.offsetWidth, bh = box.offsetHeight, gap = 10;
+  const right = cx + half + gap + bw <= cs.width - 6, left = right ? cx + half + gap : Math.max(6, cx - half - gap - bw);
+  const top = Math.max(48, Math.min(cs.height - bh - 6, cy - bh / 2));
+  box.style.left = left + "px"; box.style.top = top + "px"; box.classList.add(right ? "toright" : "toleft");
+  box.querySelector(".lvtail").style.top = Math.max(10, Math.min(bh - 10, cy - top)) + "px";
+  const f = box.querySelector(".lvrow.next:not([disabled])") || box.querySelector(".lvrow:not([disabled])");
+  if (f && byKey) f.focus({ preventScroll: true });
+}
+// start landmark n at level l the way Replay / Go start today: a math minute first (it earns the lives), then the arcade from level l.
+// Only levels already reached can be picked. Saves, coins (each coin pays once) and the 10% re-pass points work exactly as before.
+function mapPickLevel(n, l) {
+  const J = Progress.J; if (!Progress.cur) return false;
+  E.touchBest(J);
+  if (!(E.bestPos({ stop: n, level: l }) <= E.bestPos(J.best))) return false;
+  if (J.stop === n && !J.done && J.phase === "arcade" && J.lives > 0) J.level = l;   // lives already earned here: straight to the arcade
+  else if (J.stop === n) { if (J.done) J.carry = 0; J.done = false; J.level = l; J.phase = "math"; J.lives = 0; J.lastCarry = 0; }
+  else { E.moveTo(J, n); J.level = l; }
+  mapPickerClose(false); Progress.save(); SFX.step(); syncFromJourney(); goStop(); return true;
+}
+// the arcade HUD's own heart and coin sprites (ArcadeKit palette), as crisp inline pixel SVGs for the map's top bar
+const MAP_HUD_SPR = { clock: ["..aaaaa..", ".aCCCCCa.", "aCCCECCCa", "aCCCECCCa", "aECCEEECa", "aCCCCCCCa", "aCCCCCCCa", ".aCCECCa.", "..aaaaa.."], heart: [".hh.hh.", "hhhhhhh", "hhhhhhh", ".hhhhh.", "..hhh..", "...h..."], coin: [".yyyyy.", "yyYyyyy", "yYyyyyy", "yYyyyyy", "yyyyyyy", "yyyyyoy", ".yyyyy."] };
+const MAP_HUD_PAL = { h: "#ff4d6d", y: "#ffd23f", Y: "#f3c65a", o: "#c98a12", a: "#8a8fa0", C: "#fff4d6", E: "#1a1a1a" };   // clock = the arcade HUD's 9x9 clock (hud-wallet-clock patch)
+function mapHudSpr(k) {
+  const A = MAP_HUD_SPR[k]; let r = "";
+  A.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== ".") r += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + MAP_HUD_PAL[ch] + '"/>'; }));
+  return '<svg class="mspr" viewBox="0 0 ' + A[0].length + " " + A.length + '" width="' + (A[0].length * 3) + '" height="' + (A.length * 3) + '" shape-rendering="crispEdges" aria-hidden="true">' + r + "</svg>";
+}
 function mapScreen(rexFrom) {
   if (pendingOpMastery.length && !opmOn) return flushOpMastery(() => mapScreen(rexFrom));
   duelStop(); arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null; clearTimeout(loseScreen.t);
@@ -1791,12 +1844,19 @@ function mapScreen(rexFrom) {
     btn = ready ? '<button class="big primary" data-act="duel">Face off ▶</button>' : '<button class="big primary" data-act="stop">Math round to face off ▶</button>'; }
   else if (J.phase === "arcade") { info = "<b>" + esc(questLevelLabel(J.stop, J.level || 1)) + "</b> · " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " waiting"; btn = '<button class="big primary" data-act="arcade">Continue to the arcade ▶</button>'; }
   else { info = "<b>" + esc(questLevelLabel(J.stop, J.level || 1)) + "</b>" + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""); btn = '<button class="big primary" data-act="stop">Go ▶</button>'; }
-  const conq = J.done ? "" : '<span class="mconq">Facts conquered ' + E.conquered(G.st, G.pool) + "/" + G.pool.length + "</span>";
+  const conq = "";   // Joe t359u: no "N/M conquered" counter on the map (the math screens still show facts conquered)
   const story = storyFor(J);
-  if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk"><span>' + esc(story.head) + (J.carry ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + "</span>" + (J.stop !== E.END_STOP ? '<span class="mcq">' + E.conquered(G.st, G.pool) + "/" + G.pool.length + " conquered</span>" : "") + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
-  cine('<div class="cscreen map"><div class="mtop"><div class="mtitle" id="mtitle">' + (J.done ? "Fact Families Adventure · Quest complete" : "Fact Families Adventure") + '</div><div class="optabs">' + tabs + "</div>" +
-    (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="marc mtrophy" data-act="board" aria-label="Scoreboard">🏆 Scoreboard</button>' + '<div class="ptschip mpts"><span class="lbl">Points</span><span class="ptsv">' + fmtPts(Progress.points) + '</span></div><button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></div>' +
-    '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom, Progress.best.done ? E.END_STOP : Progress.best.stop) + '</div>' + (J.done ? "" : '<p class="mrules">' + MAP_RULES.map(esc).join("<br>") + "</p>") + (Progress.best.done || Progress.best.stop > 1 ? '<p class="mhint">Tap a green spot to play it again</p>' : "") + '<div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
+  if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk"><span>' + esc(story.head) + (J.carry ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + "</span>" + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
+  // Joe t351u: a slim one-line header like the arcade HUD (coins in the wallet · Level N: Name · points), no "Fact Families Adventure",
+  // no rule/hint lines under the map; the scoreboard trophy is on the map art (mapTrophySvg in map-part.js).
+  const wallet = Progress.cur ? shopWallet() : 0;   // Joe t358u: the level name shows once, in the story box by Go, not in the header
+  // Joe t361u: the map's top bar mirrors the arcade HUD: heart x lives and coin + wallet on the left, the 6-digit yellow score on the right (no clock, no level name)
+  const lives = J.phase === "arcade" ? (J.lives || 0) : (J.carry || 0), score = String(Math.max(0, Math.floor(Progress.points || 0))).padStart(6, "0");
+  cine('<div class="cscreen map"><div class="mtop mhud"><span class="mhl" aria-label="' + lives + (lives === 1 ? " life" : " lives") + '">' + mapHudSpr("heart") + "<b>x" + lives + '</b></span>' +
+    '<span class="mwal" aria-label="' + wallet + ' coins in your wallet">' + mapHudSpr("coin") + "<b>" + wallet + "</b></span>" +
+    '<div class="mtitle" id="mtitle" aria-hidden="true"></div><span class="mscore" aria-label="' + (Progress.noPoints ? "Teacher test: no points" : fmtPts(Progress.points) + " points") + '">' + score + "</span>" +
+    '<span class="mtools">' + (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></span></div>' +
+    '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom, Progress.best.done ? E.END_STOP : Progress.best.stop, Progress.best) + '</div>' + '<div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
     // gentle zoom toward Rex's stop
@@ -1907,11 +1967,10 @@ function roundStartCard() {
   duelStop(); hold("menu", true); cine(null); G.R = null; G.cur = null; renderEq(); renderPips(); renderConq(); renderHeader(); setMsg("");
   // the landmark, the two short rule lines (MAP_RULES), the facts counter and the buttons: no title, goal line, answer-format example or fast-answer/explode explainer
   const carry = Progress.J.carry || 0;
-  overlay('<div class="kick">' + esc(questLevelLabel(Math.min(Progress.J.stop, E.END_STOP), Progress.J.level || 1)) + "</div>" +
+  overlay(   // Joe t363u: the level name is in the top bar now, so no repeat here; no "Facts conquered" line
     (Progress.J.stop < (Progress.best.done ? E.END_STOP : Progress.best.stop) ? "<p class=\"replnote\">You've been here before! Now's a chance to master more facts, collect any coins you missed, and earn some bonus points...</p>" : "") +
     '<p class="pxrule">' + MAP_RULES.map(esc).join("<br>") + "</p>" +
     (carry ? '<div class="carry big-carry">Carried over: ' + carry + " " + (carry === 1 ? "life" : "lives") + "</div>" : "") +
-    '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
     '<div class="btnrow"><button class="big primary" data-act="go">Go!</button><button class="big secondary" data-act="map">Map</button></div>', "start");
 }
 function startRound() {
@@ -2014,9 +2073,9 @@ function ptsHtml(R) {   // this round's points on the win card
 function winCard(l) {
   hold("menu", true); SFX.win(); confetti(innerWidth / 2, innerHeight / 3, 60);
   const R = G.R;
-  overlay('<div class="kick">' + esc(questLevelLabel(G.stop, journeyLevel())) + "</div><h1>Round passed!</h1>" +
+  overlay("<h1>Round passed!</h1>" +   // Joe t363u: no level-name repeat (it's in the top bar) and no overall "Facts conquered" line
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
-    livesHtml(l, R.carry) + ptsHtml(R) + '<div class="conq">Facts conquered <b>' + E.conquered(G.st, G.pool) + "</b>/" + G.pool.length + "</div>" +
+    livesHtml(l, R.carry) + ptsHtml(R) +
     '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>', "win");
 }
 function arcadeScreen() {
@@ -2121,6 +2180,9 @@ function arcScreen(eng, key, test) {
     lives, rng: G.rng, sfx: arcSfx,
     // journey play: the arcade's top-right score IS the game's Points total, and coins pop "+150"
     hudScore: noPts ? () => testPts : () => Progress.points, coinPts: E.PTS.COIN,
+    // the coin readout is the outfit-shop wallet (Joe t350u). Journey coins are banked on pickup (onCoin), so it counts up live with no
+    // end-of-level jump; a test run banks nothing, so it just shows the wallet as it is.
+    hudWallet: () => { try { return Progress.cur ? shopWallet() : 0; } catch (e) { return 0; } },
     onCoin: (st, i) => {
       if (noPts) { testPts += E.PTS.COIN; return; }   // test / teacher jump: no points, treasure or saved coins
       if (Progress.markCoin(J.stop, J.level || 1, i)) { Progress.addTreasure(1); Progress.earn(E.PTS.COIN, null, false); }
@@ -2579,7 +2641,7 @@ function duelStop(keepTest) {   // keepTest: the Arcade Test duel is won and goe
 function duelHeader() {
   const D = G.D; if (!D) return;
   $("#h-lvname").textContent = questLevelLabel(E.END_STOP, D.lv);
-  $("#h-level").textContent = "♥ " + Progress.J.lives;
+  $("#h-level").textContent = "♥ " + Progress.J.lives; renderHud();
   renderPts(); duelTimer();
 }
 function duelTimer() {
@@ -3003,11 +3065,20 @@ document.addEventListener("pointerdown", e => {
   const k = e.target.closest(".key"); if (!k) return;
   e.preventDefault(); audio(); press(k); keyAct(k.dataset.key);
 });
-document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches(".mapsvg .stop.passed")) { e.preventDefault(); audio(); moveToLandmark(+e.target.dataset.stop); } });
+// Joe t352u: a landmark opens a level picker bubble (map-part.js); Escape closes it, Up/Down move between its levels
+document.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches(".mapsvg .stop")) { e.preventDefault(); audio(); mapPickerOpen(+e.target.dataset.stop, true); return; }
+  if (e.key === "Escape" && mapPickerClose(true)) { e.preventDefault(); return; }
+  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && e.target && e.target.closest && e.target.closest(".lvpick")) {
+    const r = [...document.querySelectorAll(".lvpick .lvrow:not([disabled])")], i = r.indexOf(document.activeElement);
+    if (r.length) { e.preventDefault(); r[(i + (e.key === "ArrowDown" ? 1 : -1) + r.length) % r.length].focus(); }
+  }
+});
 document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches(".mapsvg .mshop")) { e.preventDefault(); audio(); shopScreen(); } });
 document.addEventListener("click", e => {
-  const stopEl = e.target.closest(".mapsvg .stop.passed");   // a landmark Rex has already passed: play it again (Joe-approved replay)
-  if (stopEl) { audio(); return void moveToLandmark(+stopEl.dataset.stop); }
+  const stopEl = e.target.closest(".mapsvg .stop");   // a landmark: open its level picker (reached levels play, the rest are locked)
+  if (stopEl) { audio(); return void mapPickerOpen(+stopEl.dataset.stop, false); }
+  if (document.querySelector(".lvpick") && !e.target.closest(".lvpick")) { mapPickerClose(false); return; }   // a tap outside just closes it
   const t = e.target.closest("[data-act], [data-tpop], [data-tpstop], [data-tplevel], #btn-pause"); if (!t) return;
   audio();
   if (t.id === "btn-pause") return G.D ? duelPause() : pauseMenu();
@@ -3035,6 +3106,8 @@ document.addEventListener("click", e => {
   if (a === "shop") { SFX.step(); return shopScreen(); }
   if (a === "shop-buy") return shopBuy(t.dataset.id);
   if (a === "shop-wear") return shopWear(t.dataset.id);
+  if (a === "pick-close") return void mapPickerClose(true);
+  if (a === "pick-level") return void mapPickLevel(+t.dataset.stop, +t.dataset.level);
   if (a === "stop") { SFX.step(); return goStop(); }
   if (a === "mstart") { SFX.step(); syncFromJourney(); cine(null); return startRound(); }   // one tap on the story banner starts the math
   if (a === "go" || a === "again") { SFX.step(); return startRound(); }
