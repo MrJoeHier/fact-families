@@ -1124,7 +1124,7 @@ function titleScreen(opts) {
   if (opts.skipAttract) { attractStop(); attractIdleClear(); } else attractBegin();
   if (settings.sound) { audio(); IntroTheme.load(); }   // decode the theme now so the press starts it right away (the press itself unlocks iPad audio)
 }
-const titleBtns = () => titleMain() + '<div class="trow"><button class="tarc" data-act="arctest">🕹️ Arcade Test <small>all 44 levels, no math</small></button><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div>';
+const titleBtns = () => titleMain() + '<div class="trow"><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div>';
 const titleNote = () => (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span>';
 // title buttons: guest-only while the cloud is off; with accounts: sign in / play as me, guest, scoreboard
 function titleMain() {
@@ -1855,7 +1855,7 @@ function mapScreen(rexFrom) {
   cine('<div class="cscreen map"><div class="mtop mhud"><span class="mhl" aria-label="' + lives + (lives === 1 ? " life" : " lives") + '">' + mapHudSpr("heart") + "<b>x" + lives + '</b></span>' +
     '<span class="mwal" aria-label="' + wallet + ' coins in your wallet">' + mapHudSpr("coin") + "<b>" + wallet + "</b></span>" +
     '<div class="mtitle" id="mtitle" aria-hidden="true"></div><span class="mscore" aria-label="' + (Progress.noPoints ? "Teacher test: no points" : fmtPts(Progress.points) + " points") + '">' + score + "</span>" +
-    '<span class="mtools">' + (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="marc" data-act="arctest">🕹️ Arcade Test</button><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></span></div>' +
+    '<span class="mtools">' + (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></span></div>' +
     '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom, Progress.best.done ? E.END_STOP : Progress.best.stop, Progress.best) + '</div>' + '<div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
@@ -1866,10 +1866,12 @@ function mapScreen(rexFrom) {
   renderPts();
   const m = document.getElementById("rexm");
   if (m && rexFrom) { const [x, y] = m.dataset.to.split(","); requestAnimationFrame(() => requestAnimationFrame(() => { m.style.transition = "transform " + (1.4 * ANIM) + "s cubic-bezier(.45,.05,.3,1)"; m.style.transform = "translate(" + x + "px," + y + "px)"; mapWalkSteps(m); })); }
-  // long-press the title (1 s) opens teacher tools
-  const t = document.getElementById("mtitle"); let lp;
-  t.addEventListener("pointerdown", () => { lp = setTimeout(teacherPanel, 1000); });
-  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => t.addEventListener(ev, () => clearTimeout(lp)));
+  // long-press the top bar (1 s, away from the buttons) opens teacher tools
+  const t = document.querySelector(".cscreen.map .mtop"); let lp;
+  if (t) {
+    t.addEventListener("pointerdown", e => { if (e.target.closest && e.target.closest("button")) return; clearTimeout(lp); lp = setTimeout(teacherPanel, 1000); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => t.addEventListener(ev, () => clearTimeout(lp)));
+  }
 }
 function teacherPanel() {
   const J = Progress.J; G.tp = G.tp || { op: 0, stop: Math.min(J.stop, 10), level: J.level || 1 }; G.tp.level = G.tp.level || 1;
@@ -3127,6 +3129,7 @@ document.addEventListener("click", e => {
   }
   if (a === "arctest-stay") { clearTimeout(arcTestEnd.t); arcTestEnd.tok = (arcTestEnd.tok || 0) + 1; const n = $("#arcnext"); if (n) n.innerHTML = "<b>Auto-advance stopped.</b>"; t.remove(); return; }
   if (a === "arctest-close") { overlay(null); return; }
+  if (a === "dev-close") { overlay(null); return; }
   if (a === "arctest-map") { overlay(null); arcCleanup(); ARCT = null; if (!Progress.cur) Progress.loginGuest(); return mapScreen(); }
   if (a === "arc-map") { arcCleanup(); return mapScreen(); }
   if (a === "arc-next") { overlay(null); const from = +t.dataset.from; return flashScores({ cue: questLevelLabel(from, E.LEVELS) + " cleared!" }).then(() => afterBeat(from)); }
@@ -3205,6 +3208,41 @@ window.__FF = {
   mapScreen, goStop, startRound, endRound, arcadeLost, arcadeScreen, titleScreen, teacherPanel, guest() { Progress.loginGuest(); },
   reset() { Progress.resetAll(); }
 };
+/* ================= hidden developer panel (opened from the keyboard only; nothing on screen points to it) ================= */
+const devOpen = () => {
+  overlay('<div class="kick">Developer</div><h2>Jump to any level</h2>' +
+    '<form id="devgo" class="acform" autocomplete="off"><label class="acfield" for="devn"><span>Level 1-44</span><input id="devn" class="acin" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="1-44"></label>' +
+    '<button class="big primary" type="submit">Play it ▶</button></form>' +
+    '<p style="font-size:.82rem;margin:8px 0 0">Test mode: no math, nothing is saved, no points. Every level is open.</p>' +
+    '<div class="btnrow"><button class="big secondary" data-act="arctest">🕹️ Arcade Test list</button><button class="big secondary" data-act="teacher">Teacher tools</button><button class="big secondary" data-act="dev-close">Close</button></div>', "dev");
+  const f = document.getElementById("devgo"), n = document.getElementById("devn");
+  f.addEventListener("submit", e => {
+    e.preventDefault(); e.stopPropagation(); const v = Math.floor(+n.value);
+    if (!(v >= 1 && v <= 44)) { n.value = ""; n.focus(); return; }
+    overlay(null); const stop = Math.ceil(v / 4), level = ((v - 1) % 4) + 1;
+    if (!Progress.cur) Progress.loginGuest();
+    if (stop === E.END_STOP) return duelTestStart(level);
+    const built = arcLevel(stop, level); return arcScreen(built.engine, built.layout, true);
+  });
+  setTimeout(() => n.focus(), 50);
+};
+{ const W = atob("cmV4NDQ="); let arm = 0, buf = "";
+  document.addEventListener("keydown", e => {
+    const k = String(e.key || "").toLowerCase();
+    if (G.overlay === "dev" && k === "escape") { e.preventDefault(); e.stopImmediatePropagation(); overlay(null); return; }
+    if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && k === "f") {
+      if (G.screen === "title" || G.screen === "map" || G.overlay === "dev" || G.overlay === "arctest" || G.overlay === "teacher") { e.preventDefault(); e.stopImmediatePropagation(); arm = Date.now() + 6000; buf = ""; }
+      return;
+    }
+    if (!arm) return;
+    if (Date.now() > arm) { arm = 0; return; }
+    if (k === "shift" || k === "control" || k === "alt" || k === "meta") return;
+    buf += k;
+    if (W.indexOf(buf) !== 0) { arm = 0; buf = ""; return; }
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (buf === W) { arm = 0; buf = ""; devOpen(); }
+  }, true);
+}
 titleScreen();
 { const m = DEBUG && /[?&]mission=1/.exec(location.search); if (m) { if (!Progress.cur) Progress.loginGuest(); window.__FF.previewMission(); } }   // QA preview, shown at once so the title 'Tap to start' never flashes first (Joe 2026-12-02)   // QA preview: ?debug=1&mission=1 shows the Mission Accomplished screen (no points)
 { const m = DEBUG && /[?&]duel=([1-4])/.exec(location.search); if (m) setTimeout(() => window.__FF.duelLevel(+m[1]), 400); }   // QA preview: ?debug=1&duel=N opens a test duel (no points) at level N

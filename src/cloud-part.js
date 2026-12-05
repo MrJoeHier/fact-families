@@ -1,6 +1,6 @@
 /*CLOUD-START*/
 /* ================= FFCloud: accounts + scoreboard (same Firebase project and student accounts as Surviving Long Division) =================
-   TEACHER PREVIEW (2026-12-01): the rules are Joe's to publish; until students get access the live site is guest-only for everyone except a
+   PUBLIC since 2026-12-05 (FF_PUBLIC = true). Before that the site was a TEACHER PREVIEW (2026-12-01): the rules are Joe's to publish; until students get access the live site is guest-only for everyone except a
    teacher who opens the site once with ?preview=1 (remembered on that device until ?preview=0). Without that switch no Firebase code is loaded
    and no account/board UI is drawn. With it, only the Sign-in button is shown; an account that isn't in admins/ is signed straight back out, and the
    board stays hidden. To open it to students later: FF_PUBLIC = true (nothing else changes).
@@ -12,7 +12,7 @@
    Quota care (shared free plan): saves go to the cloud only at milestones, and the board is only listened to while it's open. */
 const FFCloud = (() => {
   const FF_CLOUD_LIVE = true;    // the ff_ rules are published in the Firebase console (Joe, 2026-12-01)
-  const FF_PUBLIC = false;       // false = teacher preview only (see the top note); true = every student sees sign-in and the scoreboard
+  const FF_PUBLIC = true;        // true = every student sees sign-in, accounts and the shared scoreboard (false = teacher preview only, see the top note)
   const CONFIG = { apiKey: "AIzaSyDcZ1XqvYAf1EBHN8qkW3SD9UWFftmbja4", authDomain: "man-vs-math.firebaseapp.com", projectId: "man-vs-math", appId: "1:482940249931:web:5e5cf17987ddf9b8fd2ace" };
   const FB_VER = "11.10.0", MAIL_DOMAIN = "mvm.local", FACTS_MAX = 2243, END_STOP = 11;
   const qs = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(""); } })();
@@ -70,7 +70,7 @@ const FFCloud = (() => {
   const okBoardName = n => typeof n === "string" && n.length >= 2 && n.length <= 16 && /^[A-Za-z0-9][A-Za-z0-9 _.-]*$/.test(n);
   function authErr(e) {
     const c = (e && e.code) || "";
-    if (/email-already-in-use/.test(c)) return "That name is taken. Try adding a number, like Sam T2.";
+    if (/email-already-in-use/.test(c)) return "That name is taken. If it's you, tap Sign in and use your password. If not, try adding a number, like Sam T2.";
     if (/invalid-credential|wrong-password|user-not-found|invalid-login|invalid-email/.test(c)) return "That name or password isn't right.";
     if (/weak-password/.test(c)) return "Passwords need at least 6 characters.";
     if (/too-many-requests/.test(c)) return "Too many tries. Wait a minute and try again.";
@@ -97,8 +97,8 @@ const FFCloud = (() => {
   function rowOf(rec, name) {
     const b = bestOf(rec);
     return { name: String(name || "Player").slice(0, 16), stop: b.stop, level: b.level, done: b.done,
-      points: Math.min(1e8, pointsOf(rec)), facts: factsOf(rec), reach: Math.round((rec && rec.reach) || (rec && rec.ts) || Date.now()), ts: Math.round((rec && rec.ts) || Date.now()),
-      outfit: (rec && rec.outfit) || undefined };
+      points: Math.min(1e8, pointsOf(rec)), facts: factsOf(rec), reach: Math.round((rec && rec.reach) || (rec && rec.ts) || Date.now()), ts: Math.round((rec && rec.ts) || Date.now()) };
+  // (no outfit field: the published ff_board rules only allow the keys above, and Firestore refuses undefined values)
   }
   function cmpRows(a, b) {
     return (+!!b.done - +!!a.done) || (b.stop - a.stop) || (b.level - a.level) || (b.points - a.points) || ((b.reach || 0) - (a.reach || 0)) || String(a.name).localeCompare(String(b.name));

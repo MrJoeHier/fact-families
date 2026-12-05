@@ -2,7 +2,7 @@
 
 Play the game: **https://mrjoehier.github.io/fact-families/**
 
-A classroom game for fact families (addition, subtraction, multiplication, and division). Students play on iPads, Chromebooks, or computers. Progress saves on the device (guest play). No sign-in is required.
+A classroom game for fact families (addition, subtraction, multiplication, and division). Students play on iPads, Chromebooks, or computers. Open to everyone since 2026-12-05: students can play as a guest (progress saves on the device) or sign in with their Man vs. Math name and password so progress follows them across devices. The HIGH SCORES board is shared by everyone and is Fact Families only (Firebase collections `ff_users` and `ff_board`; Long Division's `users` and `leaderboard` are never written).
 
 ## The story
 
