@@ -561,7 +561,7 @@ const RUNNER_LAYOUTS = {
       { holes: [{ x1: 112, x2: 128 }], barrels: { count: 1, speed: 0.55 }, coins: [{ x: 120, y: 164 }, { x: 196, y: 164 }] },
       { crates: [{ x: 90, w: 16, h: 10 }], barrels: { count: 1, speed: 0.6 }, coins: [{ x: 40, y: 164 }, { x: 150, y: 164 }], captain: { x: 206 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 130, barrelGap: 230, barrelJitter: 40, introFrames: 200 }
+    knobs: { speedMul: 1, timeLimit: 50 /* was 130 */, barrelGap: 230, barrelJitter: 40, introFrames: 200 }
   },
   // L2 The Main Mast: rope swings. One rope over an open cargo hatch, then TWO ropes in a row (let go of one, catch the next).
   mainMast: {
@@ -573,7 +573,7 @@ const RUNNER_LAYOUTS = {
       { holes: [{ x1: 40, x2: 190 }], ropes: [{ px: 78, py: 40, len: 128, amp: 0.5, period: 150 }, { px: 154, py: 40, len: 128, amp: 0.5, period: 150, phase: 75 }], coins: [{ x: 18, y: 164 }, { x: 206, y: 164 }] },
       { crates: [{ x: 120, w: 16, h: 12 }], barrels: { count: 2, speed: 0.85 }, coins: [{ x: 60, y: 164 }, { x: 160, y: 164 }], captain: { x: 206 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 120, barrelGap: 170 }   // Joe 2026-12-02 too hard: timeLimit 110 -> 120
+    knobs: { speedMul: 1, timeLimit: 60 /* was 120 */, barrelGap: 170 }   // Joe 2026-12-02 too hard: timeLimit 110 -> 120
   },
   // L3 The Cargo Deck: crate stairs to hop up and over, holes between the crates, two faster barrels hopping the cargo, one rope.
   cargoDeck: {
@@ -585,7 +585,7 @@ const RUNNER_LAYOUTS = {
       { crates: [{ x: 26, w: 16, h: 14 }], holes: [{ x1: 60, x2: 168 }], ropes: [{ px: 114, py: 46, len: 128, amp: 0.6, period: 160 }], coins: [{ x: 50, y: 164 }, { x: 200, y: 164 }] },
       { crates: [{ x: 60, w: 16, h: 10 }, { x: 84, w: 16, h: 18 }, { x: 150, w: 16, h: 12 }], barrels: { count: 2, speed: 0.95 }, coins: [{ x: 190, y: 164 }, { x: 120, y: 164 }], captain: { x: 206 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 110, barrelGap: 160 }   // Joe 2026-12-02 too hard: timeLimit 100 -> 110, barrelGap 140 -> 160, barrel speeds 0.95/1.0 -> 0.9/0.95
+    knobs: { speedMul: 1, timeLimit: 70 /* was 110 */, barrelGap: 160 }   // Joe 2026-12-02 too hard: timeLimit 100 -> 110, barrelGap 140 -> 160, barrel speeds 0.95/1.0 -> 0.9/0.95
   },
   // L4 The Bow: rattling trapdoor hatches that drop open on a timer, a rope, three barrels and a tighter clock.
   // At the very front Pete taunts, slides down a rope through the hatch, and Rex follows him below (into The Treasure Hold).
@@ -599,7 +599,7 @@ const RUNNER_LAYOUTS = {
       { holes: [{ x1: 40, x2: 64, trap: { period: 120, open: 36 } }, { x1: 96, x2: 120, trap: { period: 120, open: 36, phase: 40 } }, { x1: 152, x2: 176, trap: { period: 120, open: 36, phase: 80 } }], barrels: { count: 1, speed: 0.95 }, coins: [{ x: 108, y: 164 }, { x: 200, y: 164 }] },
       { crates: [{ x: 50, w: 16, h: 12 }], holes: [{ x1: 120, x2: 146, trap: { period: 130, open: 40, phase: 20 } }], barrels: { count: 2, speed: 0.95 }, coins: [{ x: 92, y: 164 }, { x: 133, y: 164 }], captain: { x: 196 } }
     ],
-    knobs: { speedMul: 1, timeLimit: 110, barrelGap: 150, winFrames: 320 }   // timeLimit 90 -> 110, barrelGap 120 -> 150
+    knobs: { speedMul: 1, timeLimit: 75 /* was 110 */, barrelGap: 150, winFrames: 320 }   // timeLimit 90 -> 110, barrelGap 120 -> 150
   }
 };
 // the four runner levels in order (stern -> bow); older keys stay as aliases (Arcade Test card, older tests)
@@ -628,7 +628,7 @@ Object.assign(RUNNER_LAYOUTS, {
       { crates: [{ x: 96, w: 16, h: 9 }], quick: [{ x1: 140, x2: 178 }], barrels: { kind: "boar", count: 1, speed: 1.6, gap: 120 }, coins: [{ x: 60, y: 164 }, { x: 160, y: 172 }] },
       { holes: [{ x1: 36, x2: 98 }, { x1: 128, x2: 186 }], ropes: [{ px: 67, py: 46, len: 128, amp: 0.6, period: 150 }, { px: 157, py: 46, len: 128, amp: 0.6, period: 150, phase: 40 }], monkeys: [{ x: 30, y: 100 }, { x: 112, y: 100 }, { x: 196, y: 100 }], barrels: { kind: "coconut", count: 5, speed: 0, gap: 200, jitter: 80, stagger: 120 }, safe: { x2: 40, off: ["hang", "air"] }, coins: [{ x: 20, y: 164 }, { x: 110, y: 164 }], goal: { x: 206 } }   // Joe t340u (level 23 last screen was too hard): half as many coconuts (the wait between throws 60+0..40 -> 200+0..80 frames, the first ones 120 apart: 1.8 -> 0.93 throws a second), none while Rex is on the start ledge (x < 40) and none while he swings on a rope or flies (safe.off)
     ],
-    knobs: { speedMul: 1.25, timeLimit: 120, barrelGap: 60, barrelJitter: 40 }
+    knobs: { speedMul: 1.25, timeLimit: 75 /* was 120 */, barrelGap: 60, barrelJitter: 40 }
   },
   // L2 River Crossing: hop the stepping stones, ride a drifting log across, wade through sticky quicksand (it slows Rex down)
   riverCrossing: {
@@ -640,7 +640,7 @@ Object.assign(RUNNER_LAYOUTS, {
       { holes: [{ x1: 40, x2: 190 }], floats: [{ x1: 40, x2: 124, w: 32, period: 220 }, { x1: 106, x2: 190, w: 32, period: 220, phase: 110 }], coins: [{ x: 115, y: 164 }, { x: 206, y: 164 }] },
       { quick: [{ x1: 40, x2: 84 }], crates: [{ x: 120, w: 14, h: 6 }], barrels: { kind: "log", count: 3, speed: 0.85 }, coins: [{ x: 62, y: 172 }, { x: 170, y: 164 }], goal: { x: 206 } }
     ],
-    knobs: { speedMul: 1.15, timeLimit: 120, barrelGap: 120, introFrames: 190, coconutArc: { vy: -2.4, mult: [0.25, 1.9, 1.0, 0.45, 1.5, 2.0] } }   // coconutArc (Joe t235u): lobbed throws of mixed length
+    knobs: { speedMul: 1.15, timeLimit: 95 /* was 120 */, barrelGap: 120, introFrames: 190, coconutArc: { vy: -2.4, mult: [0.25, 1.9, 1.0, 0.45, 1.5, 2.0] } }   // coconutArc (Joe t235u): lobbed throws of mixed length
   },
   // L3 Rope Bridges: swaying rope bridges high in the treetops (watch for missing planks) and monkeys dropping coconuts
   ropeBridges: {
@@ -651,7 +651,7 @@ Object.assign(RUNNER_LAYOUTS, {
       { holes: [{ x1: 40, x2: 184 }], bridges: [{ x1: 40, x2: 184, sag: 10, period: 140, phase: 40, gaps: [[78, 94], [132, 148]] }], barrels: { kind: "bird", count: 2, speed: 0.8 }, coins: [{ x: 112, y: 170 }, { x: 200, y: 164 }] },
       { holes: [{ x1: 60, x2: 170 }], ropes: [{ px: 115, py: 44, len: 128, amp: 0.6, period: 165 }], barrels: { kind: "bird", count: 2, speed: 0.9 }, coins: [{ x: 30, y: 164 }, { x: 115, y: 172 }], goal: { x: 206 } }
     ],
-    knobs: { speedMul: 1.2, timeLimit: 110, barrelGap: 100, barrelJitter: 40 }
+    knobs: { speedMul: 1.2, timeLimit: 80 /* was 110 */, barrelGap: 100, barrelJitter: 40 }
   },
   // L4 Boar Charge: a wild boar charges down the trail (watch for the "!"): jump it or swing over it on a vine, all the way to giant Skull Rock
   boarCharge: {
@@ -663,7 +663,7 @@ Object.assign(RUNNER_LAYOUTS, {
       { quick: [{ x1: 30, x2: 70 }], crates: [{ x: 140, w: 16, h: 10 }], barrels: { kind: "boar", count: 2, speed: 1.55 }, coins: [{ x: 100, y: 164 }, { x: 190, y: 164 }] },
       { ropes: [{ px: 80, py: 50, len: 124, amp: 0.55, period: 150 }], barrels: { kind: "boar", count: 2, speed: 1.55 }, coins: [{ x: 40, y: 164 }, { x: 80, y: 172 }], captain: { x: 196 } }
     ],
-    knobs: { speedMul: 1.3, timeLimit: 100, barrelGap: 100, barrelJitter: 50, winFrames: 300 }
+    knobs: { speedMul: 1.3, timeLimit: 80 /* was 100 */, barrelGap: 100, barrelJitter: 50, winFrames: 300 }
   }
 });
 const SKULL_BY_LEVEL = ["riverCrossing", "ropeBridges", "jungleGauntlet", "boarCharge"];
@@ -686,7 +686,7 @@ Object.assign(RUNNER_LAYOUTS, {
       { vipers: [{ x: 70, period: 150 }, { x: 156, period: 150, phase: 75 }], barrels: { kind: "boulder", count: 2, speed: 0.7 }, coins: [{ x: 40, y: 164 }, { x: 112, y: 164 }] },
       { holes: [{ x1: 64, x2: 168 }], ropes: [{ px: 116, py: 46, len: 128, amp: 0.6, period: 175 }], coins: [{ x: 40, y: 164 }, { x: 196, y: 164 }], goal: { x: 206 } }
     ],
-    knobs: { speedMul: 1.15, timeLimit: 120, barrelGap: 150, barrelJitter: 40, introFrames: 190 }
+    knobs: { speedMul: 1.15, timeLimit: 85 /* was 120 */, barrelGap: 150, barrelJitter: 40, introFrames: 190 }
   },
   // L2 Rocky Slope: boulders rolling down, and falling rocks (watch for the shadow, then the rock drops)
   rockySlope: {
@@ -697,7 +697,7 @@ Object.assign(RUNNER_LAYOUTS, {
       { holes: [{ x1: 90, x2: 112 }], falls: [{ x: 60, period: 160 }, { x: 150, period: 160, phase: 80 }], barrels: { kind: "boulder", count: 3, speed: 0.9 }, coins: [{ x: 101, y: 164 }, { x: 180, y: 164 }] },
       { crates: [{ x: 150, w: 16, h: 12 }], falls: [{ x: 70, period: 170 }, { x: 120, period: 170, phase: 85 }], barrels: { kind: "boulder", count: 1, speed: 0.75 }, coins: [{ x: 40, y: 164 }, { x: 95, y: 164 }], goal: { x: 206 } }
     ],
-    knobs: { speedMul: 1.2, timeLimit: 115, barrelGap: 120 }
+    knobs: { speedMul: 1.2, timeLimit: 75 /* was 115 */, barrelGap: 120 }
   },
   // L3 Canyon Crossing: swaying rope bridges over deep gaps (missing planks), vipers waiting on the far side
   canyonCrossing: {
@@ -709,7 +709,7 @@ Object.assign(RUNNER_LAYOUTS, {
       { holes: [{ x1: 90, x2: 200 }], bridges: [{ x1: 90, x2: 200, sag: 10, period: 140, phase: 40, gaps: [[124, 140], [164, 178]] }], vipers: [{ x: 50, period: 140, phase: 40 }], falls: [{ x: 70, period: 160, phase: 50 }], coins: [{ x: 50, y: 164 }, { x: 152, y: 168 }] },
       { holes: [{ x1: 30, x2: 120 }], bridges: [{ x1: 30, x2: 120, sag: 8, period: 130, gaps: [[70, 84]] }], vipers: [{ x: 160, period: 140, phase: 20 }], falls: [{ x: 136, period: 160, phase: 90 }, { x: 60, period: 160, phase: 10 }], coins: [{ x: 77, y: 168 }, { x: 190, y: 164 }], goal: { x: 206 } }
     ],
-    knobs: { speedMul: 1.25, timeLimit: 105, barrelGap: 120 }
+    knobs: { speedMul: 1.25, timeLimit: 80 /* was 105 */, barrelGap: 120 }
   },
   // L4 The Mud Slide: Rex slides down the muddy slope and can't stop (right = faster, left = brake); jump the rocks and logs,
   // all the way to the lagoon shore, just as Pete rows away with the rubies
@@ -722,7 +722,7 @@ Object.assign(RUNNER_LAYOUTS, {
       { mud: true, holes: [{ x1: 100, x2: 124 }], crates: [{ x: 50, w: 14, h: 7 }], falls: [{ x: 160, period: 160, phase: 80 }], barrels: { kind: "log", count: 2, speed: 0.6 }, coins: [{ x: 112, y: 164 }, { x: 180, y: 164 }] },
       { mud: true, crates: [{ x: 70, w: 14, h: 7 }], falls: [{ x: 120, period: 150 }], coins: [{ x: 40, y: 164 }, { x: 120, y: 164 }], goal: { x: 170 }, boat: { x: 204 } }
     ],
-    knobs: { speedMul: 1.3, timeLimit: 100, barrelGap: 120, slideSpeed: 1.7, winFrames: 340 }
+    knobs: { speedMul: 1.3, timeLimit: 45 /* was 100 */, barrelGap: 120, slideSpeed: 1.7, winFrames: 340 }
   }
 });
 const MOUNTAIN_BY_LEVEL = ["mountainTrail", "rockySlope", "canyonCrossing", "mudSlide"];
