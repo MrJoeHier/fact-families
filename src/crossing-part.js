@@ -594,6 +594,12 @@ const CrossingEngine = (() => {
           if (t > 110 && t < 160) G.bubble(Math.min(170, hx), cy - 30, layout.sailLine != null ? layout.sailLine : "YE CAN'T CATCH ME!");
           return;
         }
+        if (goal.type === "ship") {   // Joe t385u: on the ship (Level 4) Pete runs along the deck to the bow and stops there, still on the boat
+          const sh = goal.ship, bowX = sh.x1 - 8, run = layout.captain.x + Math.max(0, t - 70) * 1.6, px = Math.min(bowX, run), stopped = run >= bowX;
+          G.drawCaptain(px, cy - (shipRise(sh, px) || 0), !stopped && t >= 70 && (t >> 3) & 1 ? "run" : "stand", t < 70 || stopped);
+          if (t > 10 && t < 110) G.bubble(Math.min(170, px), cy - 24 - (shipRise(sh, px) || 0), (layout.capLine != null ? layout.capLine : "BLAST! A STOWAWAY!"));
+          return;
+        }
         const cx = layout.captain.x + Math.max(0, t - 70) * 1.6;
         if (cx < W + 20) G.drawCaptain(cx, cy, (t >> 3) & 1 ? "run" : "stand", t < 70);
         if (t > 10 && t < 110) G.bubble(Math.min(170, cx), cy - 24, (layout.capLine != null ? layout.capLine : "BLAST! A STOWAWAY!"));
