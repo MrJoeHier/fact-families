@@ -344,7 +344,7 @@ const newRec = () => ({ id: "guest", name: "Guest", v: 2, map: 2, pools: {}, jou
 function normRec(r) {
   r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3;
   r.points = r.points || { total: 0, paid: {} };
-  r.shop = shopNorm(r.shop);
+  r.shop = shopNorm(r.shop, r.treasure);
   // map v2 (final story plan, 2026-11-30): same 10 stops and the same math at each stop, but most stops changed game, so the
   // per-level collected-coin lists (indices into the old game's coins) are cleared. Stop, level, lives, treasure and facts all stay.
   if ((r.map || 1) < 2) { r.coins = {}; r.map = 2; r.ts = Date.now(); }
@@ -353,12 +353,17 @@ function normRec(r) {
 /* ---- Outfit Shop save (inside the record, so a signed-in player's ff_users.data JSON carries it; guests keep it on this device) ----
    shop: { spent, owned: [ids], open: [collection numbers], wearing }. Coins to spend = coins found (treasure) - spent.
    Spending never touches points or treasure. A collection opens when coins to spend reach its unlock amount and stays open. */
-function shopNorm(sh) {
+function shopNorm(sh, treasure) {
   sh = sh && typeof sh === "object" ? sh : {};
   const ok = id => !!Wardrobe.byId[id];
-  return { spent: Math.max(0, Math.floor(+sh.spent || 0)), owned: Array.isArray(sh.owned) ? sh.owned.filter((id, i, a) => ok(id) && id !== "classic" && a.indexOf(id) === i) : [],
+  const out = { spent: Math.max(0, Math.floor(+sh.spent || 0)), owned: Array.isArray(sh.owned) ? sh.owned.filter((id, i, a) => ok(id) && id !== "classic" && a.indexOf(id) === i) : [],
     open: Array.isArray(sh.open) ? sh.open.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [1], wearing: ok(sh.wearing) ? sh.wearing : "classic",
-    seen: Array.isArray(sh.seen) ? sh.seen.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [] };   // collections Rex could afford at the last shop visit (map glow)
+    seen: Array.isArray(sh.seen) ? sh.seen.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [] };   // collections already glowed on the map (opened in the shop)
+  // Joe t398u: collections unlock for good. Also open the starting one, any collection with an outfit already owned, and (when the
+  // coins found are known) any collection whose amount the wallet covers right now; this upgrades saves from before the change.
+  const w = Math.max(0, Math.floor(+treasure || 0) - out.spent), add = n => { if (out.open.indexOf(n) < 0) out.open.push(n); };
+  add(1); out.owned.forEach(id => add(Wardrobe.byId[id].row)); if (treasure != null) Wardrobe.ROWS.forEach(R => { if (w >= R.unlock) add(R.n); });
+  out.open.sort(); return out;
 }
 const Progress = {
   cur: null, mode: "guest", db: LocalDB, name: "Guest",
@@ -402,7 +407,7 @@ const Progress = {
     if (!(this.cur.journey && this.cur.journey.tp)) FFCloud.touchReach(this.cur, this.cur.ts);
     this.db.save(this.snapshot());
   },
-  addTreasure(n) { this.cur.treasure = (this.cur.treasure || 0) + n; this.save(); },
+  addTreasure(n) { this.cur.treasure = (this.cur.treasure || 0) + n; this.save(); shopOpenRows(); },   // a collection unlocks the moment the wallet reaches it
   // points (separate from coins/treasure; only ever go up). A journey started by the teacher Jump / "Play arcade" tools
   // (journey.tp) and Arcade Test runs earn nothing.
   get points() { return (this.cur && this.cur.points && this.cur.points.total) || 0; },
@@ -1895,6 +1900,7 @@ function mapScreen(rexFrom) {
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk"><span>' + esc(story.head) + (J.carry ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + "</span>" + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
   // Joe t351u: a slim one-line header like the arcade HUD (coins in the wallet · Level N: Name · points), no "Fact Families Adventure",
   // no rule/hint lines under the map; the scoreboard trophy is on the map art (mapTrophySvg in map-part.js).
+  if (Progress.cur) shopOpenRows();
   const wallet = Progress.cur ? shopWallet() : 0;   // Joe t358u: the level name shows once, in the story box by Go, not in the header
   // Joe t361u: the map's top bar mirrors the arcade HUD: heart x lives and coin + wallet on the left, the 6-digit yellow score on the right (no clock, no level name)
   const lives = J.phase === "arcade" ? (J.lives || 0) : (J.carry || 0), score = String(Math.max(0, Math.floor(Progress.points || 0))).padStart(6, "0");
@@ -1937,12 +1943,12 @@ function teacherPanel() {
    Buying spends coins to spend (treasure - shop.spent); points and treasure never go down. Locked collections show their name,
    a lock and closed doors. The unlock amounts (Wardrobe.ROWS[].unlock) stay in code. */
 const SHOP_OK = new WeakSet();   // shop objects already normalized (so callers holding one keep editing the live save)
-function shopState() { const r = Progress.cur; if (!r.shop || !SHOP_OK.has(r.shop)) { r.shop = shopNorm(r.shop); SHOP_OK.add(r.shop); } return r.shop; }
+function shopState() { const r = Progress.cur; if (!r.shop || !SHOP_OK.has(r.shop)) { r.shop = shopNorm(r.shop, r.treasure); SHOP_OK.add(r.shop); } return r.shop; }
 function shopWallet() { return Math.max(0, Math.floor(Progress.cur.treasure || 0) - shopState().spent); }
 function shopOpenRows() {   // a collection opens when coins to spend reach its amount, and stays open after spending
   const sh = shopState(), w = shopWallet(); let ch = false;
   Wardrobe.ROWS.forEach(R => { if (w >= R.unlock && sh.open.indexOf(R.n) < 0) { sh.open.push(R.n); ch = true; } });
-  if (ch) { sh.open.sort(); Progress.save(); }
+  if (ch) { sh.open.sort(); Progress.save(); Progress.sync(); }   // Joe t398u: unlocked for good, saved the moment it happens
   return sh.open;
 }
 /* Joe t394u: the shop on the map glows once per collection: the first time a collection is open AND the wallet covers an outfit in

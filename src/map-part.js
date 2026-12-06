@@ -260,15 +260,18 @@ function mapShopSvg(Ly) {
   const u = MAP_U, at = (Ly.L.shop || [5, 187]), x = at[0] * u, y = at[1] * u, w = MAP_SHOP.w * u, h = MAP_SHOP.h * u;
   const glow = !!mapShopNew();
   // Joe t394u: something new to buy -> a soft pixel-gold halo behind the shop and four twinkling sparkles (steady glow with reduced motion)
-  const GC = MC.gold, halo = (p, op) => '<g fill="' + GC + '" opacity="' + op + '"><rect x="' + (-p) + '" y="' + (-p + u * 3) + '" width="' + (w + 2 * p) + '" height="' + (h + 2 * p - u * 6) + '"/>' +
-    '<rect x="' + (-p + u * 3) + '" y="' + (-p) + '" width="' + (w + 2 * p - u * 6) + '" height="' + (h + 2 * p) + '"/><rect x="' + (-p + u) + '" y="' + (-p + u) + '" width="' + (w + 2 * p - u * 2) + '" height="' + (h + 2 * p - u * 2) + '"/></g>';
+  // the halo is held inside the map frame on the left (the shop sits near the left edge), so it never spills over the border
+  const GC = MC.gold, lmax = Math.max(0, x - u * 4), halo = (p, op) => { const l = Math.min(p, lmax), r = (x0, y0, x1, y1) => '<rect x="' + x0 + '" y="' + y0 + '" width="' + (x1 - x0) + '" height="' + (y1 - y0) + '"/>';
+    return '<g fill="' + GC + '" opacity="' + op + '">' + r(-l, -p + u * 3, w + p, h + p - u * 3) + r(-Math.max(0, l - u * 3), -p, w + p - u * 3, h + p) + r(-Math.max(0, l - u), -p + u, w + p - u, h + p - u) + "</g>"; };
   const spark = (sx, sy, k) => '<g class="mshopspk k' + k + '" transform="translate(' + sx + " " + sy + ')" fill="#fff6b0"><rect x="' + (-u / 2) + '" y="' + (-u * 2.5) + '" width="' + u + '" height="' + (u * 5) + '"/><rect x="' + (-u * 2.5) + '" y="' + (-u / 2) + '" width="' + (u * 5) + '" height="' + u + '"/></g>';
   return '<g class="mshop' + (glow ? " canbuy" : "") + '" data-act="shop" role="button" tabindex="0" aria-label="Outfit Shop' + (glow ? ": something new to buy" : "") + '" transform="translate(' + x + " " + y + ')">' +
     '<rect class="hit" x="-12" y="-44" width="' + (w + 24) + '" height="' + (h + 52) + '" fill="#000" fill-opacity="0"/>' +
     (glow ? '<g class="mshopglow">' + halo(u * 6, .3) + halo(u * 3, .5) + "</g>" : "") +
+    // Joe t398u: with the glow the building itself swells in and out, scaled from its bottom middle so it stays planted (mshopPulse)
+    '<g transform="translate(' + (w / 2) + " " + h + ')"><g class="mshoppulse"><g transform="translate(' + (-w / 2) + " " + (-h) + ')">' +
     '<image href="' + mapShopArt() + '" width="' + w + '" height="' + h + '" style="image-rendering:pixelated"/>' +
     // a gold coin bobbing over the sign
-    '<g class="mshopcoin" transform="translate(' + (w / 2) + ' -24)"><path d="' + mpDisc(4) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" fill="' + MC.gold + '"/><rect x="-4" y="-8" width="4" height="12" fill="#fff6b0"/><rect x="4" y="-4" width="4" height="8" fill="#c98a12"/></g>' +
+    '<g class="mshopcoin" transform="translate(' + (w / 2) + ' -24)"><path d="' + mpDisc(4) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" fill="' + MC.gold + '"/><rect x="-4" y="-8" width="4" height="12" fill="#fff6b0"/><rect x="4" y="-4" width="4" height="8" fill="#c98a12"/></g></g></g></g>' +
     (glow ? spark(u * 2, -u * 4, 1) + spark(w + u * 5, u * 8, 2) + spark(w - u * 3, -u * 5, 3) + spark(w + u * 4, h - u, 4) : "") + "</g>";
 }
 // Joe t351u: the scoreboard trophy sits on the map art itself, not in the header; Joe t360u: under the compass, in the open water above the town. Same HIGH SCORES board (data-act="board").

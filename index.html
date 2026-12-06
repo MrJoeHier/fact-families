@@ -723,11 +723,13 @@ header .hwal.bump b { display:inline-block; animation:walbump .45s ease; }
 .mapsvg .mshop:hover image, .mapsvg .mshop:focus image { filter:brightness(1.12); }
 .mapsvg .mshop:focus { outline:none; }
 .mapsvg .mshopcoin { animation:mshopBob 1.4s steps(4) infinite; }
-.mapsvg .mshop.canbuy .mshopglow { animation:mshopGlow 1.6s steps(4) infinite; }
+.mapsvg .mshop.canbuy .mshopglow { animation:mshopGlow 1.6s ease-in-out infinite; }
+.mapsvg .mshoppulse { transform-origin:0 0; } .mapsvg .mshop.canbuy .mshoppulse { animation:mshopPulse 1.6s ease-in-out infinite; }
+@keyframes mshopPulse { 0%, 100% { transform:scale(1); } 50% { transform:scale(1.09); } }
 .mapsvg .mshopspk { opacity:0; animation:mshopSpk 1.6s steps(2) infinite; } .mapsvg .mshopspk.k2 { animation-delay:.4s; } .mapsvg .mshopspk.k3 { animation-delay:.8s; } .mapsvg .mshopspk.k4 { animation-delay:1.2s; }
 @keyframes mshopGlow { 0%, 100% { opacity:.45; } 50% { opacity:1; } }
 @keyframes mshopSpk { 0%, 60%, 100% { opacity:0; } 25% { opacity:1; } }
-@media (prefers-reduced-motion: reduce) { .mapsvg .mshop.canbuy .mshopglow { animation:none; opacity:.85; } .mapsvg .mshopspk { animation:none; opacity:.9; } }
+@media (prefers-reduced-motion: reduce) { .mapsvg .mshop.canbuy .mshopglow { animation:none; opacity:.85; } .mapsvg .mshop.canbuy .mshoppulse { animation:none; transform:none; } .mapsvg .mshopspk { animation:none; opacity:.9; } }
 @keyframes mshopBob { 0%, 100% { translate:0 0; } 50% { translate:0 -8px; } }
 .cscreen.shop { flex-direction:column; align-items:stretch; justify-content:flex-start; color:#3b2a1a; font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
   background:radial-gradient(ellipse at 50% 20%, #5a3b20 0%, #3a2615 60%, #1a0f07 100%); }
@@ -5037,15 +5039,18 @@ function mapShopSvg(Ly) {
   const u = MAP_U, at = (Ly.L.shop || [5, 187]), x = at[0] * u, y = at[1] * u, w = MAP_SHOP.w * u, h = MAP_SHOP.h * u;
   const glow = !!mapShopNew();
   // Joe t394u: something new to buy -> a soft pixel-gold halo behind the shop and four twinkling sparkles (steady glow with reduced motion)
-  const GC = MC.gold, halo = (p, op) => '<g fill="' + GC + '" opacity="' + op + '"><rect x="' + (-p) + '" y="' + (-p + u * 3) + '" width="' + (w + 2 * p) + '" height="' + (h + 2 * p - u * 6) + '"/>' +
-    '<rect x="' + (-p + u * 3) + '" y="' + (-p) + '" width="' + (w + 2 * p - u * 6) + '" height="' + (h + 2 * p) + '"/><rect x="' + (-p + u) + '" y="' + (-p + u) + '" width="' + (w + 2 * p - u * 2) + '" height="' + (h + 2 * p - u * 2) + '"/></g>';
+  // the halo is held inside the map frame on the left (the shop sits near the left edge), so it never spills over the border
+  const GC = MC.gold, lmax = Math.max(0, x - u * 4), halo = (p, op) => { const l = Math.min(p, lmax), r = (x0, y0, x1, y1) => '<rect x="' + x0 + '" y="' + y0 + '" width="' + (x1 - x0) + '" height="' + (y1 - y0) + '"/>';
+    return '<g fill="' + GC + '" opacity="' + op + '">' + r(-l, -p + u * 3, w + p, h + p - u * 3) + r(-Math.max(0, l - u * 3), -p, w + p - u * 3, h + p) + r(-Math.max(0, l - u), -p + u, w + p - u, h + p - u) + "</g>"; };
   const spark = (sx, sy, k) => '<g class="mshopspk k' + k + '" transform="translate(' + sx + " " + sy + ')" fill="#fff6b0"><rect x="' + (-u / 2) + '" y="' + (-u * 2.5) + '" width="' + u + '" height="' + (u * 5) + '"/><rect x="' + (-u * 2.5) + '" y="' + (-u / 2) + '" width="' + (u * 5) + '" height="' + u + '"/></g>';
   return '<g class="mshop' + (glow ? " canbuy" : "") + '" data-act="shop" role="button" tabindex="0" aria-label="Outfit Shop' + (glow ? ": something new to buy" : "") + '" transform="translate(' + x + " " + y + ')">' +
     '<rect class="hit" x="-12" y="-44" width="' + (w + 24) + '" height="' + (h + 52) + '" fill="#000" fill-opacity="0"/>' +
     (glow ? '<g class="mshopglow">' + halo(u * 6, .3) + halo(u * 3, .5) + "</g>" : "") +
+    // Joe t398u: with the glow the building itself swells in and out, scaled from its bottom middle so it stays planted (mshopPulse)
+    '<g transform="translate(' + (w / 2) + " " + h + ')"><g class="mshoppulse"><g transform="translate(' + (-w / 2) + " " + (-h) + ')">' +
     '<image href="' + mapShopArt() + '" width="' + w + '" height="' + h + '" style="image-rendering:pixelated"/>' +
     // a gold coin bobbing over the sign
-    '<g class="mshopcoin" transform="translate(' + (w / 2) + ' -24)"><path d="' + mpDisc(4) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" fill="' + MC.gold + '"/><rect x="-4" y="-8" width="4" height="12" fill="#fff6b0"/><rect x="4" y="-4" width="4" height="8" fill="#c98a12"/></g>' +
+    '<g class="mshopcoin" transform="translate(' + (w / 2) + ' -24)"><path d="' + mpDisc(4) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" fill="' + MC.gold + '"/><rect x="-4" y="-8" width="4" height="12" fill="#fff6b0"/><rect x="4" y="-4" width="4" height="8" fill="#c98a12"/></g></g></g></g>' +
     (glow ? spark(u * 2, -u * 4, 1) + spark(w + u * 5, u * 8, 2) + spark(w - u * 3, -u * 5, 3) + spark(w + u * 4, h - u, 4) : "") + "</g>";
 }
 // Joe t351u: the scoreboard trophy sits on the map art itself, not in the header; Joe t360u: under the compass, in the open water above the town. Same HIGH SCORES board (data-act="board").
@@ -5741,7 +5746,7 @@ const newRec = () => ({ id: "guest", name: "Guest", v: 2, map: 2, pools: {}, jou
 function normRec(r) {
   r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3;
   r.points = r.points || { total: 0, paid: {} };
-  r.shop = shopNorm(r.shop);
+  r.shop = shopNorm(r.shop, r.treasure);
   // map v2 (final story plan, 2026-11-30): same 10 stops and the same math at each stop, but most stops changed game, so the
   // per-level collected-coin lists (indices into the old game's coins) are cleared. Stop, level, lives, treasure and facts all stay.
   if ((r.map || 1) < 2) { r.coins = {}; r.map = 2; r.ts = Date.now(); }
@@ -5750,12 +5755,17 @@ function normRec(r) {
 /* ---- Outfit Shop save (inside the record, so a signed-in player's ff_users.data JSON carries it; guests keep it on this device) ----
    shop: { spent, owned: [ids], open: [collection numbers], wearing }. Coins to spend = coins found (treasure) - spent.
    Spending never touches points or treasure. A collection opens when coins to spend reach its unlock amount and stays open. */
-function shopNorm(sh) {
+function shopNorm(sh, treasure) {
   sh = sh && typeof sh === "object" ? sh : {};
   const ok = id => !!Wardrobe.byId[id];
-  return { spent: Math.max(0, Math.floor(+sh.spent || 0)), owned: Array.isArray(sh.owned) ? sh.owned.filter((id, i, a) => ok(id) && id !== "classic" && a.indexOf(id) === i) : [],
+  const out = { spent: Math.max(0, Math.floor(+sh.spent || 0)), owned: Array.isArray(sh.owned) ? sh.owned.filter((id, i, a) => ok(id) && id !== "classic" && a.indexOf(id) === i) : [],
     open: Array.isArray(sh.open) ? sh.open.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [1], wearing: ok(sh.wearing) ? sh.wearing : "classic",
-    seen: Array.isArray(sh.seen) ? sh.seen.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [] };   // collections Rex could afford at the last shop visit (map glow)
+    seen: Array.isArray(sh.seen) ? sh.seen.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [] };   // collections already glowed on the map (opened in the shop)
+  // Joe t398u: collections unlock for good. Also open the starting one, any collection with an outfit already owned, and (when the
+  // coins found are known) any collection whose amount the wallet covers right now; this upgrades saves from before the change.
+  const w = Math.max(0, Math.floor(+treasure || 0) - out.spent), add = n => { if (out.open.indexOf(n) < 0) out.open.push(n); };
+  add(1); out.owned.forEach(id => add(Wardrobe.byId[id].row)); if (treasure != null) Wardrobe.ROWS.forEach(R => { if (w >= R.unlock) add(R.n); });
+  out.open.sort(); return out;
 }
 const Progress = {
   cur: null, mode: "guest", db: LocalDB, name: "Guest",
@@ -5799,7 +5809,7 @@ const Progress = {
     if (!(this.cur.journey && this.cur.journey.tp)) FFCloud.touchReach(this.cur, this.cur.ts);
     this.db.save(this.snapshot());
   },
-  addTreasure(n) { this.cur.treasure = (this.cur.treasure || 0) + n; this.save(); },
+  addTreasure(n) { this.cur.treasure = (this.cur.treasure || 0) + n; this.save(); shopOpenRows(); },   // a collection unlocks the moment the wallet reaches it
   // points (separate from coins/treasure; only ever go up). A journey started by the teacher Jump / "Play arcade" tools
   // (journey.tp) and Arcade Test runs earn nothing.
   get points() { return (this.cur && this.cur.points && this.cur.points.total) || 0; },
@@ -7292,6 +7302,7 @@ function mapScreen(rexFrom) {
   if (story) info = '<div class="mstory"' + (J.stop === E.END_STOP ? "" : ' data-act="mstart" role="button" aria-label="Start landmark ' + J.stop + '"') + '><div class="msk"><span>' + esc(story.head) + (J.carry ? ' <span class="carry">Carried over: ' + J.carry + "</span>" : "") + "</span>" + '</div><p class="mst" id="mstext" aria-label="' + esc(story.text) + '"></p></div>';
   // Joe t351u: a slim one-line header like the arcade HUD (coins in the wallet · Level N: Name · points), no "Fact Families Adventure",
   // no rule/hint lines under the map; the scoreboard trophy is on the map art (mapTrophySvg in map-part.js).
+  if (Progress.cur) shopOpenRows();
   const wallet = Progress.cur ? shopWallet() : 0;   // Joe t358u: the level name shows once, in the story box by Go, not in the header
   // Joe t361u: the map's top bar mirrors the arcade HUD: heart x lives and coin + wallet on the left, the 6-digit yellow score on the right (no clock, no level name)
   const lives = J.phase === "arcade" ? (J.lives || 0) : (J.carry || 0), score = String(Math.max(0, Math.floor(Progress.points || 0))).padStart(6, "0");
@@ -7334,12 +7345,12 @@ function teacherPanel() {
    Buying spends coins to spend (treasure - shop.spent); points and treasure never go down. Locked collections show their name,
    a lock and closed doors. The unlock amounts (Wardrobe.ROWS[].unlock) stay in code. */
 const SHOP_OK = new WeakSet();   // shop objects already normalized (so callers holding one keep editing the live save)
-function shopState() { const r = Progress.cur; if (!r.shop || !SHOP_OK.has(r.shop)) { r.shop = shopNorm(r.shop); SHOP_OK.add(r.shop); } return r.shop; }
+function shopState() { const r = Progress.cur; if (!r.shop || !SHOP_OK.has(r.shop)) { r.shop = shopNorm(r.shop, r.treasure); SHOP_OK.add(r.shop); } return r.shop; }
 function shopWallet() { return Math.max(0, Math.floor(Progress.cur.treasure || 0) - shopState().spent); }
 function shopOpenRows() {   // a collection opens when coins to spend reach its amount, and stays open after spending
   const sh = shopState(), w = shopWallet(); let ch = false;
   Wardrobe.ROWS.forEach(R => { if (w >= R.unlock && sh.open.indexOf(R.n) < 0) { sh.open.push(R.n); ch = true; } });
-  if (ch) { sh.open.sort(); Progress.save(); }
+  if (ch) { sh.open.sort(); Progress.save(); Progress.sync(); }   // Joe t398u: unlocked for good, saved the moment it happens
   return sh.open;
 }
 /* Joe t394u: the shop on the map glows once per collection: the first time a collection is open AND the wallet covers an outfit in
