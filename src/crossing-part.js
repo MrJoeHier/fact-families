@@ -664,7 +664,7 @@ const CROSSING_LAYOUTS = {
       { row: 1, type: "water", kind: "barrels", dir: 1, speed: 0.45, len: 32, count: 4, spacing: 80, offset: 20 },
       { row: 2, type: "water", kind: "log", dir: -1, speed: 0.32, len: 64, count: 3, spacing: 128, offset: 40 },
       { row: 3, type: "water", kind: "boat", dir: 1, speed: 0.4, len: 44, count: 3, spacing: 110, offset: 10 },
-      { row: 4, type: "dock", ground: "plank", kind: "rbarrel", dir: 1, speed: 0.6, len: 10, count: 3, spacing: 80, offset: 20 },   // Joe 2026-12-02 (t233u): was an empty rest pier: barrels roll along the planks
+      { row: 4, type: "dock", ground: "plank" },   // Joe t405u: the second row of rolling barrels is gone (a breather): plain planks, nothing to dodge (t233u had barrels rolling here)
       { row: 5, type: "water", kind: "log", dir: 1, speed: 0.3, len: 64, count: 3, spacing: 128 },
       { row: 6, type: "water", kind: "boat", dir: -1, speed: 0.38, len: 44, count: 3, spacing: 110, offset: 30 },
       { row: 7, type: "water", kind: "barrels", dir: 1, speed: 0.48, len: 32, count: 4, spacing: 80, offset: 50 },
