@@ -8021,8 +8021,20 @@ function perfectCoinFx(done) {   // Joe t400u/t403u: ONE announcement: PERFECT M
   const title = pcText("PERFECT MATH!"), pts = pcText("+1,000 POINTS +");
   const tag = $("#tag"); if (tag) tag.style.visibility = "hidden";   // the small mastery tag would peek through the glow
   // sizes: title 5 px per pixel on a ~724 px board; the line under it (text 0.7x, coin 1.4x)
-  let u = W / 145; u = Math.max(1.5, Math.min(u, H * 0.5 / (title.height + 1 + 9 * 1.4)));
-  const tS = Math.max(1, Math.round(u)), cS = Math.max(2, Math.round(u * 1.4)), pS = Math.max(1, Math.round(u * 0.7)), k = u / 5;
+  // sizes: title 5 px per pixel on a ~724 px board, the line under it (text 0.7x, coin 1.25x); shrink until the whole message clears the
+  // top of the equation's digits with a gap, whatever the answer's width (a short answer sits right under the coin)
+  const eqEl = $("#eq"), pr = pl.getBoundingClientRect(), er = eqEl && eqEl.firstChild ? eqEl.getBoundingClientRect() : null;
+  const efs = (eqEl && parseFloat(eqEl.style.fontSize)) || 60, base = Math.max(3, H * 0.012);
+  let inkDrop = efs * 0.1;   // where the digits' ink starts below the equation box top: measured with the equation's own font, else a safe guess
+  try { const cs = getComputedStyle(eqEl), mx = pcCanvas(4, 4).getContext("2d"); mx.font = cs.fontWeight + " " + efs + "px " + cs.fontFamily; mx.textBaseline = "top";
+    const m = mx.measureText("0123456789"); if (m.actualBoundingBoxAscent != null && isFinite(m.actualBoundingBoxAscent)) inkDrop = Math.max(0, -m.actualBoundingBoxAscent); } catch (e) {}
+  const glyphTop = er ? er.top - pr.top + inkDrop : H * 0.4;
+  let u = W / 145, tS, cS, pS, k;
+  for (;;) {
+    tS = Math.max(1, Math.round(u)); cS = Math.max(2, Math.round(u * 1.25)); pS = Math.max(2, Math.round(u * 0.85)); k = u / 5;
+    if (base + 6 * k + title.height * tS + 2 * k + 9 * cS + 8 <= glyphTop || u <= 1.5) break;
+    u -= 0.25;
+  }
   const IN = 0.25, HOLD = 2.0, OUT = 0.3, T = IN + HOLD + OUT, RISE = 26 * k, DRIFT = 6 * k, t0 = performance.now();
   let landed = false, fin = false;
   const eOut = t => 1 - (1 - t) * (1 - t), eIn = t => t * t, cl = t => t < 0 ? 0 : t > 1 ? 1 : t;
@@ -8036,12 +8048,12 @@ function perfectCoinFx(done) {   // Joe t400u/t403u: ONE announcement: PERFECT M
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false; x.globalAlpha = 1;
     const coin = pcCoin(still ? 0 : g * 1.3 + 0.05);
     const tw = title.width * tS, th = title.height * tS, cw = coin.width * cS, ch = coin.height * cS, pw = pts.width * pS, gap = 4 * k;
-    const rowW = pw + gap + cw, contH = th + 3 * k + ch, cx = W / 2, top = Math.max(3, H * 0.012) + DRIFT + dy, cy = top + contH / 2;
+    const rowW = pw + gap + cw, contH = th + 2 * k + ch, cx = W / 2, top = base + DRIFT + dy, cy = top + contH / 2;
     const gr = x.createRadialGradient(cx, cy, 0, cx, cy, Math.max(tw, rowW) * 0.62);
     gr.addColorStop(0, "rgba(255,210,63,0.38)"); gr.addColorStop(0.55, "rgba(255,210,63,0.17)"); gr.addColorStop(1, "rgba(255,210,63,0)");
     x.globalAlpha = op; x.fillStyle = gr; x.save(); x.translate(cx, cy); x.scale(1.25, 0.62); x.translate(-cx, -cy); x.fillRect(cx - tw, cy - tw, tw * 2, tw * 2); x.restore();
     blit(title, cx, top + th / 2, tS, op);
-    const ry = top + th + 3 * k + ch / 2, lx = cx - rowW / 2;
+    const ry = top + th + 2 * k + ch / 2, lx = cx - rowW / 2;
     blit(pts, lx + pw / 2, ry, pS, op);
     blit(coin, lx + pw + gap + cw / 2, ry, cS, op);
     if (!still) {   // a short sparkle burst as it lands
