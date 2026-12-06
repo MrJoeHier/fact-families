@@ -8,7 +8,7 @@ const LK = { guest: "ff.guest.v2", settings: "ff.settings.v1", intro: "ff.intro.
 const settings = Object.assign({ sound: true, haptics: true }, lget(LK.settings, {}));
 const ASSETS = { rex: "assets/rex-young-avatar.jpg", title: "assets/title-pirate-ship.jpg", lose: "assets/lose-math-v3.jpg", loseArcade: "assets/lose-arcade-pirate-ship.jpg" }; // single place so the one-file build inlines each image once
 document.documentElement.style.setProperty("--rex", 'url("' + ASSETS.rex + '")');
-const DEBUG = /[?&]debug=1/.test(location.search);
+const DEBUG = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]debug=1/.test(location.search);   // test helpers only on a local test server, never on the live site
 let DUELT = null;   // an Arcade Test duel (LM11): { snap: the real save as JSON, lv }; nothing is saved while it runs and the save is put back when it ends
 let ANIM = 1; // 0 in tests to skip animations
 
@@ -1855,7 +1855,7 @@ function mapScreen(rexFrom) {
   cine('<div class="cscreen map"><div class="mtop mhud"><span class="mhl" aria-label="' + lives + (lives === 1 ? " life" : " lives") + '">' + mapHudSpr("heart") + "<b>x" + lives + '</b></span>' +
     '<span class="mwal" aria-label="' + wallet + ' coins in your wallet">' + mapHudSpr("coin") + "<b>" + wallet + "</b></span>" +
     '<div class="mtitle" id="mtitle" aria-hidden="true"></div><span class="mscore" aria-label="' + (Progress.noPoints ? "Teacher test: no points" : fmtPts(Progress.points) + " points") + '">' + score + "</span>" +
-    '<span class="mtools">' + (DEBUG ? '<button class="icon-btn mdbg" data-act="teacher" aria-label="Teacher tools">⚙︎</button>' : "") + '<button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></span></div>' +
+    '<span class="mtools"><button class="marc mhome" data-act="title" aria-label="Back to the title">⌂ Title</button></span></div>' +
     '<div class="mwrap">' + mapSvg(J.op, J.done ? E.END_STOP : J.stop, rexFrom, Progress.best.done ? E.END_STOP : Progress.best.stop, Progress.best) + '</div>' + '<div class="mbar' + (story ? " storied" : "") + '">' + (story ? info : '<div class="minfo">' + info + conq + "</div>") + btn + "</div></div>", "map");
   if (story) {
     typeStory(document.getElementById("mstext"), story.text, rexFrom ? 1500 * ANIM : 450);
@@ -1866,12 +1866,6 @@ function mapScreen(rexFrom) {
   renderPts();
   const m = document.getElementById("rexm");
   if (m && rexFrom) { const [x, y] = m.dataset.to.split(","); requestAnimationFrame(() => requestAnimationFrame(() => { m.style.transition = "transform " + (1.4 * ANIM) + "s cubic-bezier(.45,.05,.3,1)"; m.style.transform = "translate(" + x + "px," + y + "px)"; mapWalkSteps(m); })); }
-  // long-press the top bar (1 s, away from the buttons) opens teacher tools
-  const t = document.querySelector(".cscreen.map .mtop"); let lp;
-  if (t) {
-    t.addEventListener("pointerdown", e => { if (e.target.closest && e.target.closest("button")) return; clearTimeout(lp); lp = setTimeout(teacherPanel, 1000); });
-    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => t.addEventListener(ev, () => clearTimeout(lp)));
-  }
 }
 function teacherPanel() {
   const J = Progress.J; G.tp = G.tp || { op: 0, stop: Math.min(J.stop, 10), level: J.level || 1 }; G.tp.level = G.tp.level || 1;
