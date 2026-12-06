@@ -221,7 +221,11 @@ with sync_playwright() as p:
     page.fill("#acname", "test t"); page.fill("#acpass", "pass-teach"); page.click("#acform button[type=submit]")
     wait(page, "__FF.Progress.mode === 'cloud' && __FF.G.screen === 'map'", 15000)
     check(page.evaluate("__FF.FFCloud.teacher"), "admins/{uid} -> teacher")
-    page.evaluate("__FF.teacherPanel()"); check("manage" in page.inner_text("#overlay-root"), "teacher tools have 'Scoreboard (manage)'")
+    page.evaluate("__FF.titleScreen({ skipAttract: true }); __FF.mapScreen()"); page.wait_for_timeout(600)
+    page.keyboard.press("Control+Shift+F")
+    for ch in "rex44": page.keyboard.press(ch)
+    wait(page, "!!document.querySelector('#devgo')", 3000); page.click("#overlay-root [data-act=teacher]")   # teacher tools are reached through the hidden keyboard panel only
+    check("manage" in page.inner_text("#overlay-root"), "teacher tools have 'Scoreboard (manage)'")
     page.click("#overlay-root [data-act=board]"); wait(page, "[...document.querySelectorAll('.sb .tsr .nmt')].some(e => e.textContent === 'Test Hidden.')", 8000)
     check(page.locator(".sb .sbstrip [data-sbt=csv]").count() == 1 and page.locator(".sb .tsr.hid").count() == 1 and page.locator(".sb .tsr").count() == 10, "teacher sees the hidden row (dimmed, HID) on the same 10-row board, with the tools strip at the bottom")
     page.click(".sb .tsr[data-uid=seed03]"); check(all(page.locator(".sb .sbstrip [data-sbt=%s]" % k).count() == 1 for k in ("hide", "rename", "remove")), "tap a row -> Hide / Rename / Remove for that player")
