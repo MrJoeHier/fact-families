@@ -2198,7 +2198,8 @@ function arcScreen(eng, key, test) {
   // no math round (so 3 lives) and nothing is saved or scored (noPts). The HUD, coin pop-ups and music tempo match real play.
   const lives = test ? 3 : J.lives, noPts = !!test || Progress.noPoints, at = test ? { stop: layout.stop, level: layout.level } : { stop: J.stop, level: J.level || 1 };
   let testPts = 0;   // what the HUD shows in a no-points run: the same +150 per gold/coin a student gets, never saved
-  const act = C.dig ? '<div class="tc actb digb" id="digl" aria-label="Dig left">◀ DIG</div><div class="tc actb digb" id="digr" aria-label="Dig right">DIG ▶</div>'
+  // Joe t390u: the cave has ONE DIG bar (like Space): Rex digs the way he faces; a short left/right arrow tap turns him first
+  const act = C.dig ? '<div class="tc actb jumpb digbar" id="jumpb" aria-label="Dig">DIG</div>'
     : C.btn ? '<div class="tc actb jumpb" id="jumpb" aria-label="' + C.btn + '">' + C.btn + "</div>" : "";
   cine('<div class="cscreen climb eng-' + eng + (isTouchUI() ? " touch" : "") + '" id="climbscr"><canvas id="arcv" aria-label="' + esc(layout.title) + ' arcade game"></canvas>' +
     '<div class="tc dpad" id="dpad" aria-label="Move"><span class="kk u" data-k="up">▲</span><span class="kk l" data-k="left">◀</span><span class="kk d" data-k="down">▼</span><span class="kk r" data-k="right">▶</span></div>' + act +
@@ -2420,8 +2421,8 @@ function arcFit() {
   const cv = document.getElementById("arcv"), dpr = Math.min(3, window.devicePixelRatio || 1);
   Object.assign(cv.style, { left: fx + "px", top: fy + "px", width: fw + "px", height: fh + "px" });
   const pw = Math.round(fw * dpr), ph = Math.round(fh * dpr); if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
-  // Joe t383u: keyboard layout. Arrow pad (inverted T) bottom-RIGHT, JUMP bar (spacebar) bottom-LEFT; cave has its two DIG keys on the left.
-  const dp = document.getElementById("dpad"), acts = [...scr.querySelectorAll(".actb")], two = acts.length === 2;
+  // Joe t383u: keyboard layout. Arrow pad (inverted T) bottom-RIGHT, JUMP bar (spacebar) bottom-LEFT; the cave's DIG bar sits there too.
+  const dp = document.getElementById("dpad"), acts = [...scr.querySelectorAll(".actb")];
   const G6 = 6, HP = 22;   // gap between keys; invisible extra hit area around the pad
   let room, bot, lx, rx;   // room = width available beside/below the field; bot = bottom edge for the controls
   let lroom = room;   // width for the JUMP bar / DIG keys
@@ -2432,9 +2433,7 @@ function arcFit() {
   dp.style.setProperty("--b", b + "px"); dp.style.setProperty("--g", G6 + "px"); dp.style.setProperty("--hp", HP + "px");
   Object.assign(dp.style, { width: padW + "px", height: padH + "px", left: (rx - padW + HP) + "px", top: (bot - padH + HP) + "px", fontSize: Math.max(18, b * 0.4) + "px" });
   const bw = Math.min(lroom - 16, land ? 260 : vw * 0.42), bh = Math.min(b * 1.3, 112);
-  if (two && bw < 180) { const dh = Math.min(b * 1.05, 96); acts.forEach((el, i) => Object.assign(el.style, { width: bw + "px", height: dh + "px", left: lx + "px", top: (bot - dh - (1 - i) * (dh + G6)) + "px", fontSize: Math.max(12, Math.min(bw * 0.15, dh * 0.3)) + "px" })); }   // narrow margin: DIG keys stacked (left on top)
-  else if (two) { const dw = (bw - G6) / 2; acts.forEach((el, i) => Object.assign(el.style, { width: dw + "px", height: bh + "px", left: (lx + i * (dw + G6)) + "px", top: (bot - bh) + "px", fontSize: Math.max(12, dw * 0.15) + "px" })); }
-  else acts.forEach(el => Object.assign(el.style, { width: bw + "px", height: bh + "px", left: lx + "px", top: (bot - bh) + "px", fontSize: Math.max(16, bh * 0.28) + "px" }));
+  acts.forEach(el => Object.assign(el.style, { width: bw + "px", height: bh + "px", left: lx + "px", top: (bot - bh) + "px", fontSize: Math.max(16, bh * 0.28) + "px" }));
   const pb = document.getElementById("arcpause"); Object.assign(pb.style, { left: (fx + fw - 46) + "px", top: (fy + fh * 0.065) + "px" });
   const hint = document.getElementById("archint"); hint.style.top = (fy + fh + 4) + "px";
   ARC.draw();
@@ -2488,8 +2487,7 @@ function arcBindControls(C) {
   on(dp, "pointermove", e => { if (ptr.has(e.pointerId)) { e.preventDefault(); const k = keyOf(e.clientX, e.clientY); if (k !== ptr.get(e.pointerId)) { ptr.set(e.pointerId, k); updPad(); } } });
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(dp, ev, e => { if (ptr.delete(e.pointerId)) updPad(); }));
   document.querySelectorAll("#climbscr .actb").forEach(btn => {
-    const isJump = btn.id !== "digl" && btn.id !== "digr";
-    const fire = btn.id === "digl" ? () => ARC.pressDig(-1) : btn.id === "digr" ? () => ARC.pressDig(1) : () => ARC.pressJump();
+    const isJump = true, fire = () => ARC.pressJump();   // JUMP / HOP / DIG bar = Space
     // every finger counts: a 2nd touch on JUMP must fire even if the first is still held (lets you let go of a rope mid-swing)
     on(btn, "pointerdown", e => { e.preventDefault(); audio(); cap(btn, e); btn.classList.add("on"); if (isJump) setJump("p" + e.pointerId, true); if (ARC && !ARC.S.paused) fire(); });
     ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(btn, ev, e => { if (isJump) setJump("p" + (e.pointerId != null ? e.pointerId : ""), false); if (![...jumpSrc].some(k => k[0] === "p")) btn.classList.remove("on"); }));
