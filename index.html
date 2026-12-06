@@ -3492,6 +3492,10 @@ const RunnerEngine = (() => {
     }
     const inQuick = x => (scr().quick || []).some(q => x > q.x1 + 2 && x < q.x2 - 2);
     const inHole = x => (scr().holes || []).some(h => x > h.x1 + 2 && x < h.x2 - 2 && trapState(h) === "open");
+    // Joe t397u: the walls of the pit (or bridge gap) a roller just dropped into; it stays between them as it falls out of sight, so it can never pop back up beside the pit
+    const pitAt = x => { for (const bg of scr().bridges || []) for (const g of bg.gaps || []) if (x > g[0] && x < g[1]) return [g[0] + 5, Math.max(g[0] + 5, g[1] - 5)];
+      const hs = scr().holes || [], h = hs.find(q => x > q.x1 && x < q.x2) || hs.slice().sort((p, q) => Math.min(Math.abs(x - p.x1), Math.abs(x - p.x2)) - Math.min(Math.abs(x - q.x1), Math.abs(x - q.x2)))[0];   // (just past the lip: the nearest pit)
+      return h ? [h.x1 + 5, Math.max(h.x1 + 5, h.x2 - 5)] : [x, x]; };
     const crateAt = x => (scr().crates || []).find(k => x > k.x - 3 && x < k.x + k.w + 3);
     function supportY(x) { const k = crateAt(x); if (k) return DECK - k.h; const by = bridgeY(x); if (by !== undefined) return by; if (floatAt(x)) return DECK - 1; return inHole(x) ? null : DECK; }
     function ropeEnd(rp, f) { const a = rp.amp * Math.sin((f + (rp.phase || 0)) * 2 * Math.PI / rp.period); return { x: rp.px + rp.len * Math.sin(a), y: rp.py + rp.len * Math.cos(a), a }; }
@@ -3522,7 +3526,7 @@ const RunnerEngine = (() => {
         if (!bl.live) { if (bs.kind === "boar" && barrels.some(o => o !== bl && o.live)) return;   // one boar at a time: the next one only counts down once the last is gone (also while it is off-screen turning)
           // Joe t340u (LM6.3 last screen only: screen.safe = { x2, off }): while Rex is on the start ledge (x < x2), or his state is one of off (hanging on a rope / in the air), the monkeys hold their coconuts and the wait stops counting down; the next throw is 30+ frames after he is back on his feet away from the ledge
           if (bs.kind === "coconut" && scr().safe && (rex.x < scr().safe.x2 || (scr().safe.off || []).includes(rex.state))) { bl.delay = Math.max(bl.delay, 30); return; }
-          if (--bl.delay <= 0) { bl.live = true; bl.x = scr().captain && bs.kind !== "boar" && bs.kind !== "bird" ? scr().captain.x - 10 : W + 8; bl.y = DECK - BR; bl.vy = 0; bl.dir = -1; bl.turned = false;
+          if (--bl.delay <= 0) { bl.live = true; bl.x = scr().captain && bs.kind !== "boar" && bs.kind !== "bird" ? scr().captain.x - 10 : W + 8; bl.y = DECK - BR; bl.vy = 0; bl.dir = -1; bl.turned = false; bl.sunk = null; bl.hopSp = 1; bl.bounce = false;
           const ms = scr().monkeys; if (bs.kind === "coconut" && ms && ms.length) { const m = ms[(bl.mk || 0) % ms.length]; bl.x = m.x; bl.y = m.y + 8; bl.vy = -0.9; bl.from = m.x; bl.rest = 0; bl.bounced = false;
             bl.dir = rex.x < m.x ? -1 : 1; bl.vx = bl.dir * G.K.coconutSpeed * (G.K.speedMul || 1); G.sfx("throw");
             const ca = G.K.coconutArc; if (ca) { const n = ((bl.mk || 0) + 3 * (bl.thr = (bl.thr || 0) + 1) - 3) % ca.mult.length, mu = ca.mult[n] * (0.92 + G.rng() * 0.16);   /* (per-barrel counter, so snapshots and replays throw the same) */ bl.vy = ca.vy; bl.vx *= mu; } }   // Joe t235u (LM6.1 only: knob coconutArc): the monkey lobs it up in a little arc, and the throws vary: some short, some far, so they land in different places   // Joe 2026-12-02 pm: the monkey THROWS it toward whichever side Rex is on at that moment; it rolls that way, fast
@@ -3536,7 +3540,11 @@ const RunnerEngine = (() => {
         if (bs.kind === "coconut") {   // Joe 2026-12-02 (LM6.3): a coconut just obeys gravity. It drops from the monkey, bounces a little where it lands,
           // rolls a short way and slows to a stop (no steering toward Rex, no hopping over pits: over a pit or a bridge gap it falls in), then it's gone
           const g = G.K.gravity, by = bridgeY(bl.x), solid = by === null ? false : by !== undefined ? true : (!inHole(bl.x) || !!floatAt(bl.x)), ground = (by != null ? by : DECK) - BR;
-          bl.vx = bl.vx || 0; bl.x += bl.vx;
+          bl.vx = bl.vx || 0;
+          if (bl.sunk) { bl.vy += g; bl.y += bl.vy; bl.x = clamp(bl.x + bl.vx, bl.sunk[0], bl.sunk[1]); bl.rot++;   // Joe t397u: fell into a pit: it drops out of sight between the pit walls and is gone (it used to pop back up beside the pit)
+            if (bl.y > H + 10) { bl.live = false; bl.sunk = null; bl.rest = 0; bl.bounced = false; bl.vx = 0; bl.delay = (bs0 && bs0.gap != null ? bs0.gap : G.K.barrelGap) + Math.floor(G.rng() * (bs0 && bs0.jitter != null ? bs0.jitter : G.K.barrelJitter)); } return; }
+          if ((!solid && bl.y >= ground && bl.vy > 0) || bl.y > ground + 1) { bl.sunk = pitAt(bl.x); return; }   // dropped below the deck: it's in a pit
+          bl.x += bl.vx;
           const sz = scr().safe; if (sz && bl.vx < 0 && bl.x < sz.x2) { G.fx("spark", bl.x, bl.y); bl.live = false; bl.vx = 0; bl.rest = 0; bl.bounced = false; bl.delay = (bs0 && bs0.gap != null ? bs0.gap : G.K.barrelGap) + Math.floor(G.rng() * (bs0 && bs0.jitter != null ? bs0.jitter : G.K.barrelJitter)); return; }   // Joe t340u: a coconut never rolls onto the start ledge (one that lands on its lip just pops)
           const k = (scr().crates || []).find(q => bl.x + 3 > q.x && bl.x - 3 < q.x + q.w && bl.y > DECK - q.h - 2);
           if (k) { bl.x = bl.vx > 0 ? k.x - 3 : k.x + k.w + 3; bl.vx = -bl.vx * 0.5; }   // a crate in the way: it bumps off it
@@ -3554,17 +3562,24 @@ const RunnerEngine = (() => {
         }
         // a boar that charged past Rex keeps going off the left side, turns around off-screen and charges back (once), then runs off the right side
         if (bs.kind === "boar" && !bl.turned && bl.dir < 0 && bl.x < (G.K.boarTurnX != null ? G.K.boarTurnX : -80)) { bl.turned = true; bl.dir = 1; G.sfx("hit"); }   // Joe t242u/t243u (every boar): its momentum carries it far past Rex, off the left of the screen, before it stops, turns and charges back (was: turned 34 px past Rex, still on screen)
-        bl.x += bl.dir * sp * (bl.turned ? (G.K.boarBack || 0.8) : 1); bl.rot++;
+        if (bl.sunk) { bl.x = clamp(bl.x + bl.dir * sp * 0.5, bl.sunk[0], bl.sunk[1]); bl.rot++; bl.vy += G.K.gravity; bl.y += bl.vy;   // Joe t397u: one that fell into a pit drops out of sight between its walls (never back up beside it)
+          if (bl.y > H + 10) { bl.live = false; bl.sunk = null; bl.delay = (bs.gap || G.K.barrelGap) + Math.floor(G.rng() * G.K.barrelJitter); } return; }
+        bl.x += bl.dir * sp * (bl.turned ? (G.K.boarBack || 0.8) : 1) * (bl.hopSp || 1); bl.rot++;
         const by = bridgeY(bl.x), ground = (by != null ? by : DECK) - BR;
         if (bl.y >= ground - 0.01) {   // rolling: hop when a crate or hole is just ahead (in the way it's rolling)
           const d = bl.dir || -1, ahead = bl.x + d * 10, k = (scr().crates || []).find(q => ahead < q.x + q.w + (d > 0 ? 4 : 0) && ahead > q.x - (d < 0 ? 4 : 0)),
             h = (scr().holes || []).find(q => d < 0 ? (ahead < q.x2 && ahead > q.x2 - 4) : (ahead > q.x1 && ahead < q.x1 + 4));
           if (k || h) bl.vy = G.K.barrelHopV;
           // boulders bounce clear over a narrow pit (a hop high and long enough to land on the far side) instead of dropping in
-          if (h && bs.kind === "boulder" && h.x2 - h.x1 <= 48) { const T = (h.x2 - h.x1 + 12) / Math.max(0.2, sp); bl.vy = -Math.max(-G.K.barrelHopV, G.K.gravity * T / 2); bl.bounce = true; }
+          // Joe t397u: every roller (barrels, logs, boulders, boars) bounds clear over a pit up to 48 px wide: a hop sized to land past the far edge.
+          // (The old fixed hop came down inside the pit, so a barrel or log dropped in, then popped back up beside it and kept rolling.) A hop that would
+          // need to go higher than hopTop stays at hopTop and covers the gap with a slightly quicker bound instead, so it never sails up past the trees.
+          if (h && h.x2 - h.x1 <= 48) { const vx = Math.max(0.2, sp * (bl.turned ? (G.K.boarBack || 0.8) : 1)), dist = (d < 0 ? bl.x - h.x1 : h.x2 - bl.x) + 8, top = G.K.hopTop || 3.2;
+            let T = dist / vx, vy = G.K.gravity * T / 2; if (vy > top) { vy = top; T = 2 * top / G.K.gravity; bl.hopSp = dist / T / vx; } else bl.hopSp = 1;
+            bl.vy = -Math.max(-G.K.barrelHopV, vy); bl.bounce = true; }
         }
         if (by != null && bl.y >= ground - 3 && bl.vy >= 0) { bl.y = ground; bl.vy = 0; }   // rolling along a swaying bridge
-        else if (bl.vy !== 0 || bl.y < ground) { bl.vy += G.K.gravity; bl.y += bl.vy; if (bl.y >= ground) { if (by === null || (by === undefined && inHole(bl.x) && !bl.bounce)) { if (bl.y > H + 10) bl.live = false; } else { bl.y = ground; bl.vy = 0; bl.bounce = false; } } }
+        else if (bl.vy !== 0 || bl.y < ground) { bl.vy += G.K.gravity; bl.y += bl.vy; if (bl.y >= ground) { if (by === null || (by === undefined && inHole(bl.x)) || bl.y - bl.vy > ground + 1) { bl.sunk = pitAt(bl.x); bl.hopSp = 1; } else { bl.y = ground; bl.vy = 0; bl.bounce = false; bl.hopSp = 1; } } }   // Joe t397u: over a pit it drops in for good (bl.sunk)
         if (bs.kind === "boar" ? (bl.turned && bl.x > W + 12) || bl.y > H + 10 : (bl.x < -12 || bl.x > W + 12 || bl.y > H + 10)) { bl.live = false; bl.delay = (bs.gap || G.K.barrelGap) + Math.floor(G.rng() * G.K.barrelJitter);   // (a boar that has not turned yet is NOT removed at the left edge; it despawns only after it came back and left on the right)
           if (bs.kind === "boar") barrels.forEach(o => { if (o !== bl && !o.live) o.delay = bl.delay; }); }   // the next boar waits a full gap after this one is completely gone   // (barrels.gap: a longer wait before the next one, Joe t241u)
       });
@@ -3572,7 +3587,7 @@ const RunnerEngine = (() => {
     function hitBarrel() {
       if (rex.inv > 0) return null; const x1 = rex.x - 3, x2 = rex.x + 3, y1 = rex.y - 13, y2 = rex.y - 1, r = G.K.hitR;
       const kd = (scr().barrels || {}).kind, rr = kd === "boar" ? 5.5 : kd === "boulder" ? 4.6 : kd === "bird" ? 4 : r;
-      return barrels.find(bl => bl.live && !(bl.rest > 0) && (() => { const r = rr, nx = clamp(bl.x, x1, x2), ny = clamp(bl.y, y1, y2), dx = bl.x - nx, dy = bl.y - ny; return dx * dx + dy * dy < r * r; })());
+      return barrels.find(bl => bl.live && !bl.sunk && !(bl.rest > 0) && (() => { const r = rr, nx = clamp(bl.x, x1, x2), ny = clamp(bl.y, y1, y2), dx = bl.x - nx, dy = bl.y - ny; return dx * dx + dy * dy < r * r; })());
     }
     function update() {
       const K = G.K, inp = G.input, dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
@@ -3599,7 +3614,7 @@ const RunnerEngine = (() => {
         if (rex.vy > 0) { const sy = supportY(rex.x); if (sy != null && py <= sy + 0.01 && rex.y >= sy) { rex.y = sy; rex.state = "ground"; rex.vx = 0; rex.landedT = 6; rex.noGrab = null; } }
         if (rex.needJumpUp && !inp.jump) rex.needJumpUp = false;   // after a release, don't grab again until JUMP is let up (avoids getting stuck with the key still held)
         if (rex.regrab <= 0 && !rex.needJumpUp) for (const rp of scr().ropes || []) { if (rp === rex.noGrab) continue; const e = ropeEnd(rp, G.S.frame); if (Math.hypot(e.x - rex.x, e.y - (rex.y - 14)) < K.grabR) { rex.state = "hang"; rex.rope = rp; rex.vx = 0; rex.vy = 0; G.sfx("grab"); if (takeJump()) letGo(); break; } }
-        barrels.forEach(bl => { if (bl.live && !rex.over.includes(bl.id) && Math.abs(bl.x - rex.x) < 6 && bl.y > rex.y) rex.over.push(bl.id); });
+        barrels.forEach(bl => { if (bl.live && !bl.sunk && !rex.over.includes(bl.id) && Math.abs(bl.x - rex.x) < 6 && bl.y > rex.y) rex.over.push(bl.id); });
         if (rex.y > DECK + (scr().bridges ? 18 : 8)) return G.die("fall", null, layout.skin.scene === "river" ? "SPLASH!" : null);
       }
       // screen flips (Pitfall style). Joe t324u: while Rex is hanging, the rope can swing him past an edge
