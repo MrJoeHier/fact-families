@@ -505,10 +505,10 @@ const RunnerEngine = (() => {
           if (t > 4 && t < 75) G.bubble(cap.x - 40, t < 45 ? DECK - 38 : DECK - 60, (layout.capLine != null ? layout.capLine : "YOU CAN'T CATCH ME!"));   // lifts clear of Pete's head when he hops
           return;
         }
-        b.fillStyle = "#1a0f06"; b.fillRect(hatchX - 9, DECK, 18, 4);
-        if (t < 70) G.drawCaptain(cap.x, DECK - (t > 40 ? Math.sin((t - 40) / 30 * Math.PI) * 10 : 0), (t >> 3) & 1 ? "run" : "stand", true);
-        else if (t < 100) { b.save(); b.beginPath(); b.rect(0, 0, W, DECK); b.clip(); G.drawCaptain(cap.x, DECK + (t - 70) * 1.2, "stand", true); b.restore(); }
-        if (t > 8 && t < 90) G.bubble(cap.x - 30, DECK - 34, (layout.capLine != null ? layout.capLine : "YE'LL NEVER FIND ME GOLD!"));
+        // Joe t377u: on Levels 5-7 Pete no longer drops down a hatch; he taunts Rex, then turns and runs off the right edge (only Level 8's rope exit goes below)
+        const cx = cap.x + Math.max(0, t - 70) * 1.6;
+        if (cx < W + 20) G.drawCaptain(cx, DECK, (t >> 3) & 1 ? "run" : "stand", t < 70);
+        if (t > 8 && t < 90 && cx < W) G.bubble(Math.min(cap.x - 30, cx - 30), DECK - 34, (layout.capLine != null ? layout.capLine : "YE'LL NEVER FIND ME GOLD!"));
       },
       hud(b) {   // timer + screen dots
         const f = G.S.frame, secs = Math.max(0, Math.ceil(time / 60)); b.font = G.font; spr(b, ArcadeKit.SPR.clock, ArcadeKit.CLOCK_X, ArcadeKit.CLOCK_Y, false);
