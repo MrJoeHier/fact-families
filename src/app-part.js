@@ -2180,7 +2180,7 @@ const ARCADE_ENGINES = { climb: () => ClimbEngine, crossing: () => CrossingEngin
 const ARCADE_LAYOUTS = { climb: CLIMB_LAYOUTS, crossing: CROSSING_LAYOUTS, runner: RUNNER_LAYOUTS, cave: CAVE_LAYOUTS };
 const ARC_CTRL = {
   climb: { btn: "JUMP", hint: "← → walk · ↑ ↓ ladders · Space jump · P pause" },
-  crossing: { btn: "HOP", hint: "Arrows / WASD hop one square · Space hops forward · P pause" },
+  crossing: { hint: "Arrows / WASD hop one square (up = forward) · Space hops forward · P pause" },   // Joe t383u: no HOP button on touch; the arrow pad hops
   runner: { btn: "JUMP", hint: "← → run · Space jump · jump into a rope to grab it, Space to let go · P pause" },
   cave: { dig: true, hint: "Arrows / WASD move · Z or Q dig left · X or E dig right · Space dig ahead · P pause" }
 };
@@ -2205,9 +2205,9 @@ function arcScreen(eng, key, test) {
   const lives = test ? 3 : J.lives, noPts = !!test || Progress.noPoints, at = test ? { stop: layout.stop, level: layout.level } : { stop: J.stop, level: J.level || 1 };
   let testPts = 0;   // what the HUD shows in a no-points run: the same +150 per gold/coin a student gets, never saved
   const act = C.dig ? '<div class="tc actb digb" id="digl" aria-label="Dig left">◀ DIG</div><div class="tc actb digb" id="digr" aria-label="Dig right">DIG ▶</div>'
-    : '<div class="tc actb jumpb" id="jumpb" aria-label="' + C.btn + '">' + C.btn + "</div>";
+    : C.btn ? '<div class="tc actb jumpb" id="jumpb" aria-label="' + C.btn + '">' + C.btn + "</div>" : "";
   cine('<div class="cscreen climb eng-' + eng + (isTouchUI() ? " touch" : "") + '" id="climbscr"><canvas id="arcv" aria-label="' + esc(layout.title) + ' arcade game"></canvas>' +
-    '<div class="tc dpad" id="dpad" aria-label="Move"><span class="ar u">▲</span><span class="ar d">▼</span><span class="ar l">◀</span><span class="ar r">▶</span></div>' + act +
+    '<div class="tc dpad" id="dpad" aria-label="Move"><span class="kk u" data-k="up">▲</span><span class="kk l" data-k="left">◀</span><span class="kk d" data-k="down">▼</span><span class="kk r" data-k="right">▶</span></div>' + act +
     '<button class="arcpause" id="arcpause" aria-label="Pause">❚❚</button>' +
     '<div class="archint" id="archint">' + C.hint + (test ? " · Arcade Test" : "") + "</div>" +
     '<div class="arcmenu" id="arcmenu" hidden><div class="arcmbox"><div class="ax">PAUSED</div><button class="big primary" data-act="arc-resume">Resume</button>' +
@@ -2416,7 +2416,7 @@ function arcPause(on) {
 function arcFit() {
   const scr = document.getElementById("climbscr"); if (!scr || !ARC) return;
   const vw = innerWidth, vh = innerHeight, touch = scr.classList.contains("touch"), A = (ARC.W || 224) / (ARC.H || 256), land = vw >= vh;
-  const pad = 8, side = touch ? Math.min(230, Math.max(150, vw * 0.17)) : 0, below = touch ? Math.min(260, Math.max(200, vh * 0.22)) : 26;
+  const pad = 8, side = touch ? Math.min(270, Math.max(190, vw * 0.225)) : 0, below = touch ? Math.min(260, Math.max(200, vh * 0.22)) : 26;
   let fw, fh;
   if (land) { fh = vh - pad * 2; fw = fh * A; if (vw - fw < side * 2) { fw = Math.max(vw - side * 2, vw * 0.5); fh = fw / A; } }
   else { fw = vw - pad * 2; fh = fw / A; if (vh - fh - pad < below) { fh = vh - below - pad; fw = fh * A; } }
@@ -2424,19 +2424,19 @@ function arcFit() {
   const cv = document.getElementById("arcv"), dpr = Math.min(3, window.devicePixelRatio || 1);
   Object.assign(cv.style, { left: fx + "px", top: fy + "px", width: fw + "px", height: fh + "px" });
   const pw = Math.round(fw * dpr), ph = Math.round(fh * dpr); if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+  // Joe t383u: keyboard layout. Arrow pad (inverted T) bottom-RIGHT, JUMP bar (spacebar) bottom-LEFT; cave has its two DIG keys on the left.
   const dp = document.getElementById("dpad"), acts = [...scr.querySelectorAll(".actb")], two = acts.length === 2;
-  let ds, js;
-  const place = (el, sz, l, t) => Object.assign(el.style, { width: sz + "px", height: sz + "px", left: l + "px", top: t + "px" });
-  if (land) { const room = Math.max(fx, 120); ds = Math.min(220, room - 16, vh * 0.42); js = Math.min(two ? 150 : 170, room - 20, vh * (two ? 0.26 : 0.32));
-    place(dp, ds, Math.max(8, (fx - ds) / 2), vh - ds - Math.max(16, vh * 0.08));
-    const jl = vw - Math.max(8, (fx - js) / 2) - js, jt = vh - js - Math.max(24, vh * 0.1);
-    if (two) { place(acts[1], js, jl, jt); place(acts[0], js, jl, jt - js - Math.max(14, vh * 0.03)); } else place(acts[0], js, jl, jt);
-  } else { const room = vh - (fy + fh); ds = Math.min(230, room - 16, vw * 0.42); js = Math.min(two ? 140 : 170, room - 24, vw * (two ? 0.24 : 0.32));
-    place(dp, ds, Math.max(12, vw * 0.06), fy + fh + (room - ds) / 2);
-    const jl = vw - Math.max(12, vw * 0.06) - js, jt = fy + fh + (room - js) / 2;
-    if (two) { place(acts[1], js, jl, jt); place(acts[0], js, jl - js - Math.max(12, vw * 0.03), jt); } else place(acts[0], js, jl, jt);
-  }
-  acts.forEach(el => { el.style.fontSize = Math.max(13, js * (two ? 0.15 : 0.17)) + "px"; }); dp.style.fontSize = Math.max(14, ds * 0.13) + "px";
+  const G6 = 6, HP = 22;   // gap between keys; invisible extra hit area around the pad
+  let room, bot, lx, rx;   // room = width available beside/below the field; bot = bottom edge for the controls
+  if (land) { room = Math.max(fx, 120); bot = vh - Math.max(18, vh * 0.07); lx = Math.max(8, (fx - room) / 2) + 8; rx = vw - lx; }
+  else { room = Math.max(vw * 0.46, 120); bot = vh - Math.max(14, (vh - (fy + fh)) * 0.12); lx = Math.max(10, vw * 0.04); rx = vw - lx; }
+  const maxB = land ? Math.min(92, vh * 0.12) : Math.min(92, (vh - (fy + fh)) * 0.4);
+  const b = Math.max(44, Math.min(maxB, (room - 16 - 2 * G6) / 3)), padW = 3 * b + 2 * G6 + 2 * HP, padH = 2 * b + G6 + 2 * HP;
+  dp.style.setProperty("--b", b + "px"); dp.style.setProperty("--g", G6 + "px"); dp.style.setProperty("--hp", HP + "px");
+  Object.assign(dp.style, { width: padW + "px", height: padH + "px", left: (rx - padW + HP) + "px", top: (bot - padH + HP) + "px", fontSize: Math.max(18, b * 0.4) + "px" });
+  const bw = Math.min(room - 16, land ? 260 : vw * 0.42), bh = Math.min(b * 1.3, 112);
+  if (two) { const dw = (bw - G6) / 2; acts.forEach((el, i) => Object.assign(el.style, { width: dw + "px", height: bh + "px", left: (lx + i * (dw + G6)) + "px", top: (bot - bh) + "px", fontSize: Math.max(12, dw * 0.15) + "px" })); }
+  else acts.forEach(el => Object.assign(el.style, { width: bw + "px", height: bh + "px", left: lx + "px", top: (bot - bh) + "px", fontSize: Math.max(16, bh * 0.28) + "px" }));
   const pb = document.getElementById("arcpause"); Object.assign(pb.style, { left: (fx + fw - 46) + "px", top: (fy + fh * 0.065) + "px" });
   const hint = document.getElementById("archint"); hint.style.top = (fy + fh + 4) + "px";
   ARC.draw();
@@ -2469,20 +2469,25 @@ function arcBindControls(C) {
     if (e.key === " " || e.key === "Spacebar" || e.key === "z" || e.key === "Z" || e.key === "x" || e.key === "X") setJump("space", false);
   });
   on(window, "blur", () => { Object.keys(kb).forEach(k => { kb[k] = false; }); jumpSrc.clear(); sync(); });
-  // d-pad: every finger on it counts (slide your thumb to change direction); diagonals press two directions
-  const dp = document.getElementById("dpad"), ptr = new Map();
+  // Arrow pad (keyboard-style inverted T). Every finger is tracked on its own: slide from one key onto another without lifting and the old
+  // key lets go while the new one fires at once. Hit areas are generous (nearest key wins, even a bit outside the pad). Two fingers = two keys.
+  const dp = document.getElementById("dpad"), ptr = new Map(), DIRS = ["left", "right", "up", "down"];
+  const keyOf = (x, y) => {
+    let best = null, bd = 1e9;
+    dp.querySelectorAll(".kk").forEach(el => { const r = el.getBoundingClientRect(), dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom), d = Math.hypot(dx, dy);
+      if (d < bd) { bd = d; best = el.dataset.k; } });
+    return bd <= 70 ? best : null;
+  };
   const updPad = () => {
-    const r = dp.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, dz = r.width * 0.14;
     const s = { left: false, right: false, up: false, down: false };
-    ptr.forEach(p => { const dx = p.x - cx, dy = p.y - cy; if (Math.hypot(dx, dy) < dz) return;
-      if (Math.abs(dx) > Math.abs(dy) * 0.55) s[dx < 0 ? "left" : "right"] = true;
-      if (Math.abs(dy) > Math.abs(dx) * 0.55) s[dy < 0 ? "up" : "down"] = true; });
-    ["up", "down", "left", "right"].forEach(k => { if (s[k] && !pad[k] && ARC) ARC.input.tap = k; });
-    Object.assign(pad, s); ["u", "d", "l", "r"].forEach((c, i) => dp.querySelector("." + c).classList.toggle("on", s[["up", "down", "left", "right"][i]])); sync();
+    ptr.forEach(k => { if (k) s[k] = true; });
+    DIRS.forEach(k => { if (s[k] && !pad[k] && ARC) ARC.input.tap = k; });
+    if (ARC && ARC.engine === "runner" && s.up !== pad.up) { setJump("padup", s.up); if (s.up) fireJump(false); }   // keyboard parity: Up also jumps in the runner
+    Object.assign(pad, s); dp.querySelectorAll(".kk").forEach(el => el.classList.toggle("on", !!s[el.dataset.k])); sync();
   };
   const cap = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch (x) {} };
-  on(dp, "pointerdown", e => { e.preventDefault(); audio(); cap(dp, e); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); updPad(); });
-  on(dp, "pointermove", e => { if (ptr.has(e.pointerId)) { e.preventDefault(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); updPad(); } });
+  on(dp, "pointerdown", e => { e.preventDefault(); audio(); cap(dp, e); ptr.set(e.pointerId, keyOf(e.clientX, e.clientY)); updPad(); });
+  on(dp, "pointermove", e => { if (ptr.has(e.pointerId)) { e.preventDefault(); const k = keyOf(e.clientX, e.clientY); if (k !== ptr.get(e.pointerId)) { ptr.set(e.pointerId, k); updPad(); } } });
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(dp, ev, e => { if (ptr.delete(e.pointerId)) updPad(); }));
   document.querySelectorAll("#climbscr .actb").forEach(btn => {
     const isJump = btn.id !== "digl" && btn.id !== "digr";
