@@ -3517,6 +3517,14 @@ const RunnerEngine = (() => {
         if (fy > top + 1 && nx + 3 > k.x && nx - 3 < k.x + k.w) return rex.x <= k.x ? k.x - 3 : k.x + k.w + 3; }
       return nx;
     }
+    // Joe t402u: a monkey's coconut is aimed at roughly where Rex is when it's thrown. Same upward kick as before (vy0); this finds the sideways speed that brings
+    // the arc down at x tx (on the bridge there, else the deck; a spot over a pit still counts the deck so it falls in). null = out of reach: keep the default toss
+    const COCO_SPREAD = 3, COCO_VMAX = 3.2;   // spread: +-3 px (half Rex's 6 px width), random each throw; VMAX: the fastest sideways throw (the old long lobs went up to ~3.4)
+    function aimCoconut(x0, y0, vy0, tx) {
+      const by = bridgeY(tx), ly = (by != null ? by : DECK) - BR, g = G.K.gravity; let y = y0, vy = vy0, t = 0;
+      while (t < 400 && !(vy > 0 && y >= ly)) { vy += g; y += vy; t++; }
+      const vx = (tx - x0) / Math.max(t, 1); return Math.abs(vx) > COCO_VMAX ? null : vx;
+    }
     function updateBarrels() {
       const bs0 = scr().barrels; if (!(bs0 || barrels.length) || !hazards) return; const sp = ((bs0 && bs0.speed) || 0) * G.K.speedMul;
       barrels.forEach(bl => { const bs = bl.coco ? { kind: "coconut" } : bs0; if (!bs) return;   // (bl.coco: a QA coconut let go on any screen)
@@ -3526,7 +3534,8 @@ const RunnerEngine = (() => {
           if (--bl.delay <= 0) { bl.live = true; bl.x = scr().captain && bs.kind !== "boar" && bs.kind !== "bird" ? scr().captain.x - 10 : W + 8; bl.y = DECK - BR; bl.vy = 0; bl.dir = -1; bl.turned = false; bl.sunk = null; bl.hopSp = 1; bl.bounce = false;
           const ms = scr().monkeys; if (bs.kind === "coconut" && ms && ms.length) { const m = ms[(bl.mk || 0) % ms.length]; bl.x = m.x; bl.y = m.y + 8; bl.vy = -0.9; bl.from = m.x; bl.rest = 0; bl.bounced = false;
             bl.dir = rex.x < m.x ? -1 : 1; bl.vx = bl.dir * G.K.coconutSpeed * (G.K.speedMul || 1); G.sfx("throw");
-            const ca = G.K.coconutArc; if (ca) { const n = ((bl.mk || 0) + 3 * (bl.thr = (bl.thr || 0) + 1) - 3) % ca.mult.length, mu = ca.mult[n] * (0.92 + G.rng() * 0.16);   /* (per-barrel counter, so snapshots and replays throw the same) */ bl.vy = ca.vy; bl.vx *= mu; } }   // Joe t235u (LM6.1 only: knob coconutArc): the monkey lobs it up in a little arc, and the throws vary: some short, some far, so they land in different places   // Joe 2026-12-02 pm: the monkey THROWS it toward whichever side Rex is on at that moment; it rolls that way, fast
+            const ca = G.K.coconutArc; if (ca) { const n = ((bl.mk || 0) + 3 * (bl.thr = (bl.thr || 0) + 1) - 3) % ca.mult.length, mu = ca.mult[n] * (0.92 + G.rng() * 0.16);   /* (per-barrel counter, so snapshots and replays throw the same) */ bl.vy = ca.vy; bl.vx *= mu; }   // Joe t235u (LM6.1 only: knob coconutArc): the monkey lobs it up in a little arc   // Joe 2026-12-02 pm: the monkey THROWS it toward whichever side Rex is on at that moment
+            const av = aimCoconut(bl.x, bl.y, bl.vy, rex.x + (G.rng() * 2 - 1) * COCO_SPREAD); if (av != null) { bl.vx = av; bl.dir = av < 0 ? -1 : 1; } }   // Joe t402u: the monkey aims: the arc lands about where Rex stands at the moment of the throw (no leading him), give or take COCO_SPREAD px, so a kid who keeps moving or steps aside dodges it; out of reach = the old default toss
           if (bs.kind === "bird") bl.y = DECK - 9;
           if (bs.kind === "boar") G.sfx("hit"); } return; }
         if (bs.kind === "bird") {   // a jungle bird swooping low along the trail: it flies over pits and gaps (jump it)
