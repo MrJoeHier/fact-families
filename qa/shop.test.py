@@ -35,6 +35,11 @@ with sync_playwright() as p:
         check(ev("document.getElementById('shopwallet').textContent") == "42", "wallet = coins found - spent (42)")
         check(ev("document.querySelectorAll('.shop .row:not(.locked)').length") == 3 and ev("document.querySelectorAll('.shop .row.locked').length") == 2, "rows 1-3 open (sticky), 4-5 locked at 42")
         check(ev("[...document.querySelectorAll('.shop .row.locked .rn')].map(e=>e.textContent).join('|')") == "King's Closet|Legends of the Sea", "locked rows still show their names")
+        check(ev("[...document.querySelectorAll('.shop .row.locked .rp')].map(e=>e.textContent.trim()).join('|')") == "🔒  70 each|🔒  100 each", "locked rows show their price in the header (Joe t406u)")
+        check(ev("[...document.querySelectorAll('.shop .row.locked .door .dprice')].map(e=>e.textContent.replace(/\\D/g,'')).join(',')") == ",".join(["70"]*5 + ["100"]*5), "each closed door shows its price (Joe t406u)")
+        check(ev("document.querySelectorAll('.shop .row.locked [data-act]').length") == 0, "nothing in a locked row can be bought or tapped")
+        ov = ev("(() => { const d = document.querySelector('.shop .row.locked .door'), q = d.querySelector('.q').getBoundingClientRect(), t = d.querySelector('.dprice').getBoundingClientRect(), b = d.getBoundingClientRect(); return [q.bottom <= t.top + 1, t.left >= b.left, t.right <= b.right]; })()")
+        check(all(ov), "door price tag fits inside the door, below the question mark (%s)" % ov)
         check(ev("document.querySelectorAll('.shop .row.r1 .item').length") == 10 and ev("document.querySelector('.shop .row.r1 .item .nm').textContent") == "Classic Explorer", "Explorer Basics: Classic Explorer + 9 = 10 cards")
         tops = ev("[...document.querySelectorAll('.shop .row.r1 .item')].map(e => Math.round(e.getBoundingClientRect().top))")
         check(len(set(tops)) == 2, "Explorer Basics sits on two rows of 5 (%s)" % sorted(set(tops)))
@@ -50,7 +55,7 @@ with sync_playwright() as p:
         check(ev("JSON.parse(localStorage.getItem('ff.guest.v2')).shop.wearing") == "keeper", "purchase + wearing saved in guest progress")
         # all open
         setup(ev, 400, 0, ["blackknight", "sea_home"], "blackknight")
-        ev(GOMAP); pg.wait_for_timeout(1000); pg.click(".mapsvg .mshop image"); pg.wait_for_timeout(400)
+        ev(GOMAP); pg.wait_for_timeout(1000); pg.click(".mapsvg .mshop image", force=True); pg.wait_for_timeout(400)
         check(ev("document.querySelectorAll('.shop .row.locked').length") == 0, "all collections open at 180+")
         check(ev("__FF.Progress.cur.shop.open.join()") == "1,2,3,4,5", "unlock flags saved")
         for r, lab in [(4, "kings-closet"), (5, "legends")]:

@@ -774,10 +774,13 @@ header .hwal.bump b { display:inline-block; animation:walbump .45s ease; }
 .shop .door::before { content:""; position:absolute; right:16%; top:52%; width:9px; height:9px; border-radius:50%; background:#f3c65a; box-shadow:0 0 0 2px #7a4a0a; }
 .shop .door .q { font-family:"Cinzel MVM",Georgia,serif; font-weight:900; font-size:3.8rem; color:#f3c65a; text-shadow:0 3px 0 #1c1008, 0 0 18px rgba(243,198,90,.45); line-height:1; }
 .shop .door .lock { position:absolute; bottom:10px; font-size:1.25rem; }
+.shop .door .dprice { position:absolute; bottom:9px; display:flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:rgba(20,12,6,.72); color:#e9d6ad; font-weight:800; font-size:.8rem; white-space:nowrap; box-shadow:0 0 0 1px rgba(243,198,90,.35); }
+.shop .door .dprice .coin { opacity:.85; }
+.shop .row.locked .door .q { margin-bottom:22px; }
 .shop .row.r5 .door { background:repeating-linear-gradient(90deg, #143a5a 0 22px, #0e2c46 22px 24px); box-shadow:inset 0 0 0 5px #08182a, inset 0 0 0 8px #d4a020, inset 0 0 30px rgba(0,0,0,.5); }
 .shop .row.r5 .door .q { color:#7fe0ff; text-shadow:0 3px 0 #08182a, 0 0 22px rgba(90,200,255,.6); }
 .shop .row.r1 { --rim:#8a5d32; } .shop .row.r2 { --rim:#3b6ea8; } .shop .row.r3 { --rim:#1f7a7a; } .shop .row.r4 { --rim:#d4a020; } .shop .row.r5 { --rim:#1f8ab0; }
-@media (orientation: landscape) and (max-height: 600px) { .shop .sbody { padding-top:8px; } .shop .mirror canvas { width:min(100%, 120px); } .shop .door { height:90px; } .shop .door .q { font-size:2.6rem; } }
+@media (orientation: landscape) and (max-height: 600px) { .shop .sbody { padding-top:8px; } .shop .mirror canvas { width:min(100%, 120px); } .shop .door { height:90px; } .shop .door .q, .shop .row.locked .door .q { font-size:2.6rem; margin-bottom:16px; } .shop .door .dprice { bottom:6px; font-size:.72rem; } }
 @media (max-width: 760px) { .shop .ttl small { display:none; } .shop .chip span { display:none; } .shop .shmap span { display:none; } .shop .mirror { flex-basis:130px; } }
 /* Joe t363u: math-page top bar = the arcade HUD look (same as the map bar) */
 header.hud { background:rgba(0,0,0,.72); gap:14px; padding-top:calc(5px + env(safe-area-inset-top)); padding-bottom:5px; font-family:"Arcade MVM", monospace; }
@@ -7364,6 +7367,7 @@ function teacherPanel() {
 /* ================= Rex's Outfit Shop (Joe 2026-12-03, t305u-t312u) =================
    Opened from the shop building in Port Town on the journey map. 5 collections of 10 cards (5 wide, 2 rows), Classic Explorer
    free as the first Explorer Basics card. Only coin prices are shown: no scoring talk, no "opens at", no progress bars.
+   Joe t406u: locked collections show their price too (in the row header and on each closed door), still with no unlock amount.
    Buying spends coins to spend (treasure - shop.spent); points and treasure never go down. Locked collections show their name,
    a lock and closed doors. The unlock amounts (Wardrobe.ROWS[].unlock) stay in code. */
 const SHOP_OK = new WeakSet();   // shop objects already normalized (so callers holding one keep editing the live save)
@@ -7420,8 +7424,8 @@ function shopRender() {
   let h = "";
   Wardrobe.ROWS.forEach(R => {
     if (open.indexOf(R.n) < 0) {
-      h += '<div class="row r' + R.n + ' locked" data-row="' + R.n + '"><div class="rh"><span class="rt">ROW ' + R.n + '</span><span class="rn">' + esc(R.name) + '</span><span class="rp">🔒</span></div>' +
-        '<div class="items doors">' + '<div class="door"><span class="q">?</span><span class="lock">🔒</span></div>'.repeat(5) + "</div></div>";
+      h += '<div class="row r' + R.n + ' locked" data-row="' + R.n + '"><div class="rh"><span class="rt">ROW ' + R.n + '</span><span class="rn">' + esc(R.name) + '</span><span class="rp">🔒 <span class="coin sm"></span> ' + R.price + ' each</span></div>' +   // Joe t406u: locked collections show their price
+        '<div class="items doors">' + ('<div class="door" aria-label="Locked, ' + R.price + ' coins each"><span class="q">?</span><span class="dprice">🔒 <span class="coin sm"></span> ' + R.price + '</span></div>').repeat(5) + "</div></div>";
       return;
     }
     const cards = (R.n === 1 ? [{ o: Wardrobe.CLASSIC, code: "Free", price: 0 }] : []).concat(Wardrobe.OUTFITS.filter(o => o.row === R.n).map((o, i) => ({ o, code: R.n + "-" + (i + 1), price: R.price })));
