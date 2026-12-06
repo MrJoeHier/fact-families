@@ -7476,18 +7476,12 @@ function livesHtml(l, carry) {   // earned lives plus leftover lives carried fro
     (carry ? '<div class="carry"><span>Carried over<small>left over from earlier</small></span><span>+' + carry + "</span></div>" : "") +
     '<div class="tot"><span>Total lives' + (carry ? "<small>" + carry + " carried + " + earned + " earned</small>" : "") + "</span><span>" + total + "</span></div></div>";
 }
-function ptsHtml(R) {   // this round's points on the win card
-  if (Progress.noPoints) return '<div class="ptsum off">Teacher test: no points</div>';
-  const P = R.pts, sum = P.answers + P.explode + P.time + P.perfect, row = (a, b) => "<span>" + a + " <b>+" + fmtPts(b) + "</b></span>";
-  return '<div class="ptsum">' + row("Answers", P.answers) + (P.explode ? row("💥 Explodes", P.explode) : "") + row("Time bonus", P.time) + (P.perfect ? row("Perfect round", P.perfect) : "") +
-    '<span class="ptot">Round <b>+' + fmtPts(sum) + '</b> · Total <b class="ptsv">' + fmtPts(Progress.points) + "</b></span></div>";
-}
 function winCard(l) {
   hold("menu", true); SFX.win(); confetti(innerWidth / 2, innerHeight / 3, 60);
   const R = G.R;
   overlay("<h1>Round passed!</h1>" +   // Joe t363u: no level-name repeat (it's in the top bar) and no overall "Facts conquered" line
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
-    livesHtml(l, R.carry) + ptsHtml(R) +
+    livesHtml(l, R.carry) +   // Joe t384u: no points box on the win card (points still count in the HUD score)
     '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>', "win");
 }
 function arcadeScreen() {
