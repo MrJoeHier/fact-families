@@ -365,7 +365,8 @@ function mapSvg(opIdx, stopNow, rexFrom, bestStop, bestAt) {
       ox = -6; oy = 0;
     }
     s += '<g transform="translate(' + ox + " " + oy + ')"><path class="hit" d="' + mpDisc(15) + '" fill="#000" fill-opacity="0"/>';
-    if (cur || st === "front") s += '<path class="ring" d="' + mpDisc(15) + '" fill="' + MC.gold + '" opacity="' + (cur ? ".6" : ".4") + '"/>';
+    // Joe t401u: the landmark Rex stands at gets no glow or pulse; its yellow and Rex himself are enough
+    if (st === "front" && !cur) s += '<path class="ring" d="' + mpDisc(15) + '" fill="' + MC.gold + '" opacity=".4"/>';
     s += mapStopCircle(n, st, fill, bestAt) + "</g></g>";
   });
   s += mapShopSvg(Ly);

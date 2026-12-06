@@ -299,8 +299,6 @@ header .hwal.bump b { display:inline-block; animation:walbump .45s ease; }
 .mapsvg .slbl { font-family:"Cinzel MVM", Georgia, serif; font-weight:900; font-size:24px; fill:#3b2a1a; letter-spacing:.08em; }
 .mapsvg .slbl.small { font-size:17px; fill:#5a2e14; }
 .mapsvg .slbl { paint-order:stroke; stroke:#f6ead0; stroke-width:6px; stroke-linejoin:round; }
-.mapsvg .stop.cur .ring { animation:ringPulse 1.4s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
-@keyframes ringPulse { 0%,100% { opacity:.9; transform:scale(1); } 50% { opacity:.35; transform:scale(1.18); } }
 .mbar { flex:0 0 auto; display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:center; padding:6px 14px calc(12px + env(safe-area-inset-bottom)); }
 .minfo { color:#f6e7c4; font-weight:700; font-size:clamp(.9rem, 2vw, 1.1rem); text-align:center; }
 .minfo b { color:#f3c65a; }
@@ -564,7 +562,6 @@ header .hwal.bump b { display:inline-block; animation:walbump .45s ease; }
 .mapsvg .snum, .mapsvg .sq, .mapsvg .slbl { font-family:"Arcade MVM", monospace; font-weight:400; letter-spacing:0; paint-order:normal; stroke:none; text-rendering:optimizeSpeed; }
 .mapsvg .slbl { font-size:16px; fill:#1a1030; } .mapsvg .slbl.done { fill:#2a6a34; } .mapsvg .sq { font-size:16px; fill:#fff; }
 .mapsvg .stop { cursor:pointer; }
-.mapsvg .stop.cur .ring { animation:pxBlink 1s steps(2, jump-none) infinite; transform-box:fill-box; transform-origin:center; }
 @keyframes pxBlink { 0% { opacity:.75; } 100% { opacity:.1; } }
 .mapsvg .rexbob { animation:pxBob .8s steps(2, jump-none) infinite; } @keyframes pxBob { 0% { translate:0 0; } 100% { translate:0 -8px; } }
 .cscreen.map .mwrap { padding:4px 12px; }
@@ -686,7 +683,7 @@ header .hwal.bump b { display:inline-block; animation:walbump .45s ease; }
 #rotate .rotsub { margin-top:14px; font-family:"Arcade MVM", "Courier New", monospace; font-size:clamp(.62rem, 2.8vw, .95rem); line-height:1.7; color:#f8ecc8; }
 @media (prefers-reduced-motion: reduce) { #rotate .rottab { animation:none; transform:rotate(90deg); } }
 /* ===== Rex's Outfit Shop (Joe 2026-12-03): the shop building on the map + the store screen ===== */
-.mapsvg .stop.front .ring, .mapsvg .stop.cur .ring { animation:pxBlink 1.2s steps(2, jump-none) infinite; transform-box:fill-box; transform-origin:center; }
+.mapsvg .stop.front .ring { animation:pxBlink 1.2s steps(2, jump-none) infinite; transform-box:fill-box; transform-origin:center; }
 .mapsvg .stop:not(.locked):hover .scirc, .mapsvg .stop:focus-visible .scirc { filter:brightness(1.18); } .mapsvg .stop.locked { cursor:default; }
 .mapsvg .stop.locked.nope .scirc { animation:stopNope .36s steps(6); } @keyframes stopNope { 0%,100% { translate:0 0; } 20%,60% { translate:-6px 0; } 40%,80% { translate:6px 0; } }   /* Joe t373u: locked landmarks just shake */ .mapsvg .stop:focus { outline:none; }
 .mapsvg .stop:focus-visible .scirc { filter:drop-shadow(0 0 6px #fff); }
@@ -5159,7 +5156,8 @@ function mapSvg(opIdx, stopNow, rexFrom, bestStop, bestAt) {
       ox = -6; oy = 0;
     }
     s += '<g transform="translate(' + ox + " " + oy + ')"><path class="hit" d="' + mpDisc(15) + '" fill="#000" fill-opacity="0"/>';
-    if (cur || st === "front") s += '<path class="ring" d="' + mpDisc(15) + '" fill="' + MC.gold + '" opacity="' + (cur ? ".6" : ".4") + '"/>';
+    // Joe t401u: the landmark Rex stands at gets no glow or pulse; its yellow and Rex himself are enough
+    if (st === "front" && !cur) s += '<path class="ring" d="' + mpDisc(15) + '" fill="' + MC.gold + '" opacity=".4"/>';
     s += mapStopCircle(n, st, fill, bestAt) + "</g></g>";
   });
   s += mapShopSvg(Ly);
