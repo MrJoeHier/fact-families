@@ -2243,17 +2243,26 @@ function arcScreen(eng, key, test) {
 }
 function climbScreen(layout) { return arcScreen("climb", Object.keys(CLIMB_LAYOUTS).find(k => CLIMB_LAYOUTS[k] === layout) || "harborHeist", false); }
 function arcWinCard(eng, layout, st, from, lvPts, rePts) {
+  // Joe t391u: just "LEVEL N CLEARED!", a big pixel Rex in his current outfit with both arms up in a V, and the buttons
+  // (Map on the left, the next level on the right). Points and coins still count; the HUD score already shows them.
   hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 70);
   const J = Progress.J, sameStop = J.stop === from, last = J.stop === E.END_STOP;
   const lvl = sameStop ? J.level - 1 : E.LEVELS;
-  overlay('<div class="kick">' + esc(questLevelLabel(from, lvl)) + "</div><h1>" + esc(questLevelLabel(from, lvl)) + " cleared!</h1>" +
-    "<p>" + (sameStop ? "Pete is still ahead! On to " + esc(questLevelLabel(from, J.level)) + "." : esc(layout.cardText || ARC_CARD[eng])) + "</p>" +
-    '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span>" + (Progress.noPoints ? "<span><b>" + st.score + "</b>score</span>" : "") + "<span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
-    (!sameStop && J.carry ? '<div class="carry big-carry">' + J.carry + " " + (J.carry === 1 ? "life" : "lives") + " carry over</div>" : "") +
-    (Progress.noPoints ? "" : '<div class="ptsum">' + (lvPts ? "<span>" + esc(questLevelLabel(from, lvl)) + " passed <b>+" + fmtPts(lvPts) + "</b></span>" : rePts ? '<span class="repass">' + esc(questLevelLabel(from, lvl)) + " again · <b>+" + fmtPts(rePts) + "</b> re-pass points</span>" : "<span>" + esc(questLevelLabel(from, lvl)) + " already paid</span>") + '<span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
-    '<div class="btnrow">' + (sameStop ? '<button class="big primary" data-act="arc-nextlevel">' + esc(questLevelLabel(from, J.level)) + " ▶</button>" + '<button class="big secondary" data-act="map">Map</button>'
+  overlay('<h1 class="lvclr">LEVEL ' + questLevelNo(from, lvl) + " CLEARED!</h1>" +
+    '<canvas class="lvrex" width="' + LVREX_CV.w + '" height="' + LVREX_CV.h + '" role="img" aria-label="Rex with both arms up"></canvas>' +
+    '<div class="btnrow lvbtns">' + (sameStop ? '<button class="big secondary" data-act="map">Map</button><button class="big primary" data-act="arc-nextlevel">' + esc(questLevelLabel(from, J.level)) + " ▶</button>"
       : '<button class="big primary" data-act="arc-next" data-from="' + from + '">' + (last ? "To " + esc(questLevelLabel(E.END_STOP, 1)) + " ▶" : "Follow the map ▶") + "</button>") + "</div>", "arcwin");
-  if (lvPts) ptsPop(lvPts, "#overlay-root .ptsum", "level " + lvl); else if (rePts) ptsPop(rePts, "#overlay-root .ptsum", "re-pass");
+  lvRexDraw(document.querySelector("#overlay-root .lvrex"));
+  const go = document.querySelector("#overlay-root .lvbtns .primary"); if (go) try { go.focus({ preventScroll: true }); } catch (e) {}
+}
+// the cleared-card Rex: the same cheer pose as the operation dance (opmCheer), in the outfit he wears, with 4 little sparkles
+const LVREX_CV = { w: 30, h: 28 };
+function lvRexDraw(cv) {
+  if (!cv) return; const c = cv.getContext("2d"), W = LVREX_CV.w, H = LVREX_CV.h, floorY = H - 2;
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(W / 2 - 6, floorY, 12, 1);   // shadow
+  paintRexOutfit(c, "cheer", Math.round(W / 2 - 5), floorY - 16, false, rexOutfit());
+  [[3, 9], [W - 4, 9], [5, 18], [W - 6, 18]].forEach(([x, y], i) => { c.fillStyle = i % 2 ? "#9fe8ff" : "#ffd23f"; c.fillRect(x, y - 1, 1, 3); c.fillRect(x - 1, y, 3, 1); c.fillStyle = "#fff"; c.fillRect(x, y, 1, 1); });
 }
 // ---- 40 arcade screens: stop n uses its engine's hand-made level, made harder with knobs and changed layouts per level ----
 // tier 0..6: stops 1-5 start at tier 0, stops 6-10 at tier 3; +1 per level.

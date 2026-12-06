@@ -218,6 +218,12 @@ body.duel #duelwrap #tag { display:none; }
 .big.secondary { background:#efe3c4; color:#3b2a1a; border:1px solid #b49a6c; }
 .btnrow { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:6px; }
 .btnrow .big { flex:1 1 150px; }
+/* Joe t391u: the arcade cleared card is just the heading, a big pixel Rex (arms up) and the buttons */
+.card h1.lvclr { font-size:clamp(1.7rem, 5vh, 2.4rem); text-transform:uppercase; letter-spacing:.06em; margin:2px 0 4px; }
+.lvbtns .big.secondary { flex:0 1 130px; } .lvbtns .big.primary { flex:1 1 auto; }
+.lvrex { display:block; height:clamp(120px, 30vh, 230px); width:auto; aspect-ratio:30 / 28; margin:0 auto 6px; image-rendering:crisp-edges; image-rendering:pixelated; filter:drop-shadow(0 4px 0 rgba(0,0,0,.25)); animation:lvRexHop 1.6s ease-in-out infinite; }
+@keyframes lvRexHop { 0%, 70%, 100% { transform:translateY(0); } 80% { transform:translateY(-6px); } 90% { transform:translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .lvrex { animation:none; } }
 .rexav { width:84px; height:84px; margin:0 auto 6px; border-radius:50%; background:var(--rex) center / cover no-repeat; box-shadow:0 0 0 3px #6b4a2a, 0 0 0 5px #f3c65a, 0 6px 14px rgba(0,0,0,.35); }
 .lives { margin:10px auto 6px; padding:10px 14px; border-radius:14px; background:rgba(255,255,255,.45); border:2px solid #c9a96a; max-width:360px; text-align:left; font-weight:700; color:#3b2a1a; }
 .lives div { display:flex; justify-content:space-between; gap:12px; padding:3px 0; }
@@ -509,9 +515,6 @@ body.duel #duelwrap #tag { display:none; }
 .ptpop small { display:block; font-size:.42em; margin-top:4px; color:#fff3c4; letter-spacing:.04em; }
 .ptpop.mid { color:#ffb03a; font-size:clamp(26px, 5vh, 48px); } .ptpop.big { color:#ff7a3a; font-size:clamp(30px, 6vh, 60px); }
 @keyframes ptPop { 0% { opacity:0; transform:translate(-50%, -30%) scale(.6); } 15% { opacity:1; transform:translate(-50%, -60%) scale(1.15); } 30% { transform:translate(-50%, -70%) scale(1); } 100% { opacity:0; transform:translate(-50%, -190%) scale(1); } }
-.ptsum { display:flex; flex-wrap:wrap; gap:6px 14px; justify-content:center; margin:8px auto 4px; padding:8px 12px; border-radius:12px; background:rgba(59,42,26,.08); border:1px dashed rgba(59,42,26,.35); font-size:.92rem; color:#3b2a1a; max-width:520px; }
-.ptsum b { color:#9a4a00; } .ptsum .ptot { flex-basis:100%; text-align:center; font-weight:800; } .ptsum .ptot .ptsv { color:#9a4a00; }
-.ptsum.off { color:#7a6a50; }
 @media (max-width: 600px) { header .ptschip .lbl { display:none; } .mpts .lbl { display:none; } }
 @media (orientation: landscape) and (max-height: 520px) { header .ptschip .lbl { display:none; } }
 @media (prefers-reduced-motion: reduce) { .ptpop { animation-duration:.01s; } .ptschip.bump { animation:none; } }
@@ -576,7 +579,6 @@ body.duel #duelwrap #tag { display:none; }
 .cscreen.map .mbar .big { border-radius:0; font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(.7rem, 1.5vw, .95rem); border:4px solid #14101c; outline:4px solid #f8c83a; background:#3fb04c; color:#fff; box-shadow:6px 6px 0 4px #14101c; text-shadow:2px 2px 0 #14101c; padding:0 22px; }
 .mapsvg .stop.passed:hover path:not(.hit), .mapsvg .stop.passed:focus-visible path:not(.hit) { filter:brightness(1.25); } .mapsvg .stop.passed:focus { outline:none; }
 .mhint { flex:0 0 auto; margin:0 12px; text-align:center; font-family:"Arcade MVM", monospace; font-size:clamp(.5rem, 1.15vw, .7rem); line-height:1.8; color:#9ef0a4; text-shadow:2px 2px 0 #14101c; } .replnote { margin:2px 0 8px; font-size:.95rem; opacity:.9; }
-.ptsum .repass { color:#1f6b2a; font-weight:800; }
 .mrules { flex:0 0 auto; margin:2px 12px 0; text-align:center; font-family:"Arcade MVM", monospace; font-size:clamp(.5rem, 1.15vw, .7rem); line-height:1.8; color:#c4fbe8; text-shadow:2px 2px 0 #14101c; }
 .pxrule { font-family:"Arcade MVM", monospace; font-size:.74rem; line-height:1.9; color:#3b2a1a; margin:10px 0 6px; }
 @media (max-width: 600px) { .cscreen.map .mtitle { font-size:.8rem; } }
@@ -7622,17 +7624,26 @@ function arcScreen(eng, key, test) {
 }
 function climbScreen(layout) { return arcScreen("climb", Object.keys(CLIMB_LAYOUTS).find(k => CLIMB_LAYOUTS[k] === layout) || "harborHeist", false); }
 function arcWinCard(eng, layout, st, from, lvPts, rePts) {
+  // Joe t391u: just "LEVEL N CLEARED!", a big pixel Rex in his current outfit with both arms up in a V, and the buttons
+  // (Map on the left, the next level on the right). Points and coins still count; the HUD score already shows them.
   hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 70);
   const J = Progress.J, sameStop = J.stop === from, last = J.stop === E.END_STOP;
   const lvl = sameStop ? J.level - 1 : E.LEVELS;
-  overlay('<div class="kick">' + esc(questLevelLabel(from, lvl)) + "</div><h1>" + esc(questLevelLabel(from, lvl)) + " cleared!</h1>" +
-    "<p>" + (sameStop ? "Pete is still ahead! On to " + esc(questLevelLabel(from, J.level)) + "." : esc(layout.cardText || ARC_CARD[eng])) + "</p>" +
-    '<div class="stats"><span><b>' + st.coins + "/" + st.coinsTotal + "</b>" + (eng === "cave" ? "gold" : "coins") + "</span>" + (Progress.noPoints ? "<span><b>" + st.score + "</b>score</span>" : "") + "<span><b>" + (Progress.cur.treasure || 0) + "</b>treasure total</span></div>" +
-    (!sameStop && J.carry ? '<div class="carry big-carry">' + J.carry + " " + (J.carry === 1 ? "life" : "lives") + " carry over</div>" : "") +
-    (Progress.noPoints ? "" : '<div class="ptsum">' + (lvPts ? "<span>" + esc(questLevelLabel(from, lvl)) + " passed <b>+" + fmtPts(lvPts) + "</b></span>" : rePts ? '<span class="repass">' + esc(questLevelLabel(from, lvl)) + " again · <b>+" + fmtPts(rePts) + "</b> re-pass points</span>" : "<span>" + esc(questLevelLabel(from, lvl)) + " already paid</span>") + '<span class="ptot">Total <b class="ptsv">' + fmtPts(Progress.points) + "</b> points</span></div>") +
-    '<div class="btnrow">' + (sameStop ? '<button class="big primary" data-act="arc-nextlevel">' + esc(questLevelLabel(from, J.level)) + " ▶</button>" + '<button class="big secondary" data-act="map">Map</button>'
+  overlay('<h1 class="lvclr">LEVEL ' + questLevelNo(from, lvl) + " CLEARED!</h1>" +
+    '<canvas class="lvrex" width="' + LVREX_CV.w + '" height="' + LVREX_CV.h + '" role="img" aria-label="Rex with both arms up"></canvas>' +
+    '<div class="btnrow lvbtns">' + (sameStop ? '<button class="big secondary" data-act="map">Map</button><button class="big primary" data-act="arc-nextlevel">' + esc(questLevelLabel(from, J.level)) + " ▶</button>"
       : '<button class="big primary" data-act="arc-next" data-from="' + from + '">' + (last ? "To " + esc(questLevelLabel(E.END_STOP, 1)) + " ▶" : "Follow the map ▶") + "</button>") + "</div>", "arcwin");
-  if (lvPts) ptsPop(lvPts, "#overlay-root .ptsum", "level " + lvl); else if (rePts) ptsPop(rePts, "#overlay-root .ptsum", "re-pass");
+  lvRexDraw(document.querySelector("#overlay-root .lvrex"));
+  const go = document.querySelector("#overlay-root .lvbtns .primary"); if (go) try { go.focus({ preventScroll: true }); } catch (e) {}
+}
+// the cleared-card Rex: the same cheer pose as the operation dance (opmCheer), in the outfit he wears, with 4 little sparkles
+const LVREX_CV = { w: 30, h: 28 };
+function lvRexDraw(cv) {
+  if (!cv) return; const c = cv.getContext("2d"), W = LVREX_CV.w, H = LVREX_CV.h, floorY = H - 2;
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(W / 2 - 6, floorY, 12, 1);   // shadow
+  paintRexOutfit(c, "cheer", Math.round(W / 2 - 5), floorY - 16, false, rexOutfit());
+  [[3, 9], [W - 4, 9], [5, 18], [W - 6, 18]].forEach(([x, y], i) => { c.fillStyle = i % 2 ? "#9fe8ff" : "#ffd23f"; c.fillRect(x, y - 1, 1, 3); c.fillRect(x - 1, y, 3, 1); c.fillStyle = "#fff"; c.fillRect(x, y, 1, 1); });
 }
 // ---- 40 arcade screens: stop n uses its engine's hand-made level, made harder with knobs and changed layouts per level ----
 // tier 0..6: stops 1-5 start at tier 0, stops 6-10 at tier 3; +1 per level.
