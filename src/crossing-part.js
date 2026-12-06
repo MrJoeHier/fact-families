@@ -648,7 +648,7 @@ const CROSSING_LAYOUTS = {
       { row: 11, type: "road", kind: "chicken", dir: -1, speed: 0.5, len: 8, count: 4, spacing: 72, offset: 20 }
     ],
     coins: [{ row: 8, x: 40 }, { row: 4, x: 184 }, { row: 8, x: 168 }, { row: 4, x: 56 }],
-    knobs: { speedMul: 1.2 }
+    knobs: { speedMul: 1.2, timeLimit: 40 }   // clock 24 s (default) -> 40 s (Joe t381u)
   },
   // L2: the harbor. A stone quay with carts, then the first water: ride rowboats, logs and barrels, rest on the middle dock, then the far dock.
   harborDocks: {
@@ -668,7 +668,7 @@ const CROSSING_LAYOUTS = {
       { row: 11, type: "dock", kind: "wagon", dir: -1, speed: 0.42, len: 36, count: 3, spacing: 100, offset: 60 }
     ],
     coins: [{ row: 8, x: 40 }, { row: 8, x: 184 }, { row: 5, lane: true, item: 1 }, { row: 4, x: 120 }],
-    knobs: { speedMul: 1.45 }
+    knobs: { speedMul: 1.45, timeLimit: 40 }   // clock 24 s (default) -> 40 s (Joe t381u)
   },
   // L3: the fish wharf. Broken piers (only the planks hold you) between waterways, and NEW: turtles that bob, then dive.
   fishWharf: {
@@ -688,13 +688,13 @@ const CROSSING_LAYOUTS = {
       { row: 11, type: "dock", ground: "plank", kind: "rbarrel", dir: 1, speed: 0.65, len: 10, count: 4, spacing: 72, offset: 10 }   // was a blank pier: barrels roll along it
     ],
     coins: [{ row: 11, x: 40 }, { row: 7, x: 184 }, { row: 3, x: 40 }, { row: 6, lane: true, item: 0 }],
-    knobs: { speedMul: 1.5 }
+    knobs: { speedMul: 1.5, timeLimit: 40 }   // clock 24 s (default) -> 40 s (Joe t381u)
   },
   // L4: out to Pete's ship, the Black Factor. NEW: swinging cargo nets (they hang from booms and swing side to side) and shark fins.
   // The goal is a curved ship: land on the flat deck; the curved bow and stern ends are too steep and Rex slips into the water.
   pirateShip: {
-    title: "Stowaway", hint: "", winLine: "", sailLine: "", capLine: "HOIST THE SAILS! WE BE OFF!",
-    skin: CROSSING_SKIN_SHIP, goal: { type: "ship", ship: { x0: 20, x1: 196, lip: 30, mast1: 78, mast2: 142, name: "BLACK FACTOR", hatch: 148 } }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 156, dy: 12 }, seed: 31,
+    title: "Stowaway", hint: "", winLine: "", capLine: "HOIST THE SAILS! WE BE OFF!",
+    skin: CROSSING_SKIN_SHIP, goal: { type: "ship", ship: { x0: 20, x1: 196, lip: 30, mast1: 78, mast2: 142, name: "BLACK FACTOR" } }, top: 40, rows: 13, start: { col: 7, row: 12 }, captain: { x: 156, dy: 12 }, seed: 31,
     lanes: [
       { row: 1, type: "water", kind: "net", dir: 1, len: 30, count: 3, spacing: 70, offset: 27, swing: { amp: 22, period: 230, stagger: 2.1, pivot: 26 } },
       { row: 2, type: "water", kind: "boat", dir: 1, speed: 0.5, len: 44, count: 3, spacing: 96, offset: 30, fins: { dir: -1, speed: 0.5, len: 10, count: 1, spacing: 300, offset: 150 } },
@@ -709,7 +709,7 @@ const CROSSING_LAYOUTS = {
       { row: 11, type: "water", kind: "barrels", dir: -1, speed: 0.54, len: 32, count: 4, spacing: 72, offset: 30 }   // Joe 2026-12-02 (t233u): rows 2, 6, 9, 11 sped up (boat 0.4 -> 0.5, barrels 0.46 -> 0.58, log 0.3 -> 0.4, barrels 0.42 -> 0.54); nets, turtles and the other rows unchanged
     ],
     coins: [{ row: 8, x: 40 }, { row: 8, x: 168 }, { row: 4, x: 168 }, { row: 10, lane: true, item: 1 }],
-    knobs: { speedMul: 1.65 }
+    knobs: { speedMul: 1.65, timeLimit: 40 }   // clock 24 s (default) -> 40 s (Joe t381u)
   }
 };
 // the four Crossing levels in order (level 1..4 of every Crossing landmark); older keys kept as aliases

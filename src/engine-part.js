@@ -9,8 +9,8 @@ const FFEngine = (() => {
   const ROUND_SECS = 60, PROBLEMS_PER_ROUND = 20;
   const STRENGTH_START = 100, STRENGTH_PER_MISTAKE = 10, STRENGTH_LOSE_AT = 10; // 9 mistakes = 10% = lose
   // PLACEHOLDER lives formula for the future arcade game (Joe 2026-11-20):
-  const SECS_PER_LIFE = 10;      // time bonus: 1 life per full 10 seconds left
-  const BASE_LIVES = 1;          // everyone starts the arcade with this many lives; bonuses are EXTRA lives
+  const SECS_PER_LIFE = 7;       // time bonus: 1 life per full 7 seconds left (Joe t380u, was 10)
+  const BASE_LIVES = 2;          // Joe t379u (was 1): everyone starts the arcade with this many lives; bonuses are EXTRA lives
   const PERFECT_LIVES = 1;       // strength bonus: lives for a perfect round (100% strength), else 0
   const strengthLives = s => s >= 100 ? PERFECT_LIVES : 0;
   const OPS = { add: "+", sub: "−", mul: "×", div: "÷" };

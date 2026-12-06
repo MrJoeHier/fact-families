@@ -2099,7 +2099,7 @@ function endRound(win, reason) {
 function livesHtml(l, carry) {   // earned lives plus leftover lives carried from the last landmark
   carry = carry || 0;
   const earned = l.total, total = earned + carry;
-  return '<div class="lives"><div><span>Base life</span><span>1</span></div>' +
+  return '<div class="lives"><div><span>Base lives</span><span>' + l.base + '</span></div>' +
     "<div><span>Time bonus<small>" + Math.floor(G.R.leftAtEnd) + " s left · 1 per " + E.SECS_PER_LIFE + " s</small></span><span>+" + l.time + "</span></div>" +
     "<div><span>Perfect bonus<small>No mistakes</small></span><span>+" + l.strength + "</span></div>" +   // Joe 2026-12-02: the line under Perfect bonus reads "No mistakes"
     (carry ? '<div class="carry"><span>Carried over<small>left over from earlier</small></span><span>+' + carry + "</span></div>" : "") +

@@ -168,14 +168,16 @@ t("points ledger: pay-once keys, never subtracts, separate from treasure", () =>
   assert.equal(E.addPoints(rec, 1000, "duel"), 1000); assert.equal(E.addPoints(rec, 1000, "duel"), 0);
   assert.equal(E.addPoints(null, 50), 0);
 });
-t("lives: base 1 + time bonus (per 10 s) + perfect bonus", () => {
-  assert.equal(E.SECS_PER_LIFE, 10);
-  assert.deepEqual(E.livesFor(true, 47.9, 100), { base: 1, time: 4, strength: 1, total: 6 });
-  assert.deepEqual(E.livesFor(true, 14.9, 100), { base: 1, time: 1, strength: 1, total: 3 });
-  assert.deepEqual(E.livesFor(true, 9.9, 100), { base: 1, time: 0, strength: 1, total: 2 });
-  assert.deepEqual(E.livesFor(true, 10, 90), { base: 1, time: 1, strength: 0, total: 2 });
-  assert.deepEqual(E.livesFor(true, 30, 90), { base: 1, time: 3, strength: 0, total: 4 });
-  assert.deepEqual(E.livesFor(false, 30, 100), { base: 1, time: 0, strength: 0, total: 1 });
+t("lives: base 2 + time bonus (per 7 s) + perfect bonus", () => {
+  assert.equal(E.SECS_PER_LIFE, 7);
+  assert.equal(E.BASE_LIVES, 2);
+  assert.deepEqual(E.livesFor(true, 30, 100), { base: 2, time: 4, strength: 1, total: 7 });
+  assert.deepEqual(E.livesFor(true, 47.9, 100), { base: 2, time: 6, strength: 1, total: 9 });
+  assert.deepEqual(E.livesFor(true, 13.9, 100), { base: 2, time: 1, strength: 1, total: 4 });
+  assert.deepEqual(E.livesFor(true, 6.9, 100), { base: 2, time: 0, strength: 1, total: 3 });
+  assert.deepEqual(E.livesFor(true, 6, 80), { base: 2, time: 0, strength: 0, total: 2 });
+  assert.deepEqual(E.livesFor(true, 7, 90), { base: 2, time: 1, strength: 0, total: 3 });
+  assert.deepEqual(E.livesFor(false, 30, 100), { base: 2, time: 0, strength: 0, total: 2 });
 });
 t("journey: math pass -> arcade with earned + carried lives; lose all -> math at the same level; leftover lives carry to the next stop's math minute", () => {
   const j = E.newJourney(); assert.deepEqual([j.op, j.stop, j.level, j.phase], [0, 1, 1, "math"]);

@@ -145,7 +145,7 @@ with sync_playwright() as p:
             page.evaluate("__FF.solve(4000)"); page.wait_for_timeout(400)
             finish_round(page)
             txt = page.inner_text("#overlay-root")
-            check("Round passed!" in txt and "Base life" in txt and "Total lives" in txt and "Carried over" not in txt, "win card with lives (no carry yet)")
+            check("Round passed!" in txt and "Base lives" in txt and "Total lives" in txt and "Carried over" not in txt, "win card with lives (no carry yet)")
             L1 = page.evaluate("__FF.G.R.lives.total")
             page.screenshot(path=OUT + "desktop-8-win.png")
             page.click("text=To Port Town Chase"); page.wait_for_timeout(500)
