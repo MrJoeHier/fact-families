@@ -224,13 +224,14 @@ const RunnerEngine = (() => {
       for (let i = 0; i < bs.count; i++) barrels.push({ x: W + 10, y: DECK - BR, vy: 0, rot: 0, dir: -1, delay: 60 + i * (bs.stagger != null ? bs.stagger : G.K.barrelGap), live: false, id: Math.random(), mk: i });   // mk: which monkey throws this one   // (barrels.stagger: the gap between the first throws, Joe t340u)
       if (bs.opening && barrels.length) Object.assign(barrels[0], { live: true, x: bs.opening, delay: 0, turned: false });   // Joe t236u (LM6.1 screen 1 only: barrels.opening = x): the first roller is already out and rolling at the start, no waiting for it to cross the screen
     }
-    function respawn() { rex.x = 16; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.noGrab = null; rex.over = []; rex.face = 1; rex.needJumpUp = false; time = G.K.timeLimit * 60; resetBarrels(); }
+    function respawn() { rex.x = 16; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.ropeFly = false; rex.rope = null; rex.noGrab = null; rex.over = []; rex.face = 1; rex.needJumpUp = false; time = G.K.timeLimit * 60; resetBarrels(); }
     function takeJump() { const i = G.input; if (!(i.jumpTap || i.jumpQ > 0)) return false; i.jumpTap = false; i.jumpQ = 0; return true; }
     function letGo() {
       const K = G.K, i = G.input, e = ropeEnd(rex.rope, G.S.frame), nxt = ropeEnd(rex.rope, G.S.frame + 1);
       const dx = (i.right ? 1 : 0) - (i.left ? 1 : 0), dir = dx || Math.sign(nxt.x - e.x) || rex.face;
       rex.state = "air"; rex.vx = dir * K.releaseVX; rex.vy = K.releaseVY; rex.face = dir;
       rex.noGrab = rex.rope; rex.rope = null; rex.regrab = K.regrabFrames; rex.needJumpUp = !!i.jump; i.jumpTap = false; i.jumpQ = 0; G.sfx("jump");
+      rex.ropeFly = true;   // Joe t407u: flying off a rope; the left edge is a wall until he lands (see the screen flips)
     }
     function goScreen(i, x) { scrI = i; rex.x = x; rex.noGrab = null; resetBarrels(); G.sfx("step"); }
     function blockCrates(nx, yRef) {
@@ -349,6 +350,13 @@ const RunnerEngine = (() => {
       // screen flips (Pitfall style). Joe t324u: while Rex is hanging, the rope can swing him past an edge
       // (LM6.3 last screen, first rope reaches x about -5). goScreen does not drop the rope, so the next frames
       // kept flipping backward until the first screen. Stay on this screen until he lets go.
+      // Joe t407u (Level 6, and every rope level): letting go while the rope swings back throws Rex backward, and near the left side
+      // he flew past the edge in the air and landed on the previous screen. Rope swings only ever carry him forward now: from the
+      // moment he lets go until his feet touch down again, the left edge is a wall (he drops straight down there instead).
+      if (rex.state !== "hang" && rex.ropeFly) {
+        if (rex.x < 3) { rex.x = 3; if (rex.vx < 0) rex.vx = 0; }
+        if (rex.state === "ground") rex.ropeFly = false;   // landed (this frame's landing is still held at the edge); from here walking back works as always
+      }
       if (rex.state !== "hang") {
         if (rex.x > W - 3) { if (scrI < last) goScreen(scrI + 1, 6); else rex.x = W - 3; }
         if (rex.x < 3) { if (scrI > 0) goScreen(scrI - 1, W - 6); else rex.x = 3; }
@@ -541,7 +549,7 @@ const RunnerEngine = (() => {
       },
       api: g => ({
         applyCollected(idxs) { (idxs || []).forEach(i => { if (coins[i] && !coins[i].got) { coins[i].got = true; g.S.coins++; } }); },
-        teleport(i, x) { scrI = i; rex.x = x; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.rope = null; rex.noGrab = null; rex.needJumpUp = false; resetBarrels(); },
+        teleport(i, x) { scrI = i; rex.x = x; rex.y = DECK; rex.vx = 0; rex.vy = 0; rex.state = "ground"; rex.ropeFly = false; rex.rope = null; rex.noGrab = null; rex.needJumpUp = false; resetBarrels(); },
         hangOn(i) { const rp = (scr().ropes || [])[i || 0]; if (!rp) return false; rex.state = "hang"; rex.rope = rp; rex.noGrab = null; rex.vx = 0; rex.vy = 0; rex.regrab = 0; rex.needJumpUp = false; const e = ropeEnd(rp, G.S.frame); rex.x = e.x; rex.y = e.y + 15; return true; },
         goScreen, ropeCount: () => (scr().ropes || []).length,
         holdHazards(v) { hazards = !v; if (v) barrels.forEach(bl => { bl.live = false; bl.delay = 1e9; }); },

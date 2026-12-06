@@ -19,7 +19,7 @@ def start_runner(page):
     page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())")
     ev(page, "__FF.setAnim(0)")
     if ev(page, "__FF.G.overlay") != "arctest":
-        if ev(page, "!!document.querySelector('.tarc')"):
+        if False:
             page.locator(".tarc").first.click(force=True)
             page.wait_for_timeout(300)
         else:
