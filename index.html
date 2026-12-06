@@ -5385,10 +5385,24 @@ function audio() {
   if (!settings.sound) return null;
   try {
     if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); }
-    if (AC.state === "suspended") { const p = AC.resume(); if (p && p.catch) p.catch(() => {}); }
+    if (AC.state !== "running" && AC.state !== "closed") { const p = AC.resume(); if (p && p.catch) p.catch(() => {}); }   // "suspended" before the first tap, "interrupted" on iOS after a call / Siri / app switch
   } catch (e) { return null; }
   return AC;
 }
+/* iPad / iPhone audio unlock (Joe t375u: sounds played but the title theme did not on one iPad).
+   Safari only lets a context start from a real tap (touchend / click) or key, not from touchstart / pointerdown and not from a timer.
+   So on EVERY such gesture, until the context is running, resume it and play one silent sample (the classic iOS unlock),
+   then give the title theme a nudge in case it was waiting. Costs nothing once the context is running. */
+let audioUnlocked = false;
+function unlockAudio() {
+  if (!settings.sound) return;
+  const ac = audio(); if (!ac) return;
+  try { const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0); } catch (e) {}
+  if (ac.state === "running") audioUnlocked = true;
+  try { IntroTheme.kick(); } catch (e) {}
+}
+["touchend", "click", "keydown", "pointerup"].forEach(ev => document.addEventListener(ev, () => { if (!audioUnlocked || !AC || AC.state !== "running") unlockAudio(); }, true));
+
 function tone(f, t0, dur, type, g, f2) {
   const ac = audio(); if (!ac) return;
   const t = ac.currentTime + t0, o = ac.createOscillator(), gn = ac.createGain();
@@ -6363,32 +6377,59 @@ const IntroTheme = (() => {
       .then(bf => (buf = bf, bf)).catch(() => { loading = null; return null; }));
   }
   // opts.lead: seconds of theme before opts.onLine runs (Rex's typed story starts); onLine also runs right away if the theme can't play
+  let pend = null, el = null;   // pend: the play() call waiting for or running the theme; el: plain <audio> fallback if the file can't be decoded
   function play(opts) {
     opts = opts || {}; const lead = opts.lead == null ? 0 : opts.lead, my = ++tok; let fired = false, begun = false;
     // onStart(true) = the track really began (right after s.start); onStart(false) = it can't play (sound off, no audio, load failed): the caller runs its clock anyway
     const begin = ok => { if (begun || my !== tok) return; begun = true; if (opts.onStart) opts.onStart(ok); };
     const line = () => { if (fired || my !== tok) return; fired = true; clearTimeout(lineT); begin(false); if (opts.onLine) opts.onLine(); };
     if (src) stop();
+    killEl();
     if (!settings.sound) return line();
     started = true; want = true; fading = false;
     if (!audio()) { started = false; want = false; return line(); }
+    pend = { my, opts, lead, begin, line, tries: 0 };
     load().then(bf => {
       if (my !== tok) return;
-      if (!bf || !want || !settings.sound || src) return line();
-      const ac = audio(); if (!ac) return line();
-      gain = ac.createGain(); gain.connect(master || ac.destination);
-      const s = src = ac.createBufferSource(); s.buffer = bf; s.loop = false; s.connect(gain);
-      s.onended = () => { if (src === s) { try { s.disconnect(); } catch (e) {} src = null; playing = false; want = false; } };
-      const t = ac.currentTime, top = VOL;
-      gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(top, t + 0.12);
-      const off = opts.offset ? Math.max(0, Math.min(bf.duration - 0.5, opts.offset())) : 0;   // a file that arrives late joins the track where the caller's clock already is
-      s.start(t, off); playing = true; begin(true);
-      if (lead > 0) lineT = setTimeout(line, lead * 1000); else line();
+      if (!bf || !want || !settings.sound || src) { if (!bf && want && settings.sound && !src) return elPlay(pend); return line(); }
+      launch(pend, bf);
     });
+  }
+  function launch(c, bf) {   // start the decoded theme (also used again by kick() if the first start was blocked)
+    if (!c || c.my !== tok || !want || src) return;
+    const ac = audio(); if (!ac) return c.line();
+    gain = ac.createGain(); gain.connect(master || ac.destination);
+    const s = src = ac.createBufferSource(); s.buffer = bf; s.loop = false; s.connect(gain);
+    s.onended = () => { if (src === s) { try { s.disconnect(); } catch (e) {} src = null; playing = false; want = false; } };
+    const t = ac.currentTime, top = VOL;
+    gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(top, t + 0.12);
+    const off = c.opts.offset ? Math.max(0, Math.min(bf.duration - 0.5, c.opts.offset())) : 0;   // a file that arrives late joins the track where the caller's clock already is
+    s.start(t, off); playing = true; c.begin(true);
+    if (c.lead > 0) lineT = setTimeout(c.line, c.lead * 1000); else c.line();
+  }
+  // <audio> fallback: only if the file can't be decoded for Web Audio on this device
+  function elPlay(c) {
+    if (!c || c.my !== tok || !want || !settings.sound) return;
+    try {
+      if (!el) { el = new Audio(THEME_SRC); el.preload = "auto"; el.loop = false; }
+      el.volume = Math.min(1, VOL * 0.55 * 1.6);
+      const p = el.play();
+      const ok = () => { if (c.my !== tok || el == null) return; playing = true; c.begin(true); if (c.lead > 0) { clearTimeout(lineT); lineT = setTimeout(c.line, c.lead * 1000); } else c.line(); };
+      if (p && p.then) p.then(ok, () => { c.line(); });   // blocked: the story runs without it; the next tap tries again (kick)
+      else ok();
+    } catch (e) { c.line(); }
+  }
+  function killEl() { if (el) { try { el.pause(); } catch (e) {} el = null; } }
+  // called on every tap / key while the context isn't running: if the theme was meant to play but never started, start it now
+  function kick() {
+    if (!want || !settings.sound || !pend || pend.my !== tok) return;
+    if (el) { if (el.paused && !el.ended) { try { const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } return; }
+    if (!src && buf && !fading && (!pend.opts.offset || pend.opts.offset() < buf.duration - 1)) launch(pend, buf);
   }
   function fadeOut(secs) {
     if (secs == null) secs = FADE;
     want = false; tok++; clearTimeout(lineT);
+    if (el) { const e2 = el; el = null; let v = e2.volume; const iv = setInterval(() => { v -= e2.volume / 8 + 0.01; if (v <= 0.02) { clearInterval(iv); try { e2.pause(); } catch (e) {} } else { try { e2.volume = Math.max(0, v); } catch (e) {} } }, Math.max(30, secs * 1000 / 10)); playing = false; fading = false; return; }
     if (!src || !gain) { playing = false; fading = false; return; }
     if (fading) return;
     fading = true;
@@ -6403,16 +6444,17 @@ const IntroTheme = (() => {
   }
   function stop(ms) {
     if (ms) return fadeOut(ms / 1000);
-    want = false; fading = false; playing = false; tok++; clearTimeout(lineT);
+    want = false; fading = false; playing = false; tok++; clearTimeout(lineT); killEl();
     if (src) { const s = src; src = null; try { s.onended = null; s.stop(); s.disconnect(); } catch (e) {} }
     if (gain) { try { gain.gain.cancelScheduledValues(0); gain.gain.value = 0.0001; } catch (e) {} }
   }
   function reset() { stop(); started = false; fading = false; want = false; }
-  return { load, play, fadeOut, stop, reset, VOL, LEAD, FADE, SKIP_FADE,
-    get playing() { return !!(src && playing && !fading); },
+  return { load, play, kick, fadeOut, stop, reset, VOL, LEAD, FADE, SKIP_FADE,
+    get playing() { return !!((src || el) && playing && !fading); },
     get fading() { return fading; },
     get started() { return started; },
-    get active() { return !!src; },
+    get active() { return !!src || !!el; },
+    get usingFallback() { return !!el; },
     get loaded() { return !!buf; },
     get loop() { return false; } };
 })();
@@ -8536,7 +8578,7 @@ document.addEventListener("dblclick", e => e.preventDefault(), { passive: false 
 /* ================= debug hook for tests ================= */
 window.__FF = {
   E, G, Progress, settings, holds, hold, gnow, cnow, timeLeft, cnow,
-  setAnim(v) { ANIM = v; }, setRng(fn) { G.rng = fn; },
+  setAnim(v) { ANIM = v; }, audioState() { return { ctx: AC ? AC.state : null, theme: IntroTheme.playing, fallback: IntroTheme.usingFallback, loaded: IntroTheme.loaded }; }, setRng(fn) { G.rng = fn; },
   advance(ms) { skew += ms; },               // jump the clock forward (timer tests)
   cur() { const c = G.cur; return c && { id: c.f.id, op: c.f.op, x: c.f.x, y: c.f.y, z: c.f.z, pos: c.pos, step: c.step, review: c.review, answer: E.answerOf(c.f, c.pos), entry: c.entry }; },
   // answer the current problem as if it took `ms` milliseconds (uses the real submit path)
