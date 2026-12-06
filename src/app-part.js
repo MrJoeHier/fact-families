@@ -1886,7 +1886,7 @@ function mapScreen(rexFrom) {
   let info, btn;
   if (J.done) { info = "<b>Quest complete!</b> Rex brought the map and the Ruby Treasure home."; btn = '<button class="big primary" data-act="ending-replay">Watch the ending ▶</button>'; }
   else if (J.stop === E.END_STOP) { const ready = J.phase === "arcade" && J.lives > 0; info = "<b>" + esc(questLevelLabel(E.END_STOP, J.level || 1)) + "</b> · " + (ready ? J.lives + " " + (J.lives === 1 ? "life" : "lives") + " to face off" : "a math minute earns lives to face off" + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""));
-    btn = ready ? '<button class="big primary" data-act="duel">Face off ▶</button>' : '<button class="big primary" data-act="stop">Math round to face off ▶</button>'; }
+    btn = ready ? '<button class="big primary" data-act="duel">Face off ▶</button>' : '<button class="big primary" data-act="stop">Math minute to face off ▶</button>'; }
   else if (J.phase === "arcade") { info = "<b>" + esc(questLevelLabel(J.stop, J.level || 1)) + "</b> · " + J.lives + " " + (J.lives === 1 ? "life" : "lives") + " waiting"; btn = '<button class="big primary" data-act="arcade">Continue to the arcade ▶</button>'; }
   else { info = "<b>" + esc(questLevelLabel(J.stop, J.level || 1)) + "</b>" + (J.carry ? ' · <span class="carry">Carried over: ' + J.carry + "</span>" : ""); btn = '<button class="big primary" data-act="stop">Go ▶</button>'; }
   const conq = "";   // Joe t359u: no "N/M conquered" counter on the map (the math screens still show facts conquered)
@@ -2111,7 +2111,7 @@ function winCard(l) {
   overlay("<h1>Math minute passed!</h1>" +   // Joe t363u: no level-name repeat (it's in the top bar) and no overall "Facts conquered" line
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
     livesHtml(l, R.carry) +   // Joe t384u: no points box on the win card (points still count in the HUD score)
-    '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>', "win");
+    '<div class="btnrow"><button class="big secondary" data-act="map">Map</button><button class="big primary" data-act="arcade">To ' + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + ' ▶</button></div>', "win");   // Joe t392u: forward button on the right
 }
 function arcadeScreen() {
   if (Progress.J.stop === E.END_STOP && !Progress.J.done) return duelScreen();
@@ -2126,14 +2126,14 @@ function arcadeLost() {
   hold("menu", true); cine(null);
   overlay('<div class="kick">' + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + '</div><h1>Out of lives!</h1>' +
     "<p>Pete got away this time! Back to your math for " + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + " to earn more lives.</p>" +
-    '<div class="btnrow"><button class="big primary" data-act="stop">Math round ▶</button><button class="big secondary" data-act="map">Map</button></div>', "arclose");
+    '<div class="btnrow"><button class="big secondary" data-act="map">Map</button><button class="big primary" data-act="stop">Math minute ▶</button></div>', "arclose");
 }
 function loseScreen(reason) {
   hold("menu", true); G.cur = null; SFX.lose(); haptic([60, 40, 60]);
   const title = reason === "time" ? "TIME RAN OUT!" : "TOO MANY MISTAKES!";
   const why = reason === "time" ? "The minute is up." : "Too many misses.";
   cine('<div class="cscreen lose"><div class="cbg" style="background-image:url(' + ASSETS.lose + ')"></div><img class="cv" src="' + ASSETS.lose + '" alt="Young Rex Ranger at the kitchen table, puzzled over a messy math worksheet">' +
-    '<div class="ylose long">' + title + '</div><div class="lreason">' + why + " Facts solved: " + G.R.solved + "/" + E.PROBLEMS_PER_ROUND + ".<br>Try another math round!</div>" +
+    '<div class="ylose long">' + title + '</div><div class="lreason">' + why + " Facts solved: " + G.R.solved + "/" + E.PROBLEMS_PER_ROUND + ".<br>Try another math minute!</div>" +
     '<button class="again primary" data-act="again">Try again ▶</button><button class="lquit lhome" data-act="title">Title</button><button class="lquit" data-act="map">Map</button></div>', "lose");
   clearTimeout(loseScreen.t);
   loseScreen.t = setTimeout(() => { $$("#cine .again, #cine .lquit").forEach(b => b.classList.add("show")); }, 2000 * ANIM);
@@ -2789,7 +2789,7 @@ function duelOut() {   // out of lives: a math minute earns more, then the duel 
   if (DUELT) return afterSafe(() => duelTestEnd(false));
   duelStop(); hold("menu", true);
   afterSafe(() => overlay('<div class="kick">' + esc(questLevelLabel(E.END_STOP, Progress.J.level || 1)) + '</div><h1>Out of lives!</h1><p>Pete got away this time. A math minute earns more lives, then the duel starts over at ' + esc(questLevelLabel(E.END_STOP, 1)) + '.</p>' +
-    '<div class="btnrow"><button class="big primary" data-act="stop">Math round ▶</button><button class="big secondary" data-act="map">Map</button></div>', "duelout"));
+    '<div class="btnrow"><button class="big secondary" data-act="map">Map</button><button class="big primary" data-act="stop">Math minute ▶</button></div>', "duelout"));
 }
 function duelWin() {   // level 4: Pete tumbles into the lagoon; Rex rows home with the ruby treasure
   const D = G.D; D.phase = "win"; G.cur = null; renderEq(); SFX.win(); setMsg("Splash! Pete tumbled into the lagoon!", "quick");
