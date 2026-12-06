@@ -492,7 +492,7 @@ function renderTimer() {
 // Joe t363u: the math-page bar shows the same lives / wallet as the map bar (lives banked for the next arcade run, or carried over)
 function renderHud() {
   $$("header.hud .hspr").forEach(el => { if (!el.firstChild) el.innerHTML = mapHudSpr(el.dataset.spr); });
-  const J = Progress.cur ? Progress.J : null, lives = J ? (J.phase === "arcade" ? (J.lives || 0) : (J.carry || 0)) : 0, w = Progress.cur ? shopWallet() : 0;
+  const J = Progress.cur ? Progress.J : null, lives = J ? (J.phase === "arcade" ? (J.lives || 0) : (J.carry || 0)) : 0, w = Progress.cur ? Math.max(0, shopWallet() - (G.coinLag || 0)) : 0;   // coinLag: a perfect-math coin is banked at once but shows when it lands
   const hl = $("#h-lives"), hw = $("#h-wal"); if (!hl || !hw) return;
   hl.querySelector("b").textContent = "x" + lives; hl.setAttribute("aria-label", lives + (lives === 1 ? " life" : " lives"));
   hw.querySelector("b").textContent = w; hw.setAttribute("aria-label", w + " coins in your wallet");
@@ -2106,12 +2106,18 @@ function endRound(win, reason) {
   if (win) {
     const b = E.roundBonus(true, R.mistakes, R.leftAtEnd);
     R.pts.time = Progress.earn(b.time, null, "#h-pts", "time bonus");
-    if (b.perfect) R.pts.perfect = Progress.earn(b.perfect, null, "#plaque", "perfect round");
+    if (b.perfect) R.pts.perfect = Progress.earn(b.perfect, null, "#msg", "perfect round");   // pops under the board so the PERFECT MATH! title stays clear
+    // Joe t393u: every perfect math minute (no mistakes) finds +1 coin: wallet and lifetime coins found (treasure), every time.
+    // No extra points (the perfect bonus already pays 1,000). Test / teacher jumps bank nothing, same as points.
+    R.perfectCoin = !!b.perfect;
+    if (b.perfect && !Progress.noPoints) { Progress.addTreasure(1); G.coinLag = 1; }
     R.carry = Progress.J.carry || 0;
     E.mathPassed(Progress.J, earned);
   }
   Progress.save(); Progress.sync(); renderHeader();
-  afterSafe(() => { if (win) winCard(earned); else loseScreen(reason); });
+  const next = () => afterSafe(() => { if (win) winCard(earned); else loseScreen(reason); });
+  if (win && R.perfectCoin) perfectCoinFx(() => { G.coinLag = 0; renderHud(); if (G.R === R) next(); });
+  else next();
 }
 function livesHtml(l, carry) {   // earned lives plus leftover lives carried from the last landmark
   carry = carry || 0;
@@ -2527,6 +2533,110 @@ function arcBindControls(C) {
 }
 
 /* ================= effects ================= */
+/* PERFECT MATH! coin (Joe t393u, from the approved sketch in ff-perfect-coin): on the chalkboard itself, which stays bright and readable.
+   The title slams in along the top with sparkles, a pixel coin spins up just under it with "+1" (only a slight squash, never edge-on),
+   the HUD wallet ticks up when the coin lands, and after ~1.2 s the normal win card shows. */
+const PCOIN = (() => {
+  const F = {
+    f7: [".yyyyy.", "yyYyyyy", "yYyyyyy", "yYyyyyy", "yyyyyyy", "yyyyyoy", ".yyyyy."],
+    f6: [".yyyyy.", "yyYyyy.", "yYyyyy.", "yYyyyy.", "yyyyyy.", "yyyyoy.", ".yyyyy."],
+    b6: [".yyyyy.", ".yyyYyy", ".yyyyYy", ".yyyyYy", ".yyyyyy", ".yoyyyy", ".yyyyy."],
+    b7: [".yyyyy.", "yyyyYyy", "yyyyyYy", "yyyyyYy", "yyyyyyy", "yoyyyyy", ".yyyyy."] };
+  const STARS = { bigstar: ["...y...", "...y...", "..yyy..", "yyyyyyy", "..yyy..", "...y...", "...y..."], star: ["..y..", ".yyy.", "yyyyy", ".yyy.", "..y.."],
+    plus: ["..y..", "..y..", "yyyyy", "..y..", "..y.."], diamond: [".y.", "yyy", ".y."], dot: ["y"] };
+  return { F, STARS, CYCLE: ["f7", "f6", "f6", "b6", "b7", "b7", "b6", "f6"], PAL: { y: [255, 210, 63], Y: [243, 198, 90], o: [201, 138, 18] },
+    SHINE: [255, 250, 220], OUT: [42, 24, 8], POP: 5 / 24, HOLD: 16 / 24, FADE: 8 / 24, SPIN_DELAY: 0.28, SPIN_RATE: 13 };
+})();
+function pcCanvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+function pcOutline(src) {   // 1px dark outline on the 8 neighbors of every solid pixel (same as the sketch)
+  const w = src.width, h = src.height, sd = src.getContext("2d").getImageData(0, 0, w, h).data;
+  const o = pcCanvas(w + 2, h + 2), ox = o.getContext("2d"), od = ox.createImageData(w + 2, h + 2), d = od.data, O = PCOIN.OUT;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (sd[(y * w + x) * 4 + 3] > 127)
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = ((y + 1 + dy) * (w + 2) + x + 1 + dx) * 4; if (!d[i + 3]) { d[i] = O[0]; d[i + 1] = O[1]; d[i + 2] = O[2]; d[i + 3] = 255; } }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = (y * w + x) * 4; if (sd[s + 3] > 127) { const i = ((y + 1) * (w + 2) + x + 1) * 4; d[i] = sd[s]; d[i + 1] = sd[s + 1]; d[i + 2] = sd[s + 2]; d[i + 3] = 255; } }
+  ox.putImageData(od, 0, 0); return o;
+}
+function pcText(text) {   // the game's pixel font at its native 8px, snapped to solid pixels, 1px top shine, outlined
+  const w = 8 * text.length + 2, h = 10, c = pcCanvas(w, h), x = c.getContext("2d");
+  x.font = '8px "Arcade MVM", monospace'; x.textBaseline = "top"; x.fillStyle = "#ffd23f"; x.fillText(text, 1, 1);
+  const id = x.getImageData(0, 0, w, h), d = id.data, S = PCOIN.SHINE;
+  const solid = (xx, yy) => yy >= 0 && d[(yy * w + xx) * 4 + 3] > 110;
+  const top = []; for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) top.push(solid(xx, yy) && !solid(xx, yy - 1));
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const i = (yy * w + xx) * 4;
+    if (d[i + 3] > 110) { const c2 = top[yy * w + xx] ? S : PCOIN.PAL.y; d[i] = c2[0]; d[i + 1] = c2[1]; d[i + 2] = c2[2]; d[i + 3] = 255; } else d[i + 3] = 0; }
+  x.putImageData(id, 0, 0); return pcOutline(c);
+}
+function pcRows(rows, col, shineX) {
+  const h = rows.length, w = rows[0].length, c = pcCanvas(w, h), x = c.getContext("2d"), id = x.createImageData(w, h), d = id.data;
+  rows.forEach((r, y) => { for (let i = 0; i < w; i++) { const ch = r[i]; if (ch === ".") continue;
+    let p = col || PCOIN.PAL[ch];
+    if (shineX != null && Math.abs(i - shineX) < 0.55 && ch !== "o") { const t = Math.abs(i - shineX) < 0.45 ? 0.4 : 0.22; p = p.map((v, k) => Math.round(v + (PCOIN.SHINE[k] - v) * t)); }
+    const j = (y * w + i) * 4; d[j] = p[0]; d[j + 1] = p[1]; d[j + 2] = p[2]; d[j + 3] = 255; } });
+  x.putImageData(id, 0, 0); return c;
+}
+function pcCoin(g) {
+  const t = g - PCOIN.SPIN_DELAY, key = t <= 0 ? "f7" : PCOIN.CYCLE[Math.floor(t * PCOIN.SPIN_RATE) % PCOIN.CYCLE.length];
+  const ph = (g * 2.2) % 1.25, sx = ph < 0.65 ? 1.2 + ph / 0.65 * 4.6 : null;
+  return pcOutline(pcRows(PCOIN.F[key], null, sx));
+}
+let pcStarCache = {};
+function pcStar(kind, col) { const k = kind + col; return pcStarCache[k] || (pcStarCache[k] = pcRows(PCOIN.STARS[kind], col)); }
+if (document.fonts && document.fonts.load) document.fonts.load('8px "Arcade MVM"').catch(() => {});
+function perfectCoinFx(done) {
+  const pl = $("#plaque");
+  const land = () => { G.coinLag = 0; renderHud(); const hw = $("#h-wal"); if (hw) { hw.classList.remove("bump"); void hw.offsetWidth; hw.classList.add("bump"); } };
+  if (!ANIM || !pl || !pl.clientWidth) { SFX.coin(); land(); done(); return; }
+  const W = pl.clientWidth, H = pl.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cv = pcCanvas(Math.round(W * dpr), Math.round(H * dpr)); cv.id = "pcoin"; cv.setAttribute("aria-hidden", "true"); pl.appendChild(cv);
+  const x = cv.getContext("2d"); x.scale(dpr, dpr);
+  const title = pcText("PERFECT MATH!"), plus = pcText("+1");
+  // sketch sizes on a ~724 px board: title 5 px per pixel, coin 8, "+1" 4; keep the stack in the top ~58% of the board
+  let u = W / 145; const fitH = H * 0.58 / (title.height + 4 / 5 + 9 * 1.6); u = Math.max(1.5, Math.min(u, fitH));
+  const tS = Math.max(1, Math.round(u)), cS = Math.max(2, Math.round(u * 1.6)), pS = Math.max(1, Math.round(u * 0.8)), k = u / 5;
+  const R0 = getComputedStyle(pl).borderRadius;
+  const T = PCOIN.POP + PCOIN.HOLD + PCOIN.FADE, t0 = performance.now();
+  let landed = false, fin = false;
+  const easeBack = t => { t -= 1; return 1 + 2.12 * t * t * t + 1.12 * t * t; }, eOut = t => 1 - (1 - t) * (1 - t), eIn = t => t * t, cl = t => t < 0 ? 0 : t > 1 ? 1 : t;
+  const blit = (img, cx, cy, s, a) => { if (a <= 0.01) return; x.globalAlpha = a; const w = img.width * s, h = img.height * s; x.drawImage(img, Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(w), Math.round(h)); };
+  const frame = () => {
+    if (fin) return;
+    const g = Math.max(0, Math.min(T, (performance.now() - t0) / 1000));
+    const op = g < PCOIN.POP + PCOIN.HOLD ? 1 : 1 - eIn(cl((g - PCOIN.POP - PCOIN.HOLD) / PCOIN.FADE));
+    const sc = g < PCOIN.POP ? 0.42 + 0.58 * easeBack(cl(g / PCOIN.POP)) : 1 + 0.025 * Math.sin((g - PCOIN.POP) * 8);
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false; x.globalAlpha = 1;
+    if (g < 0.16) { x.globalAlpha = (1 - g / 0.16) * 0.26; x.fillStyle = "#ffe678"; x.fillRect(0, 0, W, H); }   // a quick warm flash; the board stays bright
+    const coin = pcCoin(g), floatUp = g > PCOIN.POP ? 5 * k * eOut(cl((g - PCOIN.POP) / 0.55)) : 0;
+    const tw = title.width * tS, th = title.height * tS, cw = coin.width * cS, ch = coin.height * cS, pw = plus.width * pS, gapH = 10 * k, gapV = 4 * k;
+    const rowW = cw + gapH + pw, contH = th + gapV + ch, cx = W / 2, top = Math.max(3, H * 0.012), cy = top + contH / 2;
+    // soft gold glow behind the stack (not a dimming layer)
+    const gr = x.createRadialGradient(cx, cy, 0, cx, cy, Math.max(tw, rowW) * 0.62 * sc);
+    gr.addColorStop(0, "rgba(255,210,63,0.42)"); gr.addColorStop(0.55, "rgba(255,210,63,0.2)"); gr.addColorStop(1, "rgba(255,210,63,0)");
+    x.globalAlpha = op; x.fillStyle = gr; x.save(); x.translate(cx, cy); x.scale(1.25, 0.62); x.translate(-cx, -cy); x.fillRect(cx - tw, cy - tw, tw * 2, tw * 2); x.restore();
+    // the stack, scaled about its middle for the slam
+    x.save(); x.translate(cx, cy); x.scale(sc, sc); x.translate(-cx, -cy);
+    blit(title, cx, top + th / 2, tS, op);
+    const rowCy = top + th + gapV + ch / 2, left = cx - rowW / 2;
+    blit(coin, left + cw / 2, rowCy, cS, op);
+    blit(plus, left + cw + gapH + pw / 2, rowCy - floatUp, pS, op);
+    x.restore();
+    // sparkles burst out from the stack
+    const kinds = ["bigstar", "star", "plus", "diamond", "dot", "star"], scs = [3, 2, 2, 2, 3, 2], cols = [PCOIN.SHINE, PCOIN.PAL.y, [255, 255, 255], PCOIN.PAL.Y, PCOIN.SHINE, PCOIN.PAL.y];
+    for (let i = 0; i < 20; i++) {
+      const seed = (i * 17 + 13) * 0.173, ang = i / 20 * Math.PI * 2 + 0.35 * Math.sin(i * 1.7), speed = (70 + (i * 37 % 70)) * k, delay = (i % 5) * 0.025, life = 0.8 + (i % 4) * 0.05, loc = g - delay;
+      if (loc < 0 || loc > life) continue;
+      const uu = loc / life, dist = speed * eOut(Math.min(1, uu * 1.15)), a = op * (1 - eIn(uu)) * (0.55 + 0.45 * Math.sin(loc * 22 + seed * 10));
+      const s0 = scs[i % 6] * k, s1 = uu < 0.7 ? s0 : Math.max(k, s0 * (1 - (uu - 0.7) / 0.3));
+      blit(pcStar(kinds[i % 6], cols[i % 6]), cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist - 12 * k * uu, Math.max(1, Math.round(s1)), a);
+    }
+    x.globalAlpha = 1;
+    if (!landed && g >= PCOIN.POP) { landed = true; SFX.coin(); land(); }
+    if (g >= T) { fin = true; cv.remove(); done(); return; }
+    requestAnimationFrame(frame);
+  };
+  cv.style.borderRadius = R0;
+  requestAnimationFrame(frame);
+  setTimeout(() => { if (!fin) { fin = true; cv.remove(); if (!landed) { SFX.coin(); land(); } done(); } }, T * 1000 + 900);   // a hidden tab never strands the win card
+}
 function confetti(x, y, n) {
   if (!ANIM || !document.body.animate) return;
   const cols = ["#f4b400", "#3a72d8", "#2f9a5a", "#e2543e", "#9b59d0", "#16a3a8"];
