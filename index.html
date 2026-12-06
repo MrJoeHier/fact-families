@@ -7485,7 +7485,7 @@ function livesHtml(l, carry) {   // earned lives plus leftover lives carried fro
 function winCard(l) {
   hold("menu", true); SFX.win(); confetti(innerWidth / 2, innerHeight / 3, 60);
   const R = G.R;
-  overlay("<h1>Round passed!</h1>" +   // Joe t363u: no level-name repeat (it's in the top bar) and no overall "Facts conquered" line
+  overlay("<h1>Math minute passed!</h1>" +   // Joe t363u: no level-name repeat (it's in the top bar) and no overall "Facts conquered" line
     '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
     livesHtml(l, R.carry) +   // Joe t384u: no points box on the win card (points still count in the HUD score)
     '<div class="btnrow"><button class="big primary" data-act="arcade">To ' + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + ' ▶</button><button class="big secondary" data-act="map">Map</button></div>', "win");
