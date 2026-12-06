@@ -1791,6 +1791,9 @@ function mapWalkSteps(m) {
 function mapPickerOpen(n, byKey) {
   mapPickerClose(false);
   const scr = document.querySelector(".cscreen.map"), g = document.querySelector('.mapsvg .stop[data-stop="' + n + '"]'); if (!scr || !g) return;
+  if (g.classList.contains("locked")) {   // Joe t373u: a landmark not reached yet opens nothing, just a tiny shake
+    g.classList.remove("nope"); void g.getBoundingClientRect(); g.classList.add("nope"); setTimeout(() => g.classList.remove("nope"), 400); return;
+  }
   const best = Progress.best, first = (n - 1) * E.LEVELS + 1, last = n * E.LEVELS;
   // Joe t355u: a light popover. One line per level ("17 Floating Wreckage"), a small check / play / lock on the right.
   const IC = { done: "✓", next: "▶", locked: "🔒" };

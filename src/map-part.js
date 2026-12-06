@@ -341,7 +341,7 @@ function mapSvg(opIdx, stopNow, rexFrom, bestStop, bestAt) {
     const n = i + 1, end = n === mpE.END_STOP, cur = n === stopNow, ls = [1, 2, 3, 4].map(l => mapLvState(n, l, bestAt));
     const st = ls.every(x => x === "done") ? "done" : ls.every(x => x === "locked") ? "locked" : "front";
     const fill = st === "done" ? "#3fb04c" : st === "locked" ? "#9a9cb4" : MC.gold, passed = st === "done";
-    s += '<g class="stop ' + st + (passed ? " passed" : "") + (cur ? " cur" : "") + (st === "front" ? " front" : "") + '" data-stop="' + n + '" role="button" tabindex="0" aria-label="' + (st === "locked" ? "Locked: levels " : "Levels ") + ((n - 1) * mpE.LEVELS + 1) + "-" + (n * mpE.LEVELS) + (passed ? ", completed" : "") + '" transform="translate(' + p[0] + " " + p[1] + ')">';
+    s += '<g class="stop ' + st + (passed ? " passed" : "") + (cur ? " cur" : "") + (st === "front" ? " front" : "") + '" data-stop="' + n + '" role="button" ' + (st === "locked" ? 'aria-disabled="true" tabindex="-1"' : 'tabindex="0"') + ' aria-label="' + (st === "locked" ? "Locked: levels " : "Levels ") + ((n - 1) * mpE.LEVELS + 1) + "-" + (n * mpE.LEVELS) + (passed ? ", completed" : "") + '" transform="translate(' + p[0] + " " + p[1] + ')">';
     let ox = 0, oy = 0;
     if (end) {   // the last landmark: a checkered flag on a pole, planted on the spit of sand across the lagoon; its round marker sits by the pole
       const FX = 48, cell = 16, cols = 4, rows = 3, fy = -108, off = [0, 4, 4, 0];

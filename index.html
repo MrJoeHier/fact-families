@@ -676,7 +676,8 @@ body.duel #duelwrap #tag { display:none; }
 @media (prefers-reduced-motion: reduce) { #rotate .rottab { animation:none; transform:rotate(90deg); } }
 /* ===== Rex's Outfit Shop (Joe 2026-12-03): the shop building on the map + the store screen ===== */
 .mapsvg .stop.front .ring, .mapsvg .stop.cur .ring { animation:pxBlink 1.2s steps(2, jump-none) infinite; transform-box:fill-box; transform-origin:center; }
-.mapsvg .stop:not(.locked):hover .scirc, .mapsvg .stop:focus-visible .scirc { filter:brightness(1.18); } .mapsvg .stop.locked { cursor:pointer; } .mapsvg .stop:focus { outline:none; }
+.mapsvg .stop:not(.locked):hover .scirc, .mapsvg .stop:focus-visible .scirc { filter:brightness(1.18); } .mapsvg .stop.locked { cursor:default; }
+.mapsvg .stop.locked.nope .scirc { animation:stopNope .36s steps(6); } @keyframes stopNope { 0%,100% { translate:0 0; } 20%,60% { translate:-6px 0; } 40%,80% { translate:6px 0; } }   /* Joe t373u: locked landmarks just shake */ .mapsvg .stop:focus { outline:none; }
 .mapsvg .stop:focus-visible .scirc { filter:drop-shadow(0 0 6px #fff); }
 /* the level picker (Joe t352u, slimmed t355u): a light popover beside the tapped landmark */
 .lvpick { position:absolute; z-index:30; width:228px; box-sizing:border-box; background:rgba(16,14,30,.9); color:#f8ecc8; font-family:"Arcade MVM", monospace; border:1px solid #f8c83a; border-radius:3px; box-shadow:0 6px 18px rgba(0,0,0,.45); padding:4px 4px 5px; -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px); }
@@ -5095,7 +5096,7 @@ function mapSvg(opIdx, stopNow, rexFrom, bestStop, bestAt) {
     const n = i + 1, end = n === mpE.END_STOP, cur = n === stopNow, ls = [1, 2, 3, 4].map(l => mapLvState(n, l, bestAt));
     const st = ls.every(x => x === "done") ? "done" : ls.every(x => x === "locked") ? "locked" : "front";
     const fill = st === "done" ? "#3fb04c" : st === "locked" ? "#9a9cb4" : MC.gold, passed = st === "done";
-    s += '<g class="stop ' + st + (passed ? " passed" : "") + (cur ? " cur" : "") + (st === "front" ? " front" : "") + '" data-stop="' + n + '" role="button" tabindex="0" aria-label="' + (st === "locked" ? "Locked: levels " : "Levels ") + ((n - 1) * mpE.LEVELS + 1) + "-" + (n * mpE.LEVELS) + (passed ? ", completed" : "") + '" transform="translate(' + p[0] + " " + p[1] + ')">';
+    s += '<g class="stop ' + st + (passed ? " passed" : "") + (cur ? " cur" : "") + (st === "front" ? " front" : "") + '" data-stop="' + n + '" role="button" ' + (st === "locked" ? 'aria-disabled="true" tabindex="-1"' : 'tabindex="0"') + ' aria-label="' + (st === "locked" ? "Locked: levels " : "Levels ") + ((n - 1) * mpE.LEVELS + 1) + "-" + (n * mpE.LEVELS) + (passed ? ", completed" : "") + '" transform="translate(' + p[0] + " " + p[1] + ')">';
     let ox = 0, oy = 0;
     if (end) {   // the last landmark: a checkered flag on a pole, planted on the spit of sand across the lagoon; its round marker sits by the pole
       const FX = 48, cell = 16, cols = 4, rows = 3, fy = -108, off = [0, 4, 4, 0];
@@ -7157,6 +7158,9 @@ function mapWalkSteps(m) {
 function mapPickerOpen(n, byKey) {
   mapPickerClose(false);
   const scr = document.querySelector(".cscreen.map"), g = document.querySelector('.mapsvg .stop[data-stop="' + n + '"]'); if (!scr || !g) return;
+  if (g.classList.contains("locked")) {   // Joe t373u: a landmark not reached yet opens nothing, just a tiny shake
+    g.classList.remove("nope"); void g.getBoundingClientRect(); g.classList.add("nope"); setTimeout(() => g.classList.remove("nope"), 400); return;
+  }
   const best = Progress.best, first = (n - 1) * E.LEVELS + 1, last = n * E.LEVELS;
   // Joe t355u: a light popover. One line per level ("17 Floating Wreckage"), a small check / play / lock on the right.
   const IC = { done: "✓", next: "▶", locked: "🔒" };
