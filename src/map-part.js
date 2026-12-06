@@ -31,7 +31,7 @@ const MAP_LAYOUT = {
     // Danger Mountain is a long range painted by hand (mpRange): Skull Rock is its front face at the left, the ruby cave is down at its foot, and stop 9 is on the highest snowy peak
     pier: [.075, .80, .205], hills: [[.80, .30, 34, .3], [.60, .55, 16, .26], [.93, .55, 12, .26]],
     rock: [.635, .409], crystal: [.775, .445], compass: [.075, .17], serpent: [.45, .24],
-    houses: [[.012, .66], [.043, .68], [.075, .66], [.02, .73], [.05, .75], [.03, .82], [.07, .72]], shop: [5, 187], boat: [.82, .745] }
+    houses: [[.012, .66], [.043, .68], [.075, .66], [.02, .73], [.05, .75], [.03, .82], [.07, .72]], shop: [6, 192], boat: [.82, .745] }   // Joe t412u: shop nudged 1 right, 5 down (was [5, 187]) so the bigger 115% swell clears the frame and landmark 1
 };
 const MAP_ART = {};
 function mpHash(x, y, s) { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -257,17 +257,17 @@ function mapShopArt() {
   return (MAP_SHOP_ART = big.toDataURL("image/png"));
 }
 function mapShopSvg(Ly) {
-  const u = MAP_U, at = (Ly.L.shop || [5, 187]), x = at[0] * u, y = at[1] * u, w = MAP_SHOP.w * u, h = MAP_SHOP.h * u;
+  const u = MAP_U, at = (Ly.L.shop || [6, 192]), x = at[0] * u, y = at[1] * u, w = MAP_SHOP.w * u, h = MAP_SHOP.h * u;
   const glow = !!mapShopNew();
   // Joe t394u: something new to buy -> a soft pixel-gold halo behind the shop and four twinkling sparkles (steady glow with reduced motion)
-  // the halo is held inside the map frame on the left (the shop sits near the left edge), so it never spills over the border
-  const GC = MC.gold, lmax = Math.max(0, x - u * 4), halo = (p, op) => { const l = Math.min(p, lmax), r = (x0, y0, x1, y1) => '<rect x="' + x0 + '" y="' + y0 + '" width="' + (x1 - x0) + '" height="' + (y1 - y0) + '"/>';
-    return '<g fill="' + GC + '" opacity="' + op + '">' + r(-l, -p + u * 3, w + p, h + p - u * 3) + r(-Math.max(0, l - u * 3), -p, w + p - u * 3, h + p) + r(-Math.max(0, l - u), -p + u, w + p - u, h + p - u) + "</g>"; };
+  // the halo is held inside the map frame on the left and bottom (the shop sits near that corner), so it never spills over the border
+  const GC = MC.gold, lmax = Math.max(0, x - u * 4), bmax = Math.max(0, Ly.h * u - u * 4 - (y + h)), halo = (p, op) => { const l = Math.min(p, lmax), d = Math.max(0, p - bmax), r = (x0, y0, x1, y1) => '<rect x="' + x0 + '" y="' + y0 + '" width="' + (x1 - x0) + '" height="' + (y1 - y0) + '"/>';
+    return '<g fill="' + GC + '" opacity="' + op + '">' + r(-l, -p + u * 3, w + p, h + p - u * 3 - Math.max(0, d - u * 3)) + r(-Math.max(0, l - u * 3), -p, w + p - u * 3, h + p - d) + r(-Math.max(0, l - u), -p + u, w + p - u, h + p - u - Math.max(0, d - u)) + "</g>"; };
   const spark = (sx, sy, k) => '<g class="mshopspk k' + k + '" transform="translate(' + sx + " " + sy + ')" fill="#fff6b0"><rect x="' + (-u / 2) + '" y="' + (-u * 2.5) + '" width="' + u + '" height="' + (u * 5) + '"/><rect x="' + (-u * 2.5) + '" y="' + (-u / 2) + '" width="' + (u * 5) + '" height="' + u + '"/></g>';
   return '<g class="mshop' + (glow ? " canbuy" : "") + '" data-act="shop" role="button" tabindex="0" aria-label="Outfit Shop' + (glow ? ": something new to buy" : "") + '" transform="translate(' + x + " " + y + ')">' +
     '<rect class="hit" x="-12" y="-44" width="' + (w + 24) + '" height="' + (h + 52) + '" fill="#000" fill-opacity="0"/>' +
     (glow ? '<g class="mshopglow">' + halo(u * 6, .3) + halo(u * 3, .5) + "</g>" : "") +
-    // Joe t398u: with the glow the building itself swells in and out, scaled from its bottom middle so it stays planted (mshopPulse)
+    // Joe t398u / t412u: with the glow the building itself swells in and out (to 115%), scaled from its bottom middle so it stays planted (mshopPulse)
     '<g transform="translate(' + (w / 2) + " " + h + ')"><g class="mshoppulse"><g transform="translate(' + (-w / 2) + " " + (-h) + ')">' +
     '<image href="' + mapShopArt() + '" width="' + w + '" height="' + h + '" style="image-rendering:pixelated"/>' +
     // a gold coin bobbing over the sign

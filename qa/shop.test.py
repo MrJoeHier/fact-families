@@ -1,5 +1,5 @@
 # Rex's Outfit Shop: python3 qa/shop.test.py [base_url]  screenshots -> $OUT
-# map shop button, 5 collections x 10 cards, Explorer Basics 2 rows with Classic Explorer, sticky unlocks, wallet-only spending,
+# map shop button, 5 collections x 10 cards, Explorer Basics 2 rows with Classic Explorer, sticky unlocks at each collection's price (Joe t408u), wallet-only spending,
 # no scoring/unlock text, worn outfit in the arcade, map marker and duel.
 import sys, os
 from playwright.sync_api import sync_playwright
@@ -51,12 +51,56 @@ with sync_playwright() as p:
         check(ev("!!document.querySelector('.item[data-id=admiral] .act.need')"), "unaffordable price is greyed")
         ev("document.querySelector('.item[data-id=keeper] [data-act=shop-buy]').click()"); pg.wait_for_timeout(200)
         check(ev("document.getElementById('shopwallet').textContent") == "17" and ev("__FF.Progress.cur.treasure") == 105 and ev("__FF.Progress.points") == 0, "buying spends the wallet only (treasure/points untouched)")
-        check(ev("document.querySelectorAll('.shop .row:not(.locked)').length") == 3, "spending below an unlock amount keeps rows open")
+        check(ev("document.querySelectorAll('.shop .row:not(.locked)').length") == 3, "spending below a collection's price keeps it open")
         check(ev("JSON.parse(localStorage.getItem('ff.guest.v2')).shop.wearing") == "keeper", "purchase + wearing saved in guest progress")
+        # Joe t408u: a collection opens at its own price (no separate unlock amount), with the map glow the first time
+        for t, want_open in [(44, "1,2"), (45, "1,2,3"), (69, "1,2,3"), (70, "1,2,3,4"), (99, "1,2,3,4"), (100, "1,2,3,4,5")]:
+            setup(ev, t, 0, [], "classic", [1])
+            ev(GOMAP); pg.wait_for_timeout(700)
+            check(ev("__FF.Progress.cur.shop.open.join()") == want_open, "a fresh guest with %d coins has collections %s open" % (t, want_open))
+        setup(ev, 44, 0, [], "classic", [1, 2]); ev("__FF.Progress.cur.shop.seen = [1, 2]; __FF.Progress.save()")
+        ev(GOMAP); pg.wait_for_timeout(700)
+        check(not ev("__FF.shopHasNew()") and ev("document.querySelectorAll('.mapsvg .mshop.canbuy').length") == 0, "44 coins (rows 1-2 already seen): no glow, Captain's Collection still locked")
+        ev("__FF.Progress.addTreasure(1)"); ev(GOMAP); pg.wait_for_timeout(700)
+        check(ev("__FF.Progress.cur.shop.open.join()") == "1,2,3" and ev("__FF.shopAffordableRows().join()") == "1,2,3", "one more coin (45): Captain's Collection opens for good")
+        check(ev("__FF.shopHasNew()") and ev("document.querySelectorAll('.mapsvg .mshop.canbuy').length") == 1, "...and the map shop glows for it")
+        pg.click(".mapsvg .mshop image", force=True); pg.wait_for_timeout(400)
+        check(ev("document.querySelectorAll('.shop .row.r3:not(.locked) [data-act=shop-buy]').length") == 10, "Captain's Collection: all 10 outfits buyable at 45")
+        ev("document.querySelector('.item[data-id=admiral] [data-act=shop-buy]').click()"); pg.wait_for_timeout(200)
+        check(ev("__FF.shopWallet()") == 0 and ev("__FF.Progress.cur.shop.open.join()") == "1,2,3" and ev("__FF.Progress.cur.shop.seen.join()") == "1,2,3", "after buying (wallet 0) it stays open and won't glow again")
+        ev(GOMAP); pg.wait_for_timeout(500)
+        check(ev("document.querySelectorAll('.mapsvg .mshop.canbuy').length") == 0, "no glow once seen")
+        # Joe t410u: an existing save with 33 coins and the old unlock state (only Explorer Basics open, seen) opens First Mate on load
+        ev("""() => { localStorage.setItem('ff.guest.v2', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('ff.guest.v2')), { treasure: 33, shop: { spent: 0, owned: [], open: [1], seen: [1], wearing: 'classic' } }))); }""")
+        pg.reload(); pg.wait_for_timeout(1200); ev("__FF.guest(); __FF.setAnim(0)"); ev(GOMAP); pg.wait_for_timeout(800)
+        check(ev("__FF.Progress.cur.shop.open.join()") == "1,2" and ev("JSON.parse(localStorage.getItem('ff.guest.v2')).shop.open.join()") == "1,2", "33-coin save from before: First Mate (25) opens on load and is saved, no new coin needed")
+        check(ev("document.querySelectorAll('.mapsvg .mshop.canbuy').length") == 1, "...and the map shop glows for it")
+        pg.click(".mapsvg .mshop image", force=True); pg.wait_for_timeout(400)
+        check(ev("document.querySelectorAll('.shop .row.r2:not(.locked)').length") == 1 and ev("document.querySelectorAll('.shop .row.locked').length") == 3, "the shop shows First Mate open, 45/70/100 locked")
+        ev(GOMAP); pg.wait_for_timeout(500)
+        check(ev("document.querySelectorAll('.mapsvg .mshop.canbuy').length") == 0, "the glow was one-time (gone after visiting the shop)")
+        # Joe t411u: it unlocks the moment the wallet reaches the price mid-level (coin pickup), saved at once, no popup
+        if nm == "desktop":
+            ev("""() => { __FF.reset(); __FF.guest(); const r = __FF.Progress.cur; r.treasure = 24; r.shop = { spent: 0, owned: [], open: [1], seen: [1], wearing: 'classic' };
+              Object.assign(__FF.J, { op: 0, stop: 4, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); }""")
+            pg.wait_for_timeout(600)
+            ev("(() => { const a = __FF.arc; let n = 0; while (a.S.mode === 'ready' && n < 400) { a.steps(1); n++; } })()")
+            check(ev("JSON.parse(localStorage.getItem('ff.guest.v2')).shop.open.join()") == "1", "level starts at 24 coins: First Mate locked")
+            ev("__FF.arc.holdThrows(true); __FF.arc.clearBalls(); __FF.arc.teleport(216, 1); __FF.arc.steps(2)")
+            saved = ev("JSON.parse(localStorage.getItem('ff.guest.v2'))")
+            check(saved["treasure"] == 25 and saved["shop"]["open"] == [1, 2] and ev("__FF.arc.S.mode") == "play", "grab 1 coin mid-level: 25 coins, First Mate unlocked and saved while the level is still playing")
+            check(ev("__FF.G.overlay") in (None, "", False) and not ev("!!document.getElementById('shop')"), "no popup or interruption in the level")
+            ev("__FF.arcCleanup()")
+        # migration: open what the wallet covers or what holds an owned outfit; keep anything already open
+        mig = ev("""() => [__FF.shopNorm({ spent: 0, owned: [], open: [1] }, 45).open.join(),
+                           __FF.shopNorm({ spent: 0, owned: ['sea_home'], open: [1] }, 3).open.join(),
+                           __FF.shopNorm({ spent: 10, owned: [], open: [1, 4] }, 30).open.join(),
+                           __FF.shopNorm({}, 0).open.join()]""")
+        check(mig == ["1,2,3", "1,5", "1,4", "1"], "migration: wallet covers the price / owned outfit / already open stay open (%s)" % mig)
         # all open
         setup(ev, 400, 0, ["blackknight", "sea_home"], "blackknight")
         ev(GOMAP); pg.wait_for_timeout(1000); pg.click(".mapsvg .mshop image", force=True); pg.wait_for_timeout(400)
-        check(ev("document.querySelectorAll('.shop .row.locked').length") == 0, "all collections open at 180+")
+        check(ev("document.querySelectorAll('.shop .row.locked').length") == 0, "all collections open at 100+")
         check(ev("__FF.Progress.cur.shop.open.join()") == "1,2,3,4,5", "unlock flags saved")
         for r, lab in [(4, "kings-closet"), (5, "legends")]:
             ev("n => { const r = document.getElementById('shoprows'); r.scrollTop = r.querySelector('.row.r' + n).offsetTop - r.offsetTop - 6; }", r); pg.wait_for_timeout(150)

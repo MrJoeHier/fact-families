@@ -352,7 +352,7 @@ function normRec(r) {
 }
 /* ---- Outfit Shop save (inside the record, so a signed-in player's ff_users.data JSON carries it; guests keep it on this device) ----
    shop: { spent, owned: [ids], open: [collection numbers], wearing }. Coins to spend = coins found (treasure) - spent.
-   Spending never touches points or treasure. A collection opens when coins to spend reach its unlock amount and stays open. */
+   Spending never touches points or treasure. A collection opens when coins to spend reach its price (Joe t408u) and stays open. */
 function shopNorm(sh, treasure) {
   sh = sh && typeof sh === "object" ? sh : {};
   const ok = id => !!Wardrobe.byId[id];
@@ -360,20 +360,23 @@ function shopNorm(sh, treasure) {
     open: Array.isArray(sh.open) ? sh.open.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [1], wearing: ok(sh.wearing) ? sh.wearing : "classic",
     seen: Array.isArray(sh.seen) ? sh.seen.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [] };   // collections already glowed on the map (opened in the shop)
   // Joe t398u: collections unlock for good. Also open the starting one, any collection with an outfit already owned, and (when the
-  // coins found are known) any collection whose amount the wallet covers right now; this upgrades saves from before the change.
+  // coins found are known) any collection whose price the wallet covers right now (Joe t408u); already-open collections stay open.
   const w = Math.max(0, Math.floor(+treasure || 0) - out.spent), add = n => { if (out.open.indexOf(n) < 0) out.open.push(n); };
-  add(1); out.owned.forEach(id => add(Wardrobe.byId[id].row)); if (treasure != null) Wardrobe.ROWS.forEach(R => { if (w >= R.unlock) add(R.n); });
+  add(1); out.owned.forEach(id => add(Wardrobe.byId[id].row)); if (treasure != null) Wardrobe.ROWS.forEach(R => { if (w >= R.price) add(R.n); });
   out.open.sort(); return out;
 }
 const Progress = {
   cur: null, mode: "guest", db: LocalDB, name: "Guest",
   loginGuest() {
-    const raw = LocalDB.load(), mig = !!raw && (raw.map || 1) < 2, r = normRec(raw || newRec());
-    this.db = LocalDB; this.cur = r; this.mode = "guest"; this.name = "Guest"; if (mig) this.save(); return r;
+    const raw = LocalDB.load(), mig = !!raw && (raw.map || 1) < 2,
+      was = String((raw && raw.shop && Array.isArray(raw.shop.open) && raw.shop.open.slice().sort()) || ""), r = normRec(raw || newRec());   // normRec edits raw in place
+    this.db = LocalDB; this.cur = r; this.mode = "guest"; this.name = "Guest";
+    // Joe t410u: open (and save) every collection the wallet already covers on load (normRec opens them in memory; save if that changed)
+    shopOpenRows(); if (mig || (raw && String(shopState().open) !== was)) this.save(); return r;
   },
   loginCloud(rec, name) {
     const r = normRec(rec || newRec()); r.id = FFCloud.uid; r.name = name;
-    this.db = CloudStore; this.cur = r; this.mode = "cloud"; this.name = name; this.save(); return r;
+    this.db = CloudStore; this.cur = r; this.mode = "cloud"; this.name = name; this.save(); shopOpenRows(); return r;   // Joe t410u: same for a signed-in save (after the guest merge)
   },
   // a plain copy for saving (mixed.m/w/done are live Proxies onto the real per-operation mastery)
   snapshot() {
@@ -1940,15 +1943,16 @@ function teacherPanel() {
 /* ================= Rex's Outfit Shop (Joe 2026-12-03, t305u-t312u) =================
    Opened from the shop building in Port Town on the journey map. 5 collections of 10 cards (5 wide, 2 rows), Classic Explorer
    free as the first Explorer Basics card. Only coin prices are shown: no scoring talk, no "opens at", no progress bars.
-   Joe t406u: locked collections show their price too (in the row header and on each closed door), still with no unlock amount.
+   Joe t406u: locked collections show their price too (in the row header and on each closed door).
+   Joe t408u: that price is also the only unlock rule: a collection opens when the wallet covers one of its outfits.
    Buying spends coins to spend (treasure - shop.spent); points and treasure never go down. Locked collections show their name,
-   a lock and closed doors. The unlock amounts (Wardrobe.ROWS[].unlock) stay in code. */
+   a lock, their price and closed doors. */
 const SHOP_OK = new WeakSet();   // shop objects already normalized (so callers holding one keep editing the live save)
 function shopState() { const r = Progress.cur; if (!r.shop || !SHOP_OK.has(r.shop)) { r.shop = shopNorm(r.shop, r.treasure); SHOP_OK.add(r.shop); } return r.shop; }
 function shopWallet() { return Math.max(0, Math.floor(Progress.cur.treasure || 0) - shopState().spent); }
-function shopOpenRows() {   // a collection opens when coins to spend reach its amount, and stays open after spending
+function shopOpenRows() {   // a collection opens when coins to spend reach its price (Joe t408u), and stays open after spending
   const sh = shopState(), w = shopWallet(); let ch = false;
-  Wardrobe.ROWS.forEach(R => { if (w >= R.unlock && sh.open.indexOf(R.n) < 0) { sh.open.push(R.n); ch = true; } });
+  Wardrobe.ROWS.forEach(R => { if (w >= R.price && sh.open.indexOf(R.n) < 0) { sh.open.push(R.n); ch = true; } });
   if (ch) { sh.open.sort(); Progress.save(); Progress.sync(); }   // Joe t398u: unlocked for good, saved the moment it happens
   return sh.open;
 }
@@ -1958,7 +1962,7 @@ function shopOpenRows() {   // a collection opens when coins to spend reach its 
    without saving. */
 function shopAffordableRows() {
   const sh = shopState(), w = shopWallet();
-  return Wardrobe.ROWS.filter(R => (sh.open.indexOf(R.n) >= 0 || w >= R.unlock) && w >= R.price &&
+  return Wardrobe.ROWS.filter(R => w >= R.price &&   // Joe t408u: affordable = open (or opening now), since the price is the unlock rule
     Wardrobe.OUTFITS.some(o => o.row === R.n && sh.owned.indexOf(o.id) < 0)).map(R => R.n);
 }
 function shopHasNew() { if (!Progress.cur) return false; const seen = shopState().seen; return shopAffordableRows().some(n => seen.indexOf(n) < 0); }
@@ -3382,7 +3386,7 @@ window.__FF = {
   FFCloud, showBoard, afterSignIn, signOut, accountScreen, boardRows, get SB() { return SB; },
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
   showMission, previewMission, closeMission, msnSong, get msn() { return msnOn; }, msnDraw: msnDrawScene, MSN_REX_SAYS, MSN_PETE_SAYS, MSN_PETE_GO, arcTestEnd, ARC_TEST_NEXT_MS, duelFit,
-  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopOpenRows, shopBuy, shopWear, shopHasNew, shopAffordableRows,
+  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopNorm, shopOpenRows, shopBuy, shopWear, shopHasNew, shopAffordableRows,
   // QA: render an operation's mastery song offline through the same tone()/noise() synth and master gain (for the .wav previews)
   opmRender(op, sr) { sr = sr || 44100; const keep = [AC, master, settings.sound], len = Math.ceil((opmSong(op).len + 0.6) * sr);
     AC = new OfflineAudioContext(2, len, sr); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); settings.sound = true;
