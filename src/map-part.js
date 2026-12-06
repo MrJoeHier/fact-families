@@ -236,6 +236,7 @@ function mapRexSprite() {   // a small 8-bit pixel Rex, the player marker, in th
 // on show and a door. It is its own SVG button (data-act="shop") drawn over the map art; landmark stops and the route don't move.
 const MAP_SHOP = { w: 32, h: 28 };
 let MAP_SHOP_ART = null;
+let mapShopNew = () => false;   // set by the app (shopHasNew): is there a newly affordable collection? (Joe t394u)
 function mapShopArt() {
   if (MAP_SHOP_ART) return MAP_SHOP_ART;
   const W = MAP_SHOP.w, H = MAP_SHOP.h, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d");
@@ -257,11 +258,18 @@ function mapShopArt() {
 }
 function mapShopSvg(Ly) {
   const u = MAP_U, at = (Ly.L.shop || [5, 187]), x = at[0] * u, y = at[1] * u, w = MAP_SHOP.w * u, h = MAP_SHOP.h * u;
-  return '<g class="mshop" data-act="shop" role="button" tabindex="0" aria-label="Outfit Shop" transform="translate(' + x + " " + y + ')">' +
+  const glow = !!mapShopNew();
+  // Joe t394u: something new to buy -> a soft pixel-gold halo behind the shop and four twinkling sparkles (steady glow with reduced motion)
+  const GC = MC.gold, halo = (p, op) => '<g fill="' + GC + '" opacity="' + op + '"><rect x="' + (-p) + '" y="' + (-p + u * 3) + '" width="' + (w + 2 * p) + '" height="' + (h + 2 * p - u * 6) + '"/>' +
+    '<rect x="' + (-p + u * 3) + '" y="' + (-p) + '" width="' + (w + 2 * p - u * 6) + '" height="' + (h + 2 * p) + '"/><rect x="' + (-p + u) + '" y="' + (-p + u) + '" width="' + (w + 2 * p - u * 2) + '" height="' + (h + 2 * p - u * 2) + '"/></g>';
+  const spark = (sx, sy, k) => '<g class="mshopspk k' + k + '" transform="translate(' + sx + " " + sy + ')" fill="#fff6b0"><rect x="' + (-u / 2) + '" y="' + (-u * 2.5) + '" width="' + u + '" height="' + (u * 5) + '"/><rect x="' + (-u * 2.5) + '" y="' + (-u / 2) + '" width="' + (u * 5) + '" height="' + u + '"/></g>';
+  return '<g class="mshop' + (glow ? " canbuy" : "") + '" data-act="shop" role="button" tabindex="0" aria-label="Outfit Shop' + (glow ? ": something new to buy" : "") + '" transform="translate(' + x + " " + y + ')">' +
     '<rect class="hit" x="-12" y="-44" width="' + (w + 24) + '" height="' + (h + 52) + '" fill="#000" fill-opacity="0"/>' +
+    (glow ? '<g class="mshopglow">' + halo(u * 6, .3) + halo(u * 3, .5) + "</g>" : "") +
     '<image href="' + mapShopArt() + '" width="' + w + '" height="' + h + '" style="image-rendering:pixelated"/>' +
     // a gold coin bobbing over the sign
-    '<g class="mshopcoin" transform="translate(' + (w / 2) + ' -24)"><path d="' + mpDisc(4) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" fill="' + MC.gold + '"/><rect x="-4" y="-8" width="4" height="12" fill="#fff6b0"/><rect x="4" y="-4" width="4" height="8" fill="#c98a12"/></g></g>';
+    '<g class="mshopcoin" transform="translate(' + (w / 2) + ' -24)"><path d="' + mpDisc(4) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" fill="' + MC.gold + '"/><rect x="-4" y="-8" width="4" height="12" fill="#fff6b0"/><rect x="4" y="-4" width="4" height="8" fill="#c98a12"/></g>' +
+    (glow ? spark(u * 2, -u * 4, 1) + spark(w + u * 5, u * 8, 2) + spark(w - u * 3, -u * 5, 3) + spark(w + u * 4, h - u, 4) : "") + "</g>";
 }
 // Joe t351u: the scoreboard trophy sits on the map art itself, not in the header; Joe t360u: under the compass, in the open water above the town. Same HIGH SCORES board (data-act="board").
 const MAP_TROPHY = ["...GGGGGGGGGG...", ".GGLLGGGGGGDDGG.", ".G.LLGGGGGGDD.G.", ".G.LLGGGGGGDD.G.", "..GGLGGGGGGDGG..", "....LGGGGGGD....",

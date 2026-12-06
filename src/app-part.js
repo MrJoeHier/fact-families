@@ -357,7 +357,8 @@ function shopNorm(sh) {
   sh = sh && typeof sh === "object" ? sh : {};
   const ok = id => !!Wardrobe.byId[id];
   return { spent: Math.max(0, Math.floor(+sh.spent || 0)), owned: Array.isArray(sh.owned) ? sh.owned.filter((id, i, a) => ok(id) && id !== "classic" && a.indexOf(id) === i) : [],
-    open: Array.isArray(sh.open) ? sh.open.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [1], wearing: ok(sh.wearing) ? sh.wearing : "classic" };
+    open: Array.isArray(sh.open) ? sh.open.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [1], wearing: ok(sh.wearing) ? sh.wearing : "classic",
+    seen: Array.isArray(sh.seen) ? sh.seen.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [] };   // collections Rex could afford at the last shop visit (map glow)
 }
 const Progress = {
   cur: null, mode: "guest", db: LocalDB, name: "Guest",
@@ -1944,6 +1945,21 @@ function shopOpenRows() {   // a collection opens when coins to spend reach its 
   if (ch) { sh.open.sort(); Progress.save(); }
   return sh.open;
 }
+/* Joe t394u: the shop on the map glows once per collection: the first time a collection is open AND the wallet covers an outfit in
+   it that Rex doesn't own yet. Opening the shop adds every such collection to shop.seen (saved with the rest of the shop, local and
+   cloud), which stops the glow; a seen collection never makes it glow again. Side-effect free: rows that would open are counted
+   without saving. */
+function shopAffordableRows() {
+  const sh = shopState(), w = shopWallet();
+  return Wardrobe.ROWS.filter(R => (sh.open.indexOf(R.n) >= 0 || w >= R.unlock) && w >= R.price &&
+    Wardrobe.OUTFITS.some(o => o.row === R.n && sh.owned.indexOf(o.id) < 0)).map(R => R.n);
+}
+function shopHasNew() { if (!Progress.cur) return false; const seen = shopState().seen; return shopAffordableRows().some(n => seen.indexOf(n) < 0); }
+mapShopNew = shopHasNew;
+function shopMarkSeen() {
+  const sh = shopState(), add = shopAffordableRows().filter(n => sh.seen.indexOf(n) < 0);
+  if (add.length) { sh.seen = sh.seen.concat(add).sort(); Progress.save(); Progress.sync(); }
+}
 function shopOwns(id) { return id === "classic" || shopState().owned.indexOf(id) >= 0; }
 function shopBuy(id) {
   const o = Wardrobe.byId[id]; if (!o || !Progress.cur) return;
@@ -1959,6 +1975,7 @@ function shopWear(id) {
 }
 function shopScreen() {
   if (!Progress.cur) return;
+  shopOpenRows(); shopMarkSeen();
   overlay(null);
   cine('<div class="cscreen shop" id="shop"><div class="shead"><div class="ttl">Rex\'s Outfit Shop<small>PIRATE ISLAND OUTFITTERS</small></div>' +
     '<div class="chips"><div class="chip"><span class="coin"></span><b id="shopwallet">0</b><span>coins<br>to spend</span></div>' +
@@ -3232,7 +3249,7 @@ window.__FF = {
   FFCloud, showBoard, afterSignIn, signOut, accountScreen, boardRows, get SB() { return SB; },
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
   showMission, previewMission, closeMission, msnSong, get msn() { return msnOn; }, msnDraw: msnDrawScene, MSN_REX_SAYS, MSN_PETE_SAYS, MSN_PETE_GO, arcTestEnd, ARC_TEST_NEXT_MS, duelFit,
-  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopOpenRows, shopBuy, shopWear,
+  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopOpenRows, shopBuy, shopWear, shopHasNew, shopAffordableRows,
   // QA: render an operation's mastery song offline through the same tone()/noise() synth and master gain (for the .wav previews)
   opmRender(op, sr) { sr = sr || 44100; const keep = [AC, master, settings.sound], len = Math.ceil((opmSong(op).len + 0.6) * sr);
     AC = new OfflineAudioContext(2, len, sr); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); settings.sound = true;

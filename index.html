@@ -720,6 +720,11 @@ body.duel #duelwrap #tag { display:none; }
 .mapsvg .mshop:hover image, .mapsvg .mshop:focus image { filter:brightness(1.12); }
 .mapsvg .mshop:focus { outline:none; }
 .mapsvg .mshopcoin { animation:mshopBob 1.4s steps(4) infinite; }
+.mapsvg .mshop.canbuy .mshopglow { animation:mshopGlow 1.6s steps(4) infinite; }
+.mapsvg .mshopspk { opacity:0; animation:mshopSpk 1.6s steps(2) infinite; } .mapsvg .mshopspk.k2 { animation-delay:.4s; } .mapsvg .mshopspk.k3 { animation-delay:.8s; } .mapsvg .mshopspk.k4 { animation-delay:1.2s; }
+@keyframes mshopGlow { 0%, 100% { opacity:.45; } 50% { opacity:1; } }
+@keyframes mshopSpk { 0%, 60%, 100% { opacity:0; } 25% { opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .mapsvg .mshop.canbuy .mshopglow { animation:none; opacity:.85; } .mapsvg .mshopspk { animation:none; opacity:.9; } }
 @keyframes mshopBob { 0%, 100% { translate:0 0; } 50% { translate:0 -8px; } }
 .cscreen.shop { flex-direction:column; align-items:stretch; justify-content:flex-start; color:#3b2a1a; font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
   background:radial-gradient(ellipse at 50% 20%, #5a3b20 0%, #3a2615 60%, #1a0f07 100%); }
@@ -5005,6 +5010,7 @@ function mapRexSprite() {   // a small 8-bit pixel Rex, the player marker, in th
 // on show and a door. It is its own SVG button (data-act="shop") drawn over the map art; landmark stops and the route don't move.
 const MAP_SHOP = { w: 32, h: 28 };
 let MAP_SHOP_ART = null;
+let mapShopNew = () => false;   // set by the app (shopHasNew): is there a newly affordable collection? (Joe t394u)
 function mapShopArt() {
   if (MAP_SHOP_ART) return MAP_SHOP_ART;
   const W = MAP_SHOP.w, H = MAP_SHOP.h, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d");
@@ -5026,11 +5032,18 @@ function mapShopArt() {
 }
 function mapShopSvg(Ly) {
   const u = MAP_U, at = (Ly.L.shop || [5, 187]), x = at[0] * u, y = at[1] * u, w = MAP_SHOP.w * u, h = MAP_SHOP.h * u;
-  return '<g class="mshop" data-act="shop" role="button" tabindex="0" aria-label="Outfit Shop" transform="translate(' + x + " " + y + ')">' +
+  const glow = !!mapShopNew();
+  // Joe t394u: something new to buy -> a soft pixel-gold halo behind the shop and four twinkling sparkles (steady glow with reduced motion)
+  const GC = MC.gold, halo = (p, op) => '<g fill="' + GC + '" opacity="' + op + '"><rect x="' + (-p) + '" y="' + (-p + u * 3) + '" width="' + (w + 2 * p) + '" height="' + (h + 2 * p - u * 6) + '"/>' +
+    '<rect x="' + (-p + u * 3) + '" y="' + (-p) + '" width="' + (w + 2 * p - u * 6) + '" height="' + (h + 2 * p) + '"/><rect x="' + (-p + u) + '" y="' + (-p + u) + '" width="' + (w + 2 * p - u * 2) + '" height="' + (h + 2 * p - u * 2) + '"/></g>';
+  const spark = (sx, sy, k) => '<g class="mshopspk k' + k + '" transform="translate(' + sx + " " + sy + ')" fill="#fff6b0"><rect x="' + (-u / 2) + '" y="' + (-u * 2.5) + '" width="' + u + '" height="' + (u * 5) + '"/><rect x="' + (-u * 2.5) + '" y="' + (-u / 2) + '" width="' + (u * 5) + '" height="' + u + '"/></g>';
+  return '<g class="mshop' + (glow ? " canbuy" : "") + '" data-act="shop" role="button" tabindex="0" aria-label="Outfit Shop' + (glow ? ": something new to buy" : "") + '" transform="translate(' + x + " " + y + ')">' +
     '<rect class="hit" x="-12" y="-44" width="' + (w + 24) + '" height="' + (h + 52) + '" fill="#000" fill-opacity="0"/>' +
+    (glow ? '<g class="mshopglow">' + halo(u * 6, .3) + halo(u * 3, .5) + "</g>" : "") +
     '<image href="' + mapShopArt() + '" width="' + w + '" height="' + h + '" style="image-rendering:pixelated"/>' +
     // a gold coin bobbing over the sign
-    '<g class="mshopcoin" transform="translate(' + (w / 2) + ' -24)"><path d="' + mpDisc(4) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" fill="' + MC.gold + '"/><rect x="-4" y="-8" width="4" height="12" fill="#fff6b0"/><rect x="4" y="-4" width="4" height="8" fill="#c98a12"/></g></g>';
+    '<g class="mshopcoin" transform="translate(' + (w / 2) + ' -24)"><path d="' + mpDisc(4) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(3) + '" fill="' + MC.gold + '"/><rect x="-4" y="-8" width="4" height="12" fill="#fff6b0"/><rect x="4" y="-4" width="4" height="8" fill="#c98a12"/></g>' +
+    (glow ? spark(u * 2, -u * 4, 1) + spark(w + u * 5, u * 8, 2) + spark(w - u * 3, -u * 5, 3) + spark(w + u * 4, h - u, 4) : "") + "</g>";
 }
 // Joe t351u: the scoreboard trophy sits on the map art itself, not in the header; Joe t360u: under the compass, in the open water above the town. Same HIGH SCORES board (data-act="board").
 const MAP_TROPHY = ["...GGGGGGGGGG...", ".GGLLGGGGGGDDGG.", ".G.LLGGGGGGDD.G.", ".G.LLGGGGGGDD.G.", "..GGLGGGGGGDGG..", "....LGGGGGGD....",
@@ -5270,7 +5283,7 @@ const FFCloud = (() => {
     out.treasure = Math.max(out.treasure || 0, g.treasure || 0);
     if (g.shop) {   // Outfit Shop: outfits and opened collections are united, coins spent = the larger, keep the account's outfit unless it is the classic one
       const as = out.shop || {}, gs = g.shop, uni = (x, y) => Array.from(new Set((x || []).concat(y || [])));
-      out.shop = { spent: Math.max(as.spent || 0, gs.spent || 0), owned: uni(as.owned, gs.owned), open: uni(as.open, gs.open).sort(), wearing: as.wearing && as.wearing !== "classic" ? as.wearing : (gs.wearing || as.wearing || "classic") };
+      out.shop = { spent: Math.max(as.spent || 0, gs.spent || 0), owned: uni(as.owned, gs.owned), open: uni(as.open, gs.open).sort(), seen: uni(as.seen, gs.seen).sort(), wearing: as.wearing && as.wearing !== "classic" ? as.wearing : (gs.wearing || as.wearing || "classic") };
     }
     out.reach = Math.max(out.reach || 0, g.reach || 0); out.reachPos = Math.max(out.reachPos || 0, g.reachPos || 0);
     out.ts = Date.now();
@@ -5738,7 +5751,8 @@ function shopNorm(sh) {
   sh = sh && typeof sh === "object" ? sh : {};
   const ok = id => !!Wardrobe.byId[id];
   return { spent: Math.max(0, Math.floor(+sh.spent || 0)), owned: Array.isArray(sh.owned) ? sh.owned.filter((id, i, a) => ok(id) && id !== "classic" && a.indexOf(id) === i) : [],
-    open: Array.isArray(sh.open) ? sh.open.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [1], wearing: ok(sh.wearing) ? sh.wearing : "classic" };
+    open: Array.isArray(sh.open) ? sh.open.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [1], wearing: ok(sh.wearing) ? sh.wearing : "classic",
+    seen: Array.isArray(sh.seen) ? sh.seen.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [] };   // collections Rex could afford at the last shop visit (map glow)
 }
 const Progress = {
   cur: null, mode: "guest", db: LocalDB, name: "Guest",
@@ -7325,6 +7339,21 @@ function shopOpenRows() {   // a collection opens when coins to spend reach its 
   if (ch) { sh.open.sort(); Progress.save(); }
   return sh.open;
 }
+/* Joe t394u: the shop on the map glows once per collection: the first time a collection is open AND the wallet covers an outfit in
+   it that Rex doesn't own yet. Opening the shop adds every such collection to shop.seen (saved with the rest of the shop, local and
+   cloud), which stops the glow; a seen collection never makes it glow again. Side-effect free: rows that would open are counted
+   without saving. */
+function shopAffordableRows() {
+  const sh = shopState(), w = shopWallet();
+  return Wardrobe.ROWS.filter(R => (sh.open.indexOf(R.n) >= 0 || w >= R.unlock) && w >= R.price &&
+    Wardrobe.OUTFITS.some(o => o.row === R.n && sh.owned.indexOf(o.id) < 0)).map(R => R.n);
+}
+function shopHasNew() { if (!Progress.cur) return false; const seen = shopState().seen; return shopAffordableRows().some(n => seen.indexOf(n) < 0); }
+mapShopNew = shopHasNew;
+function shopMarkSeen() {
+  const sh = shopState(), add = shopAffordableRows().filter(n => sh.seen.indexOf(n) < 0);
+  if (add.length) { sh.seen = sh.seen.concat(add).sort(); Progress.save(); Progress.sync(); }
+}
 function shopOwns(id) { return id === "classic" || shopState().owned.indexOf(id) >= 0; }
 function shopBuy(id) {
   const o = Wardrobe.byId[id]; if (!o || !Progress.cur) return;
@@ -7340,6 +7369,7 @@ function shopWear(id) {
 }
 function shopScreen() {
   if (!Progress.cur) return;
+  shopOpenRows(); shopMarkSeen();
   overlay(null);
   cine('<div class="cscreen shop" id="shop"><div class="shead"><div class="ttl">Rex\'s Outfit Shop<small>PIRATE ISLAND OUTFITTERS</small></div>' +
     '<div class="chips"><div class="chip"><span class="coin"></span><b id="shopwallet">0</b><span>coins<br>to spend</span></div>' +
@@ -8613,7 +8643,7 @@ window.__FF = {
   FFCloud, showBoard, afterSignIn, signOut, accountScreen, boardRows, get SB() { return SB; },
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
   showMission, previewMission, closeMission, msnSong, get msn() { return msnOn; }, msnDraw: msnDrawScene, MSN_REX_SAYS, MSN_PETE_SAYS, MSN_PETE_GO, arcTestEnd, ARC_TEST_NEXT_MS, duelFit,
-  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopOpenRows, shopBuy, shopWear,
+  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopOpenRows, shopBuy, shopWear, shopHasNew, shopAffordableRows,
   // QA: render an operation's mastery song offline through the same tone()/noise() synth and master gain (for the .wav previews)
   opmRender(op, sr) { sr = sr || 44100; const keep = [AC, master, settings.sound], len = Math.ceil((opmSong(op).len + 0.6) * sr);
     AC = new OfflineAudioContext(2, len, sr); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); settings.sound = true;
