@@ -1960,6 +1960,8 @@ function teacherPanel() {
    free as the first Explorer Basics card. Only coin prices are shown: no scoring talk, no "opens at", no progress bars.
    Joe t406u: locked collections show their price too (in the row header and on each closed door).
    Joe t408u: that price is also the only unlock rule: a collection opens when the wallet covers one of its outfits.
+   Joe t423u-t426u: round 1 shows one row of 5 per collection (Wardrobe.SHOP). Round 2 outfits (tagged "round":2) are not sold;
+   They are never shown (no names, counts or extra slots). An older save already wearing one keeps wearing it quietly.
    Buying spends coins to spend (treasure - shop.spent); points and treasure never go down. Locked collections show their name,
    a lock, their price and closed doors. */
 const SHOP_OK = new WeakSet();   // shop objects already normalized (so callers holding one keep editing the live save)
@@ -1978,7 +1980,7 @@ function shopOpenRows() {   // a collection opens when coins to spend reach its 
 function shopAffordableRows() {
   const sh = shopState(), w = shopWallet();
   return Wardrobe.ROWS.filter(R => w >= R.price &&   // Joe t408u: affordable = open (or opening now), since the price is the unlock rule
-    Wardrobe.OUTFITS.some(o => o.row === R.n && sh.owned.indexOf(o.id) < 0)).map(R => R.n);
+    Wardrobe.SHOP.some(o => o.row === R.n && sh.owned.indexOf(o.id) < 0)).map(R => R.n);   // round 1 outfits only (t426u)
 }
 function shopHasNew() { if (!Progress.cur) return false; const seen = shopState().seen; return shopAffordableRows().some(n => seen.indexOf(n) < 0); }
 mapShopNew = shopHasNew;
@@ -1990,6 +1992,7 @@ function shopOwns(id) { return id === "classic" || shopState().owned.indexOf(id)
 function shopBuy(id) {
   const o = Wardrobe.byId[id]; if (!o || !Progress.cur) return;
   if (shopOwns(id)) return shopWear(id);
+  if (!Wardrobe.inShop(id)) { SFX.bump(); return; }   // round 2 outfits are not for sale yet (Joe t423u)
   const sh = shopState(), price = Wardrobe.priceOf(id);
   if (shopOpenRows().indexOf(o.row) < 0 || shopWallet() < price) { SFX.bump(); return; }
   sh.spent += price; sh.owned.push(id); sh.wearing = id;   // a new outfit goes straight on
@@ -2020,7 +2023,7 @@ function shopRender() {
         '<div class="items doors">' + ('<div class="door" aria-label="Locked, ' + R.price + ' coins each"><span class="q">?</span><span class="dprice">🔒 <span class="coin sm"></span> ' + R.price + '</span></div>').repeat(5) + "</div></div>";
       return;
     }
-    const cards = (R.n === 1 ? [{ o: Wardrobe.CLASSIC, code: "Free", price: 0 }] : []).concat(Wardrobe.OUTFITS.filter(o => o.row === R.n).map((o, i) => ({ o, code: R.n + "-" + (i + 1), price: R.price })));
+    const cards = (R.n === 1 ? [{ o: Wardrobe.CLASSIC, code: "Free", price: 0 }] : []).concat(Wardrobe.OUTFITS.filter(o => o.row === R.n && Wardrobe.inShop(o.id)).map((o, i) => ({ o, code: R.n + "-" + (i + 1), price: R.price })));
     h += '<div class="row r' + R.n + '" data-row="' + R.n + '"><div class="rh"><span class="rt">ROW ' + R.n + '</span><span class="rn">' + esc(R.name) + '</span><span class="rp"><span class="coin sm"></span> ' + R.price + ' each</span></div><div class="items">' +
       cards.map(c => {
         const o = c.o, own = shopOwns(o.id), wear = sh.wearing === o.id || (o.id === "classic" && !REX_OUTFITS[sh.wearing]);

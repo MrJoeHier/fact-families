@@ -1,5 +1,5 @@
 # Rex's Outfit Shop: python3 qa/shop.test.py [base_url]  screenshots -> $OUT
-# map shop button, 5 collections x 10 cards, Explorer Basics 2 rows with Classic Explorer, sticky unlocks at each collection's price (Joe t408u), wallet-only spending,
+# map shop button, round 1: 5 collections x 5 cards in one row each (Explorer Basics starts with Classic Explorer), round 2 outfits never shown (Joe t423u-t426u), sticky unlocks at each collection's price (Joe t408u), wallet-only spending,
 # no scoring/unlock text, worn outfit in the arcade, map marker and duel.
 import sys, os
 from playwright.sync_api import sync_playwright
@@ -20,7 +20,7 @@ with sync_playwright() as p:
         pg = br.new_page(viewport=vp, **kw); pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.add_init_script("localStorage.setItem('ff.intro.v1', '1')"); pg.goto(BASE); pg.wait_for_timeout(900); ev = pg.evaluate
         # a kid with 52 coins found, spent 10 on Jungle Scout; once had 95 in the wallet so rows 1-3 stayed open
-        setup(ev, 105, 63, ["jungle", "sailor", "storm"], "storm", [1, 2, 3])
+        setup(ev, 105, 63, ["jungle", "sailor", "snorkel"], "snorkel", [1, 2, 3])
         ev(GOMAP); pg.wait_for_timeout(1200)
         check(ev("!!document.querySelector('.mapsvg .mshop[data-act=shop]')"), "the map shows a clickable Outfit Shop")
         sb = ev("(() => { const r = document.querySelector('.mapsvg .mshop image').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()")
@@ -40,19 +40,22 @@ with sync_playwright() as p:
         check(ev("document.querySelectorAll('.shop .row.locked [data-act]').length") == 0, "nothing in a locked row can be bought or tapped")
         ov = ev("(() => { const d = document.querySelector('.shop .row.locked .door'), q = d.querySelector('.q').getBoundingClientRect(), t = d.querySelector('.dprice').getBoundingClientRect(), b = d.getBoundingClientRect(); return [q.bottom <= t.top + 1, t.left >= b.left, t.right <= b.right]; })()")
         check(all(ov), "door price tag fits inside the door, below the question mark (%s)" % ov)
-        check(ev("document.querySelectorAll('.shop .row.r1 .item').length") == 10 and ev("document.querySelector('.shop .row.r1 .item .nm').textContent") == "Classic Explorer", "Explorer Basics: Classic Explorer + 9 = 10 cards")
+        check(ev("document.querySelectorAll('.shop .row.r1 .item').length") == 5 and ev("document.querySelector('.shop .row.r1 .item .nm').textContent") == "Classic Explorer", "Explorer Basics: Classic Explorer + 4 = 5 cards")
         tops = ev("[...document.querySelectorAll('.shop .row.r1 .item')].map(e => Math.round(e.getBoundingClientRect().top))")
-        check(len(set(tops)) == 2, "Explorer Basics sits on two rows of 5 (%s)" % sorted(set(tops)))
+        check(len(set(tops)) == 1, "Explorer Basics sits on one row of 5 (%s)" % sorted(set(tops)))
+        tops = ev("[...document.querySelectorAll('.shop .row')].map(r => new Set([...r.querySelectorAll('.item, .door')].map(e => Math.round(e.getBoundingClientRect().top))).size)")
+        check(tops == [1]*5, "every collection (open or locked) is one row (%s)" % tops)
+        check(ev("[...document.querySelectorAll('.shop .row.locked')].map(r => r.querySelectorAll('.door').length).join()") == "5,5", "locked collections show 5 closed doors")
         mx = ev("(() => { const r = document.getElementById('shoprows'); return r.scrollHeight - r.clientHeight; })()")
         for nmx, f in [("top", 0), ("middle", 0.5), ("bottom", 1)]:
             ev("v => document.getElementById('shoprows').scrollTop = v", int(mx * f)); pg.wait_for_timeout(150)
             pg.screenshot(path=O + nm + "-store-" + nmx + ".png")
         # buy Admiral Rex (45 > 42: greyed) then Lighthouse Keeper (25)
         check(ev("!!document.querySelector('.item[data-id=admiral] .act.need')"), "unaffordable price is greyed")
-        ev("document.querySelector('.item[data-id=keeper] [data-act=shop-buy]').click()"); pg.wait_for_timeout(200)
+        ev("document.querySelector('.item[data-id=ranger] [data-act=shop-buy]').click()"); pg.wait_for_timeout(200)
         check(ev("document.getElementById('shopwallet').textContent") == "17" and ev("__FF.Progress.cur.treasure") == 105 and ev("__FF.Progress.points") == 0, "buying spends the wallet only (treasure/points untouched)")
         check(ev("document.querySelectorAll('.shop .row:not(.locked)').length") == 3, "spending below a collection's price keeps it open")
-        check(ev("JSON.parse(localStorage.getItem('ff.guest.v2')).shop.wearing") == "keeper", "purchase + wearing saved in guest progress")
+        check(ev("JSON.parse(localStorage.getItem('ff.guest.v2')).shop.wearing") == "ranger", "purchase + wearing saved in guest progress")
         # Joe t408u: a collection opens at its own price (no separate unlock amount), with the map glow the first time
         for t, want_open in [(44, "1,2"), (45, "1,2,3"), (69, "1,2,3"), (70, "1,2,3,4"), (99, "1,2,3,4"), (100, "1,2,3,4,5")]:
             setup(ev, t, 0, [], "classic", [1])
@@ -65,7 +68,7 @@ with sync_playwright() as p:
         check(ev("__FF.Progress.cur.shop.open.join()") == "1,2,3" and ev("__FF.shopAffordableRows().join()") == "1,2,3", "one more coin (45): Captain's Collection opens for good")
         check(ev("__FF.shopHasNew()") and ev("document.querySelectorAll('.mapsvg .mshop.canbuy').length") == 1, "...and the map shop glows for it")
         pg.click(".mapsvg .mshop image", force=True); pg.wait_for_timeout(400)
-        check(ev("document.querySelectorAll('.shop .row.r3:not(.locked) [data-act=shop-buy]').length") == 10, "Captain's Collection: all 10 outfits buyable at 45")
+        check(ev("document.querySelectorAll('.shop .row.r3:not(.locked) [data-act=shop-buy]').length") == 5, "Captain's Collection: all 5 outfits buyable at 45")
         ev("document.querySelector('.item[data-id=admiral] [data-act=shop-buy]').click()"); pg.wait_for_timeout(200)
         check(ev("__FF.shopWallet()") == 0 and ev("__FF.Progress.cur.shop.open.join()") == "1,2,3" and ev("__FF.Progress.cur.shop.seen.join()") == "1,2,3", "after buying (wallet 0) it stays open and won't glow again")
         ev(GOMAP); pg.wait_for_timeout(500)
@@ -107,7 +110,23 @@ with sync_playwright() as p:
             pg.screenshot(path=O + nm + "-store-allopen-" + lab + ".png")
         ev("document.getElementById('shoprows').scrollTop = 0"); pg.wait_for_timeout(100); pg.screenshot(path=O + nm + "-store-allopen-top.png")
         counts = ev("[1,2,3,4,5].map(n => document.querySelectorAll('.shop .row.r' + n + ' .item').length)")
-        check(counts == [10]*5, "5 collections x 10 cards = 50 (%s)" % counts)
+        check(counts == [5]*5, "5 collections x 5 cards = 25 (%s)" % counts)
+        names = ev("[...document.querySelectorAll('.shop .row')].map(r => [...r.querySelectorAll('.item .nm')].map(e=>e.textContent).join(',')).join('|')")
+        check(names == "Classic Explorer,Jungle Scout,Sunset Trekker,Beach Breeze,Desert Ranger|Sailor Stripes,Treasure Hunter,Rainforest Ranger,Tropic Poncho,Snorkel Scout|Harbor Captain,Star Navigator,Admiral Rex,Top Hat Skipper,Flag Commodore|Black Knight,Gold Knight,White Knight,Crystal Emperor,Sapphire Sovereign|Seahawks Home,Seahawks Wolf Grey,Mariners Teal,Kraken Home,Tide Breaker", "round 1 lineup in each collection (%s)" % names)
+        r2 = ev("__FF.Wardrobe.OUTFITS.filter(o => o.round === 2).map(o => o.name)")
+        check(len(r2) == 25 and len(ev("__FF.Wardrobe.SHOP")) == 24, "25 round 2 outfits kept in the code, 24 + Classic sold")
+        page_txt = ev("document.body.innerText + ' ' + [...document.querySelectorAll('[title],[aria-label],[alt]')].map(e => (e.title||'') + (e.getAttribute('aria-label')||'') + (e.alt||'')).join(' ')")
+        check(not [n for n in r2 if n in page_txt] and all(x not in page_txt.lower() for x in ["round 2", "round two", "coming soon", "more coming", " of 10"]), "no round 2 names or hints anywhere on the shop")
+        # Joe t426u: an older save that bought and wears a round 2 outfit keeps it on, quietly; it cannot be bought now
+        setup(ev, 400, 25, ["storm"], "storm", [1, 2, 3, 4, 5])
+        ev(GOMAP); pg.wait_for_timeout(600)
+        check(ev("__FF.Progress.cur.shop.owned.join()") == "storm" and ev("__FF.rexOutfit()") == "storm" and ev("__FF.Wardrobe.current") == "storm", "older save: still owns and wears its round 2 outfit (not reset to Classic)")
+        check(ev("__FF.shopAffordableRows().join()") == "1,2,3,4,5", "glow counts round 1 outfits only")
+        pg.click(".mapsvg .mshop image", force=True); pg.wait_for_timeout(400)
+        check(ev("[1,2,3,4,5].map(n => document.querySelectorAll('.shop .row.r' + n + ' .item').length).join()") == "5,5,5,5,5" and not ev("!!document.querySelector('.item[data-id=storm]')"), "older save: still 5 cards per collection, no round 2 card")
+        ev("__FF.shopBuy('moon')"); pg.wait_for_timeout(100)
+        check(ev("__FF.Progress.cur.shop.owned.join()") == "storm" and ev("__FF.shopWallet()") == 375, "a round 2 outfit cannot be bought")
+        check(ev("JSON.parse(localStorage.getItem('ff.guest.v2')).shop.wearing") == "storm", "older save keeps the round 2 outfit on after a reload save")
         if nm == "desktop":
             print(ev("[...document.querySelectorAll('.shop .row')].map(r => r.querySelector('.rn').textContent + ': ' + [...r.querySelectorAll('.item .nm')].map(e=>e.textContent).join(', ')).join('\\n')"))
             # map marker in the knight
