@@ -1263,7 +1263,8 @@ function titleMain() {
   if (FFCloud.gated && !u) return '<button class="tstart" data-act="guest">' + titlePlayLabel() + '</button><div class="trow tacct"><button class="tarc tsmall" data-act="signin">🔑 Teacher preview · sign in' + (FFCloud.down ? " (can't reach it · try again)" : "") + "</button>" + scoreBtn + "</div>";
   const main = u ? '<button class="tstart" data-act="play-acct">▶ Play as ' + esc(FFCloud.name || FFCloud.nameFromUser(FFCloud.username)) + "</button>"
     : '<button class="tstart" data-act="signin">' + (FFCloud.ready ? "Sign in to save your scores" : FFCloud.down ? "Can't reach the scoreboard · Try again" : "Connecting to the scoreboard…") + "</button>";
-  return main + '<div class="trow tacct">' + (u ? '<button class="tarc tsmall" data-act="signout">Sign out</button>' : '<button class="tarc tsmall" data-act="guest">' + titlePlayLabel() + "</button>") +
+  // Joe t441u: every student signs in (no guest button). Only if the scoreboard can't be reached: "Play offline on this device" so nobody is stranded
+  return main + '<div class="trow tacct">' + (u ? '<button class="tarc tsmall" data-act="signout">Sign out</button>' : FFCloud.down ? '<button class="tarc tsmall" data-act="offline-guest">Play offline on this device</button>' : "") +
     scoreBtn + "</div>";
 }
 function titleStart() {   // first tap on a fresh open: unlock audio, Rex tells the start of the story, then the mom intro always plays
@@ -1568,9 +1569,7 @@ let WHO = null;             // the open Who's playing card: { mid, returnTo, fre
 const accountsOn = () => FFCloud.enabled() && !FFCloud.gated;
 function rememberedWho() {
   if (FFCloud.user) return { kind: "acct", name: (FFCloud.name || FFCloud.nameFromUser(FFCloud.username) || "Player").slice(0, 16) };
-  const g = lget(LK.guest, null);
-  if (FFCloud.hasProgress(g)) return { kind: "guest", name: "Guest" };
-  return null;
+  return null;   // Joe t441u: no student guest play, so a guest save on this device is not offered (and not deleted)
 }
 async function startChoice() {
   titleStarted = true; clearFreshOpen();
@@ -1586,20 +1585,16 @@ async function whoPlayingScreen(o) {
   o = o || {};
   if (!o.mid && !FFCloud.ready && !FFCloud.down && accountsOn()) { try { await Promise.race([FFCloud.init(), new Promise(r => setTimeout(r, 2500))]); } catch (e) {} }
   const rem = o.switched ? null : rememberedWho(), canSign = accountsOn();
-  const guestLab = (() => { const l = titlePlayLabel(); return l === "Play as Guest" ? l : l.replace("Continue", "Continue as Guest"); })();
   let h = '<div class="who" id="whocard"><div class="kick">Man vs. Math</div><h2>Who\'s playing?</h2>';
-  if (rem) {
-    h += '<p class="whoask">Play as <b class="whoname">' + esc(rem.name) + '</b>?</p>' +
-      (rem.kind === "acct" ? '<p class="whosub">This device remembers this sign-in.</p>' : '<p class="whosub">Guest progress saved on this device.</p>') +
+  if (rem) {   // Joe t442u: only the two buttons
+    h += '<p class="whoask">Play as <b class="whoname">' + esc(rem.name) + '</b>?</p><p class="whosub">This device remembers this sign-in.</p>' +
       '<button class="big primary whome" data-act="who-me">That\'s me, keep going ▶</button>' +
-      '<button class="big secondary whoswitch" data-act="who-switch">' + (rem.kind === "acct" ? "Not you? Sign out" : "Not me, switch player") + '</button>' +
-      (canSign || (!o.mid && rem.kind === "acct") ? '<div class="whoor"><span>or</span></div><div class="btnrow whoopts">' +
-        (canSign ? '<button class="big secondary whosmall" data-act="who-signin">' + "Sign in" + '</button>' : "") +
-        (rem.kind === "acct" ? '<button class="big secondary whosmall whoguest" data-act="who-guest">Play as Guest</button>' : "") +
-        '</div>' : "");
-  } else {
-    h += (canSign ? '<button class="big primary whosignin" data-act="who-signin">🔑 Sign in to save your scores</button>' : "") +
-      '<button class="big ' + (canSign ? "secondary" : "primary") + ' whoguest" data-act="who-guest">' + guestLab + "</button>";
+      '<button class="big secondary whoswitch" data-act="who-switch">Not you? Sign out</button>';
+  } else {     // nobody remembered: sign in or create an account (Joe t441u/t443u: no guest)
+    h += '<p class="whosub">Sign in so your scores save.</p>' +
+      '<button class="big primary whosignin" data-act="who-signin">🔑 Sign in</button>' +
+      (canSign && !FFCloud.down ? '<button class="big secondary whocreate" data-act="who-create">Create account</button>' : "") +
+      (FFCloud.down || !canSign ? (FFCloud.down ? '<p class="whosub" style="margin-top:12px">Can\'t reach the scoreboard right now.</p>' : "") + '<button class="big secondary whooffline" data-act="offline-guest">Play offline on this device</button>' : "");
   }
   if (o.mid && !rem) h += '<div class="btnrow"><button class="big secondary whosmall" data-act="who-back">Back to the game</button></div>';
   h += "</div>";
@@ -1628,12 +1623,11 @@ async function switchPlayer(o) {
   o = o || {};
   if (Progress.mode === "cloud" && Progress.cur) await Promise.race([Progress.sync(), new Promise(r => setTimeout(r, 3000))]);
   if (FFCloud.user) { try { await FFCloud.signOut(); } catch (e) {} }
-  Progress.cur = null; Progress.mode = "guest"; Progress.db = LocalDB; Progress.name = "Guest";
-  try { localStorage.removeItem(LK.guest); } catch (e) {}
+  Progress.cur = null; Progress.mode = "guest"; Progress.db = LocalDB; Progress.name = "Guest";   // the last student's progress leaves the view (any guest save on the device is left alone: Joe t441u)
   playerPicked = false; WHO = null; WHO_PAUSED = null;
   duelStop(); arcCleanup(); ARCT = null; G.R = null; G.cur = null; hold("pause", false);
-  overlay(null); titleScreen({ skipAttract: true });
-  whoPlayingScreen({ switched: true });
+  overlay(null); titleScreen({ skipAttract: true }); titleStarted = true;
+  accountScreen("in");   // Joe t442u/t443u: straight to the sign-in box (Sign in + Create account)
 }
 function playAsGuest() {
   playerPicked = true; WHO = null; WHO_PAUSED = null;
@@ -1643,7 +1637,7 @@ function playAsGuest() {
 const guestBtnLabel = () => { const l = titlePlayLabel(); return l === "Play as Guest" ? l : "Continue as Guest"; };
 function startGame() { clearFreshOpen(); Progress.loginGuest(); noteOpMastery(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
 /* ================= accounts (same Long Division accounts; OFF until the ff_ rules are published: see FFCloud) ================= */
-// After sign-in (or "Play as me"): load the account, fold in this device's guest progress, save, play.
+// After sign-in (or "Play as me"): load the account, save, play (Joe t441u: a guest save on the device is never folded in).
 // fresh = right after typing a name + password on the Sign in card (or creating an account). A remembered sign-in (the Who's playing
 // card's "That's me") is not fresh. Only a fresh sign-in may be offered the device's guest progress, and only by an explicit ask
 // (scoreboard bug: a remembered Long Division sign-in used to swallow the guest save on this device and push it to ff_board).
@@ -1657,8 +1651,7 @@ async function afterSignIn(opts) {
   titleStarted = true; overlay(null);
   noteOpMastery();
   const go = () => { Progress.sync(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); };   // sync: skips the board row until something is earned
-  const guest = lget(LK.guest, null);
-  if (opts.fresh && FFCloud.hasProgress(guest)) return askAddGuest(go);
+  // Joe t441u: guest saves on the device are left alone (not merged), so no "add the guest progress" ask any more
   if (pendingOpMastery.length) return flushOpMastery(go);
   go();
 }
@@ -1683,8 +1676,7 @@ function answerGuestAsk(yes) {
 }
 async function signOut() {   // Joe t433u: signing out also clears the device's shared guest save, so the next kid doesn't inherit it
   if (Progress.mode === "cloud" && Progress.cur) await Promise.race([Progress.sync(), new Promise(r => setTimeout(r, 3000))]);   // offline: the device copy keeps it
-  await FFCloud.signOut(); Progress.cur = null; Progress.mode = "guest"; Progress.db = LocalDB; Progress.name = "Guest";
-  try { localStorage.removeItem(LK.guest); } catch (e) {}
+  await FFCloud.signOut(); Progress.cur = null; Progress.mode = "guest"; Progress.db = LocalDB; Progress.name = "Guest";   // a guest save on the device is left alone (Joe t441u)
   playerPicked = false; overlay(null); titleScreen(); }
 function accountScreen(tab) {
   tab = tab || "in"; let busy = false;
@@ -1698,8 +1690,7 @@ function accountScreen(tab) {
     '<div class="achint">' + (tab === "in" ? "Use the same name and password as <b>Surviving Long Division</b>." : "This is the name everyone sees on the scoreboard, like <b>Sam T.</b> Write your name and password down somewhere safe. It works in Surviving Long Division too.") + "</div>" +
     '<button class="big primary" type="submit">' + (tab === "in" ? "Sign in ▶" : "Create account ▶") + "</button></form>" +
     '<div class="acmsg" id="acmsg" role="status" aria-live="polite"></div>' +
-    (guestHas ? '<div class="achint">If there is guest progress on this device, we\'ll ask before adding it to your account.</div>' : "") +
-    '<div class="btnrow"><button class="big secondary" data-act="ac-close">Back</button>' + (FFCloud.gated ? "" : '<button class="big secondary acguest" data-act="guest">' + guestBtnLabel() + "</button>") + "</div>", "account");
+    '<div class="btnrow"><button class="big secondary" data-act="ac-close">Back</button>' + "</div>", "account");
   const say = (t, cls) => { const m = document.getElementById("acmsg"); if (m) { m.className = "acmsg " + (cls || ""); m.textContent = t; } };
   const f = document.getElementById("acform");
   f.addEventListener("submit", async e => {
@@ -1746,7 +1737,7 @@ function showBoard(o) {
   if (SB) SB.close();
   return new Promise(async res => {
     try { await FFCloud.init(); } catch (e) {}
-    const teach = !!FFCloud.teacher;
+    const teach = !!FFCloud.teacher && !!o.manage;   // Joe t445u: the teacher view (hidden rows, tools strip) only from Teacher tools > Scoreboard (manage); everywhere else the teacher sees the students' board
     const el = document.createElement("div"); el.className = "sb" + (teach ? " teach" : ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "High scores");
     el.innerHTML = '<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.title + ')"></div><img class="hero" src="' + ASSETS.title + '" alt=""><div class="tgrad"></div>' +
       '<div class="tveil attract" data-show="scores"><div class="tscores"></div>' + (o.cue ? '<div class="sbcue" role="status">' + esc(o.cue) + "</div>" : "") +
@@ -2117,7 +2108,7 @@ function teacherPanel() {
       '<button data-tpstop="' + E.END_STOP + '" class="' + (G.tp.stop === E.END_STOP ? "sel" : "") + '">' + E.END_STOP + "<small> duel</small></button></div>" +
     '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-tplevel="' + l + '" class="' + (G.tp.level === l ? "sel" : "") + '">Level ' + l + "</button>").join("") + "</div>" +
     '<p style="font-size:.85rem;margin:6px 0 0">' + (G.tp.stop === E.END_STOP ? "Landmark " + E.END_STOP + ": " + esc(endName(0)) + " · Mixed · a 4-level sword fight powered by unmastered facts (flat rock, fallen log, hilltop, rowboat; its math minute earns the lives), then the ending. Level picks which duel level Play arcade opens." : "Landmark " + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level) + "</p>" +
-    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🎬 Play ending</button>' + (FFCloud.boardVisible() ? '<button class="big secondary" data-act="board">🏆 Scoreboard' + (FFCloud.teacher ? " (manage)" : "") + "</button>" : "") + (FFCloud.teacher && FFCloud.user ? '<button class="big secondary danger" data-act="tp-clearall">🧹 Clear all Fact Families scores</button>' : "") + '<button class="big secondary" data-act="tp-close">Close</button></div>' +
+    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🎬 Play ending</button>' + (FFCloud.boardVisible() ? '<button class="big secondary" data-act="board">🏆 Scoreboard' + (FFCloud.teacher ? " (manage)" : "") + "</button>" : "") + (FFCloud.teacher && FFCloud.user ? '<button class="big secondary danger" data-act="tp-clearall">🧹 Clear all Fact Families scores</button>' : "") + '<button class="big secondary" data-act="tp-guest">👤 Play as guest on this device</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives and carry-over start at 0. A jump turns points off on this device until Reset.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
     '<p style="font-size:.82rem;margin-top:10px">Preview the first-way celebration (+2,500 / 3,500 / 4,500 by operation, form A only; does not award points):</p>' +
@@ -3483,6 +3474,7 @@ document.addEventListener("click", e => {
   if (t.dataset.tplevel) { G.tp.level = +t.dataset.tplevel; G.tpConfirm = false; return teacherPanel(); }
   const a = t.dataset.act, J = Progress.cur && Progress.J;
   if (a === "guest") { titleStarted = true;
+    if (accountsOn() && !FFCloud.down) return accountScreen("in");   // Joe t441u: students sign in (the guest button only shows with the cloud off / teacher preview)
     if (G.overlay === "account") overlay(null);
     // Joe t433u: the title menu's guest button asks who is playing first (unless this visit already confirmed)
     if (!playerPicked && accountsOn() && G.screen === "title" && G.overlay !== "who") return whoPlayingScreen();
@@ -3495,13 +3487,15 @@ document.addEventListener("click", e => {
   if (a === "signout") return signOut();
   if (a === "who-me") { const mid = WHO && WHO.mid; playerPicked = true; if (mid) return whoCloseMid(); WHO = null; if (FFCloud.user) return afterSignIn({ fresh: false }); return playAsGuest(); }
   if (a === "who-switch") return switchPlayer();
-  if (a === "who-signin") { WHO = null; titleStarted = true; return accountScreen("in"); }
-  if (a === "who-guest") { if (WHO && WHO.mid) { WHO_PAUSED = null; duelStop(); arcCleanup(); } return playAsGuest(); }
+  if (a === "who-signin" || a === "who-create") { if (WHO && WHO.mid) { WHO_PAUSED = null; duelStop(); arcCleanup(); } WHO = null; titleStarted = true;
+    if (FFCloud.down) { FFCloud.init().catch(() => {}); titleScreen({ skipAttract: true }); return whoPlayingScreen(); } return accountScreen(a === "who-create" ? "up" : "in"); }
+  if (a === "offline-guest") { if (!FFCloud.down && accountsOn()) return accountScreen("in"); if (WHO && WHO.mid) { WHO_PAUSED = null; duelStop(); arcCleanup(); } return playAsGuest(); }   // only offered when the scoreboard can't be reached
+  if (a === "tp-guest") { G.tp = null; overlay(null); return (async () => { if (FFCloud.user) { try { await FFCloud.signOut(); } catch (e) {} } duelStop(); arcCleanup(); playAsGuest(); toast("Playing as a guest on this device"); })(); }   // teacher tools: subs / visitors
   if (a === "who-back") return whoCloseMid();
   if (a === "who-badge") { if (G.overlay) return; return whoPlayingScreen({ mid: true }); }
   if (a === "guest-add-yes") return answerGuestAsk(true);
   if (a === "guest-add-no") return answerGuestAsk(false);
-  if (a === "board") { const fromTP = G.overlay === "teacher"; if (fromTP) overlay(null); return showBoard().then(() => { if (fromTP) teacherPanel(); }); }   // from teacher tools: hide the panel, bring it back after
+  if (a === "board") { const fromTP = G.overlay === "teacher"; if (fromTP) overlay(null); return showBoard({ manage: fromTP && !!FFCloud.teacher }).then(() => { if (fromTP) teacherPanel(); }); }   // from teacher tools: hide the panel, bring it back after
   if (a === "tveil") return attractPress();
   if (a === "tcont") return openingContinue();
   if (a === "tsay") return titleSayFinish();
@@ -3543,7 +3537,7 @@ document.addEventListener("click", e => {
   if (a === "resume") return resume();
   if (a === "quit") { hold("pause", false); G.R.over = true; return roundStartCard(); }
   if (a === "sound") { settings.sound = !settings.sound; lset(LK.settings, settings); t.classList.toggle("on", settings.sound); t.textContent = settings.sound ? "On" : "Off"; if (!settings.sound) { BGM.stop(150); IntroTheme.stop(150); } else if (ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); SFX.step(); return; }
-  if (a === "teacher") { G.tp = null; G.tpConfirm = false; return teacherPanel(); }
+  if (a === "teacher") { G.tp = null; G.tpConfirm = false; if (!Progress.cur) Progress.loginGuest(); return teacherPanel(); }
   if (a === "tp-close") { overlay(null); return; }
   if (a === "tp-arcade" && G.tp && G.tp.stop === E.END_STOP) { const lv = G.tp.level || 1; Object.assign(J, { op: 0, stop: E.END_STOP, level: 1, phase: "math", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 }); J.phase = "arcade"; Progress.save(); G.tp = null; overlay(null); return duelScreen({ lv }); }
   if (a === "tp-arcade") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); G.tp = null; overlay(null); return arcadeScreen(); }

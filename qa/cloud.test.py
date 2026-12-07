@@ -102,7 +102,7 @@ with sync_playwright() as p:
     print("== the flag and the title")
     check(page.evaluate("__FF.FFCloud.enabled() && __FF.FFCloud.EMU && !__FF.FFCloud.gated"), "cloud is on because of ?emu=1&public=1 on localhost (talks to the emulator)")
     page.evaluate("__FF.titleScreen({ skipAttract: true })")
-    check(page.locator("[data-act=signin]").count() == 1 and page.locator(".tacct [data-act=board]").count() == 1 and page.locator(".tacct [data-act=guest]").count() == 1, "title: Sign in, Play as guest and Scoreboard")
+    check(page.locator("[data-act=signin]").count() == 1 and page.locator(".tacct [data-act=board]").count() == 1 and page.locator(".tacct [data-act=guest], [data-act=offline-guest]").count() == 0, "title: Sign in and Scoreboard, no guest button (Joe t441u)")
     page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.wait_for_timeout(1500); page.screenshot(path=OUT + "cloud-desktop-title.png")
 
     print("== board from the title (guest, no progress): ranking + opens at the top")
@@ -120,27 +120,27 @@ with sync_playwright() as p:
     check(page.inner_text(".sb .tsh") == "★ HIGH SCORES ★" and page.inner_text(".sb .tsr .rk") == "1ST" and page.inner_text(".sb .tprompt").startswith("CONTINUE"), "opens on page 1 with the opening's title and a CONTINUE prompt")
     page.click("[data-sbt=go]"); check(page.locator(".sb").count() == 0, "Continue closes it")
 
-    print("== guest plays, then signs in with a Long Division account: guest progress merges")
+    print("== a guest save on the device, then sign in with a Long Division account: nothing merges (Joe t441u); the account earns progress")
     page.evaluate("""() => { __FF.guest(); const P = __FF.Progress; Object.assign(P.J, { stop: 3, level: 2, phase: 'math' }); P.cur.points = { total: 5200, paid: { 'lv:1-1': 1 } }; P.cur.treasure = 4;
       const st = P.opState('add'); ['add:A:1,2', 'add:A:3,4', 'add:A:5,5'].forEach(id => { st.done[id] = 1; }); P.save(); __FF.titleScreen({ skipAttract: true }); }""")
     page.click("[data-act=signin]"); page.wait_for_selector("#acform")
-    check("Surviving Long Division" in page.inner_text("#overlay-root") and "guest progress" in page.inner_text("#overlay-root"), "sign-in card: same Long Division name and password; guest progress will be added")
+    check("Surviving Long Division" in page.inner_text("#overlay-root") and "guest" not in page.inner_text("#overlay-root").lower(), "sign-in card: same Long Division name and password; no guest button or guest-merge text")
     page.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove())"); page.wait_for_timeout(400); page.screenshot(path=OUT + "cloud-desktop-signin.png")
     page.fill("#acname", "test a"); page.fill("#acpass", "wrong-pass"); page.click("#acform button[type=submit]")
     wait(page, "/isn't right/.test(document.querySelector('#acmsg').textContent)", 8000)
     check("isn't right" in page.inner_text("#acmsg"), "wrong password: \"That name or password isn't right.\"")
     page.fill("#acpass", "pass-alpha"); page.click("#acform button[type=submit]")
-    check(wait(page, "__FF.G.overlay === 'guestask'", 15000), "fresh password sign-in with a guest save: asks 'Add the guest progress on this device?'")
-    check(page.evaluate("localStorage.getItem('ff.guest.v2')") is not None and page.evaluate("(__FF.Progress.cur.points || {}).total || 0") == 0, "nothing merged before the answer")
-    page.click("[data-act=guest-add-yes]")
     wait(page, "__FF.Progress.mode === 'cloud' && __FF.G.screen === 'map'", 15000)
+    check(page.evaluate("__FF.G.overlay") != "guestask" and page.evaluate("(__FF.Progress.cur.points || {}).total || 0") == 0, "fresh sign-in: no guest ask, nothing merged (Joe t441u)")
     check(page.evaluate("__FF.Progress.name") == "Test A.", "signed in as \"test a\" -> the Long Division name Test A.")
-    check(page.evaluate("localStorage.getItem('ff.guest.v2')") is None, "Yes: guest save folded in and removed from the device")
+    check(page.evaluate("localStorage.getItem('ff.guest.v2')") is not None, "the device's guest save is left alone")
+    page.evaluate("""() => { const P = __FF.Progress; Object.assign(P.J, { stop: 3, level: 2, phase: 'math' }); P.cur.points = { total: 5200, paid: { 'lv:1-1': 1 } }; P.cur.treasure = 4;
+      const st = P.opState('add'); ['add:A:1,2', 'add:A:3,4', 'add:A:5,5'].forEach(id => { st.done[id] = 1; }); P.save(); P.sync(); }""")   # Test A earns the same progress in the account
     for _ in range(40):
         u = get("ff_users/" + uidA); b = get("ff_board/" + uidA)
         if u and b: break
         time.sleep(0.25)
-    check(u and u["username"] == "test_a" and json.loads(u["data"])["journey"]["stop"] == 3, "ff_users doc saved with the merged progress")
+    check(u and u["username"] == "test_a" and json.loads(u["data"])["journey"]["stop"] == 3, "ff_users doc saved with the account's progress")
     check(b and b["points"] == 5200 and b["facts"] == 3 and b["stop"] == 3 and b["level"] == 2 and b["name"] == "Test A." and b["hidden"] is False, "ff_board row: Test A., landmark 3 level 2, 5,200 points, 3 facts (%s)" % b)
     dd = get("users/" + uidA)
     check(dd == {"username": "test_a", "name": "Test A."} and get("leaderboard/" + uidA) is None, "Long Division's users/leaderboard untouched")

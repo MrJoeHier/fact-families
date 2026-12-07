@@ -133,9 +133,9 @@ with sync_playwright() as p:
         adv(); adv()
         check(ev(page, "__FF.intro.line") == 3 and wait_for(page, "document.getElementById('iname').textContent === 'REX'", 3000), "-> 'OK Mom, I'm on it!'")
         adv(); adv()
-        check(wait_for(page, "!!document.getElementById('whocard') && !!document.querySelector('.whoguest')", 6000), "last line -> the Who's playing card with Play as Guest (Joe t417u/t433u: the first Start asks who is playing)")
-        tap(page, touch, ".whoguest")
-        check(wait_for(page, "__FF.G.screen === 'map'", 5000), "Play as Guest -> the game begins on the map")
+        check(wait_for(page, "!!document.getElementById('whocard') && !!document.querySelector('#whocard .whosignin') && !document.querySelector('#whocard [data-act=who-guest], #whocard [data-act=guest]')", 6000), "last line -> the Who's playing card with Sign in, no guest (Joe t433u/t441u)")
+        ev(page, "__FF.guest(); __FF.teacherPanel()"); page.wait_for_timeout(200); page.locator("#overlay-root [data-act=tp-guest]").click()   # Joe t441u: guest play only from teacher tools
+        check(wait_for(page, "__FF.G.screen === 'map'", 5000), "teacher tools 'Play as guest on this device' -> the game begins on the map")
         check(ev(page, "!__FF.introTheme.playing"), "theme has faded out by the time the map appears")
         check(ev(page, "__FF.introSeen()") is True and ev(page, "!!document.querySelector('.mapsvg')") and ev(page, "__FF.G.screen") == "map", "intro remembered on this device; the map")
         # replay from title: narration first, then the Mom scene; Skip
@@ -161,17 +161,16 @@ with sync_playwright() as p:
         check(wait_for(page, "__FF.intro && __FF.intro.line === 1", 8000) and ev(page, "!__FF.introTheme.active"), "Rex's intro line, with no theme under it")
         tap(page, touch, ".iskip")
         check(wait_for(page, "!!document.getElementById('whocard')", 4000), "Skip on the replayed intro -> the Who's playing card (Joe t433u: a new start asks who is playing)")
-        tap(page, touch, "#whocard .whome, #whocard .whoguest")
-        check(wait_for(page, "__FF.G.screen === 'map'", 5000), "-> map")
+        ev(page, "__FF.guest(); __FF.teacherPanel()"); page.wait_for_timeout(200); page.locator("#overlay-root [data-act=tp-guest]").click()   # Joe t441u: guest play only from teacher tools
+        check(wait_for(page, "__FF.G.screen === 'map'", 5000), "-> map (teacher guest)")
         check(ev(page, "!__FF.introTheme.playing"), "theme begins fading as soon as Skip is pressed")
         page.wait_for_timeout(600)
         check(ev(page, "!__FF.introTheme.playing && !__FF.introTheme.active && !__FF.introTheme.fading"), "theme has fully faded (~0.4 s) and does not keep playing after Skip")
         ev(page, "__FF.titleScreen()"); page.wait_for_timeout(200)
         leave_attract(page); page.wait_for_timeout(50)
-        tap(page, touch, ".cscreen.title [data-act=guest]"); page.wait_for_timeout(300)   # the big button is Sign in now; guest is the small one
-        check(wait_for(page, "!!document.getElementById('whocard')", 4000) and ev(page, "__FF.G.screen") != "map", "title menu's guest button -> the Who's playing card first (Joe t433u)")
-        tap(page, touch, "#whocard .whoguest")
-        check(wait_for(page, "__FF.G.screen === 'map'", 5000), "Play as Guest on the Who's playing card -> the map")
+        check(ev(page, "!document.querySelector('.cscreen.title [data-act=guest]') && (!!__FF.FFCloud.down || !document.querySelector('.cscreen.title [data-act=offline-guest]'))"), "title menu: no guest button for students (Joe t441u)")
+        ev(page, "__FF.guest(); __FF.teacherPanel()"); page.wait_for_timeout(200); page.locator("#overlay-root [data-act=tp-guest]").click()   # Joe t441u: guest play only from teacher tools
+        check(wait_for(page, "__FF.G.screen === 'map'", 5000), "teacher guest -> the map")
         # --- final ending from the teacher menu
         ev(page, "__FF.teacherPanel()"); page.wait_for_timeout(200)
         page.locator('#overlay-root [data-act="ending-replay"]').click(); page.wait_for_timeout(300)
