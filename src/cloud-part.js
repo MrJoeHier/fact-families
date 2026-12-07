@@ -23,6 +23,28 @@ const FFCloud = (() => {
   const GATED = !FF_PUBLIC && !(EMU && qs.get("public") === "1");   // teacher-only until FF_PUBLIC (tests on the emulator can pass &public=1)
   const enabled = () => EMU || (FF_CLOUD_LIVE && (FF_PUBLIC || PREVIEW));
 
+  /* ---- one-time clean-up of old device saves (Joe t446u-t448u) ----
+     Joe cleared the Fact Families scores on 2026-12-07. A device could still hold progress from before that (the ~11 AM PT session):
+     a signed-in student's offline copy (ff.acct.v1, which wins over the cloud when it is newer) or the device's guest save (ff.guest.v2).
+     On the first load of this version, any of those two saves last updated before SAVE_CUTOFF (or with no time on it) is removed, once
+     per device (ff.purge.v1 remembers the cutoff it ran for). Saves made after the cutoff are kept. Only these two ff.* progress keys are
+     touched: never settings / intro / preview, never Long Division's mvm.* keys, never the Firebase sign-in. Cloud saves stay the source of truth. */
+  const SAVE_CUTOFF = 1796680560000;   // 2026-12-07 13:56:00 PT (after Joe's score clear; nothing on the public board is older than 13:54 PT)
+  const PURGE_KEY = "ff.purge.v1";
+  const purgeOldSaves = () => {
+    try {
+      if (localStorage.getItem(PURGE_KEY) === String(SAVE_CUTOFF)) return [];
+      const gone = [];
+      const old = rec => !rec || typeof rec !== "object" || !(+rec.ts > 0) || +rec.ts < SAVE_CUTOFF;
+      const read = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return undefined; } };
+      const a = read("ff.acct.v1"); if (localStorage.getItem("ff.acct.v1") !== null && (!a || old(a.rec))) { localStorage.removeItem("ff.acct.v1"); gone.push("ff.acct.v1"); }
+      const g = read("ff.guest.v2"); if (localStorage.getItem("ff.guest.v2") !== null && old(g)) { localStorage.removeItem("ff.guest.v2"); gone.push("ff.guest.v2"); }
+      localStorage.setItem(PURGE_KEY, String(SAVE_CUTOFF));
+      return gone;
+    } catch (e) { return []; }
+  };
+  const PURGED = purgeOldSaves();
+
   /* ---- names (copied from Long Division so the same name signs in to the same account) ---- */
   const normUser = s => String(s || "").trim().toLowerCase();
   const userEmail = u => normUser(u) + "@" + MAIL_DOMAIN;
@@ -147,6 +169,7 @@ const FFCloud = (() => {
   const rawUser = () => auth && auth.currentUser;
   const allowedUser = () => { const u = rawUser(); return u && (!GATED || C.teacher) ? u : null; };   // in the teacher preview a non-teacher session counts as signed out
   const C = {
+    SAVE_CUTOFF, PURGED,
     enabled, EMU, get live() { return FF_CLOUD_LIVE; }, get gated() { return GATED; }, get preview() { return PREVIEW; }, boardVisible() { return enabled() && (!GATED || (C.ready && C.teacher && !!allowedUser())); }, ready: false, down: false, teacher: false, name: "", board: {},
     normUser, userEmail, cleanNick, badWords, accountUser, accountUserCandidates, prettyAccountName, nameFromUser, checkAccountName, authErr, okBoardName,
     factsOf, pointsOf, posOf, bestOf, rowOf, cmpRows, rankRows, mergeRecs, touchReach, hasProgress, FACTS_MAX,
@@ -203,7 +226,7 @@ const FFCloud = (() => {
       if (!name) { try { const dd = await S.getDoc(S.doc(db, "users", u.uid)); if (dd.exists() && okBoardName(dd.data().name)) name = dd.data().name; } catch (e) {} }   // the Long Division name, read only
       if (!name) name = C.name || nameFromUser(C.username);
       try { const b = await S.getDoc(S.doc(db, "ff_board", u.uid)); if (b.exists()) last = { points: b.data().points || 0, facts: b.data().facts || 0 }; } catch (e) {}
-      const cached = C.cacheGet(); if (cached && cached.uid === u.uid && (!rec || (cached.rec.ts || 0) > (rec.ts || 0))) rec = cached.rec;
+      const cached = C.cacheGet(); if (cached && cached.uid === u.uid && cached.rec && (+cached.rec.ts || 0) >= SAVE_CUTOFF && (!rec || (cached.rec.ts || 0) > (rec.ts || 0))) rec = cached.rec;
       C.name = name.slice(0, 16); return { rec, name: C.name };
     },
     cacheGet() { try { return JSON.parse(localStorage.getItem("ff.acct.v1") || "null"); } catch (e) { return null; } },
