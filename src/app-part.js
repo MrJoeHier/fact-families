@@ -1253,7 +1253,7 @@ function titleScreen(opts) {
   if (settings.sound) { audio(); IntroTheme.load(); }   // decode the theme now so the press starts it right away (the press itself unlocks iPad audio)
 }
 const titleBtns = () => titleMain() + '<div class="trow"><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div>';
-const titleNote = () => (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span>';
+const titleNote = () => (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : FFCloud.down ? "Can't reach the scoreboard right now" : "Sign in to save your scores")   /* Joe t441u: no guest wording for students */ : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span>';
 // title buttons: guest-only while the cloud is off; with accounts: sign in / play as me, guest, scoreboard
 function titleMain() {
   const scoreBtn = '<button class="tarc tsmall" data-act="board">🏆 Scoreboard</button>';

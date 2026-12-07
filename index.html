@@ -5294,7 +5294,7 @@ const FFCloud = (() => {
     if (/invalid-credential|wrong-password|user-not-found|invalid-login|invalid-email/.test(c)) return "That name or password isn't right.";
     if (/weak-password/.test(c)) return "Passwords need at least 6 characters.";
     if (/too-many-requests/.test(c)) return "Too many tries. Wait a minute and try again.";
-    if (/network-request-failed|unavailable/.test(c)) return "Can't reach the internet. Check the connection, or play as a guest.";
+    if (/network-request-failed|unavailable/.test(c)) return "Can't reach the internet. Check the connection and try again.";
     if (/ff\/not-teacher/.test(c)) return "The scoreboard isn't open to students yet. Ask your teacher.";
     if (/ff\/preview/.test(c)) return "New accounts can't be made here yet.";
     if (/user-disabled/.test(c)) return "This account is turned off. Ask your teacher.";
@@ -6732,7 +6732,7 @@ function titleScreen(opts) {
   if (settings.sound) { audio(); IntroTheme.load(); }   // decode the theme now so the press starts it right away (the press itself unlocks iPad audio)
 }
 const titleBtns = () => titleMain() + '<div class="trow"><button class="tarc tintro" data-act="intro-replay">🎬 Intro <small>watch it again</small></button></div>';
-const titleNote = () => (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : "Guest progress saves on this device") : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span>';
+const titleNote = () => (FFCloud.enabled() && (!FFCloud.gated || FFCloud.user) ? (FFCloud.user ? "Signed in · scores save online" : FFCloud.down ? "Can't reach the scoreboard right now" : "Sign in to save your scores")   /* Joe t441u: no guest wording for students */ : "Prototype · progress saves on this device") + '<br><span style="opacity:.8;font-size:.85em">Best with sound on 🔊</span>';
 // title buttons: guest-only while the cloud is off; with accounts: sign in / play as me, guest, scoreboard
 function titleMain() {
   const scoreBtn = '<button class="tarc tsmall" data-act="board">🏆 Scoreboard</button>';

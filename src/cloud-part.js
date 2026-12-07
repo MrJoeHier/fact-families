@@ -74,7 +74,7 @@ const FFCloud = (() => {
     if (/invalid-credential|wrong-password|user-not-found|invalid-login|invalid-email/.test(c)) return "That name or password isn't right.";
     if (/weak-password/.test(c)) return "Passwords need at least 6 characters.";
     if (/too-many-requests/.test(c)) return "Too many tries. Wait a minute and try again.";
-    if (/network-request-failed|unavailable/.test(c)) return "Can't reach the internet. Check the connection, or play as a guest.";
+    if (/network-request-failed|unavailable/.test(c)) return "Can't reach the internet. Check the connection and try again.";
     if (/ff\/not-teacher/.test(c)) return "The scoreboard isn't open to students yet. Ask your teacher.";
     if (/ff\/preview/.test(c)) return "New accounts can't be made here yet.";
     if (/user-disabled/.test(c)) return "This account is turned off. Ask your teacher.";
