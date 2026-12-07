@@ -1,4 +1,4 @@
-# Rex's Outfit Shop: python3 qa/shop.test.py [base_url]  screenshots -> $OUT
+# Rex's Outfit Shop (King's Closet round 1 = Red, Emerald, Copper Knight + Crystal Emperor + Sapphire Sovereign, Joe t428u): python3 qa/shop.test.py [base_url]  screenshots -> $OUT
 # map shop button, round 1: 5 collections x 5 cards in one row each (Explorer Basics starts with Classic Explorer), round 2 outfits never shown (Joe t423u-t426u), sticky unlocks at each collection's price (Joe t408u), wallet-only spending,
 # no scoring/unlock text, worn outfit in the arcade, map marker and duel.
 import sys, os
@@ -101,7 +101,7 @@ with sync_playwright() as p:
                            __FF.shopNorm({}, 0).open.join()]""")
         check(mig == ["1,2,3", "1,5", "1,4", "1"], "migration: wallet covers the price / owned outfit / already open stay open (%s)" % mig)
         # all open
-        setup(ev, 400, 0, ["blackknight", "sea_home"], "blackknight")
+        setup(ev, 400, 0, ["redknight", "sea_home"], "redknight")
         ev(GOMAP); pg.wait_for_timeout(1000); pg.click(".mapsvg .mshop image", force=True); pg.wait_for_timeout(400)
         check(ev("document.querySelectorAll('.shop .row.locked').length") == 0, "all collections open at 100+")
         check(ev("__FF.Progress.cur.shop.open.join()") == "1,2,3,4,5", "unlock flags saved")
@@ -112,7 +112,8 @@ with sync_playwright() as p:
         counts = ev("[1,2,3,4,5].map(n => document.querySelectorAll('.shop .row.r' + n + ' .item').length)")
         check(counts == [5]*5, "5 collections x 5 cards = 25 (%s)" % counts)
         names = ev("[...document.querySelectorAll('.shop .row')].map(r => [...r.querySelectorAll('.item .nm')].map(e=>e.textContent).join(',')).join('|')")
-        check(names == "Classic Explorer,Jungle Scout,Sunset Trekker,Beach Breeze,Desert Ranger|Sailor Stripes,Treasure Hunter,Rainforest Ranger,Tropic Poncho,Snorkel Scout|Harbor Captain,Star Navigator,Admiral Rex,Top Hat Skipper,Flag Commodore|Black Knight,Gold Knight,White Knight,Crystal Emperor,Sapphire Sovereign|Seahawks Home,Seahawks Wolf Grey,Mariners Teal,Kraken Home,Tide Breaker", "round 1 lineup in each collection (%s)" % names)
+        check(names == "Classic Explorer,Jungle Scout,Sunset Trekker,Beach Breeze,Desert Ranger|Sailor Stripes,Treasure Hunter,Rainforest Ranger,Tropic Poncho,Snorkel Scout|Harbor Captain,Star Navigator,Admiral Rex,Top Hat Skipper,Flag Commodore|Red Knight,Emerald Knight,Copper Knight,Crystal Emperor,Sapphire Sovereign|Seahawks Home,Seahawks Wolf Grey,Mariners Teal,Kraken Home,Tide Breaker", "round 1 lineup in each collection (%s)" % names)
+        check(ev("['blackknight','goldknight','whiteknight'].map(id => __FF.Wardrobe.inShop(id)).join()") == "false,false,false" and ev("['redknight','rosegold','rainbow'].map(id => __FF.Wardrobe.inShop(id)).join()") == "true,true,true", "King's Closet swap (Joe t428u): Red, Emerald, Copper in round 1; Black, Gold, White wait for round 2")
         r2 = ev("__FF.Wardrobe.OUTFITS.filter(o => o.round === 2).map(o => o.name)")
         check(len(r2) == 25 and len(ev("__FF.Wardrobe.SHOP")) == 24, "25 round 2 outfits kept in the code, 24 + Classic sold")
         page_txt = ev("document.body.innerText + ' ' + [...document.querySelectorAll('[title],[aria-label],[alt]')].map(e => (e.title||'') + (e.getAttribute('aria-label')||'') + (e.alt||'')).join(' ')")
@@ -132,10 +133,10 @@ with sync_playwright() as p:
             # map marker in the knight
             ev(GOMAP); pg.wait_for_timeout(1000)
             pg.screenshot(path=O + "map-rex-knight.png")
-            for oid in ["blackknight", "sea_home", "kra_home", "moon", "dragon"]:
+            for oid in ["redknight", "sea_home", "sea_away", "kra_home", "moon", "dragon"]:
                 ev("id => { __FF.Progress.cur.shop.owned.push(id); __FF.Progress.cur.shop.wearing = id; }", oid)
                 for stop, lab in [(1, "crossing"), (2, "runner"), (4, "climb"), (3, "cave")]:
-                    if oid not in ("blackknight", "sea_home") and stop != 2: continue
+                    if oid not in ("redknight", "sea_home", "sea_away") and stop != 2: continue
                     ev("([s]) => __FF.arcTestStop(s, 1)", [stop]); pg.wait_for_timeout(2600)
                     pg.keyboard.down("ArrowRight" if stop != 4 else "ArrowRight"); pg.wait_for_timeout(500); pg.keyboard.up("ArrowRight")
                     if stop in (1,): pg.keyboard.press("ArrowUp"); pg.wait_for_timeout(120)
@@ -146,7 +147,7 @@ with sync_playwright() as p:
             ev("__FF.duelLevel(1)"); pg.wait_for_timeout(5000)
             pg.screenshot(path=O + "duel-whiteknight.png")
             ev("(() => { const b = document.createElement('button'); b.dataset.act = 'title'; document.body.appendChild(b); b.click(); b.remove(); })()"); pg.wait_for_timeout(300)
-            check(ev("__FF.rexIconSrc('default') !== __FF.rexIconSrc('goldknight')"), "scoreboard icon can show an outfit")
+            check(ev("__FF.rexIconSrc('default') !== __FF.rexIconSrc('redknight')"), "scoreboard icon can show an outfit")
         pg.close()
     print("errors:", errs); check(not errs, "no page errors")
     br.close()
