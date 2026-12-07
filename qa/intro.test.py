@@ -133,7 +133,9 @@ with sync_playwright() as p:
         adv(); adv()
         check(ev(page, "__FF.intro.line") == 3 and wait_for(page, "document.getElementById('iname').textContent === 'REX'", 3000), "-> 'OK Mom, I'm on it!'")
         adv(); adv()
-        check(wait_for(page, "__FF.G.screen === 'map'", 5000), "last line -> the game begins on the map")
+        check(wait_for(page, "!!document.getElementById('acform') && !!document.querySelector('.acguest')", 6000), "last line -> the Sign in card with Play as Guest (Joe t417u: the first Start asks who is playing)")
+        tap(page, touch, ".acguest")
+        check(wait_for(page, "__FF.G.screen === 'map'", 5000), "Play as Guest -> the game begins on the map")
         check(ev(page, "!__FF.introTheme.playing"), "theme has faded out by the time the map appears")
         check(ev(page, "__FF.introSeen()") is True and "Episode I" in page.inner_text("#cine"), "intro remembered on this device; the map (Episode I)")
         # replay from title: narration first, then the Mom scene; Skip
@@ -164,7 +166,7 @@ with sync_playwright() as p:
         check(ev(page, "!__FF.introTheme.playing && !__FF.introTheme.active && !__FF.introTheme.fading"), "theme has fully faded (~0.4 s) and does not keep playing after Skip")
         ev(page, "__FF.titleScreen()"); page.wait_for_timeout(200)
         leave_attract(page); page.wait_for_timeout(50)
-        tap(page, touch, ".tstart"); page.wait_for_timeout(300)
+        tap(page, touch, ".cscreen.title [data-act=guest]"); page.wait_for_timeout(300)   # the big button is Sign in now; guest is the small one
         check(ev(page, "__FF.G.screen") == "map", "Play as Guest after the intro was seen -> straight to the map")
         # --- final ending from the teacher menu
         ev(page, "__FF.teacherPanel()"); page.wait_for_timeout(200)

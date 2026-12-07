@@ -1479,6 +1479,20 @@ document.addEventListener("keydown", e => {   // PRESS ANY KEY (capture, so the 
 }, true);
 document.addEventListener("pointerdown", attractIdleNudge, true);
 document.addEventListener("keydown", attractIdleNudge, true);
+/* Joe t417u: after the opening (Rex's story + the mom intro) nobody has picked who is playing yet. Signed in on this device -> straight in
+   as them; not signed in -> the sign-in card over the title menu, with Play as Guest beside Back. The account check may still be loading
+   on a slow connection: wait up to 4 s, and if it still isn't there (or is offline) the title menu shows (Connecting… / Try again + guest). */
+async function startChoice() {
+  titleStarted = true; clearFreshOpen();
+  titleScreen({ skipAttract: true });
+  if (!FFCloud.ready && !FFCloud.down) { try { await Promise.race([FFCloud.init(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {} }
+  if (G.screen !== "title" || G.overlay || Progress.cur) return;   // they already tapped something on the menu
+  if (FFCloud.user) return afterSignIn();
+  const b = document.querySelector(".cscreen.title .tbtns"), n = document.querySelector(".cscreen.title .tnote");
+  if (b) b.innerHTML = titleBtns(); if (n) n.innerHTML = titleNote();
+  if (FFCloud.ready && !FFCloud.down) accountScreen("in");
+}
+const guestBtnLabel = () => { const l = titlePlayLabel(); return l === "Play as Guest" ? l : "Continue as Guest"; };
 function startGame() { clearFreshOpen(); Progress.loginGuest(); noteOpMastery(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
 /* ================= accounts (same Long Division accounts; OFF until the ff_ rules are published: see FFCloud) ================= */
 // After sign-in (or "Play as me"): load the account, fold in this device's guest progress, save, play.
@@ -1512,7 +1526,7 @@ function accountScreen(tab) {
     '<button class="big primary" type="submit">' + (tab === "in" ? "Sign in ▶" : "Create account ▶") + "</button></form>" +
     '<div class="acmsg" id="acmsg" role="status" aria-live="polite"></div>' +
     (guestHas ? '<div class="achint">Your guest progress on this device will be added to your account.</div>' : "") +
-    '<div class="btnrow"><button class="big secondary" data-act="ac-close">Back</button></div>', "account");
+    '<div class="btnrow"><button class="big secondary" data-act="ac-close">Back</button>' + (FFCloud.gated ? "" : '<button class="big secondary acguest" data-act="guest">' + guestBtnLabel() + "</button>") + "</div>", "account");
   const say = (t, cls) => { const m = document.getElementById("acmsg"); if (m) { m.className = "acmsg " + (cls || ""); m.textContent = t; } };
   const f = document.getElementById("acform");
   f.addEventListener("submit", async e => {
@@ -1774,6 +1788,7 @@ function introScreen(kind, opts) {
     if (END && !I.done && I.phase !== "theend" && !opts.forceLeave) return theEnd(true);   // Skip / Esc on the ending: land on THE END, then the button leaves
     if (I.done) return; I.done = true; if (kind === "intro") lset(LK.intro, 1); BGM.stop(180); IntroTheme.fadeOut(IntroTheme.SKIP_FADE); introStop();
     if (END && opts.test) { SFX.step(); const th = opts.then; return th ? th() : mapScreen(); }   // test / preview: nothing saved, nothing synced
+    if (!END && !Progress.cur && FFCloud.enabled() && !FFCloud.gated) return startChoice();   // Joe t417u: the first Start asks sign in or guest (it used to drop everyone onto the map as a guest)
     if (!Progress.cur) Progress.loginGuest();
     if (END) { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) { E.nextJourney(J); Progress.save(); } Progress.sync(); }
     SFX.step();
@@ -3291,7 +3306,7 @@ document.addEventListener("click", e => {
   if (t.dataset.tpstop) { G.tp.stop = +t.dataset.tpstop; G.tpConfirm = false; return teacherPanel(); }
   if (t.dataset.tplevel) { G.tp.level = +t.dataset.tplevel; G.tpConfirm = false; return teacherPanel(); }
   const a = t.dataset.act, J = Progress.cur && Progress.J;
-  if (a === "guest") { titleStarted = true; return startGame(); }
+  if (a === "guest") { titleStarted = true; if (G.overlay === "account") overlay(null); return startGame(); }
   if (a === "signin") { titleStarted = true; if (FFCloud.down) { FFCloud.init().catch(() => {}); return titleScreen(); } return accountScreen("in"); }
   if (a === "ac-in" || a === "ac-up") return accountScreen(a.slice(3));
   if (a === "ac-close") { overlay(null); return; }
