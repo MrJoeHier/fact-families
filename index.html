@@ -803,6 +803,30 @@ header.hud .hscorechip { background:none; border:0; padding:0; color:#ffd23f; fo
 header.hud .hscorechip.off { opacity:.45; }
 header.hud .icon-btn { width:34px; height:34px; font-size:.9rem; border-radius:0; background:transparent; border:1px solid rgba(248,236,200,.3); color:rgba(248,236,200,.8); }
 
+
+/* ---- name badge (Joe t433u): who is playing ---- */
+.whobadge { display:inline-flex; align-items:center; gap:6px; flex:0 1 auto; min-width:0; max-width:min(240px, 30vw); min-height:28px; padding:3px 11px 3px 8px;
+  border:2px solid #f3c65a; border-radius:999px; background:rgba(12,8,4,.82); color:#fff3d0; font-family:"Arcade MVM", monospace; font-size:clamp(.62rem, 1.25vw, .85rem);
+  line-height:1.2; cursor:pointer; white-space:nowrap; box-shadow:0 2px 0 rgba(0,0,0,.5); }
+.whobadge[hidden] { display:none !important; }
+.whobadge .whoico { width:1.25em; height:1.25em; flex:0 0 auto; image-rendering:pixelated; }
+.whobadge .whonm { overflow:hidden; text-overflow:ellipsis; }
+.whobadge.inbar { margin:0 8px; }
+.cscreen.map .mtitle { display:flex; align-items:center; justify-content:center; }
+.shop .shead .whobadge { margin-left:auto; }
+.shop .shead .whobadge + .chips { margin-left:12px; }
+.whobadge.arc { position:absolute; z-index:3; }
+.whobadge.inside { font-size:.6rem; min-height:22px; padding:1px 7px 1px 5px; }
+/* ---- Who's playing card (Joe t433u) ---- */
+.card .who .whoask { font-size:clamp(1.25rem, 3.4vh, 1.7rem); color:#3b2a1a; font-weight:800; margin:8px 0 2px; }
+.card .who .whoname { color:#8a3d12; }
+.card .who .whosub { font-size:.9rem; margin:0 0 8px; }
+.card .who > .big { display:block; width:100%; margin-top:10px; }
+.card .who .whoswitch { background:#efe3c4; }
+.card .who .whoor { display:flex; align-items:center; gap:10px; margin:14px 0 0; color:#8a6a3a; font-weight:800; font-size:.85rem; text-transform:uppercase; letter-spacing:.1em; }
+.card .who .whoor::before, .card .who .whoor::after { content:""; flex:1; height:2px; background:rgba(107,74,42,.3); }
+.card .who .whosmall { min-height:48px; font-size:1rem; white-space:nowrap; }
+.clearallgo:disabled { opacity:.45; cursor:not-allowed; }
 </style>
 </head>
 <body>
@@ -5433,7 +5457,22 @@ const FFCloud = (() => {
     stopBoard() { if (boardUnsub) { try { boardUnsub(); } catch (e) {} boardUnsub = null; } },
     // teacher (admins/{uid}): hide/show, rename, remove — Fact Families rows only
     async setMod(uid, patch) { await S.updateDoc(S.doc(db, "ff_board", uid), patch); },
-    async removeStudent(uid) { await Promise.all([S.deleteDoc(S.doc(db, "ff_board", uid)), S.deleteDoc(S.doc(db, "ff_users", uid))]); }
+    async removeStudent(uid) { await Promise.all([S.deleteDoc(S.doc(db, "ff_board", uid)), S.deleteDoc(S.doc(db, "ff_users", uid))]); },
+    // teacher: clear the whole Fact Families scoreboard (Joe t435u). Same two deletes as Remove, for every row: every ff_board row and
+    // the matching ff_users save, plus any ff_users save without a row. Long Division's users / leaderboard / events and the accounts
+    // (sign-ins) are never touched.
+    async clearAllScores() {
+      if (!C.teacher || !allowedUser()) throw new Error("teacher only");
+      const ids = new Set();
+      for (const col of ["ff_board", "ff_users"]) { const snap = await S.getDocs(S.collection(db, col)); snap.forEach(d => ids.add(d.id)); }
+      const list = Array.from(ids);
+      for (let i = 0; i < list.length; i += 200) {
+        const batch = S.writeBatch(db);
+        list.slice(i, i + 200).forEach(uid => { batch.delete(S.doc(db, "ff_board", uid)); batch.delete(S.doc(db, "ff_users", uid)); });
+        await batch.commit();
+      }
+      C.board = {}; return list.length;
+    }
   };
   return C;
 })();
@@ -5832,7 +5871,7 @@ const Progress = {
     if (this.mode !== "cloud" || !this.cur || !FFCloud.user) return Promise.resolve(false);
     if (!this.cur.created) this.cur.created = Date.now();   // fixed once: the rules refuse a changed 'created'
     const snap = this.snapshot();
-    return FFCloud.saveMine(snap, { skipBoard: !!(snap.journey && snap.journey.tp) }).then(() => true, e => { console.warn("save queued", e); return false; });
+    return FFCloud.saveMine(snap, { skipBoard: !!(snap.journey && snap.journey.tp) || !FFCloud.hasProgress(snap) }).then(() => true, e => { console.warn("save queued", e); return false; });   // no scoreboard row until the student has earned something in Fact Families
   },
   get J() { return this.cur.journey; },
   get best() { return E.touchBest(this.cur.journey).best; },   // the furthest spot ever reached (never goes down)
@@ -6381,6 +6420,82 @@ function closeMission() {
 function previewMission(then) { showMission(() => introScreen("ending", { test: true, then }), { preview: true }); }
 
 /* ================= overlays + full screens ================= */
+/* ================= name badge (Joe t433u): who is playing, always on screen =================
+   Map and shop: in the middle of the top bar. Math minute / duel: in the top bar before the level name.
+   Arcade: in the dark margin above-left of the play field (never over the game or its HUD); if there is no room there it sits just under
+   the field's top HUD on the left. Tap = the Who's playing card (the game pauses underneath). */
+function playerBadgeName() {
+  if (!Progress.cur) return "";
+  if (Progress.mode === "cloud" && FFCloud.user) return (Progress.name || FFCloud.name || FFCloud.nameFromUser(FFCloud.username) || "Player").slice(0, 16);
+  return "Guest";
+}
+const WHO_ICON = '<svg class="whoico" viewBox="0 0 10 10" aria-hidden="true"><rect x="3" y="1" width="4" height="4" fill="#ffe08a"/><rect x="1" y="6" width="8" height="3" fill="#ffe08a"/><rect x="2" y="5" width="6" height="1" fill="#ffe08a"/></svg>';
+function whoBadgeEl() {
+  let b = document.getElementById("whobadge");
+  if (!b) { b = document.createElement("button"); b.id = "whobadge"; b.type = "button"; b.className = "whobadge"; b.dataset.act = "who-badge"; b.hidden = true; document.body.appendChild(b); }
+  return b;
+}
+function updateWhoBadge() {
+  const b = whoBadgeEl(), name = playerBadgeName();
+  const scr = G.screen, cineOn = !$("#cine").hidden;
+  let host = null, mode = "";
+  if (name && scr === "map" && document.getElementById("mtitle")) { host = document.getElementById("mtitle"); mode = "bar"; }
+  else if (name && scr === "shop" && document.querySelector(".shop .shead")) { host = document.querySelector(".shop .shead"); mode = "shop"; }
+  else if (name && scr === "climb" && document.getElementById("climbscr")) { host = document.getElementById("climbscr"); mode = "arc"; }
+  else if (name && !cineOn && scr === "play") { host = $("header.hud"); mode = "math"; }
+  b.classList.toggle("inbar", mode === "bar" || mode === "shop" || mode === "math");
+  b.classList.toggle("arc", mode === "arc");
+  if (!host) { b.hidden = true; return; }
+  const html = WHO_ICON + '<span class="whonm">' + esc(name) + "</span>";
+  if (b.innerHTML !== html) b.innerHTML = html;
+  b.setAttribute("aria-label", "Playing as " + name + ". Tap to switch player");
+  if (mode === "shop") { const chips = host.querySelector(".chips"); if (b.parentNode !== host || b.nextSibling !== chips) host.insertBefore(b, chips); }
+  else if (mode === "math") { const brand = host.querySelector(".brand"); if (b.parentNode !== host || b.nextSibling !== brand) host.insertBefore(b, brand); }
+  else if (b.parentNode !== host) host.appendChild(b);
+  b.hidden = false;
+  if (mode === "arc") placeArcBadge(b);
+  else { b.style.left = b.style.top = b.style.maxWidth = ""; }
+}
+function placeArcBadge(b) {
+  const cv = document.getElementById("arcv"), scr = document.getElementById("climbscr"); if (!cv || !scr) return;
+  const r = cv.getBoundingClientRect(), sr = scr.getBoundingClientRect();
+  const left = r.left - sr.left, top = r.top - sr.top;
+  b.style.maxWidth = "";
+  if (top >= 34) {   // margin above the field
+    b.style.left = Math.max(6, left) + "px"; b.style.top = Math.max(4, (top - b.offsetHeight) / 2) + "px"; b.classList.remove("inside");
+  } else if (left >= 110) {   // margin left of the field
+    b.style.left = "8px"; b.style.top = (top + 8) + "px"; b.style.maxWidth = (left - 16) + "px"; b.classList.remove("inside");
+  } else {   // just under the field's 13px HUD strip, left side
+    const k = r.height / 256;
+    b.style.left = (left + 4) + "px"; b.style.top = (top + 15 * k) + "px"; b.classList.add("inside");
+  }
+}
+
+/* Teacher: clear all Fact Families scores (Joe t435u). Signed-in teachers only; confirm by typing CLEAR. */
+function clearAllScreen(msg, cls) {
+  overlay('<div class="kick">Teacher tools</div><h2>Clear all Fact Families scores?</h2>' +
+    '<p>This deletes <b>every row on the Fact Families scoreboard</b> and the matching saved progress in each student\'s Fact Families account online. It can\'t be undone.</p>' +
+    '<p>It does not touch Surviving Long Division, and it does not delete any accounts. It does not reset saved games on other devices, so shared computers and iPads should also use <b>Reset all progress on this device</b>.</p>' +
+    '<label class="acfield" for="clearword"><span>Type <b>CLEAR</b> to confirm</span><input id="clearword" class="acin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="CLEAR"></label>' +
+    '<div class="acmsg ' + (cls || "") + '" id="clearmsg" role="status">' + esc(msg || "") + '</div>' +
+    '<div class="btnrow"><button class="big secondary" data-act="clearall-cancel">Cancel</button><button class="big danger clearallgo" data-act="clearall-go" disabled>Clear all scores</button></div>', "clearall");
+  const inp = document.getElementById("clearword"), go = document.querySelector(".clearallgo");
+  inp.addEventListener("input", () => { go.disabled = inp.value.trim().toUpperCase() !== "CLEAR"; });
+}
+let CLEAR_BUSY = false;
+async function clearAllGo() {
+  const inp = document.getElementById("clearword"); if (CLEAR_BUSY || !inp || inp.value.trim().toUpperCase() !== "CLEAR") return;
+  if (!(FFCloud.teacher && FFCloud.user)) return;
+  CLEAR_BUSY = true; const go = document.querySelector(".clearallgo"); go.disabled = true; go.textContent = "Clearing…";
+  try {
+    const n = await FFCloud.clearAllScores();
+    CLEAR_BUSY = false; overlay(null); teacherPanel();
+    toast(n ? "Cleared " + n + " Fact Families " + (n === 1 ? "score" : "scores") : "The Fact Families scoreboard was already empty");
+  } catch (e) {
+    CLEAR_BUSY = false; clearAllScreen("That didn't work: " + ((e && e.code) || (e && e.message) || e), "bad");
+  }
+}
+
 function overlay(html, type) {
   const root = $("#overlay-root");
   if (!html) { root.innerHTML = ""; G.overlay = null; return; }
@@ -6392,8 +6507,8 @@ function syncScene() { if (typeof Scenes !== "undefined") Scenes.sync(sceneStop(
 function cine(html, type) {
   const c = $("#cine"); titleSayStop(); openingStop(); introStop();
   if (type !== "title") { attractStop(); attractIdleClear(); }
-  if (!html) { c.hidden = true; c.innerHTML = ""; G.screen = "play"; syncScene(); return; }
-  c.innerHTML = html; c.hidden = false; G.screen = type;
+  if (!html) { c.hidden = true; c.innerHTML = ""; G.screen = "play"; syncScene(); updateWhoBadge(); return; }
+  c.innerHTML = html; c.hidden = false; G.screen = type; updateWhoBadge();
   if (typeof BGM !== "undefined") BGM.stop(0);
   if (typeof IntroTheme !== "undefined") IntroTheme.stop(IntroTheme.SKIP_FADE * 1000);   // keep a short fade if Skip already started one
 }
@@ -6592,7 +6707,7 @@ function afterTitleStory() {   // end of Rex's typed title story
   setTimeout(() => {
     if (G.screen !== "title" || G.overlay) return;
     if (fresh) introScreen();                 // fresh open: mom intro even if this device has seen it
-    else if (!introSeen()) startGame();
+    else if (!introSeen()) { if (!playerPicked && accountsOn()) return startChoice(); startGame(); }
     else attractIdleArm();
   }, 400);
 }
@@ -6604,6 +6719,7 @@ function titlePlayLabel() {   // saved progress on this device -> "Continue · L
 }
 function titleScreen(opts) {
   opts = opts || {};
+  playerPicked = false;   // Joe t433u: back on the title = the next Start asks who is playing again
   arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
   cine('<div class="cscreen title"><div class="tbgblur" style="background-image:url(' + ASSETS.title + ')"></div><img class="hero" src="' + ASSETS.title + '" alt="Young Rex Ranger on a pirate beach, with Pirate Pete and his parrot on the Black Factor under its Jolly Roger, and a chest of rubies"><div class="tgrad"></div>' +
     (opts.skipAttract ? "" : attractVeil()) +
@@ -6896,7 +7012,7 @@ function openingContinue() {   // Continue: the music fades while the Rex and Mo
   if (attractLive()) attractEnd(false);
   if (G.screen !== "title" || G.overlay) return;
   if (fresh || replay) introScreen();       // the mom intro always plays on a fresh open and on the replay, even if this device has seen it
-  else if (!introSeen()) startGame();
+  else if (!introSeen()) { if (!playerPicked && accountsOn()) return startChoice(); startGame(); }
   else attractIdleArm();
 }
 function attractPress() {
@@ -6922,37 +7038,133 @@ document.addEventListener("keydown", attractIdleNudge, true);
 /* Joe t417u: after the opening (Rex's story + the mom intro) nobody has picked who is playing yet. Signed in on this device -> straight in
    as them; not signed in -> the sign-in card over the title menu, with Play as Guest beside Back. The account check may still be loading
    on a slow connection: wait up to 4 s, and if it still isn't there (or is offline) the title menu shows (Connecting… / Try again + guest). */
+let playerPicked = false;   // Joe t433u: this page visit has confirmed who is playing (set by the Who's playing card / a fresh sign-in; cleared on the title)
+let WHO = null;             // the open Who's playing card: { mid, returnTo, fresh }
+/* Who's playing? (Joe t433u, shared computers and iPads)
+   Every new start (the opening ends, or Start from the title menu) asks who is playing. A remembered player (a signed-in account kept on
+   this device, maybe from Surviving Long Division, or guest progress on this device) is shown as "Play as <name>?" with
+   "That's me, keep going" (one tap) and "Not you? Sign out", plus the normal Sign in and Play as Guest. Never silent. */
+const accountsOn = () => FFCloud.enabled() && !FFCloud.gated;
+function rememberedWho() {
+  if (FFCloud.user) return { kind: "acct", name: (FFCloud.name || FFCloud.nameFromUser(FFCloud.username) || "Player").slice(0, 16) };
+  const g = lget(LK.guest, null);
+  if (FFCloud.hasProgress(g)) return { kind: "guest", name: "Guest" };
+  return null;
+}
 async function startChoice() {
   titleStarted = true; clearFreshOpen();
   titleScreen({ skipAttract: true });
   if (!FFCloud.ready && !FFCloud.down) { try { await Promise.race([FFCloud.init(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {} }
-  if (G.screen !== "title" || G.overlay || Progress.cur) return;   // they already tapped something on the menu
-  if (FFCloud.user) return afterSignIn();
+  if (G.screen !== "title" || G.overlay || playerPicked) return;   // they already tapped something on the menu
   const b = document.querySelector(".cscreen.title .tbtns"), n = document.querySelector(".cscreen.title .tnote");
   if (b) b.innerHTML = titleBtns(); if (n) n.innerHTML = titleNote();
-  if (FFCloud.ready && !FFCloud.down) accountScreen("in");
+  whoPlayingScreen();   // Joe t433u: ask every time, even for a remembered sign-in (55c63b0 went straight in as that account)
+}
+// mid = opened from the name badge during play (the game is paused underneath; "That's me" / Back returns to it)
+async function whoPlayingScreen(o) {
+  o = o || {};
+  if (!o.mid && !FFCloud.ready && !FFCloud.down && accountsOn()) { try { await Promise.race([FFCloud.init(), new Promise(r => setTimeout(r, 2500))]); } catch (e) {} }
+  const rem = o.switched ? null : rememberedWho(), canSign = accountsOn();
+  const guestLab = (() => { const l = titlePlayLabel(); return l === "Play as Guest" ? l : l.replace("Continue", "Continue as Guest"); })();
+  let h = '<div class="who" id="whocard"><div class="kick">Man vs. Math</div><h2>Who\'s playing?</h2>';
+  if (rem) {
+    h += '<p class="whoask">Play as <b class="whoname">' + esc(rem.name) + '</b>?</p>' +
+      (rem.kind === "acct" ? '<p class="whosub">This device remembers this sign-in.</p>' : '<p class="whosub">Guest progress saved on this device.</p>') +
+      '<button class="big primary whome" data-act="who-me">That\'s me, keep going ▶</button>' +
+      '<button class="big secondary whoswitch" data-act="who-switch">' + (rem.kind === "acct" ? "Not you? Sign out" : "Not me, switch player") + '</button>' +
+      (canSign || (!o.mid && rem.kind === "acct") ? '<div class="whoor"><span>or</span></div><div class="btnrow whoopts">' +
+        (canSign ? '<button class="big secondary whosmall" data-act="who-signin">' + "Sign in" + '</button>' : "") +
+        (rem.kind === "acct" ? '<button class="big secondary whosmall whoguest" data-act="who-guest">Play as Guest</button>' : "") +
+        '</div>' : "");
+  } else {
+    h += (canSign ? '<button class="big primary whosignin" data-act="who-signin">🔑 Sign in to save your scores</button>' : "") +
+      '<button class="big ' + (canSign ? "secondary" : "primary") + ' whoguest" data-act="who-guest">' + guestLab + "</button>";
+  }
+  if (o.mid && !rem) h += '<div class="btnrow"><button class="big secondary whosmall" data-act="who-back">Back to the game</button></div>';
+  h += "</div>";
+  if (o.mid) whoPause();
+  overlay(h, "who"); WHO = { mid: !!o.mid, fresh: !rem };
+}
+// pause whatever is running under a mid-game Who's playing card
+let WHO_PAUSED = null;
+function whoPause() {
+  WHO_PAUSED = { arc: false, hold: false };
+  if (ARC && ARC.S && !ARC.S.paused && !ARC.S.ended && ARC.S.mode !== "win") { ARC.pause(); try { BGM.pause(); } catch (e) {} WHO_PAUSED.arc = true; }
+  if (!holds.has("pause") && !holds.has("menu")) { hold("pause", true); WHO_PAUSED.hold = true; }
+  if (G.R) renderTimer();
+}
+function whoUnpause() {
+  const w = WHO_PAUSED; WHO_PAUSED = null; if (!w) return;
+  if (w.hold) hold("pause", false);
+  if (w.arc && ARC && ARC.S && ARC.S.paused) { ARC.resume(); try { BGM.resume(); } catch (e) {} }
+  if (G.R) renderTimer();
+}
+function whoCloseMid() { overlay(null); WHO = null; whoUnpause(); }
+// "Not you? Sign out" / "Not me, switch player" and the title's Sign out: the previous student's progress and coins leave this device's view.
+// A signed-in account's progress is saved to its account first (offline: kept in its own ff.acct.v1 copy), then the sign-in is ended.
+// The device's guest save (ff.guest.v2) is one shared slot with no name on it, so it is cleared.
+async function switchPlayer(o) {
+  o = o || {};
+  if (Progress.mode === "cloud" && Progress.cur) await Promise.race([Progress.sync(), new Promise(r => setTimeout(r, 3000))]);
+  if (FFCloud.user) { try { await FFCloud.signOut(); } catch (e) {} }
+  Progress.cur = null; Progress.mode = "guest"; Progress.db = LocalDB; Progress.name = "Guest";
+  try { localStorage.removeItem(LK.guest); } catch (e) {}
+  playerPicked = false; WHO = null; WHO_PAUSED = null;
+  duelStop(); arcCleanup(); ARCT = null; G.R = null; G.cur = null; hold("pause", false);
+  overlay(null); titleScreen({ skipAttract: true });
+  whoPlayingScreen({ switched: true });
+}
+function playAsGuest() {
+  playerPicked = true; WHO = null; WHO_PAUSED = null;
+  if (FFCloud.user) { try { FFCloud.signOut(); } catch (e) {} }   // a remembered account must not come back as "playing" while a guest plays
+  startGame();
 }
 const guestBtnLabel = () => { const l = titlePlayLabel(); return l === "Play as Guest" ? l : "Continue as Guest"; };
 function startGame() { clearFreshOpen(); Progress.loginGuest(); noteOpMastery(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); }
 /* ================= accounts (same Long Division accounts; OFF until the ff_ rules are published: see FFCloud) ================= */
 // After sign-in (or "Play as me"): load the account, fold in this device's guest progress, save, play.
-async function afterSignIn() {
+// fresh = right after typing a name + password on the Sign in card (or creating an account). A remembered sign-in (the Who's playing
+// card's "That's me") is not fresh. Only a fresh sign-in may be offered the device's guest progress, and only by an explicit ask
+// (scoreboard bug: a remembered Long Division sign-in used to swallow the guest save on this device and push it to ff_board).
+async function afterSignIn(opts) {
+  opts = opts || {};
   hold("menu", true);
   let got = null; try { got = await FFCloud.loadMine(); } catch (e) { got = null; }
   if (!got) { toast("Couldn't load your account. Try again."); return titleScreen(); }
-  const guest = lget(LK.guest, null), useGuest = FFCloud.hasProgress(guest);
-  const rec = useGuest ? FFCloud.mergeRecs(got.rec, guest) : got.rec;
-  Progress.loginCloud(rec, got.name);
-  if (useGuest) { try { localStorage.removeItem(LK.guest); } catch (e) {} setTimeout(() => toast("Your guest progress was added to your account."), 300); }
-  Progress.sync();   // don't wait: offline it stays queued (device copy in ff.acct.v1)
+  Progress.loginCloud(got.rec, got.name);
+  playerPicked = true; WHO = null;
   titleStarted = true; overlay(null);
   noteOpMastery();
-  const go = () => { if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); };
+  const go = () => { Progress.sync(); if (!introSeen()) return introScreen(); SFX.step(); mapScreen(); };   // sync: skips the board row until something is earned
+  const guest = lget(LK.guest, null);
+  if (opts.fresh && FFCloud.hasProgress(guest)) return askAddGuest(go);
   if (pendingOpMastery.length) return flushOpMastery(go);
   go();
 }
-async function signOut() { await Promise.race([Progress.sync(), new Promise(r => setTimeout(r, 3000))]);   // offline: the device copy keeps it
-  await FFCloud.signOut(); Progress.cur = null; Progress.mode = "guest"; Progress.db = LocalDB; overlay(null); titleScreen(); }
+let GUEST_ASK_THEN = null;
+function askAddGuest(then) {
+  GUEST_ASK_THEN = then;
+  const g = lget(LK.guest, null) || {}, pts = FFCloud.pointsOf ? FFCloud.pointsOf(g) : ((g.points && g.points.total) || 0), coins = Math.max(0, Math.floor(+g.treasure || 0));
+  const bits = []; if (pts) bits.push(fmtPts(pts) + " points"); if (coins) bits.push(coins + (coins === 1 ? " coin" : " coins"));
+  overlay('<div class="kick">' + esc(Progress.name || "Your account") + '</div><h2>Add the guest progress on this device?</h2>' +
+    '<p>Someone played as a guest on this device' + (bits.length ? " (" + bits.join(", ") + ")" : "") + '. Add it to <b>' + esc(Progress.name || "your account") + '</b> only if it was you.</p>' +
+    '<div class="btnrow"><button class="big primary" data-act="guest-add-yes">Yes, add it</button><button class="big secondary" data-act="guest-add-no">No, leave it</button></div>', "guestask");
+}
+function answerGuestAsk(yes) {
+  const then = GUEST_ASK_THEN || (() => mapScreen()); GUEST_ASK_THEN = null; overlay(null);
+  const guest = lget(LK.guest, null);
+  if (yes && Progress.mode === "cloud" && Progress.cur && FFCloud.hasProgress(guest)) {
+    Progress.cur = normRec(FFCloud.mergeRecs(Progress.snapshot(), guest)); Progress.cur.id = FFCloud.uid; Progress.cur.name = Progress.name;
+    try { localStorage.removeItem(LK.guest); } catch (e) {}
+    Progress.save(); setTimeout(() => toast("The guest progress was added to your account."), 300);
+  }
+  then();
+}
+async function signOut() {   // Joe t433u: signing out also clears the device's shared guest save, so the next kid doesn't inherit it
+  if (Progress.mode === "cloud" && Progress.cur) await Promise.race([Progress.sync(), new Promise(r => setTimeout(r, 3000))]);   // offline: the device copy keeps it
+  await FFCloud.signOut(); Progress.cur = null; Progress.mode = "guest"; Progress.db = LocalDB; Progress.name = "Guest";
+  try { localStorage.removeItem(LK.guest); } catch (e) {}
+  playerPicked = false; overlay(null); titleScreen(); }
 function accountScreen(tab) {
   tab = tab || "in"; let busy = false;
   const field = (id, label, attrs) => '<label class="acfield" for="' + id + '"><span>' + label + '</span><input id="' + id + '" class="acin" ' + attrs + "></label>";
@@ -6965,7 +7177,7 @@ function accountScreen(tab) {
     '<div class="achint">' + (tab === "in" ? "Use the same name and password as <b>Surviving Long Division</b>." : "This is the name everyone sees on the scoreboard, like <b>Sam T.</b> Write your name and password down somewhere safe. It works in Surviving Long Division too.") + "</div>" +
     '<button class="big primary" type="submit">' + (tab === "in" ? "Sign in ▶" : "Create account ▶") + "</button></form>" +
     '<div class="acmsg" id="acmsg" role="status" aria-live="polite"></div>' +
-    (guestHas ? '<div class="achint">Your guest progress on this device will be added to your account.</div>' : "") +
+    (guestHas ? '<div class="achint">If there is guest progress on this device, we\'ll ask before adding it to your account.</div>' : "") +
     '<div class="btnrow"><button class="big secondary" data-act="ac-close">Back</button>' + (FFCloud.gated ? "" : '<button class="big secondary acguest" data-act="guest">' + guestBtnLabel() + "</button>") + "</div>", "account");
   const say = (t, cls) => { const m = document.getElementById("acmsg"); if (m) { m.className = "acmsg " + (cls || ""); m.textContent = t; } };
   const f = document.getElementById("acform");
@@ -6980,7 +7192,7 @@ function accountScreen(tab) {
     try {
       await FFCloud.init();
       if (tab === "up") await FFCloud.signUp(raw, pw); else await FFCloud.signIn(raw, pw);
-      await afterSignIn();
+      await afterSignIn({ fresh: true });   // typed name + password: a fresh sign-in
     } catch (err) {
       busy = false; f.querySelectorAll("input, button").forEach(x => { x.disabled = false; });
       say(FFCloud.authErr(err), "bad");
@@ -6997,7 +7209,7 @@ let SB = null;
 function boardRows() {
   let rows = Object.values(FFCloud.board || {}).map(v => Object.assign({}, v));
   const c = Progress.cur;
-  if (c && Progress.mode === "cloud" && FFCloud.uid && !(c.journey && c.journey.tp)) {   // my own row straight from this device, so a fresh win shows at once
+  if (c && Progress.mode === "cloud" && FFCloud.uid && !(c.journey && c.journey.tp) && FFCloud.hasProgress(c)) {   // nothing earned yet: no row, even locally   // my own row straight from this device, so a fresh win shows at once
     const i = rows.findIndex(r => r.uid === FFCloud.uid), mine = Object.assign(FFCloud.rowOf(c, Progress.name), { uid: FFCloud.uid });
     if (i >= 0) rows[i] = Object.assign({}, rows[i], mine, { name: rows[i].name, points: Math.max(rows[i].points || 0, mine.points), facts: Math.max(rows[i].facts || 0, mine.facts) }); else rows.push(Object.assign(mine, { hidden: false }));
   }
@@ -7228,7 +7440,7 @@ function introScreen(kind, opts) {
     if (END && !I.done && I.phase !== "theend" && !opts.forceLeave) return theEnd(true);   // Skip / Esc on the ending: land on THE END, then the button leaves
     if (I.done) return; I.done = true; if (kind === "intro") lset(LK.intro, 1); BGM.stop(180); IntroTheme.fadeOut(IntroTheme.SKIP_FADE); introStop();
     if (END && opts.test) { SFX.step(); const th = opts.then; return th ? th() : mapScreen(); }   // test / preview: nothing saved, nothing synced
-    if (!END && !Progress.cur && FFCloud.enabled() && !FFCloud.gated) return startChoice();   // Joe t417u: the first Start asks sign in or guest (it used to drop everyone onto the map as a guest)
+    if (!END && !playerPicked && FFCloud.enabled() && !FFCloud.gated) return startChoice();   // Joe t417u/t433u: the first Start asks who is playing   // Joe t417u: the first Start asks sign in or guest (it used to drop everyone onto the map as a guest)
     if (!Progress.cur) Progress.loginGuest();
     if (END) { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) { E.nextJourney(J); Progress.save(); } Progress.sync(); }
     SFX.step();
@@ -7384,7 +7596,7 @@ function teacherPanel() {
       '<button data-tpstop="' + E.END_STOP + '" class="' + (G.tp.stop === E.END_STOP ? "sel" : "") + '">' + E.END_STOP + "<small> duel</small></button></div>" +
     '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-tplevel="' + l + '" class="' + (G.tp.level === l ? "sel" : "") + '">Level ' + l + "</button>").join("") + "</div>" +
     '<p style="font-size:.85rem;margin:6px 0 0">' + (G.tp.stop === E.END_STOP ? "Landmark " + E.END_STOP + ": " + esc(endName(0)) + " · Mixed · a 4-level sword fight powered by unmastered facts (flat rock, fallen log, hilltop, rowboat; its math minute earns the lives), then the ending. Level picks which duel level Play arcade opens." : "Landmark " + G.tp.stop + ": " + esc(stopName(0, G.tp.stop)) + " · " + opName(E.opAtStop(G.tp.stop)) + " · " + ENGINE_INFO[ENGINE_AT_STOP[G.tp.stop - 1]].name + " level " + G.tp.level) + "</p>" +
-    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🎬 Play ending</button>' + (FFCloud.boardVisible() ? '<button class="big secondary" data-act="board">🏆 Scoreboard' + (FFCloud.teacher ? " (manage)" : "") + "</button>" : "") + '<button class="big secondary" data-act="tp-close">Close</button></div>' +
+    '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🎬 Play ending</button>' + (FFCloud.boardVisible() ? '<button class="big secondary" data-act="board">🏆 Scoreboard' + (FFCloud.teacher ? " (manage)" : "") + "</button>" : "") + (FFCloud.teacher && FFCloud.user ? '<button class="big secondary danger" data-act="tp-clearall">🧹 Clear all Fact Families scores</button>' : "") + '<button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives and carry-over start at 0. A jump turns points off on this device until Reset.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
     '<p style="font-size:.82rem;margin-top:10px">Preview the first-way celebration (+2,500 / 3,500 / 4,500 by operation, form A only; does not award points):</p>' +
@@ -7733,7 +7945,7 @@ function arcScreen(eng, key, test) {
   ARC.engine = eng; ARC.layoutKey = key;
   if (!noPts && ARC.applyCollected) ARC.applyCollected(Progress.coinsTaken(J.stop, J.level || 1));
   renderPts();
-  arcBindControls(C); arcFit(); ARC.start();
+  arcBindControls(C); arcFit(); ARC.start(); updateWhoBadge();
   const tier = at.stop ? (at.stop >= 6 ? 3 : 0) + ((at.level || 1) - 1) : 0;   // same music tempo ramp as real play
   BGM.start(eng, 1 + 0.05 * tier);
 }
@@ -8001,7 +8213,7 @@ function arcBindControls(C) {
   const scr = document.getElementById("climbscr");
   on(scr, "pointerdown", e => { if (e.pointerType === "touch" && !scr.classList.contains("touch")) { scr.classList.add("touch"); arcFit(); } });
   ["touchstart", "touchmove"].forEach(ev => on(scr, ev, e => { if (!e.target.closest("button")) e.preventDefault(); }, { passive: false }));
-  on(window, "resize", () => { clearTimeout(arcFit.t); arcFit.t = setTimeout(arcFit, 60); });
+  on(window, "resize", () => { clearTimeout(arcFit.t); arcFit.t = setTimeout(() => { arcFit(); updateWhoBadge(); }, 60); });
   ARCK = L;
 }
 
@@ -8749,12 +8961,25 @@ document.addEventListener("click", e => {
   if (t.dataset.tpstop) { G.tp.stop = +t.dataset.tpstop; G.tpConfirm = false; return teacherPanel(); }
   if (t.dataset.tplevel) { G.tp.level = +t.dataset.tplevel; G.tpConfirm = false; return teacherPanel(); }
   const a = t.dataset.act, J = Progress.cur && Progress.J;
-  if (a === "guest") { titleStarted = true; if (G.overlay === "account") overlay(null); return startGame(); }
+  if (a === "guest") { titleStarted = true;
+    if (G.overlay === "account") overlay(null);
+    // Joe t433u: the title menu's guest button asks who is playing first (unless this visit already confirmed)
+    if (!playerPicked && accountsOn() && G.screen === "title" && G.overlay !== "who") return whoPlayingScreen();
+    if (G.overlay === "who") overlay(null);
+    playerPicked = true; return startGame(); }
   if (a === "signin") { titleStarted = true; if (FFCloud.down) { FFCloud.init().catch(() => {}); return titleScreen(); } return accountScreen("in"); }
   if (a === "ac-in" || a === "ac-up") return accountScreen(a.slice(3));
   if (a === "ac-close") { overlay(null); return; }
-  if (a === "play-acct") { titleStarted = true; return afterSignIn(); }
+  if (a === "play-acct") { titleStarted = true; if (!playerPicked) return whoPlayingScreen(); return afterSignIn(); }   // Joe t433u: confirm first
   if (a === "signout") return signOut();
+  if (a === "who-me") { const mid = WHO && WHO.mid; playerPicked = true; if (mid) return whoCloseMid(); WHO = null; if (FFCloud.user) return afterSignIn({ fresh: false }); return playAsGuest(); }
+  if (a === "who-switch") return switchPlayer();
+  if (a === "who-signin") { WHO = null; titleStarted = true; return accountScreen("in"); }
+  if (a === "who-guest") { if (WHO && WHO.mid) { WHO_PAUSED = null; duelStop(); arcCleanup(); } return playAsGuest(); }
+  if (a === "who-back") return whoCloseMid();
+  if (a === "who-badge") { if (G.overlay) return; return whoPlayingScreen({ mid: true }); }
+  if (a === "guest-add-yes") return answerGuestAsk(true);
+  if (a === "guest-add-no") return answerGuestAsk(false);
   if (a === "board") { const fromTP = G.overlay === "teacher"; if (fromTP) overlay(null); return showBoard().then(() => { if (fromTP) teacherPanel(); }); }   // from teacher tools: hide the panel, bring it back after
   if (a === "tveil") return attractPress();
   if (a === "tcont") return openingContinue();
@@ -8808,6 +9033,9 @@ document.addEventListener("click", e => {
   if (a === "msn-go") { if (msnOn && !msnOn.ready) return; closeMission(); return; }
   if (a === "tp-msn") { overlay(null); previewMission(() => teacherPanel()); return; }
   if (a === "opm-go") { if (opmOn && !opmOn.ready) return; closeOpMastery(); return; }
+  if (a === "tp-clearall") { if (!(FFCloud.teacher && FFCloud.user)) return; G.tp = null; return clearAllScreen(); }
+  if (a === "clearall-cancel") { overlay(null); return teacherPanel(); }
+  if (a === "clearall-go") return clearAllGo();
   if (a === "tp-reset") { if (!G.tpConfirm) { G.tpConfirm = true; return teacherPanel(); } G.tpConfirm = false; G.tp = null; Progress.resetAll(); toast("Progress erased"); return mapScreen(); }
 });
 document.addEventListener("keydown", e => {

@@ -237,7 +237,22 @@ const FFCloud = (() => {
     stopBoard() { if (boardUnsub) { try { boardUnsub(); } catch (e) {} boardUnsub = null; } },
     // teacher (admins/{uid}): hide/show, rename, remove — Fact Families rows only
     async setMod(uid, patch) { await S.updateDoc(S.doc(db, "ff_board", uid), patch); },
-    async removeStudent(uid) { await Promise.all([S.deleteDoc(S.doc(db, "ff_board", uid)), S.deleteDoc(S.doc(db, "ff_users", uid))]); }
+    async removeStudent(uid) { await Promise.all([S.deleteDoc(S.doc(db, "ff_board", uid)), S.deleteDoc(S.doc(db, "ff_users", uid))]); },
+    // teacher: clear the whole Fact Families scoreboard (Joe t435u). Same two deletes as Remove, for every row: every ff_board row and
+    // the matching ff_users save, plus any ff_users save without a row. Long Division's users / leaderboard / events and the accounts
+    // (sign-ins) are never touched.
+    async clearAllScores() {
+      if (!C.teacher || !allowedUser()) throw new Error("teacher only");
+      const ids = new Set();
+      for (const col of ["ff_board", "ff_users"]) { const snap = await S.getDocs(S.collection(db, col)); snap.forEach(d => ids.add(d.id)); }
+      const list = Array.from(ids);
+      for (let i = 0; i < list.length; i += 200) {
+        const batch = S.writeBatch(db);
+        list.slice(i, i + 200).forEach(uid => { batch.delete(S.doc(db, "ff_board", uid)); batch.delete(S.doc(db, "ff_users", uid)); });
+        await batch.commit();
+      }
+      C.board = {}; return list.length;
+    }
   };
   return C;
 })();

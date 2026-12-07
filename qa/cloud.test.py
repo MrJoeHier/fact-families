@@ -130,9 +130,12 @@ with sync_playwright() as p:
     wait(page, "/isn't right/.test(document.querySelector('#acmsg').textContent)", 8000)
     check("isn't right" in page.inner_text("#acmsg"), "wrong password: \"That name or password isn't right.\"")
     page.fill("#acpass", "pass-alpha"); page.click("#acform button[type=submit]")
+    check(wait(page, "__FF.G.overlay === 'guestask'", 15000), "fresh password sign-in with a guest save: asks 'Add the guest progress on this device?'")
+    check(page.evaluate("localStorage.getItem('ff.guest.v2')") is not None and page.evaluate("(__FF.Progress.cur.points || {}).total || 0") == 0, "nothing merged before the answer")
+    page.click("[data-act=guest-add-yes]")
     wait(page, "__FF.Progress.mode === 'cloud' && __FF.G.screen === 'map'", 15000)
     check(page.evaluate("__FF.Progress.name") == "Test A.", "signed in as \"test a\" -> the Long Division name Test A.")
-    check(page.evaluate("localStorage.getItem('ff.guest.v2')") is None, "guest save folded in and removed from the device")
+    check(page.evaluate("localStorage.getItem('ff.guest.v2')") is None, "Yes: guest save folded in and removed from the device")
     for _ in range(40):
         u = get("ff_users/" + uidA); b = get("ff_board/" + uidA)
         if u and b: break
@@ -211,9 +214,10 @@ with sync_playwright() as p:
     check("taken" in page.inner_text("#acmsg"), "an existing account name is taken")
     page.fill("#acname", "test n"); page.click("#acform button[type=submit]")
     wait(page, "__FF.Progress.mode === 'cloud' && __FF.G.screen === 'map'", 15000)
-    uidN = page.evaluate("__FF.FFCloud.uid"); until(lambda: get("ff_board/" + uidN))
-    check(page.evaluate("__FF.Progress.name") == "Test N." and get("ff_board/" + uidN)["name"] == "Test N." and get("users/" + uidN) is None and get("leaderboard/" + uidN) is None,
-          "sign-up: account Test N. made with only ff_ docs (nothing in Long Division's collections)")
+    uidN = page.evaluate("__FF.FFCloud.uid"); until(lambda: get("ff_users/" + uidN))
+    # (changed with Joe's scoreboard fix) a new account gets an ff_users save, but NO ff_board row until it has earned something in Fact Families
+    check(page.evaluate("__FF.Progress.name") == "Test N." and get("ff_users/" + uidN) is not None and get("ff_board/" + uidN) is None and get("users/" + uidN) is None and get("leaderboard/" + uidN) is None,
+          "sign-up: account Test N. made with an ff_users save, no ff_board row yet (nothing earned), nothing in Long Division's collections")
     page.evaluate("__FF.signOut()"); wait(page, "!__FF.FFCloud.user", 5000)
 
     print("== teacher: hidden rows, hide / rename / remove (Fact Families rows only)")

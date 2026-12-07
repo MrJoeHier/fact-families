@@ -803,6 +803,30 @@ header.hud .hscorechip { background:none; border:0; padding:0; color:#ffd23f; fo
 header.hud .hscorechip.off { opacity:.45; }
 header.hud .icon-btn { width:34px; height:34px; font-size:.9rem; border-radius:0; background:transparent; border:1px solid rgba(248,236,200,.3); color:rgba(248,236,200,.8); }
 
+
+/* ---- name badge (Joe t433u): who is playing ---- */
+.whobadge { display:inline-flex; align-items:center; gap:6px; flex:0 1 auto; min-width:0; max-width:min(240px, 30vw); min-height:28px; padding:3px 11px 3px 8px;
+  border:2px solid #f3c65a; border-radius:999px; background:rgba(12,8,4,.82); color:#fff3d0; font-family:"Arcade MVM", monospace; font-size:clamp(.62rem, 1.25vw, .85rem);
+  line-height:1.2; cursor:pointer; white-space:nowrap; box-shadow:0 2px 0 rgba(0,0,0,.5); }
+.whobadge[hidden] { display:none !important; }
+.whobadge .whoico { width:1.25em; height:1.25em; flex:0 0 auto; image-rendering:pixelated; }
+.whobadge .whonm { overflow:hidden; text-overflow:ellipsis; }
+.whobadge.inbar { margin:0 8px; }
+.cscreen.map .mtitle { display:flex; align-items:center; justify-content:center; }
+.shop .shead .whobadge { margin-left:auto; }
+.shop .shead .whobadge + .chips { margin-left:12px; }
+.whobadge.arc { position:absolute; z-index:3; }
+.whobadge.inside { font-size:.6rem; min-height:22px; padding:1px 7px 1px 5px; }
+/* ---- Who's playing card (Joe t433u) ---- */
+.card .who .whoask { font-size:clamp(1.25rem, 3.4vh, 1.7rem); color:#3b2a1a; font-weight:800; margin:8px 0 2px; }
+.card .who .whoname { color:#8a3d12; }
+.card .who .whosub { font-size:.9rem; margin:0 0 8px; }
+.card .who > .big { display:block; width:100%; margin-top:10px; }
+.card .who .whoswitch { background:#efe3c4; }
+.card .who .whoor { display:flex; align-items:center; gap:10px; margin:14px 0 0; color:#8a6a3a; font-weight:800; font-size:.85rem; text-transform:uppercase; letter-spacing:.1em; }
+.card .who .whoor::before, .card .who .whoor::after { content:""; flex:1; height:2px; background:rgba(107,74,42,.3); }
+.card .who .whosmall { min-height:48px; font-size:1rem; white-space:nowrap; }
+.clearallgo:disabled { opacity:.45; cursor:not-allowed; }
 </style>
 </head>
 <body>
