@@ -243,6 +243,7 @@ with sync_playwright() as p:
 
     print("== pause, teacher tools, map entry")
     ev(START, 3); ev("__FF.duelManual(false)"); page.wait_for_timeout(200)
+    check(page.locator("#btn-pause").is_visible(), "duel still shows its pause button")
     page.click("#btn-pause"); page.wait_for_timeout(200)
     t0 = ev("__FF.gnow()"); page.wait_for_timeout(600); t1 = ev("__FF.gnow()")
     check(ev("__FF.G.overlay") == "pause" and t1 - t0 < 5, "pause holds the duel clock")

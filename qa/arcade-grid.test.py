@@ -166,7 +166,8 @@ with sync_playwright() as p:
     else:
         ev(page, "__FF.startRound()"); page.wait_for_timeout(200)
     check(wait_for(page, "__FF.G.R && !__FF.G.R.over && __FF.G.cur"), "math round is running")
-    page.locator("#btn-pause").click(); page.wait_for_timeout(250)
+    check(not page.locator("#btn-pause").is_visible(), "math minute shows no pause button (Joe t477u)")
+    page.keyboard.press("Escape"); page.wait_for_timeout(250)
     check(ev(page, "__FF.G.overlay") == "pause" and "Title" in page.locator("#overlay-root").inner_text(), "math pause has Title")
     page.locator('#overlay-root [data-act="title"]').click(); page.wait_for_timeout(400)
     check(ev(page, "__FF.G.screen") == "title" and ev(page, "__FF.G.overlay") is None and ev(page, "__FF.G.R") is None, "math pause Title -> title screen, round cleared")
