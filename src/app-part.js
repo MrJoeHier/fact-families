@@ -341,9 +341,9 @@ const LocalDB = {
 // signed in: the record lives in memory, every save is cached on this device (ff.acct.v1), and milestones go to the cloud
 const CloudStore = { kind: "cloud", load() { return null; }, save(rec) { FFCloud.cacheSet(rec); } };
 const newRec = () => ({ id: "guest", name: "Guest", v: 2, map: 2, pools: {}, journey: E.newJourney(), stats: {}, ts: 0, points: { total: 0, paid: { [E.RESCALE_KEY]: 1 } } });   // new saves are born with the 10x top-up flag set (Joe t463u): they are never topped up
-// points a save was just topped up by (shown once as a toast, then cleared)
+// points a save was just topped up by (cleared after load; the top-up is silent, Joe t476u)
 let TOPUP_NOTE = 0;
-function topUpToast() { const n = TOPUP_NOTE; TOPUP_NOTE = 0; if (n > 0) setTimeout(() => { try { toast("Points update! You got +" + fmtPts(n) + " for what you already earned."); } catch (e) {} }, 900); }
+function topUpToast() { TOPUP_NOTE = 0; }   // Joe t476u: the top-up stays, but it is silent (no pop-up message for students)
 function normRec(r) {
   r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3;
   { const up = E.rescale10x(r); if (up > 0) TOPUP_NOTE += up; }   // Joe t463u: ONE-TIME top-up of an older save to the 10x scale (guarded by points.paid.rescale10x; a save with no points gets the flag only)

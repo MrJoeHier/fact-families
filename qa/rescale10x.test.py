@@ -4,6 +4,7 @@
 # Emulators only (never the live project). Fake names only.
 #  - guest: an old-format save is topped up once on load; reload / second load never adds again; the flag is saved; brand-new saves never get a top-up
 #  - merge: two old copies merged -> no double; old + new copy -> no double
+#  - no "Points update" message is shown for the top-up (Joe t476u: silent)
 #  - signed in (emulator): an old ff_users save is topped up, the board row follows (rules accept), a second device / re-sign-in adds nothing
 import sys, os, json, time, functools, urllib.request
 print = functools.partial(print, flush=True)
@@ -75,6 +76,7 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_timeout(700); pg.evaluate("document.querySelectorAll('.tveil').forEach(v => v.remove()); __FF.setAnim(0); __FF.guest();")
     pts = pg.evaluate("__FF.points")
     check(pts == OLD_TOTAL + EXTRA, "9 levels + 12 coins: %d -> %d (+%d expected %d)" % (OLD_TOTAL, pts, pts - OLD_TOTAL, EXTRA))
+    pg.wait_for_timeout(1500); check("Points update" not in pg.evaluate("document.body.innerText"), "the top-up is silent: no 'Points update' message (Joe t476u)")
     saved = pg.evaluate("JSON.parse(localStorage.getItem('ff.guest.v2')).points")
     check(saved["paid"].get("rescale10x") == 1 and saved["total"] == pts, "the flag and the new total are saved on the device")
     pg.evaluate("__FF.guest(); __FF.guest()"); check(pg.evaluate("__FF.points") == pts, "loading the save again in the same page adds nothing")
@@ -133,6 +135,7 @@ with sync_playwright() as p:
     d1 = c1.new_page(); d1.on("pageerror", lambda e: errs.append(str(e)))
     check(signin(d1), "QA Old signs in on device 1")
     check(d1.evaluate("__FF.points") == OLD_TOTAL + EXTRA, "points topped up to %d (+%d)" % (OLD_TOTAL + EXTRA, EXTRA))
+    d1.wait_for_timeout(1500); check("Points update" not in d1.evaluate("document.body.innerText"), "signed in: the top-up is silent, no 'Points update' message (Joe t476u)")
     d1.evaluate("__FF.Progress.sync(); 0")
     t0 = time.time(); row = None
     while time.time() - t0 < 8:

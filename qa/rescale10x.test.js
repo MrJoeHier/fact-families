@@ -61,4 +61,5 @@ t("math points are never scaled: the total only gains the listed differences", (
 t("points only go up: total never decreases", () => {
   for (let i = 0; i < 50; i++) { const lv = []; for (let k = 0; k < i % 12; k++) lv.push([1 + (k >> 2), 1 + (k & 3)]); const r = old(lv, { "1-1": Array.from({ length: i % 9 }, (_, x) => x) }); const b = r.points.total; E.rescale10x(r); assert(r.points.total >= b); }
 });
+t("the top-up is silent: no \"Points update\" message in the game (Joe t476u)", () => { assert(!html.includes("Points update")); assert(!html.includes("for what you already earned")); });
 console.log(n + " tests passed");
