@@ -138,7 +138,9 @@ const FFCloud = (() => {
   function mergeRecs(acct, guest) {
     if (!guest) return acct;
     if (!acct) return JSON.parse(JSON.stringify(guest));
-    const out = JSON.parse(JSON.stringify(acct)), g = guest;
+    const out = JSON.parse(JSON.stringify(acct)), g = JSON.parse(JSON.stringify(guest));
+    // Joe t463u: bring both copies to the 10x scale BEFORE they are united, so a merge never double-adds the one-time top-up (it can only run once per copy)
+    if (typeof FFEngine !== "undefined" && FFEngine.rescale10x) { FFEngine.rescale10x(out); FFEngine.rescale10x(g); }
     if (posOf(g) > posOf(acct) && g.journey) out.journey = JSON.parse(JSON.stringify(g.journey));
     { const ba = bestOf(acct), bg = bestOf(g), top = bestPosOf(bg) > bestPosOf(ba) ? bg : ba; if (out.journey) out.journey.best = { stop: top.stop, level: top.level, done: top.done }; }   // furthest reached = the max of both, wherever Rex stands now
     out.pools = out.pools || {};

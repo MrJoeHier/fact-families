@@ -208,17 +208,19 @@ const FFEngine = (() => {
   // Math answer: right on the first try in <= QUICK_SECS (the same line that changes a fact's color) = 100,
   // over that up to SLOW_SECS = 50, slower or wrong = 0; wrong first and then right = 0.
   // Round win: perfect (no mistakes) +1000; time bonus 1 point per 1/30 s left. Fact explode +300 (an exploded fact never
-  // comes back, so once per fact). Coin/gold +150, once per coin. Arcade level pass L1 200 ... L4 800, once per level,
-  // no extra landmark bonus. Duel: strike 50, spin 100, flip 300; clash / Pete strikes 0. The final win pays 20000 once (MISSION; it replaces the old 1000 for Pete into the drink).
+  // comes back, so once per fact). Coin/gold +500, once per coin. Arcade level pass L1 2,000 ... L4 8,000, once per level,
+  // no extra landmark bonus. Duel: strike 500, spin 1,000, flip 3,000; clash / Pete strikes 0. The final win pays 200,000 once (MISSION; it replaces the old 1000 for Pete into the drink).
+  // Joe t463u (2026-12-07): the arcade, duel and mission are 10x what they were (mastery bonuses: first way 20,000 / 20,000 / 25,000 / 30,000, all three ways 35,000 / 35,000 / 40,000 / 45,000) (math stays: 100 / 50 / 300 / 1,000 / 30 a second), so a landmark's arcade is worth
+  // more than a few math minutes. Old saves get a one-time top-up for what they already earned: see rescale10x below.
   // Streaks, fact color changes, jumps/hops/traps: 0. Teacher Arcade Test and teacher Jump: 0.
   // All facts in one operation (all three formats) +10000 once (Joe 2026-12-01: 10000).
-  const PTS = { QUICK: 100, OK: 50, PERFECT: 1000, PER_SEC: 30, EXPLODE: 300, COIN: 150, LEVEL: [200, 400, 600, 800],
-    DUEL: { rex: 50, spin: 100, flip: 300, clash: 0, pete: 0, timeout: 0 }, MISSION: 20000 };   // Joe 2026-12-02 (later): 20,000 for completing the mission   // MISSION: "Mission accomplished" after beating Pete at duel level 4, once ever. It REPLACES the old DUEL_WIN 1000 (Joe 2026-12-02): the final win pays 5000 in total
+  const PTS = { QUICK: 100, OK: 50, PERFECT: 1000, PER_SEC: 30, EXPLODE: 300, COIN: 500, LEVEL: [2000, 4000, 6000, 8000],
+    DUEL: { rex: 500, spin: 1000, flip: 3000, clash: 0, pete: 0, timeout: 0 }, MISSION: 200000 };   // Joe t463u: 200,000 for completing the mission (20,000 before 2026-12-07)   // MISSION: "Mission accomplished" after beating Pete at duel level 4, once ever. It REPLACES the old DUEL_WIN 1000 (Joe 2026-12-02): the final win pays 5000 in total
   // Joe 2026-12-01: 10000. Awarded once per operation the moment every fact in ALL THREE formats is mastered
   // (form A: "2 + 2 = __"; form B0: "__ + 2 = 4"; form B1: "2 + __ = 4"). Early landmarks only use form A, so
   // finishing that pool is not enough. Multiplication omits 14+14 form-B items that have more than one right
   // answer (0 × __ = 0 and __ × 0 = 0). Pay key "opm:add" (etc.) so reload, cloud sync and guest merge never double-award.
-  const OP_MASTERY_BONUS = { add: 10000, sub: 10000, mul: 12500, div: 15000 };   // Joe 2026-12-02: add/sub 10,000, multiply 12,500, divide 15,000
+  const OP_MASTERY_BONUS = { add: 35000, sub: 35000, mul: 40000, div: 45000 };   // Joe t463u (2026-12-08): add/sub 35,000, multiply 40,000, divide 45,000 (10,000 / 10,000 / 12,500 / 15,000 before)
   function opMasteryPool(op) { return poolFor(op, FORM_B_FROM); }
   function opMastered(st, op) {
     if (!st || !st.done) return false;
@@ -232,7 +234,7 @@ const FFEngine = (() => {
     return addPoints(rec, OP_MASTERY_BONUS[op] || 0, "opm:" + op);
   }
   // Joe 2026-12-02: +2,000 once per operation when every fact is mastered in the FIRST WAY only (form A, "2 + 2 = __"). Pay key "opm1:add".
-  const OP_FIRST_BONUS = { add: 2500, sub: 2500, mul: 3500, div: 4500 };   // Joe 2026-12-02: add/sub 2,500, multiply 3,500, divide 4,500
+  const OP_FIRST_BONUS = { add: 20000, sub: 20000, mul: 25000, div: 30000 };   // Joe t463u (2026-12-08): add/sub 20,000, multiply 25,000, divide 30,000 (2,500 / 2,500 / 3,500 / 4,500 before)
   function firstWayPool(op) { return poolFor(op, 1); }   // landmarks 1-5 are form A only
   function opFirstMastered(st, op) {
     if (!st || !st.done) return false;
@@ -263,7 +265,43 @@ const FFEngine = (() => {
     if (payKey) { if (p.paid[payKey]) return 0; p.paid[payKey] = 1; }
     p.total = (p.total || 0) + n; return n;
   }
-  return { QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
+  // ---- ONE-TIME TOP-UP for the 10x change (Joe t463u, 2026-12-07) ----
+  // A save made before the change already got the OLD amounts. When it first loads (or is merged) it gets the difference for what its own
+  // records show it earned: each paid level pass ("lv:<stop>-<level>"), each coin picked up (rec.coins), each first-way bonus ("opm1:<op>"),
+  // each whole-family bonus ("opm:<op>") and the mission ("mission"; always paid 20,000 since 2026-12-02, and every save is newer than that).
+  // Fairness rules (Joe t474u): the total is NEVER scaled (math points stay as they were); only the exact difference for one-time awards the save records is added;
+  // coins count only from rec.coins (each entry paid 150), never rec.treasure (it also holds perfect-minute coins that paid no points); duel moves and
+  // past re-passes are not recorded, so they are NOT guessed (past players get slightly less, never more); teacher test / jump saves get nothing.
+  // Not recoverable (not recorded per item): duel move points and past re-passes of levels. Math points never change.
+  // Guard: points.paid["rescale10x"]. New saves are created with it already set, so they are never topped up; it also travels with the
+  // save through reloads, cloud sync and merges (paid keys are united), so it can only ever run once per save.
+  const RESCALE_KEY = "rescale10x";
+  const OLD_PTS = { LEVEL: [200, 400, 600, 800], COIN: 150, FIRST: { add: 2500, sub: 2500, mul: 3500, div: 4500 }, MASTERY: { add: 10000, sub: 10000, mul: 12500, div: 15000 }, MISSION: 20000 };
+  function rescale10xParts(rec) {
+    const paid = (rec && rec.points && rec.points.paid) || {}, parts = { levels: 0, coins: 0, first: 0, family: 0, mission: 0 };
+    Object.keys(paid).forEach(k => {
+      let m;
+      if ((m = /^lv:\d+-(\d+)$/.exec(k))) { const l = Math.max(1, Math.min(LEVELS, +m[1] | 0 || 1)) - 1; parts.levels += PTS.LEVEL[l] - OLD_PTS.LEVEL[l]; }
+      else if ((m = /^opm1:(\w+)$/.exec(k)) && OLD_PTS.FIRST[m[1]]) parts.first += (OP_FIRST_BONUS[m[1]] || 0) - OLD_PTS.FIRST[m[1]];
+      else if ((m = /^opm:(\w+)$/.exec(k)) && OLD_PTS.MASTERY[m[1]]) parts.family += (OP_MASTERY_BONUS[m[1]] || 0) - OLD_PTS.MASTERY[m[1]];
+      else if (k === "mission") parts.mission += PTS.MISSION - OLD_PTS.MISSION;
+    });
+    let coins = 0; const bag = (rec && rec.coins) || {};
+    Object.keys(bag).forEach(k => { if (Array.isArray(bag[k])) coins += new Set(bag[k]).size; });
+    parts.coins = coins * (PTS.COIN - OLD_PTS.COIN);
+    return parts;
+  }
+  // returns the points added (0 when already done, for a brand-new save, or when there is nothing to add). Never subtracts.
+  function rescale10x(rec) {
+    if (!rec) return 0;
+    if (!rec.points || typeof rec.points !== "object") { rec.points = { total: 0, paid: {} }; rec.points.paid[RESCALE_KEY] = 1; return 0; }   // never had points: nothing was paid at the old amounts
+    const p = rec.points; p.paid = p.paid || {};
+    if (p.paid[RESCALE_KEY]) return 0;
+    if (rec.journey && rec.journey.tp) { p.paid[RESCALE_KEY] = 1; return 0; }   // a teacher test / jump save never gets points (flag set, nothing added)
+    const t = rescale10xParts(rec), add = Math.max(0, t.levels + t.coins + t.first + t.family + t.mission);
+    p.paid[RESCALE_KEY] = 1; p.total = (+p.total || 0) + add; return add;
+  }
+  return { RESCALE_KEY, OLD_PTS, rescale10x, rescale10xParts, QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
     SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, STOP_OPS, LEVELS, opAtStop, mixedState, upgradeJourney, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
     autoCheck, newJourney, bestPos, touchBest, canMoveTo, moveTo, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
     OP_FIRST_BONUS, firstWayPool, opFirstMastered, awardFirstWay, remaining, eligible, formAId, formReady, conquered, livesFor, PTS, OP_MASTERY_BONUS, opMasteryPool, opMastered, awardOpMastery, awardDueOpMastery, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };

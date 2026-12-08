@@ -340,10 +340,13 @@ const LocalDB = {
 };
 // signed in: the record lives in memory, every save is cached on this device (ff.acct.v1), and milestones go to the cloud
 const CloudStore = { kind: "cloud", load() { return null; }, save(rec) { FFCloud.cacheSet(rec); } };
-const newRec = () => ({ id: "guest", name: "Guest", v: 2, map: 2, pools: {}, journey: E.newJourney(), stats: {}, ts: 0 });
+const newRec = () => ({ id: "guest", name: "Guest", v: 2, map: 2, pools: {}, journey: E.newJourney(), stats: {}, ts: 0, points: { total: 0, paid: { [E.RESCALE_KEY]: 1 } } });   // new saves are born with the 10x top-up flag set (Joe t463u): they are never topped up
+// points a save was just topped up by (shown once as a toast, then cleared)
+let TOPUP_NOTE = 0;
+function topUpToast() { const n = TOPUP_NOTE; TOPUP_NOTE = 0; if (n > 0) setTimeout(() => { try { toast("Points update! You got +" + fmtPts(n) + " for what you already earned."); } catch (e) {} }, 900); }
 function normRec(r) {
   r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3;
-  r.points = r.points || { total: 0, paid: {} };
+  { const up = E.rescale10x(r); if (up > 0) TOPUP_NOTE += up; }   // Joe t463u: ONE-TIME top-up of an older save to the 10x scale (guarded by points.paid.rescale10x; a save with no points gets the flag only)
   r.shop = shopNorm(r.shop, r.treasure);
   // map v2 (final story plan, 2026-11-30): same 10 stops and the same math at each stop, but most stops changed game, so the
   // per-level collected-coin lists (indices into the old game's coins) are cleared. Stop, level, lives, treasure and facts all stay.
@@ -370,13 +373,13 @@ const Progress = {
   loginGuest() {
     const raw = LocalDB.load(), mig = !!raw && (raw.map || 1) < 2,
       was = String((raw && raw.shop && Array.isArray(raw.shop.open) && raw.shop.open.slice().sort()) || ""), r = normRec(raw || newRec());   // normRec edits raw in place
-    this.db = LocalDB; this.cur = r; this.mode = "guest"; this.name = "Guest";
+    this.db = LocalDB; this.cur = r; this.mode = "guest"; this.name = "Guest"; topUpToast();
     // Joe t410u: open (and save) every collection the wallet already covers on load (normRec opens them in memory; save if that changed)
     shopOpenRows(); if (mig || (raw && String(shopState().open) !== was)) this.save(); return r;
   },
   loginCloud(rec, name) {
     const r = normRec(rec || newRec()); r.id = FFCloud.uid; r.name = name;
-    this.db = CloudStore; this.cur = r; this.mode = "cloud"; this.name = name; this.save(); shopOpenRows(); return r;   // Joe t410u: same for a signed-in save (after the guest merge)
+    this.db = CloudStore; this.cur = r; this.mode = "cloud"; this.name = name; this.save(); shopOpenRows(); topUpToast(); return r;   // Joe t410u: same for a signed-in save (after the guest merge)
   },
   // a plain copy for saving (mixed.m/w/done are live Proxies onto the real per-operation mastery)
   snapshot() {
@@ -577,6 +580,7 @@ function ptsPop(n, at, label) {
   const stack = (ptsPop.live = (ptsPop.live || 0) + 1) - 1;   // several at once stack upward instead of overlapping
   p.style.left = Math.round(r.left + r.width / 2) + "px"; p.style.top = Math.round(r.top + Math.min(r.height / 2, 60) - (stack % 3) * 52) + "px";
   document.body.appendChild(p);
+  { const half = Math.ceil(p.offsetWidth * 0.6) + 8, cx = Math.max(half, Math.min(innerWidth - half, Math.round(r.left + r.width / 2))); p.style.left = cx + "px"; }   // Joe t463u: a long "+200,000" next to the right edge stays on screen
   setTimeout(() => { p.remove(); ptsPop.live = Math.max(0, (ptsPop.live || 1) - 1); }, 1100);
 }
 
@@ -588,8 +592,8 @@ const OPM = { add: { title: "ADDITION FACTS MASTERED!", sub: "Every addition fac
   mul: { title: "MULTIPLICATION FACTS MASTERED!", sub: "Every multiplication fact, all three ways!", sym: "×" },
   div: { title: "DIVISION FACTS MASTERED!", sub: "Every division fact, all three ways!", sym: "÷" } };
 // Joe 2026-12-02 (he calls the three formats "ways"): two celebrations per operation.
-//   "first": every fact mastered in the FIRST WAY only (form A, "2 + 2 = __"), +2,500 add/sub, +3,500 mul, +4,500 div once (pay key opm1:<op>)
-//   "family": all three ways, +10,000 add/sub, +12,500 mul, +15,000 div once (pay key opm:<op>), now worded "FACT FAMILY COMPLETE" with the whole family on screen
+//   "first": every fact mastered in the FIRST WAY only (form A, "2 + 2 = __"), +20,000 add/sub, +25,000 mul, +30,000 div once (pay key opm1:<op>)
+//   "family": all three ways, +35,000 add/sub, +40,000 mul, +45,000 div once (pay key opm:<op>), now worded "FACT FAMILY COMPLETE" with the whole family on screen
 // If both come due together the first way is shown first, then the family. Sample numbers form a real fact family (5 - 2 = 3, 2 x 3 = 6, 6 / 2 = 3).
 const OPM_WORD = { add: "ADDITION", sub: "SUBTRACTION", mul: "MULTIPLICATION", div: "DIVISION" };
 const OPM_EQ = { add: ["2 + 2 = __", "__ + 2 = 4", "2 + __ = 4"], sub: ["5 − 2 = __", "__ − 2 = 3", "5 − __ = 3"], mul: ["2 × 3 = __", "__ × 3 = 6", "2 × __ = 6"], div: ["6 ÷ 2 = __", "__ ÷ 2 = 3", "6 ÷ __ = 3"] };
@@ -714,7 +718,7 @@ function opmFx(op, layer) {
   const W = layer.clientWidth || innerWidth, H = layer.clientHeight || innerHeight;
   const add = (cls, style, html) => { const d = document.createElement("div"); d.className = cls; d.style.cssText = style; if (html) d.innerHTML = html; layer.appendChild(d); return d; };
   if (op === "add") {
-    // warm coins drop in and stack into two side towers (kept off the +10,000); '+' signs pop
+    // warm coins drop in and stack into two side towers (kept off the +35,000); '+' signs pop
     const narrow = W < 900, cols = narrow ? 3 : 4, rows = narrow ? 5 : 7, bw = 18, gap = 4, tw = cols * (bw + gap) - gap;
     const baseY = H * (narrow ? 0.86 : 0.72), inset = narrow ? 0.03 : 0.14;
     [Math.max(8, W * inset - tw / 2), Math.min(W - tw - 8, W * (1 - inset) - tw / 2)].forEach((baseX, side) => {
@@ -770,9 +774,9 @@ function previewOpMastery(op, then, kind) { showOpMastery({ op, kind: kind === "
    Joe 2026-12-02: "Winning the final Pete duel needs big celebration screen - Rex up close holding the rubies and rowing off
    waving goodbye to Pete who's thrashing about in the water. 5000 point bonus for mission accomplished!"
    A full-screen pixel scene (arcade Rex in his current outfit, the ruby sack, the rowboat, Pete splashing in the lagoon behind
-   him, the parrot flapping), the headline, a +5,000 count-up, confetti, an ~10 s victory song (msnSong, data so QA renders exactly
-   what the game plays) and Continue. The +5,000 is paid once ever (pay key "mission", see duelWin); it REPLACES the old 1,000 for Pete
-   into the drink (Joe 2026-12-02), so the final win pays 5,000 in total. Mute is honored by tone()/noise(); reduced motion shows one still frame with no confetti. */
+   him, the parrot flapping), the headline, a +200,000 count-up, confetti, an ~10 s victory song (msnSong, data so QA renders exactly
+   what the game plays) and Continue. The +200,000 is paid once ever (20,000 before Joe t463u; 5,000 on 2026-12-02) (pay key "mission", see duelWin); it REPLACES the old 1,000 for Pete
+   into the drink (Joe 2026-12-02), so the final win pays that once in total. Mute is honored by tone()/noise(); reduced motion shows one still frame with no confetti. */
 let msnOn = null, msnAfter = null, msnRaf = 0, MSN_SONG = null;
 const MSN_GO_DELAY = 1500, MSN_CV = { w: 160, h: 90 };
 function msnSong() {   // a bright pirate-hornpipe fanfare in C major, 4 bars of 4 beats at 120 bpm (8 s), then a big held chord: about 10.2 s
@@ -891,7 +895,7 @@ function msnDrawScene(c, t, outfit) {   // one frame of the sunset lagoon at tim
   // wake behind the boat
   for (let i = 0; i < 6; i++) R("rgba(235,250,255,.6)", cx - 44 - i * 7 - ((tt * 16) % 7), G + 10 + (i % 3), 5 - (i >> 1), 1);
   // Rex's speech
-  const rs = MSN_REX_SAYS.find(s => tt >= s[0] && tt < s[1]); if (rs && !rs[3]) msnBubble(c, rs[2], cx + 40, G - 34);   // entries marked "dom" (the long last line) are an HTML bubble under the +20,000 instead: it can't be cropped or cover the count
+  const rs = MSN_REX_SAYS.find(s => tt >= s[0] && tt < s[1]); if (rs && !rs[3]) msnBubble(c, rs[2], cx + 40, G - 34);   // entries marked "dom" (the long last line) are an HTML bubble under the +200,000 instead: it can't be cropped or cover the count
 }
 function msnScene(cv, len, still) {
   if (!cv) return; const c = ArcadeKit.pixelFont(cv.getContext("2d")); c.imageSmoothingEnabled = false; const outfit = rexOutfit(), t0 = performance.now();
@@ -2005,7 +2009,7 @@ function introScreen(kind, opts) {
 /* ================= journey map: see map-part.js (8-bit pixel art) ================= */
 // Joe 2026-12-02 (t184u): a landmark Rex has already reached can be tapped on the map. That moves Rex there (his current spot) and starts its math minute;
 // lives work as in any level and he stays wherever he last played. Never further than Progress.best.
-const REPLAY_PCT = 0.1;   // re-passing a level that was already paid pays 10% of its level points: 20 / 40 / 60 / 80 ("re-pass points")
+const REPLAY_PCT = 0.1;   // re-passing a level that was already paid pays 10% of its level points: 200 / 400 / 600 / 800 ("re-pass points")
 const replayPts = lv => Math.floor(E.levelPoints(lv) * REPLAY_PCT);
 function canMove(stop) { return !!Progress.cur && E.canMoveTo(Progress.cur.journey, stop); }
 function moveToLandmark(stop) {
@@ -2113,9 +2117,9 @@ function teacherPanel() {
     '<div class="btnrow"><button class="big primary" data-act="tp-jump">Jump</button><button class="big secondary" data-act="tp-arcade">Play arcade for this landmark</button><button class="big secondary" data-act="arctest">🕹️ Arcade Test</button><button class="big secondary" data-act="intro-replay">🎬 Play the intro</button><button class="big secondary" data-act="ending-replay">🎬 Play ending</button>' + (FFCloud.boardVisible() ? '<button class="big secondary" data-act="board">🏆 Scoreboard' + (FFCloud.teacher ? " (manage)" : "") + "</button>" : "") + (FFCloud.teacher && FFCloud.user ? '<button class="big secondary danger" data-act="tp-clearall">🧹 Clear all Fact Families scores</button>' : "") + '<button class="big secondary" data-act="tp-guest">👤 Play as guest on this device</button><button class="big secondary" data-act="tp-close">Close</button></div>' +
     '<p style="font-size:.82rem;margin-top:14px">Jumping keeps fact progress; lives and carry-over start at 0. A jump turns points off on this device until Reset.</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
-    '<p style="font-size:.82rem;margin-top:10px">Preview the first-way celebration (+2,500 / 3,500 / 4,500 by operation, form A only; does not award points):</p>' +
+    '<p style="font-size:.82rem;margin-top:10px">Preview the first-way celebration (+20,000 / 25,000 / 30,000 by operation, form A only; does not award points):</p>' +
     '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm1" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · first way</button>").join("") + "</div>" +
-    '<p style="font-size:.82rem;margin-top:10px">Preview the fact-family-complete celebration (all three ways, +10,000 / 12,500 / 15,000 by operation; does not award points):</p>' +
+    '<p style="font-size:.82rem;margin-top:10px">Preview the fact-family-complete celebration (all three ways, +35,000 / 40,000 / 45,000 by operation; does not award points):</p>' +
     '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · family</button>").join("") + "</div>" +
     '<div class="btnrow"><button class="big secondary" data-act="tp-msn">🏴‍☠️ Mission Accomplished screen</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
@@ -2419,7 +2423,7 @@ function arcScreen(eng, key, test) {
   // Test entry points (Arcade Test, Teacher Jump "Play arcade") play the SAME built level as a student; the only differences are
   // no math round (so 3 lives) and nothing is saved or scored (noPts). The HUD, coin pop-ups and music tempo match real play.
   const lives = test ? 3 : J.lives, noPts = !!test || Progress.noPoints, at = test ? { stop: layout.stop, level: layout.level } : { stop: J.stop, level: J.level || 1 };
-  let testPts = 0;   // what the HUD shows in a no-points run: the same +150 per gold/coin a student gets, never saved
+  let testPts = 0;   // what the HUD shows in a no-points run: the same +500 per gold/coin a student gets, never saved
   // Joe t390u: the cave has ONE DIG bar (like Space): Rex digs the way he faces; a short left/right arrow tap turns him first
   const act = C.dig ? '<div class="tc actb jumpb digbar" id="jumpb" aria-label="Dig">DIG</div>'
     : C.btn ? '<div class="tc actb jumpb" id="jumpb" aria-label="' + C.btn + '">' + C.btn + "</div>" : "";
@@ -2436,7 +2440,7 @@ function arcScreen(eng, key, test) {
   const cv = document.getElementById("arcv");
   ARC = ARCADE_ENGINES[eng]().create(cv, layout, {
     lives, rng: G.rng, sfx: arcSfx,
-    // journey play: the arcade's top-right score IS the game's Points total, and coins pop "+150"
+    // journey play: the arcade's top-right score IS the game's Points total, and coins pop "+500"
     hudScore: noPts ? () => testPts : () => Progress.points, coinPts: E.PTS.COIN,
     // the coin readout is the outfit-shop wallet (Joe t350u). Journey coins are banked on pickup (onCoin), so it counts up live with no
     // end-of-level jump; a test run banks nothing, so it just shows the wallet as it is.
@@ -3140,7 +3144,7 @@ function duelOut() {   // out of lives: a math minute earns more, then the duel 
 }
 function duelWin() {   // level 4: Pete tumbles into the lagoon; Rex rows home with the ruby treasure
   const D = G.D; D.phase = "win"; G.cur = null; renderEq(); SFX.win(); setMsg("Splash! Pete tumbled into the lagoon!", "quick");
-  // (no separate points for Pete into the drink any more: Joe 2026-12-02 the Mission Accomplished bonus (now 20,000) REPLACES the old 1,000; it is paid once, below)
+  // (no separate points for Pete into the drink any more: Joe 2026-12-02 the Mission Accomplished bonus (now 200,000) REPLACES the old 1,000; it is paid once, below)
   duelAnim("win", 320, () => {
     D.phase = "done"; hold("menu", true);
     if (DUELT) {   // Arcade Test (Joe t272u): the same Mission Accomplished -> mom ending as the real game, but 0 points, nothing saved or synced; the Proceed button puts the real save back and returns to the Arcade Test menu
@@ -3148,7 +3152,7 @@ function duelWin() {   // level 4: Pete tumbles into the lagoon; Rex rows home w
       return afterSafe(() => showMission(() => { duelStop(true); introScreen("ending", { test: true, then: () => { duelTestRestore(); arcTestMenu(); } }); }, { got: 0 }));
     }
     confetti(innerWidth / 2, innerHeight / 3, 60);
-    D.msnGot = Progress.earn(E.PTS.MISSION, "mission", false);   // the ONE final-win award: +20,000 once ever (pay key "mission"; it replaces the old 1,000); 0 on a test run or a replay
+    D.msnGot = Progress.earn(E.PTS.MISSION, "mission", false);   // the ONE final-win award: +200,000 once ever (pay key "mission"; it replaces the old 1,000); 0 on a test run or a replay
     { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) E.nextJourney(J); Progress.save(); Progress.sync(); }   // Pete is beaten: save it (and the scoreboard) now, not only after the ending
     afterSafe(() => showMission(() => { duelStop(); introScreen("ending"); }, { got: D.msnGot }));   // Continue goes straight to the ending with Mom (no "Rowboat Duel won!" card in between)
   });
