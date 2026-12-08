@@ -6819,13 +6819,15 @@ function attractVeil() {
     '<div class="tscores" aria-hidden="true"></div><span class="tprompt">' + attractPrompt(0) + "</span></button>";
 }
 function attractRank(i) { const n = i + 1, suf = (n % 100 >= 11 && n % 100 <= 13) ? "TH" : ({ 1: "ST", 2: "ND", 3: "RD" }[n % 10] || "TH"); return n + suf; }
-// LEVEL WON is 1-44: landmark n, level l = (n-1)*4 + l; the Rowboat Duel is 41-44. Taken from furthest reached (journey.best). 0 / "—" if none yet.
+// LEVEL WON is 0-44 = the last level actually beaten (Joe t452u). The row stores the furthest spot REACHED (journey.best: landmark n,
+// level l = the level being played now or next), so won = (n-1)*4 + l - 1: a fresh LM1 L1 = 0, LM3 L2 = 9, landmark 10 done (duel L1) = 40.
+// The Rowboat Duel only records reaching it (stop 11, level 1), so 41-43 never show; beating Pete (done) = 44, the final level, not one less.
 function levelWon(r) {
-  if (!r || !((r.stop | 0) || (r.level | 0) || r.done)) return 0;
+  if (!r) return 0;
   if (r.done) return 44;
-  return Math.max(1, Math.min(44, (Math.max(1, r.stop | 0) - 1) * 4 + Math.max(1, r.level | 0 || 1)));
+  return Math.max(0, Math.min(43, (Math.max(1, Math.min(11, r.stop | 0 || 1)) - 1) * 4 + Math.max(1, Math.min(4, r.level | 0 || 1)) - 1));
 }
-const levelWonLabel = r => { const n = levelWon(r); return n ? String(n) : "—"; };
+const levelWonLabel = r => String(levelWon(r));
 const rexIconCache = {};
 function rexIconSrc(outfit) {
   const k = (typeof REX_OUTFITS !== "undefined" && REX_OUTFITS[outfit]) ? outfit : "default";

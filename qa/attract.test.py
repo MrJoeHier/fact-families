@@ -89,7 +89,7 @@ with sync_playwright() as p:
         row0 = ev(page, "[...document.querySelector('.tscores .tsr').querySelectorAll('span')].map(e => e.textContent)")
         check(ev(page, "document.querySelector('.tscores .tst .wh').textContent") == "LEVEL WON", "column is LEVEL WON")
         check(row0[:1] + row0[2:] == ["1ST", "Ana P.", "44", "15,000"], "row: rank, name, level won (Pete = 44), points %s" % row0)
-        check(ev(page, "__FF.levelWon({stop:4,level:2,done:false})") == 14 and ev(page, "__FF.levelWon({stop:11,level:1,done:false})") == 41 and ev(page, "__FF.levelWon({stop:11,level:4,done:true})") == 44, "LEVEL WON formula: LM4.2=14, duel L1=41, beat Pete=44")
+        check(ev(page, "__FF.levelWon({stop:4,level:2,done:false})") == 13 and ev(page, "__FF.levelWon({stop:11,level:1,done:false})") == 40 and ev(page, "__FF.levelWon({stop:11,level:4,done:true})") == 44, "LEVEL WON formula (last level beaten): LM4.2=13, duel L1=40, beat Pete=44")
         check(page.locator(".tscores .tsr:not(.empty) .trex").count() >= 4, "each filled row has a pixel Rex icon")
         check(page.locator(".tscores .tss").count() == 0 and "FURTHEST" not in page.inner_text(".tscores"), "live board has no FURTHEST LANDMARK FIRST subtitle (the line is left out)")
         trex = ev(page, """(() => { const i = document.querySelector('.tscores .trex'); if (!i) return null; const r = i.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()""")
@@ -106,7 +106,7 @@ with sync_playwright() as p:
           }
           return 'ok'; })()""")
         check(overlap == "ok", "bigger icons stay by the name and do not overlap the next row or the text (%s)" % overlap)
-        check(ev(page, "document.querySelectorAll('.tscores .tsr .wh')[1].textContent") == "27" and page.locator(".tscores .tsr.empty").count() == 6, "LEVEL WON for 2nd is 27 (LM7 L3); 6 rows still empty")
+        check(ev(page, "document.querySelectorAll('.tscores .tsr .wh')[1].textContent") == "26" and page.locator(".tscores .tsr.empty").count() == 6, "LEVEL WON for 2nd is 26 (reached LM7 L3); 6 rows still empty")
         check(rows_ok(page) == "ok", "five rows fit (%s)" % rows_ok(page))
         page.screenshot(path=OUT + "attract-scores-rows-%s.png" % size)
         # --- 4. first tap/key (t281u): theme starts, the HIGH SCORES board stays 2.5 s, then the title picture; Rex at 5 s; Continue button; only it leaves
