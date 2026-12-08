@@ -7,7 +7,7 @@
    ?emu=1 on localhost talks to the Firebase emulators instead (tests; never the live project).
    Collections (only ff_*; Long Division's users/leaderboard/events are never written):
      ff_users/{uid}  private: { username, name, data (JSON string of the save record), ts, created }
-     ff_board/{uid}  public:  { name, stop 1-11, level 1-4, done, points, facts, reach, ts, hidden, modName }
+     ff_board/{uid}  public:  { name, stop 1-11, level 1-4, done, points, facts, reach, ts, hidden, modName, outfit? }
    Reads (never written): users/{uid}.name (the kid's Long Division name) and admins/{uid} (teacher check).
    Quota care (shared free plan): saves go to the cloud only at milestones, and the board is only listened to while it's open. */
 const FFCloud = (() => {
@@ -119,9 +119,13 @@ const FFCloud = (() => {
   function rowOf(rec, name) {
     const b = bestOf(rec);
     return { name: String(name || "Player").slice(0, 16), stop: b.stop, level: b.level, done: b.done,
-      points: Math.min(1e8, pointsOf(rec)), facts: factsOf(rec), reach: Math.round((rec && rec.reach) || (rec && rec.ts) || Date.now()), ts: Math.round((rec && rec.ts) || Date.now()) };
-  // (no outfit field: the published ff_board rules only allow the keys above, and Firestore refuses undefined values)
+      points: Math.min(1e8, pointsOf(rec)), facts: factsOf(rec), reach: Math.round((rec && rec.reach) || (rec && rec.ts) || Date.now()), ts: Math.round((rec && rec.ts) || Date.now()),
+      outfit: outfitOf(rec) };
   }
+  // the outfit Rex wears, for the public row (Joe t453u: other players' boards show it). The rules allow an optional string of
+  // 1-32 letters, digits, _ or - (published by Joe 2026-12-07); anything else is sent as "default" (the classic look).
+  const OUTFIT_RE = /^[A-Za-z0-9_-]{1,32}$/;
+  function outfitOf(rec) { const w = rec && rec.shop && rec.shop.wearing; return typeof w === "string" && OUTFIT_RE.test(w) ? w : "default"; }
   function cmpRows(a, b) {
     return (+!!b.done - +!!a.done) || (b.stop - a.stop) || (b.level - a.level) || (b.points - a.points) || ((b.reach || 0) - (a.reach || 0)) || String(a.name).localeCompare(String(b.name));
   }
@@ -164,7 +168,7 @@ const FFCloud = (() => {
   const hasProgress = r => !!r && (pointsOf(r) > 0 || factsOf(r) > 0 || posOf(r) > 11 || !!(r.treasure));
 
   /* ---- Firebase (lazy-loaded from gstatic, only when enabled) ---- */
-  let A, S, auth, db, initP = null, boardUnsub = null, last = { points: 0, facts: 0 };
+  let A, S, auth, db, initP = null, boardUnsub = null, last = { points: 0, facts: 0 }, noOutfit = false;
   const listeners = new Set();
   const rawUser = () => auth && auth.currentUser;
   const allowedUser = () => { const u = rawUser(); return u && (!GATED || C.teacher) ? u : null; };   // in the teacher preview a non-teacher session counts as signed out
@@ -172,7 +176,7 @@ const FFCloud = (() => {
     SAVE_CUTOFF, PURGED,
     enabled, EMU, get live() { return FF_CLOUD_LIVE; }, get gated() { return GATED; }, get preview() { return PREVIEW; }, boardVisible() { return enabled() && (!GATED || (C.ready && C.teacher && !!allowedUser())); }, ready: false, down: false, teacher: false, name: "", board: {},
     normUser, userEmail, cleanNick, badWords, accountUser, accountUserCandidates, prettyAccountName, nameFromUser, checkAccountName, authErr, okBoardName,
-    factsOf, pointsOf, posOf, bestOf, rowOf, cmpRows, rankRows, mergeRecs, touchReach, hasProgress, FACTS_MAX,
+    factsOf, pointsOf, posOf, bestOf, rowOf, outfitOf, cmpRows, rankRows, mergeRecs, touchReach, hasProgress, FACTS_MAX,
     onChange(cb) { listeners.add(cb); return () => listeners.delete(cb); },
     emit() { listeners.forEach(cb => { try { cb(); } catch (e) {} }); },
     init() {
@@ -240,8 +244,11 @@ const FFCloud = (() => {
       let w2 = Promise.resolve();
       if (!(opts && opts.skipBoard)) {
         const row = rowOf(rec, C.name); row.points = Math.max(row.points, last.points); row.facts = Math.max(row.facts, last.facts);   // never lower than the server row (rules check it too)
-        const ref = S.doc(db, "ff_board", u.uid);
-        w2 = S.setDoc(ref, row, { merge: true }).catch(e => /permission/.test((e && e.code) || "") ? S.setDoc(ref, Object.assign(row, { hidden: false, modName: null })) : Promise.reject(e))
+        const ref = S.doc(db, "ff_board", u.uid), perm = e => /permission/.test((e && e.code) || "");
+        if (noOutfit) delete row.outfit;
+        const put = r => S.setDoc(ref, r, { merge: true }).catch(e => perm(e) ? S.setDoc(ref, Object.assign({}, r, { hidden: false, modName: null })) : Promise.reject(e));
+        // fail safe: if the live rules ever refuse the outfit field, send the row again without it (points always save) and stop sending it this session
+        w2 = put(row).catch(e => perm(e) && "outfit" in row ? (noOutfit = true, delete row.outfit, put(row)) : Promise.reject(e))
           .then(() => { last = { points: row.points, facts: row.facts }; });
       }
       await Promise.all([w1, w2]);

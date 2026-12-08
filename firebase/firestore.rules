@@ -88,7 +88,8 @@ service cloud.firestore {
     }
     function ffRowKeys() { return ['name', 'stop', 'level', 'done', 'points', 'facts', 'reach', 'ts', 'hidden', 'modName']; }
     function okFFRow(d) {
-      return d.keys().hasAll(ffRowKeys()) && d.keys().hasOnly(ffRowKeys())
+      return d.keys().hasAll(ffRowKeys()) && d.keys().hasOnly(ffRowKeys().concat(['outfit']))
+        && (!('outfit' in d) || (d.outfit is string && d.outfit.matches('[A-Za-z0-9_-]{1,32}')))
         && okName(d.name) && okInt(d.stop, 1, 11) && okInt(d.level, 1, 4) && d.done is bool
         && okInt(d.points, 0, 100000000) && okInt(d.facts, 0, 2243) && d.reach is int && d.ts is int
         && d.hidden is bool && (d.modName == null || okName(d.modName));

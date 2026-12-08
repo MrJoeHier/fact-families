@@ -81,6 +81,19 @@ test("ff_board: points and facts never go down; a student can't unhide or undo a
   await assertSucceeds(updateDoc(doc(h, "ff_board/hid"), { points: 600 }));
   await assertFails(deleteDoc(doc(b, "ff_board/bob")));
 });
+test("ff_board: an optional outfit id (1-32 letters, digits, _ or -) on a student's own row; nothing else changes", async () => {
+  const z = as("zed", "test_z"), b = as("bob", "test_b");
+  await assertSucceeds(setDoc(doc(z, "ff_board/zed"), row({ outfit: "red-knight_2" })));
+  await assertFails(setDoc(doc(z, "ff_board/zed"), row({ outfit: "" })));
+  await assertFails(setDoc(doc(z, "ff_board/zed"), row({ outfit: "a".repeat(33) })));
+  await assertFails(setDoc(doc(z, "ff_board/zed"), row({ outfit: "red knight" })));
+  await assertFails(setDoc(doc(z, "ff_board/zed"), row({ outfit: 5 })));
+  await assertSucceeds(updateDoc(doc(b, "ff_board/bob"), { outfit: "default" }));     // an old row without outfit can gain one
+  await assertSucceeds(setDoc(doc(b, "ff_board/bob"), { outfit: "emerald" }, { merge: true }));
+  await assertFails(updateDoc(doc(z, "ff_board/bob"), { outfit: "x" }));              // only your own row
+  await assertFails(updateDoc(doc(b, "ff_board/bob"), { outfit: "ok", points: 1 }));  // points still never go down
+  await assertSucceeds(setDoc(doc(b, "ff_board/bob"), row({ name: "Test B." })));     // and a row without outfit is still fine
+});
 test("ff_board: the teacher can only hide/show and rename, and can remove", async () => {
   const t = as("teach", "mister_h");
   await assertSucceeds(updateDoc(doc(t, "ff_board/bob"), { hidden: true }));
