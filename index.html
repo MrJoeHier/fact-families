@@ -457,6 +457,7 @@ header .hwal.bump b { display:inline-block; animation:walbump .45s ease; }
 .tscores .tsr .nm, .tscores .tsr .wh { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:uppercase; }
 .tscores .tsr .wh { color:#9fe4ff; } .tscores .tsr .pt, .tscores .tst .pt { text-align:right; color:#fff; font-variant-numeric:tabular-nums; }
 .tscores .tsr.top .nm, .tscores .tsr.top .pt { color:#ffd43b; }
+.tscores .tsr.top2 .nm, .tscores .tsr.top2 .pt { color:#b8c4d8; } .tscores .tsr.top3 .nm, .tscores .tsr.top3 .pt { color:#e0995e; }   /* Joe 2026-12-07 t450u/t451u: medal colors for the top 3 (gold, silver, bronze) */
 .tscores .tsr.empty { color:#3d4a7a; } .tscores .tsr.empty .rk, .tscores .tsr.empty .wh, .tscores .tsr.empty .pt { color:#3d4a7a; }
 @media (max-aspect-ratio: 1/1) { .tscores .tst, .tscores .tsr { grid-template-columns:3.4em var(--icon-h) minmax(0, 1fr) 5.2em 6em; gap:.6em; } }
 
@@ -468,6 +469,7 @@ header .hwal.bump b { display:inline-block; animation:walbump .45s ease; }
 .tscores .tsr .nmt { font-weight:inherit; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tscores .tsr .ld { flex:1 1 0; min-width:.8em; height:.18em; margin:0 .1em 0 .55em; background:repeating-linear-gradient(to right, #6f82cc 0 .18em, transparent .18em .54em); image-rendering:pixelated; }
 .tscores .tsr.top .ld { background:repeating-linear-gradient(to right, #b8952a 0 .18em, transparent .18em .54em); }
+.tscores .tsr.top2 .ld { background:repeating-linear-gradient(to right, #a3aec2 0 .18em, transparent .18em .54em); } .tscores .tsr.top3 .ld { background:repeating-linear-gradient(to right, #a8673a 0 .18em, transparent .18em .54em); }
 .tscores .tsr .nm em { color:#ffd43b; font-style:normal; margin-left:.4em; font-size:.85em; }
 @keyframes sblink { 0%, 55% { outline-color:#ffd43b; background:rgba(255,212,59,.18); } 55.01%, 100% { outline-color:transparent; background:rgba(255,212,59,.04); } }
 .acover { position:fixed; inset:0; z-index:180; background:#0b0805; }
@@ -6837,7 +6839,7 @@ function attractRowHTML(r, i, opts) {
   opts = opts || {};
   const me = !!(opts.meId && r && r.uid === opts.meId);
   const rankI = r && r._rank ? r._rank - 1 : i;
-  return '<div class="tsr' + (r ? "" : " empty") + (i === 0 && r && !r._you && !r.hidden ? " top" : "") + (me ? " me" : "") + (r && r._you ? " you" : "") + (r && r.hidden ? " hid" : "") + (r && opts.sel && r.uid === opts.sel ? " sel" : "") + '"' + (r && opts.pick && r.uid && r.uid !== "guest" ? ' data-uid="' + esc(r.uid) + '"' : "") + ">" +
+  return '<div class="tsr' + (r ? "" : " empty") + (r && !r._you && !r.hidden && rankI < 3 ? [" top", " top2", " top3"][rankI] : "") + (me ? " me" : "") + (r && r._you ? " you" : "") + (r && r.hidden ? " hid" : "") + (r && opts.sel && r.uid === opts.sel ? " sel" : "") + '"' + (r && opts.pick && r.uid && r.uid !== "guest" ? ' data-uid="' + esc(r.uid) + '"' : "") + ">" +
     '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" src="' + rexIconSrc(r.outfit || (me || r._you || r.uid === "guest" || (FFCloud.uid && r.uid === FFCloud.uid) ? rexOutfit() : undefined)) + '">' : "") + "</span>" +
     '<span class="nm">' + (r ? '<b class="nmt">' + esc(r.name) + (me ? " <em>YOU</em>" : "") + '</b><i class="ld" aria-hidden="true"></i>' : "- - -") + '</span><span class="wh">' + (r ? levelWonLabel(r) : "—") + '</span><span class="pt">' + (r ? fmtPts(r.points) : "0") + "</span></div>";
 }
