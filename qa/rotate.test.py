@@ -1,6 +1,6 @@
 # "Turn your iPad sideways" (Joe 2026-12-01): the game is landscape only. Phones and iPads held upright get a full-screen cover
 # with a pixel rotate icon; it never shows in landscape or on a desktop (even a tall, narrow desktop window).
-# Rotating upright mid-game pauses it (math clock held, pause menu; arcade paused), and turning back clears the cover.
+# Rotating upright mid-game freezes it (math clock held, no Paused screen since Joe t479u; arcade paused), and turning back clears the cover.
 # python3 qa/rotate.test.py [base_url]   screenshots -> $OUT
 import sys, os, functools
 print = functools.partial(print, flush=True)
@@ -49,9 +49,9 @@ with sync_playwright() as p:
             page.set_viewport_size({"width": 820, "height": 1180}); page.wait_for_timeout(300)
             check(page.evaluate(COVER), "mid-round, turned upright: the cover appears")
             a = page.evaluate("__FF.timeLeft()"); page.wait_for_timeout(700); b = page.evaluate("__FF.timeLeft()")
-            check(page.evaluate("__FF.holds.has('rotate')") and abs(a - b) < 0.05 and page.evaluate("__FF.G.overlay") is not None, "the math clock stops and the pause menu is waiting (%.2f -> %.2f)" % (a, b))
+            check(page.evaluate("__FF.holds.has('rotate')") and abs(a - b) < 0.05 and page.evaluate("__FF.G.overlay") is None, "the math clock stops and no Paused screen shows (%.2f -> %.2f)" % (a, b))
             page.set_viewport_size({"width": 1180, "height": 820}); page.wait_for_timeout(300)
-            check(not page.evaluate(SHOWN) and not page.evaluate("__FF.holds.has('rotate')"), "turned back: the cover goes (the pause menu stays until Resume)")
+            check(not page.evaluate(SHOWN) and not page.evaluate("__FF.holds.has('rotate')"), "turned back: the cover goes and the math clock runs again")
             # arcade: turning upright pauses the game
             page.evaluate("""() => { if (__FF.G.R) __FF.G.R.over = true; __FF.hold('pause', false); document.getElementById('overlay-root').innerHTML = ''; __FF.G.overlay = null; Object.assign(__FF.J, { op: 0, stop: 4, level: 1, phase: 'arcade', lives: 3, carry: 0, lastCarry: 0, done: false }); __FF.Progress.save(); __FF.arcadeScreen(); }""")
             wait_for(page, "__FF.arc && __FF.arc.engine === 'climb'", 4000)

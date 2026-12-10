@@ -145,7 +145,7 @@ with sync_playwright() as p:
     check(ev(page, "__FF.G.screen") == "title" and ev(page, "__FF.G.overlay") is None, "Arcade Test menu Title -> title screen")
     ctx.close()
 
-    print("== Title from the map and from math pause")
+    print("== Title from the map and from the math lose screen")
     ctx = br.new_context(viewport={"width": 1280, "height": 800})
     page = ctx.new_page()
     page.add_init_script("localStorage.setItem('ff.intro.v1', '1')")
@@ -168,9 +168,11 @@ with sync_playwright() as p:
     check(wait_for(page, "__FF.G.R && !__FF.G.R.over && __FF.G.cur"), "math round is running")
     check(not page.locator("#btn-pause").is_visible(), "math minute shows no pause button (Joe t477u)")
     page.keyboard.press("Escape"); page.wait_for_timeout(250)
-    check(ev(page, "__FF.G.overlay") == "pause" and "Title" in page.locator("#overlay-root").inner_text(), "math pause has Title")
-    page.locator('#overlay-root [data-act="title"]').click(); page.wait_for_timeout(400)
-    check(ev(page, "__FF.G.screen") == "title" and ev(page, "__FF.G.overlay") is None and ev(page, "__FF.G.R") is None, "math pause Title -> title screen, round cleared")
+    check(ev(page, "__FF.G.overlay") is None, "math minute: Escape does not pause (Joe t479u)")
+    ev(page, "__FF.advance(70000)")   # let the minute run out; Title is on the lose screen
+    check(wait_for(page, "!!document.querySelector('#cine .lhome')", 6000), "math minute ended: the lose screen has Title")
+    page.locator('#cine .lhome').click(force=True); page.wait_for_timeout(400)
+    check(ev(page, "__FF.G.screen") == "title" and ev(page, "__FF.G.overlay") is None and ev(page, "__FF.G.R") is None, "math lose-screen Title -> title screen, round cleared")
 
     print("== Cave win scenes (no Pete in The Treasure Hold)")
     play_cave(page, 3, 1)

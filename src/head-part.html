@@ -93,8 +93,8 @@ header { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 
 /* Rowboat Duel: the fight scene sits above the fact; the timer ring counts down the 3 seconds to strike */
 #duelcv { display:block; height:clamp(120px, 34vh, 400px); width:auto; max-width:100%; image-rendering:pixelated; image-rendering:crisp-edges; border-radius:12px; box-shadow:0 3px 0 rgba(0,0,0,.25); flex:0 1 auto; }
 body.duel #pips, body.duel #h-prob, body.duel #h-meter { display:none !important; }
-/* Joe t477u/t478u: no pause button on the math minute; the sword duel (same header) keeps it, arcade keeps #arcpause */
-body:not(.duel) #btn-pause { display:none !important; }
+/* Joe t477u/t478u/t479u: no pause button on the math minute or the sword duel (same header); arcade keeps #arcpause */
+#btn-pause { display:none !important; }
 body.duel #h-prob { display:none; } body.duel .chip:has(#h-prob) { display:none; }
 body.duel #plaque { height:clamp(90px, 22vh, 230px); }
 /* Joe 2026-12-02: the duel's problem board sits inside the scene, in the sky just above the fighters (see duelFit / duelBoard) */

@@ -3434,7 +3434,7 @@ setInterval(() => {
   if (timeLeft() <= 0 && !G.busy) endRound(false, "time");
 }, 100);
 setInterval(syncMathClock, 20);   // the countdown tick is checked every 20 ms against the real remaining time, so it lands within a frame of each beat even if the 100 ms UI timer is throttled
-document.addEventListener("visibilitychange", () => { if (document.hidden && ARC) arcPause(true); if (document.hidden) { hold("hidden", true); if (G.R && !G.R.over && !G.overlay) pauseMenu(); if (G.D && !G.overlay) duelPause(); } else hold("hidden", false); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && ARC) arcPause(true); if (document.hidden) hold("hidden", true); else hold("hidden", false); });
 // portrait on a phone or iPad: cover the game with "Turn your iPad sideways" and pause, like leaving the tab. Desktops (a fine mouse
 // pointer) never see it, whatever the window shape, and landscape never does either.
 const TOUCH_DEV = !!(window.matchMedia && (matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints > 1 && !matchMedia("(pointer: fine)").matches)));
@@ -3443,7 +3443,7 @@ function rotateCheck() {
   const on = TOUCH_DEV && innerHeight > innerWidth * 1.05;
   if (on === !el.hidden) return;
   el.hidden = !on; document.documentElement.classList.toggle("rotblock", on);
-  if (on) { if (ARC) arcPause(true); hold("rotate", true); if (G.R && !G.R.over && !G.overlay) pauseMenu(); if (G.D && !G.overlay) duelPause(); }
+  if (on) { if (ARC) arcPause(true); hold("rotate", true); }   // Joe t479u: math minutes and duels have no pause screen; the clock just freezes while rotated
   else hold("rotate", false);
 }
 window.addEventListener("orientationchange", () => setTimeout(rotateCheck, 60));
@@ -3474,7 +3474,7 @@ document.addEventListener("click", e => {
   if (document.querySelector(".lvpick") && !e.target.closest(".lvpick")) { mapPickerClose(false); return; }   // a tap outside just closes it
   const t = e.target.closest("[data-act], [data-tpop], [data-tpstop], [data-tplevel], #btn-pause"); if (!t) return;
   audio();
-  if (t.id === "btn-pause") return G.D ? duelPause() : pauseMenu();
+  if (t.id === "btn-pause") return;   // Joe t479u: no pause on math minutes or duels (the button is hidden too)
   if (t.dataset.tpop) { G.tp.op = +t.dataset.tpop; G.tpConfirm = false; return teacherPanel(); }
   if (t.dataset.tpstop) { G.tp.stop = +t.dataset.tpstop; G.tpConfirm = false; return teacherPanel(); }
   if (t.dataset.tplevel) { G.tp.level = +t.dataset.tplevel; G.tpConfirm = false; return teacherPanel(); }
@@ -3573,7 +3573,7 @@ document.addEventListener("keydown", e => {
   if (/^[0-9]$/.test(e.key)) { e.preventDefault(); press(document.querySelector('.key[data-key="' + e.key + '"]')); typeDigit(+e.key); return; }
   if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); press(document.querySelector('.key[data-key="back"]')); backspace(); return; }
   if (e.key === "Enter" || e.key === "=") { e.preventDefault(); return; }   // no Go: answers are checked as they are typed
-  if (e.key === "Escape" || e.key === "p") { e.preventDefault(); if (G.D) duelPause(); else pauseMenu(); }
+  if (e.key === "Escape" || e.key === "p") { e.preventDefault(); return; }   // Joe t479u: no keyboard pause on math minutes or duels
 });
 // iOS: block pinch / double-tap zoom gestures (copied)
 document.addEventListener("gesturestart", e => e.preventDefault());

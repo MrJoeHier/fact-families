@@ -243,12 +243,12 @@ with sync_playwright() as p:
 
     print("== pause, teacher tools, map entry")
     ev(START, 3); ev("__FF.duelManual(false)"); page.wait_for_timeout(200)
-    check(page.locator("#btn-pause").is_visible(), "duel still shows its pause button")
-    page.click("#btn-pause"); page.wait_for_timeout(200)
-    t0 = ev("__FF.gnow()"); page.wait_for_timeout(600); t1 = ev("__FF.gnow()")
-    check(ev("__FF.G.overlay") == "pause" and t1 - t0 < 5, "pause holds the duel clock")
-    page.click('[data-act="duel-resume"]'); page.wait_for_timeout(200)
-    check(ev("__FF.G.overlay") is None and ev("__FF.duel.phase") == "fight", "resume goes back to the fight")
+    check(not page.locator("#btn-pause").is_visible(), "duel has no pause button (Joe t479u)")
+    for k in ("Escape", "p"):
+        page.keyboard.press(k); page.wait_for_timeout(200)
+        check(ev("__FF.G.overlay") is None and ev("__FF.duel.phase") == "fight", "duel: %s does not pause" % k)
+    t0 = ev("__FF.gnow()"); page.wait_for_timeout(300); t1 = ev("__FF.gnow()")
+    check(t1 - t0 > 200, "duel clock keeps running")
     # the facts counter in the duel is a simple progress bar: no numbers
     bar = ev("""() => { const el = document.getElementById('conq'), f = document.getElementById('dfill'), r = el.getBoundingClientRect();
       return { cls: el.className, digits: /\\d/.test(el.textContent), role: el.getAttribute('role'), now: +el.getAttribute('aria-valuenow'), max: +el.getAttribute('aria-valuemax'), w: f ? parseFloat(f.style.width) : -1, vis: r.width > 80 && r.height > 8 }; }""")
