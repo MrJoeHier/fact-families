@@ -2922,7 +2922,7 @@ const DUEL_LEVELS = [
     intro: "GET OFF\nMY BOAT!" }
 ];
 const DUEL_N = DUEL_LEVELS.length;
-const duelLevelNo = lv => E.STOPS * E.LEVELS + lv;   // Joe t286u: the duel's levels are 41-44 (straight on from the 40 arcade levels)
+const duelLevelNo = lv => (G.part === 2 ? 85 : E.STOPS * E.LEVELS) + lv;   // Part 2's castle duel: levels 86-89   // Joe t286u: the duel's levels are 41-44 (straight on from the 40 arcade levels)
 // Joe 2026-12-02 pm: the start of every duel level went by too fast to read. The opening words (Pete's line, the level name, SWORDS UP!) now stay up 2 s (120 frames) longer; a tap, click or Space/Enter skips it.
 const DUEL_OPEN_EXTRA = 120, DUEL_INTRO_FRAMES = 110 + DUEL_OPEN_EXTRA, DUEL_ENTER_FRAMES = 150 + DUEL_OPEN_EXTRA;
 function duelSkipOpening() { const D = G.D, a = D && D.anim; if (!a || (a.kind !== "intro" && a.kind !== "enter") || a.t < 24 || G.overlay) return false; a.t = a.dur - 1; return true; }
@@ -3653,6 +3653,7 @@ const devOpen = () => {
     if (buf === W) { arm = 0; buf = ""; devOpen(); }
   }, true);
 }
+/*PART2-INCLUDE*/
 titleScreen();
 { const m = DEBUG && /[?&]mission=1/.exec(location.search); if (m) { if (!Progress.cur) Progress.loginGuest(); window.__FF.previewMission(); } }   // QA preview, shown at once so the title 'Tap to start' never flashes first (Joe 2026-12-02)   // QA preview: ?debug=1&mission=1 shows the Mission Accomplished screen (no points)
 { const m = DEBUG && /[?&]duel=([1-4])/.exec(location.search); if (m) setTimeout(() => window.__FF.duelLevel(+m[1]), 400); }   // QA preview: ?debug=1&duel=N opens a test duel (no points) at level N

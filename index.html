@@ -933,8 +933,8 @@ const FFEngine = (() => {
     if (op === "mul") return x * y === z;
     return y !== 0 && x === y * z;
   }
-  function check(f, pos, v) { const n = [f.x, f.y, f.z]; n[pos] = v; return holds(f.op, n[0], n[1], n[2]); }
-  function answerOf(f, pos) { return [f.x, f.y, f.z][pos]; }
+  function check(f, pos, v) { if (f && f.tri) return v === f.ans; const n = [f.x, f.y, f.z]; n[pos] = v; return holds(f.op, n[0], n[1], n[2]); }
+  function answerOf(f, pos) { if (f && f.tri) return f.ans; return [f.x, f.y, f.z][pos]; }
   // auto-check while typing (no Go key): "right" the moment the digits equal the answer,
   // "wrong" once as many digits as the answer are typed but they don't match, else "wait"
   function autoCheck(entry, answer) {
@@ -1002,6 +1002,7 @@ const FFEngine = (() => {
   // REVIEW of an exploded item (only once a whole pool is exploded): nothing changes, right or wrong. An exploded fact
   // NEVER comes back into play (Joe 2026-12-01: facts mastered only ever goes up; the list only narrows).
   function grade(st, id, correct, secs, rng) {
+    if (String(id).slice(0, 4) === "tri:") return { kind: !correct ? "wrong" : secs <= TRI_QUICK_SECS ? "quick" : secs <= TRI_SLOW_SECS ? "ok" : "slow", step: 0, exploded: false, review: true, tri: true };   // Part 2 three-term step-up: no mastery state, nothing changes
     if (st.done[id]) {
       const kind = !correct ? "wrong" : secs <= QUICK_SECS ? "quick" : secs <= SLOW_SECS ? "ok" : "slow";
       return { kind, step: 0, exploded: false, review: true };
@@ -1125,7 +1126,7 @@ const FFEngine = (() => {
     OP_ORDER.forEach(op => { const f = awardFirstWay(rec, op); if (f) got.push({ op, n: f, kind: "first" }); const n = awardOpMastery(rec, op); if (n) got.push({ op, n, kind: "family" }); });
     return got;
   }
-  function answerPoints(correct, firstTry, secs) { if (!correct || !firstTry) return 0; return secs <= QUICK_SECS ? PTS.QUICK : secs <= SLOW_SECS ? PTS.OK : 0; }
+  function answerPoints(correct, firstTry, secs, tri) { if (!correct || !firstTry) return 0; const q = tri ? TRI_QUICK_SECS : QUICK_SECS, sl = tri ? TRI_SLOW_SECS : SLOW_SECS; return secs <= q ? PTS.QUICK : secs <= sl ? PTS.OK : 0; }
   function timeBonus(secsLeft) { return Math.max(0, Math.floor(Math.max(0, +secsLeft || 0) * PTS.PER_SEC + 1e-6)); }
   function roundBonus(win, mistakes, secsLeft) { return win ? { perfect: mistakes === 0 ? PTS.PERFECT : 0, time: timeBonus(secsLeft) } : { perfect: 0, time: 0 }; }
   function levelPoints(level) { return PTS.LEVEL[Math.max(1, Math.min(LEVELS, level | 0 || 1)) - 1]; }
@@ -1173,7 +1174,41 @@ const FFEngine = (() => {
     const t = rescale10xParts(rec), add = Math.max(0, t.levels + t.coins + t.first + t.family + t.mission);
     p.paid[RESCALE_KEY] = 1; p.total = (+p.total || 0) + add; return add;
   }
-  return { RESCALE_KEY, OLD_PTS, rescale10x, rescale10xParts, QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
+
+  // ---- PART 2 math (Joe t496u / t497u, 2026-12-11) ----
+  // Part 2 keeps pulling facts that are NOT mastered yet. Inside one operation the existing form gate applies: once every form A
+  // ("2 + 2 = __") of that operation has exploded, form B ("__ + 2 = 4") and form C ("2 + __ = 4", stored as B0 / B1) unlock together.
+  // When a landmark's own operation is mastered all three ways, the operations that are still unmastered sub in for it. Once ALL FOUR
+  // operations are mastered all three ways, the landmark steps up to three-term mental-math problems (triItem) in its own operation.
+  const TRI_QUICK_SECS = 3.0, TRI_SLOW_SECS = 7.5;   // a slightly more generous quick window for three numbers
+  function p2Plan(stateOf, stopOp) {
+    const unm = ops => ops.filter(o => !opMastered(stateOf(o), o));
+    const home = stopOp === "mixed" ? OP_ORDER.slice() : [stopOp];
+    let use = unm(home), sub = false;
+    if (!use.length) { use = unm(OP_ORDER); sub = use.length > 0; }
+    if (!use.length) return { mode: "tri", op: stopOp, ops: [], sub: false };
+    return { mode: "facts", ops: use, sub };
+  }
+  function p2Pool(ops) { return [].concat(...ops.map(o => poolFor(o, FORM_B_FROM))); }
+  // three-term problems: exact whole-number answers, never negative, every division step clean. Mixed = left to right "+/-" or "x then +".
+  function triItem(op, rng) {
+    rng = rng || Math.random;
+    const R = (a, b) => a + Math.floor(rng() * (b - a + 1));
+    let k = op === "mixed" ? ["mixA", "mixM"][R(0, 1)] : op, t, ans;
+    if (k === "add") { const a = R(1, 9), b = R(1, 9), c = R(1, 9); t = [a, "+", b, "+", c]; ans = a + b + c; }
+    else if (k === "sub") { const b = R(1, 9), c = R(1, 9), a = Math.min(20, b + c + R(0, 9)); t = [a, OPS.sub, b, OPS.sub, c]; ans = a - b - c; }
+    else if (k === "mul") { let a, b, c; do { a = R(2, 5); b = R(2, 5); c = R(2, 5); } while (a * b * c > 100); t = [a, OPS.mul, b, OPS.mul, c]; ans = a * b * c; }
+    else if (k === "div") { let a, b, c, q; do { q = R(1, 9); b = R(2, 5); c = R(2, 5); a = q * b * c; } while (a > 100); t = [a, OPS.div, b, OPS.div, c]; ans = q; }
+    else if (k === "mixA") { const a = R(2, 9), b = R(1, 9), c = R(1, Math.min(9, a + b)); t = [a, "+", b, OPS.sub, c]; ans = a + b - c; }
+    else { const a = R(2, 9), b = R(2, 9), c = R(1, 9); t = [a, OPS.mul, b, "+", c]; ans = a * b + c; }
+    return { id: "tri:" + k + ":" + t.join(""), op: op, tri: true, terms: t, ans, pos: 3, form: "T", review: true, x: t[0], y: t[2], z: ans };
+  }
+  function triValue(t) {   // left to right, x before + (the only mixed shape is a x b + c); used by the tests
+    if (t[1] === OPS.mul && t[3] === "+") return t[0] * t[2] + t[4];
+    const ap = (v, o, w) => o === "+" ? v + w : o === OPS.sub ? v - w : o === OPS.mul ? v * w : v / w;
+    return ap(ap(t[0], t[1], t[2]), t[3], t[4]);
+  }
+  return { TRI_QUICK_SECS, TRI_SLOW_SECS, p2Plan, p2Pool, triItem, triValue, RESCALE_KEY, OLD_PTS, rescale10x, rescale10xParts, QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
     SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, STOP_OPS, LEVELS, opAtStop, mixedState, upgradeJourney, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
     autoCheck, newJourney, bestPos, touchBest, canMoveTo, moveTo, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
     OP_FIRST_BONUS, firstWayPool, opFirstMastered, awardFirstWay, remaining, eligible, formAId, formReady, conquered, livesFor, PTS, OP_MASTERY_BONUS, opMasteryPool, opMastered, awardOpMastery, awardDueOpMastery, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };
@@ -1272,10 +1307,10 @@ const ArcadeKit = (() => {
   // Big yellow "PETE GOT AWAY!" in the 5x5 pixel font, drawn on the frozen 224-wide playfield
   // the instant the last life is lost (scale 3, two lines). A short white flash, then the letters.
   // t is frames since the loss. H defaults to the arcade field height.
-  function drawAwayTitle(b, W, t, H) {
+  function drawAwayTitle(b, W, t, H, lines0) {
     H = H || 256;
     if (t < 10) { b.fillStyle = "rgba(255,255,255," + (0.5 * (1 - t / 10)).toFixed(3) + ")"; b.fillRect(0, 0, W, H); }
-    const lines = ["PETE GOT", "AWAY!"], scale = 3, pitch = 5 * scale + 2, lh = 5 * scale + 6;
+    const lines = lines0 || ["PETE GOT", "AWAY!"], scale = 3, pitch = 5 * scale + 2, lh = 5 * scale + 6;
     const totalH = lines.length * lh, y0 = Math.round((H - totalH) / 2) - 2;
     const wob = t > 6 ? Math.round(Math.sin(t / 5) * 1) : 0;
     b.fillStyle = "rgba(0,0,0,.62)"; b.fillRect(2, y0 - 8, W - 4, totalH + 16);
@@ -1430,7 +1465,7 @@ const ArcadeKit = (() => {
       if (S.mode === "ready" && !(K.introFrames && !S.deaths && S.t < K.introFrames - 75)) { const ry = (hooks && hooks.readyY) || 120, TT = layout.title.toUpperCase(); b.font = font;
         const tn = wrapText(b, TT, TITLE_W).length - 1, up = ry - tn * 10 >= 24, dy = up ? 0 : tn * 10;   // a 2-line title grows up, or down (and READY! with it) when it would hit the HUD
         G.centerText(TT, ry, "#ffd23f", null, up, TITLE_W); G.centerText(S.deaths ? "TRY AGAIN!" : "READY!", ry + 14 + dy, "#fff"); if (layout.hint && !S.deaths) G.centerText(layout.hint, ry + 28 + dy, "#9fd3ff", "s"); }
-      if (S.mode === "over") drawAwayTitle(b, W, S.t, H);
+      if (S.mode === "over") drawAwayTitle(b, W, S.t, H, layout.awayLines);
       if (S.mode === "win" && S.t > K.winFrames - 110) { G.centerText("STAGE CLEAR!", 128, "#ffd23f"); G.centerText(layout.winLine != null ? layout.winLine : "WELL DONE, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); G.centerText("PAUSED", 128, "#fff"); }
       // Joe t323u: keep "Level N: Name" at the top of arcade screens during play. The 13 px HUD is full, so a slim strip sits just under it.
@@ -4742,6 +4777,1001 @@ Object.assign(CAVE_LAYOUTS, {
 });
 const CRYSTAL_BY_LEVEL = ["glowTunnels", "crissCross", "crystalRoom", "rubyChamber"];
 /*CAVE-END*/
+/* ===== PART 2 art (Joe t498u-t503u, 2026-12-11): young bearded Reginald Ranger, Barnacle Bart, Princess Rosabella,
+   old Grandpa Reginald and Grandma Rose. Pure pixel sprites (char grids), shared by the Part 2 arcade games, duels and cutscenes. ===== */
+const P2Art = (() => {
+  const K = ArcadeKit, S = K.SPR;
+  // young Reginald: the same body as Rex, but grown up with a full dark beard (B pixels stay beard), a blue shirt and a red bandana
+  const HERO_PAL = Object.assign({}, K.PAL, { H: "#2a1a0e", B: "#2a1a0e", K: "#2f5f9a", k: "#1f4472", G: "#c0392b", P: "#5a4632", O: "#24160a" });
+  const BANDANA = ["...rrrrr....", "..rrrrrrrr..", ".rrrRrrrrrrr", "..........rr"];
+  const BAND_PAL = { r: "#c0392b", R: "#f4f0e8" };
+  const TOP = S.stand.slice(0, 12);
+  const DUCK = TOP.slice(0, 8).concat(["..KKKKKKK.", ".KKKkKKKKS", "PPPPPPPP..", "OOO..OOOO."]);
+  function hero(c, pose, x, y, flip) {   // (x, y) = top-left of the 10-wide body, 16 tall (duck: 12 tall)
+    const s = pose === "duck" ? DUCK : S[pose] || S.stand;
+    K.spr(c, s, x, y, flip, HERO_PAL);
+    if (pose !== "climb") K.spr(c, BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, BAND_PAL);
+    else K.spr(c, ["..rrrrr...", ".rrrrrrr.."], x, y - 1, false, BAND_PAL);
+  }
+  // feet-centre helper like ArcadeKit's drawRex: state = stand | walk | jump | climb | hang | duck
+  function heroAt(c, state, x, y, flip, anim) {
+    let p = state;
+    if (state === "walk") p = ((anim >> 3) & 1) ? "walk" : "stand";
+    if (state === "climb" || state === "hang") flip = ((anim >> 3) & 1) === 1;
+    hero(c, p, Math.round(x) - 5, Math.round(y) - (p === "duck" ? 12 : 16), flip);
+  }
+  // Barnacle Bart: a big pirate captain in a sea-green coat crusted with grey barnacles, a black tricorn and a brown beard
+  const BART = ["....TTTTTT....", "..TTTTTTTTTT..", "TTTTTTWWTTTTTT", "....SSSSSS....", "....SESSES....", "...gSSSSSS....", "...BBBBBBBB...",
+    "....BBgBBB....", "..RRRRRRRRRR..", ".RRgYRRRRYRRR.", ".RRRRRRRgRRRR.", "SRRRRRRRRRRRRS", ".RgRRYRRYRRgR.", "..RRRRRRRRRR..",
+    "..LLLLYYLLLL..", "...NNN..NNN...", "...NNN..NNN...", "...NgN..NNN...", "..OOOO..OOOO.."];
+  const BART_RUN = BART.slice(0, 15).concat(["..NNN....NNN..", ".NNN......NNN.", "NgN........NN.", "OOO........OOO"]);
+  const BART_PAL = Object.assign({}, K.PAL, { R: "#2e7d6b", g: "#d6d8cc", B: "#6b4422", N: "#3a3040", L: "#1c1a22" });
+  function bart(c, run, x, y, flip) { K.spr(c, run ? BART_RUN : BART, Math.round(x) - 7, Math.round(y) - 19, flip, BART_PAL); }   // (x, y) = feet centre
+  // Princess Rosabella: auburn hair, a little gold crown, a rose-pink gown
+  const PRIN = ["...y.y.y....", "...yyyyy....", "..AAAAAAA...", ".AASSSSSAA..", ".ASSESSESA..", ".ASSSSSSSA..", ".AASSmSSAA..", ".AA.SSS.AA..",
+    "..ppppppp...", ".pppWpppppp.", "SpppppppppS.", "Sppppppppp S".replace(" ", "p"), ".pppppppppp.", ".PPPPPPPPPP.", "pppppppppppp", "pppppppppppp", "pppppppppppp", "PPPPPPPPPPPP", "...OO..OO..."];
+  const PRIN_ARMS = PRIN.slice(0, 8).concat(["S.ppppppp.S.", "SppWpppppppS", ".ppppppppp..", ".pppppppppp.", ".pppppppppp.", ".PPPPPPPPPP.", "pppppppppppp", "pppppppppppp", "pppppppppppp", "PPPPPPPPPPPP", "...OO..OO..."]);
+  const PRIN_PAL = Object.assign({}, K.PAL, { y: "#ffd23f", A: "#a0451f", p: "#ff7eb6", P: "#d94f8f", W: "#fff4f8", m: "#c0392b", O: "#7a2a4a" });
+  function princess(c, x, y, wave, flip) { K.spr(c, wave ? PRIN_ARMS : PRIN, Math.round(x) - 6, Math.round(y) - PRIN.length, flip, PRIN_PAL); }
+  // Grandma Rose: silver hair in a bun, little glasses, a rose-pink cardigan with a rose pinned on (no other hints)
+  const GMA = ["....aaa.....", "...aaaaa....", "..aaaaaaa...", ".aaSSSSSaa..", ".aSoSSoSSa..", ".aSSSSSSSa..", ".aaSSmSSaa..", "..aSSSSSa...", "....SSS.....",
+    "..ppppppp...", ".ppprpppppp.", "SpppppppppS.", "SpppppppppS.", ".pppppppppp.", ".llllllllll.", ".llllllllll.", ".llllllllll.", "llllllllllll", "llllllllllll", "...SS..SS...", "..OOO..OOO.."];
+  const GMA_PAL = Object.assign({}, K.PAL, { a: "#d8d8e0", o: "#4a4a5a", p: "#e8789e", r: "#c0392b", l: "#7a5aa0", m: "#b0503a", O: "#3a2a3a" });
+  function grandma(c, x, y, flip) { K.spr(c, GMA, Math.round(x) - 6, Math.round(y) - GMA.length, flip, GMA_PAL); }
+  // old Grandpa Reginald: bald on top, white hair and a long white beard, cardigan; sits in a rocking chair
+  const GPA = ["..........", "...SSSS...", "..aSSSSa..", ".aSSSSSSa.", ".aSESSESa.", ".aSSSSSSa.", ".aaaSSaaa.", "..aaaaaa..", "..aaaaaa..", "...aaaa...",
+    "..KKaaKK..", ".KKKKKKKK.", "SKKKKKKKKS", ".KKKKKKKK.", ".KKKKKKKK.", ".PPPPPPPP.", "PPPPPPPPPP", "PP......PP", "OO......OO"];
+  const GPA_PAL = Object.assign({}, K.PAL, { a: "#f2f2f2", K: "#7a4a2a", P: "#4a4a58", O: "#2a1a0e" });
+  function grandpa(c, x, y, flip) { K.spr(c, GPA, Math.round(x) - 5, Math.round(y) - GPA.length, flip, GPA_PAL); }
+  // a deckhand of Bart's (striped shirt, red bandana): used in the village raid and the vault hatch
+  const CREW = ["..rrrrrr..", ".rrrrrrrr.", "..SSSSSS..", "..SESSES..", "..SSSSSS..", "...SSSS...", "..WbWbWb..", ".WbWbWbWb.", "SbWbWbWbS.", "..WbWbWb..", "..NNNNNN..", "..NN..NN..", "..NN..NN..", "..OO..OO.."];
+  const CREW_PAL = Object.assign({}, K.PAL, { r: "#c0392b", b: "#2c3e6b", W: "#f2f2f2", N: "#4a3a2a" });
+  function crew(c, x, y, flip) { K.spr(c, CREW, Math.round(x) - 5, Math.round(y) - CREW.length, flip, CREW_PAL); }
+  // a friendly old helper (ice pilot / hermit / harbor master): grey beard, hooded coat
+  const HELPER = ["...hhhh...", "..hhhhhh..", ".hhSSSShh.", ".hSESSESh.", ".hSSSSSSh.", ".haaaaaah.", "..aaaaaa..", "..hhhhhh..", ".hhhhhhhh.", "Shhhhhhhh.", ".hhhhhhhhS", ".hhhhhhhh.", "..NN..NN..", "..OO..OO.."];
+  function helper(c, x, y, flip, coat) { K.spr(c, HELPER, Math.round(x) - 5, Math.round(y) - HELPER.length, flip, Object.assign({}, K.PAL, { h: coat || "#6a7a8a", a: "#e8e8e8", N: "#3a3a3a" })); }
+  // a lantern flame / spark (kid-safe: a bouncy little fire sprite with eyes)
+  function flame(c, x, y, f) {
+    const R = (dx, dy, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x) + dx, Math.round(y) + dy, w, h); };
+    const k = (f >> 3) & 1;
+    R(-3, -8 - k, 6, 8 + k, "#ff7a1a"); R(-2, -10 - k, 4, 3, "#ff9a2a"); R(-1, -12 - k, 2, 2, "#ffd23f"); R(-2, -6, 4, 5, "#ffd23f"); R(-1, -4, 2, 3, "#fff6c8");
+    R(-2, -7, 1, 1, "#1a1a1a"); R(1, -7, 1, 1, "#1a1a1a");
+  }
+  // a speech bubble on any 2d context (shared look with the arcade): "\n" splits lines
+  function bubble(c, x, y, text, W) {
+    if (!text) return; c.font = K.fontS; const lines = String(text).split("\n"), hh = 4 + 8 * lines.length, w = Math.ceil(Math.max(...lines.map(l => c.measureText(l).width))) + 8;
+    const bx = Math.max(2, Math.min((W || 224) - w - 2, Math.round(x - w / 2))), by = Math.max(2, Math.round(y - hh));
+    c.fillStyle = "#fff"; c.fillRect(bx, by, w, hh); c.fillStyle = "#000"; c.fillRect(bx, by, w, 1); c.fillRect(bx, by + hh - 1, w, 1); c.fillRect(bx, by, 1, hh); c.fillRect(bx + w - 1, by, 1, hh);
+    lines.forEach((l, i) => c.fillText(l, bx + 4, by + 9 + 8 * i));
+  }
+  // a small heads-up clock + seconds left (same spot as the Part 1 arcade clock)
+  function hudClock(b, secs) { K.spr(b, S.clock, 96, 2, false); b.font = K.font; b.fillStyle = secs <= 10 ? "#ff8a6a" : "#fff"; b.fillText(String(Math.max(0, Math.ceil(secs))), 108, 10); }
+  // the kit's dying / falling animations call G.paintRex: in Part 2 they paint young Reginald instead of Rex
+  function useHero(G) { G.paintRex = (c, s, x, y, flip) => { K.spr(c, s, x, y, flip, HERO_PAL); if (s.length >= 10) K.spr(c, BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, BAND_PAL); }; return G; }
+  return { useHero, HERO_PAL, hero, heroAt, bart, princess, grandma, grandpa, crew, helper, flame, bubble, hudClock, BART, BART_RUN, BART_PAL, BANDANA, BAND_PAL, PRIN, GMA, GPA };
+})();
+/* ===== PART 2 Climb (Donkey Kong style), opt-in for Part 2 only: moving pulley elevators (vertical) and ferry platforms (sideways),
+   direction-switching conveyor floors, bouncy hammocks that launch Reginald up two floors, and lantern flames that roam the floors and
+   CLIMB LADDERS after him. Floors are one-way girders (you can pass up through them, never fall through). Field 224 x 256. ===== */
+const P2Climb = (() => {
+  const W = 224, H = 256;
+  const DEF = { walk: 0.95, climbSpd: 0.75, grav: 0.18, jumpV: -2.3, springV: -5.75, fallDie: 58, timeLimit: 150, flameSpeed: 0.5, flameClimb: 0.42, flameEvery: 460, maxFlames: 2, flameFirst: 90, convSpd: 0.55 };
+  const ease = (a, b, f, per, ph) => a + (b - a) * (0.5 - 0.5 * Math.cos(2 * Math.PI * ((f + (ph || 0)) % per) / per));
+  function create(canvas, layout, opts) {
+    const L = layout, sk = L.skin || {}, rex = { x: L.start.x, y: L.start.y, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, plat: null, apex: 0, lad: null };
+    let G, clock = 0, flames = [], spawnT = 0, springsT = {}, got = new Set();
+    const coinList = (L.coins || []).map((c, i) => ({ x: c[0], y: c[1], i }));
+    const statics = L.floors.map((f, i) => ({ id: "f" + i, y: f[0], x1: f[1], x2: f[2] }));
+    function movers(f) {
+      const out = [];
+      (L.elevators || []).forEach((e, i) => { const y = ease(e.y2, e.y1, f, e.period, e.phase), y0 = ease(e.y2, e.y1, f - 1, e.period, e.phase); out.push({ id: "e" + i, y, x1: e.x, x2: e.x + e.w, dy: y - y0, dx: 0, mover: e }); });
+      (L.hmovers || []).forEach((m, i) => { const x = ease(m.x1, m.x2 - m.w, f, m.period, m.phase), x0 = ease(m.x1, m.x2 - m.w, f - 1, m.period, m.phase); out.push({ id: "h" + i, y: m.y, x1: x, x2: x + m.w, dx: x - x0, dy: 0, mover: m }); });
+      return out;
+    }
+    let mv = movers(0);
+    const surfaces = () => statics.concat(mv);
+    const byId = id => surfaces().find(s => s.id === id);
+    const convDir = c => c.dir * (Math.floor(clock / (c.flip || 1e9)) % 2 ? -1 : 1);
+    const convAt = (x, y) => (L.conveyors || []).find(c => Math.abs(c.y - y) < 0.6 && x >= c.x1 && x <= c.x2);
+    const floorAt = (x, y) => statics.find(s => Math.abs(s.y - y) < 0.6 && x >= s.x1 - 1 && x <= s.x2 + 1);
+    function respawn() {
+      Object.assign(rex, { x: L.start.x, y: L.start.y, vx: 0, vy: 0, state: "ground", face: 1, plat: null, lad: null, apex: L.start.y });
+      const f0 = surfaces().find(s => Math.abs(s.y - rex.y) < 0.6 && rex.x >= s.x1 && rex.x <= s.x2); rex.plat = f0 ? f0.id : null;
+      flames = []; spawnT = G ? G.K.flameFirst : DEF.flameFirst; clock = 0;
+      (L.flames || []).forEach(f => flames.push({ x: f[0], y: f[1], dir: f[2] || 1, st: "walk", cool: 0 }));
+    }
+    function die(kind, text) { G.die(kind, rex.x, text); }
+    function updateFlames() {
+      const K = G.K;
+      if (--spawnT <= 0 && flames.length < K.maxFlames && L.flameSpawn) { spawnT = K.flameEvery; const sp = L.flameSpawn; flames.push({ x: sp[0], y: sp[1], dir: sp[2] || -1, st: "walk", cool: 30 }); G.sfx("throw"); }
+      flames.forEach(fl => {
+        if (fl.cool > 0) fl.cool--;
+        if (fl.st === "climb") {
+          fl.y += fl.vy * K.flameClimb;
+          if ((fl.vy < 0 && fl.y <= fl.lad.y1) || (fl.vy > 0 && fl.y >= fl.lad.y2)) { fl.y = fl.vy < 0 ? fl.lad.y1 : fl.lad.y2; fl.st = "walk"; fl.cool = 50; fl.dir = G.rng() < 0.5 ? -1 : 1; }
+          return;
+        }
+        const f = floorAt(fl.x, fl.y); if (!f) { fl.y += 2; if (fl.y > H + 20) fl.dead = true; return; }
+        const c = convAt(fl.x, fl.y); fl.x += fl.dir * K.flameSpeed + (c ? convDir(c) * K.convSpd * 0.6 : 0);
+        if (fl.x < f.x1 + 3) { fl.x = f.x1 + 3; fl.dir = 1; } if (fl.x > f.x2 - 3) { fl.x = f.x2 - 3; fl.dir = -1; }
+        if (fl.cool) return;
+        for (const ld of (L.ladders || [])) {
+          if (Math.abs(fl.x - ld.x) > 0.8) continue;
+          const up = Math.abs(fl.y - ld.y2) < 0.6, down = Math.abs(fl.y - ld.y1) < 0.6; if (!up && !down) continue;
+          const toward = (up && rex.y < fl.y - 4) || (down && rex.y > fl.y + 4);
+          if (G.rng() < (toward ? 0.75 : 0.25)) { fl.st = "climb"; fl.lad = ld; fl.vy = up ? -1 : 1; fl.x = ld.x; }
+          fl.cool = 40; break;
+        }
+      });
+      flames = flames.filter(f => !f.dead);
+    }
+    function update() {
+      const K = G.K, inp = G.input; clock++; mv = movers(clock);
+      if (clock / 60 >= K.timeLimit) return die("time");
+      const dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+      if (dx) rex.face = dx;
+      if (rex.state === "climb") {
+        const ld = rex.lad; let moved = false;
+        if (inp.up) { rex.y -= K.climbSpd; moved = true; } else if (inp.down) { rex.y += K.climbSpd; moved = true; }
+        if (moved) rex.anim++;
+        if (rex.y <= ld.y1) { rex.y = ld.y1; rex.state = "ground"; const f = floorAt(rex.x, rex.y); rex.plat = f ? f.id : null; }
+        else if (rex.y >= ld.y2) { rex.y = ld.y2; rex.state = "ground"; const f = floorAt(rex.x, rex.y); rex.plat = f ? f.id : null; }
+      } else if (rex.state === "ground") {
+        let s = byId(rex.plat);
+        if (s && s.mover) { rex.x += s.dx; rex.y = s.y; }
+        const ladUp = (L.ladders || []).find(ld => Math.abs(rex.x - ld.x) < 4 && Math.abs(rex.y - ld.y2) < 1.5);
+        const ladDn = (L.ladders || []).find(ld => Math.abs(rex.x - ld.x) < 4 && Math.abs(rex.y - ld.y1) < 1.5);
+        if (inp.up && ladUp) { rex.state = "climb"; rex.lad = ladUp; rex.x = ladUp.x; return; }
+        if (inp.down && ladDn) { rex.state = "climb"; rex.lad = ladDn; rex.x = ladDn.x; return; }
+        rex.vx = dx * K.walk; rex.x += rex.vx; if (dx) rex.anim++;
+        const c = s && !s.mover && convAt(rex.x, rex.y); if (c) rex.x += convDir(c) * K.convSpd;
+        rex.x = Math.max(4, Math.min(W - 4, rex.x));
+        if (inp.jumpQ > 0 || inp.jumpTap) { inp.jumpQ = 0; inp.jumpTap = false; rex.vy = K.jumpV; rex.state = "air"; rex.apex = rex.y; rex.plat = null; G.sfx("jump"); S.jumps++; return; }
+        for (let i = 0; i < (L.springs || []).length; i++) { const sp = L.springs[i]; if (Math.abs(rex.y - sp.y) < 0.6 && Math.abs(rex.x - sp.x) < 6) { rex.vy = K.springV; rex.state = "air"; rex.apex = rex.y; rex.plat = null; springsT[i] = 24; G.sfx("bonus"); return; } }
+        s = byId(rex.plat);
+        if (!s || rex.x < s.x1 - 2 || rex.x > s.x2 + 2) { rex.state = "air"; rex.vy = 0.3; rex.apex = rex.y; rex.plat = null; }
+      } else {
+        const y0 = rex.y; rex.vy = Math.min(4, rex.vy + K.grav); rex.y += rex.vy; rex.x = Math.max(4, Math.min(W - 4, rex.x + rex.vx * 0.9)); rex.apex = Math.min(rex.apex, rex.y);
+        if (rex.vy > 0) {
+          const land = surfaces().filter(s => rex.x >= s.x1 - 2 && rex.x <= s.x2 + 2 && y0 <= s.y + 0.8 + Math.max(0, -(s.dy || 0)) && rex.y >= s.y - 0.01).sort((a, b) => a.y - b.y)[0];
+          if (land) { rex.y = land.y; rex.state = "ground"; rex.plat = land.id; rex.vy = 0; if (rex.y - rex.apex > K.fallDie) return die("fall", "OOF!"); }
+        }
+        if (rex.y > H + 8) return die("fall", "OOPS!");
+      }
+      coinList.forEach(c => { if (!got.has(c.i) && Math.abs(rex.x - c.x) < 7 && Math.abs(rex.y - 8 - c.y) < 10) { got.add(c.i); G.coin(c.x, c.y, c.i); } });
+      updateFlames();
+      if (rex.inv <= 0) for (const fl of flames) if (Math.abs(fl.x - rex.x) < 6 && Math.abs((fl.y - 5) - (rex.y - 8)) < 10) return die("hit", "OUCH!");
+      const g = L.goal; if (rex.state === "ground" && Math.abs(rex.y - g.y) < 1 && rex.x >= g.x1 && rex.x <= g.x2) { G.win(); }
+      Object.keys(springsT).forEach(k => { if (springsT[k] > 0) springsT[k]--; });
+    }
+    // ---- drawing ----
+    const R = (b, x, y, w, h, c) => { b.fillStyle = c; b.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    let bg = null;
+    function background() {
+      const c = document.createElement("canvas"); c.width = W; c.height = H; const b = c.getContext("2d"), sky = sk.sky || ["#0b1a3a", "#17305e", "#2a4a7a"];
+      sky.forEach((col, i) => R(b, 0, i * H / sky.length, W, H / sky.length + 1, col));
+      const rnd = ArcadeKit.seeded(L.seed || 7);
+      if (sk.scene === "barge") {   // the side of Bart's barnacle-crusted ship: wet planks, portholes, barnacles; the sea at the bottom
+        for (let y = 20; y < 236; y += 8) { R(b, 0, y, W, 7, (y >> 3) & 1 ? "#5a3a20" : "#4f321b"); R(b, 0, y + 7, W, 1, "#2a1a0e"); }
+        for (let i = 0; i < 70; i++) R(b, rnd() * W, 20 + rnd() * 210, 2, 2, rnd() < 0.5 ? "#c8c8bc" : "#9a9a8e");
+        for (const [x, y] of [[40, 50], [184, 92], [56, 176], [170, 210], [112, 134]]) { R(b, x - 6, y - 6, 12, 12, "#2a1a0e"); R(b, x - 4, y - 4, 8, 8, "#9fc8e8"); R(b, x - 3, y - 3, 3, 3, "#e8f6ff"); }
+        R(b, 0, 244, W, 12, "#1f4f7a"); for (let x = 0; x < W; x += 12) R(b, x, 244, 6, 1, "#9fd3ff");
+      } else if (sk.scene === "lighthouse") {   // inside Stormlight Lighthouse: round stone walls, a stormy window, big brass gears
+        for (let y = 16; y < H; y += 10) for (let x = ((y / 10) & 1) * 10 - 10; x < W; x += 20) { R(b, x, y, 19, 9, (x + y) % 3 ? "#5a5e6a" : "#50545e"); }
+        for (const [x, y] of [[36, 60], [176, 140]]) { R(b, x - 12, y - 18, 24, 32, "#2a2e38"); R(b, x - 10, y - 16, 20, 28, "#2c3e6b"); R(b, x - 10, y - 4, 20, 16, "#1f2e52"); R(b, x - 1, y - 16, 2, 28, "#2a2e38"); R(b, x - 10, y - 2, 20, 2, "#2a2e38"); }
+        for (const [x, y, r] of [[112, 96, 16], [196, 40, 10], [20, 196, 12]]) { b.fillStyle = "#8a6a2a"; b.beginPath(); b.arc(x, y, r, 0, 7); b.fill(); b.fillStyle = "#c8a04a"; b.beginPath(); b.arc(x, y, r - 4, 0, 7); b.fill(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; R(b, x + Math.cos(a) * r - 2, y + Math.sin(a) * r - 2, 4, 4, "#8a6a2a"); } R(b, x - 2, y - 2, 4, 4, "#4a3a1a"); }
+      } else {   // Cinder Spire: castle stone, banners and torches
+        for (let y = 16; y < H; y += 12) for (let x = ((y / 12) & 1) * 12 - 12; x < W; x += 24) R(b, x, y, 23, 11, (x * 3 + y) % 5 ? "#4a3e52" : "#433849");
+        for (const x of [30, 194]) { R(b, x - 8, 40, 16, 40, "#8a1f2a"); R(b, x - 8, 80, 8, 6, "#8a1f2a"); R(b, x, 80, 8, 4, "#8a1f2a"); R(b, x - 3, 52, 6, 6, "#ffd23f"); }
+        for (const [x, y] of [[100, 180], [140, 90]]) { R(b, x - 1, y, 3, 8, "#5a3a20"); R(b, x - 2, y - 5, 5, 5, "#ff9a2a"); R(b, x - 1, y - 7, 3, 3, "#ffd23f"); }
+        R(b, 92, 20, 40, 14, "#1d2148"); for (let i = 0; i < 6; i++) R(b, 94 + rnd() * 36, 22 + rnd() * 10, 1, 1, "#fff");
+      }
+      return c;
+    }
+    function drawFloor(b, x1, x2, y) {
+      const w = x2 - x1, sc = sk.scene;
+      if (sc === "barge") { R(b, x1, y, w, 5, "#a8703a"); R(b, x1, y, w, 1, "#d9a066"); R(b, x1, y + 5, w, 1, "#4a2a10"); for (let x = x1 + 6; x < x2; x += 14) R(b, x, y + 2, 1, 1, "#4a2a10"); }
+      else if (sc === "lighthouse") { R(b, x1, y, w, 5, "#7a7f8e"); R(b, x1, y, w, 1, "#b8bccb"); R(b, x1, y + 5, w, 1, "#2a2e38"); for (let x = x1 + 4; x < x2; x += 10) R(b, x, y + 2, 2, 1, "#3a3e48"); }
+      else { R(b, x1, y, w, 6, "#8a7f8e"); R(b, x1, y, w, 1, "#c8bcc8"); R(b, x1, y + 6, w, 1, "#2a2230"); for (let x = x1 + 8; x < x2; x += 16) R(b, x, y + 1, 1, 5, "#5a5060"); }
+    }
+    function drawWorld(b) {
+      if (!bg) bg = background(); b.drawImage(bg, 0, 0);
+      const f = G.S.frame;
+      // ladders
+      (L.ladders || []).forEach(ld => { const rope = sk.scene === "barge", side = rope ? "#c8a46a" : "#b0b4c0"; R(b, ld.x - 5, ld.y1, 1, ld.y2 - ld.y1, side); R(b, ld.x + 4, ld.y1, 1, ld.y2 - ld.y1, side); for (let y = ld.y1 + 3; y < ld.y2; y += 5) R(b, ld.x - 5, y, 10, 1, side); });
+      statics.forEach(s => drawFloor(b, s.x1, s.x2, s.y));
+      // conveyors: a dark belt with chevrons running the way it moves right now (it switches every few seconds; a warning blink first)
+      (L.conveyors || []).forEach(c => {
+        const d = convDir(c), warn = c.flip && (clock % c.flip) > c.flip - 50 && ((f >> 3) & 1);
+        R(b, c.x1, c.y, c.x2 - c.x1, 5, "#2a2a30"); R(b, c.x1, c.y, c.x2 - c.x1, 1, warn ? "#ff8a3a" : "#5a5a66");
+        for (let x = c.x1 + ((f * (d > 0 ? 1 : -1) * 0.5) % 8 + 8) % 8; x < c.x2 - 3; x += 8) { const col = warn ? "#ff8a3a" : "#ffd23f"; if (d > 0) { R(b, x, c.y + 1, 1, 1, col); R(b, x + 1, c.y + 2, 1, 1, col); R(b, x, c.y + 3, 1, 1, col); } else { R(b, x + 1, c.y + 1, 1, 1, col); R(b, x, c.y + 2, 1, 1, col); R(b, x + 1, c.y + 3, 1, 1, col); } }
+        R(b, c.x1 - 2, c.y - 1, 4, 7, "#8a6a2a"); R(b, c.x2 - 2, c.y - 1, 4, 7, "#8a6a2a");
+      });
+      // hammocks / spring nets
+      (L.springs || []).forEach((sp, i) => { const dip = springsT[i] > 0 ? 3 : 1; b.fillStyle = "#e8d8a8"; for (let k = -8; k <= 8; k++) { const yy = sp.y - 4 + Math.round(dip * (1 - (k * k) / 64)); b.fillRect(sp.x + k, yy, 1, 1); if (k % 3 === 0) b.fillRect(sp.x + k, yy - 1, 1, 1); } R(b, sp.x - 10, sp.y - 8, 2, 8, "#6a4a2a"); R(b, sp.x + 8, sp.y - 8, 2, 8, "#6a4a2a"); });
+      // elevators (a crate platform on pulley ropes) and ferry platforms
+      mv.forEach(s => { if (s.id[0] === "e") { R(b, s.x1 + 3, 14, 1, s.y - 14, "#c8a46a"); R(b, s.x2 - 4, 14, 1, s.y - 14, "#c8a46a"); R(b, s.x1 + 1, 13, s.x2 - s.x1 - 2, 3, "#8a6a2a"); }
+        R(b, s.x1, s.y, s.x2 - s.x1, 4, "#c8904f"); R(b, s.x1, s.y, s.x2 - s.x1, 1, "#f0c890"); R(b, s.x1, s.y + 4, s.x2 - s.x1, 1, "#4a2a10"); });
+      coinList.forEach(c => { if (!got.has(c.i)) G.drawCoin(c.x, c.y); });
+      // the goal at the top
+      const g = L.goal, gx = (g.x1 + g.x2) / 2;
+      if (g.kind === "princess") { P2Art.bart(b, false, gx + 18, g.y, true); P2Art.princess(b, gx - 2, g.y, (f >> 4) & 1, false); if (((f / 120) | 0) % 2 === 0) P2Art.bubble(b, gx - 2, g.y - 26, "HELP! HELP!\nSAVE ME!"); }
+      else if (g.kind === "beacon") { R(b, gx - 10, g.y - 24, 20, 24, "#3a3e48"); R(b, gx - 8, g.y - 22, 16, 14, G.S.mode === "win" ? "#fff6a8" : "#8a8a6a"); R(b, gx - 12, g.y - 26, 24, 3, "#8a6a2a"); R(b, gx - 4, g.y - 32, 8, 6, "#8a6a2a"); }
+      else if (g.kind === "door") { R(b, gx - 9, g.y - 22, 18, 22, "#2a1a0e"); R(b, gx - 7, g.y - 20, 14, 20, "#6b3e1f"); R(b, gx + 3, g.y - 11, 2, 2, "#ffd23f"); if (L.window) { R(b, gx + 18, g.y - 44, 16, 18, "#1d2148"); P2Art.princess(b, gx + 26, g.y - 26, (f >> 4) & 1, true); if (((f / 140) | 0) % 2 === 0) P2Art.bubble(b, gx + 10, g.y - 48, "HELP! HELP!\nSAVE ME!"); } }
+      else { R(b, gx - 2, g.y - 20, 2, 20, "#c8c8c8"); R(b, gx, g.y - 20, 12, 8, "#ffd23f"); }
+      flames.forEach(fl => P2Art.flame(b, fl.x, fl.y, f + (fl.x | 0)));
+    }
+    function drawRex(b) { P2Art.heroAt(b, rex.state === "air" ? "jump" : rex.state === "climb" ? "climb" : (rex.vx ? "walk" : "stand"), rex.x, rex.y, rex.face < 0, rex.anim); }
+    const S = { jumps: 0 };
+    G = ArcadeKit.makeGame(canvas, layout, opts, {
+      knobs: Object.assign({}, DEF), rex,
+      respawn, update, drawWorld, drawRex,
+      hud: b => P2Art.hudClock(b, G.K.timeLimit - clock / 60),
+      drawWin: (b, t) => { if (L.winBubble && t < 200) P2Art.bubble(b, 112, 90, L.winBubble); },
+      coinTotal: () => coinList.length,
+      api: GG => (P2Art.useHero(GG), { applyCollected(list) { (list || []).forEach(i => got.add(i)); GG.S.coins = got.size; }, get flames() { return flames; }, get clock() { return clock; }, teleport(x, y) { rex.x = x; rex.y = y; rex.state = "air"; rex.vy = 0; } })
+    });
+    respawn();
+    return G.api;
+  }
+  return { create, DEF };
+})();
+// ---- the 12 Part 2 climb levels: Barnacle Barge (2), Stormlight Lighthouse (6), Cinder Spire (10) ----
+const P2_CLIMB_T = {
+  hull: { floors: [[240, 0, 224], [198, 0, 224], [156, 0, 224], [114, 0, 224], [72, 0, 224], [36, 64, 172]], ladders: [[196, 198, 240], [28, 156, 198], [120, 114, 156], [196, 72, 114], [100, 36, 72]],
+    coins: [[60, 228], [150, 186], [80, 144], [170, 102], [40, 60], [140, 24]], start: [16, 240], goal: [150, 172, 36], flameSpawn: [80, 36, 1] },
+  pulley: { floors: [[240, 0, 224], [198, 0, 96], [198, 136, 224], [156, 0, 96], [156, 136, 224], [114, 0, 96], [114, 136, 224], [72, 0, 96], [72, 136, 224], [36, 40, 184]],
+    ladders: [[24, 198, 240], [60, 156, 198], [200, 114, 156], [160, 72, 114], [176, 36, 72]], elevators: [{ x: 96, w: 40, y1: 72, y2: 198, period: 360 }],
+    coins: [[150, 228], [30, 186], [180, 144], [40, 102], [60, 60], [116, 24]], start: [200, 240], goal: [44, 70, 36], flameSpawn: [150, 36, -1] },
+  bounce: { floors: [[240, 0, 224], [198, 0, 224], [156, 100, 224], [114, 0, 150], [72, 60, 224], [36, 110, 224]],
+    ladders: [[200, 198, 240], [180, 156, 198], [130, 72, 114], [200, 36, 72]], springs: [{ x: 24, y: 198 }],
+    conveyors: [{ y: 198, x1: 56, x2: 168, dir: 1, flip: 150 }, { y: 72, x1: 80, x2: 186, dir: -1, flip: 130 }],
+    coins: [[110, 228], [130, 144], [200, 144], [40, 102], [100, 102], [150, 60], [140, 24]], start: [16, 240], goal: [190, 220, 36], flameSpawn: [150, 36, -1] },
+  gauntlet: { floors: [[240, 0, 224], [198, 0, 80], [198, 150, 224], [156, 0, 140], [114, 120, 224], [72, 0, 140], [36, 176, 224]],
+    ladders: [[40, 198, 240], [20, 156, 198], [130, 72, 114]], hmovers: [{ y: 198, x1: 80, x2: 150, w: 28, period: 300 }], springs: [{ x: 204, y: 198 }],
+    conveyors: [{ y: 114, x1: 140, x2: 224, dir: -1, flip: 140 }], elevators: [{ x: 140, w: 36, y1: 36, y2: 72, period: 320 }],
+    coins: [[120, 228], [100, 144], [40, 144], [180, 102], [30, 60], [100, 60], [200, 24]], start: [12, 240], goal: [196, 222, 36], flameSpawn: [60, 72, 1] }
+};
+function p2ClimbLayout(t, o) {
+  const T = P2_CLIMB_T[t], m = !!o.mirror, X = x => m ? W2_CL - x : x, span = (a, b) => m ? [W2_CL - b, W2_CL - a] : [a, b];
+  const lay = { title: o.title, skin: o.skin, seed: o.seed || 3, hint: o.hint || "",
+    floors: T.floors.map(f => [f[0]].concat(span(f[1], f[2]))), ladders: T.ladders.map(l => ({ x: X(l[0]), y1: l[1], y2: l[2] })),
+    elevators: (T.elevators || []).map(e => Object.assign({}, e, { x: m ? W2_CL - e.x - e.w : e.x, period: Math.round(e.period * (o.elev || 1)) })),
+    hmovers: (T.hmovers || []).map(h => Object.assign({}, h, span(h.x1, h.x2).reduce((a, v, i) => (a[i ? "x2" : "x1"] = v, a), {}), { period: Math.round(h.period * (o.elev || 1)) })),
+    springs: (T.springs || []).concat(o.springs || []).map(s => ({ x: X(s.x), y: s.y })),
+    conveyors: (T.conveyors || []).concat(o.conveyors || []).map(c => Object.assign({}, c, span(c.x1, c.x2).reduce((a, v, i) => (a[i ? "x2" : "x1"] = v, a), {}), { dir: m ? -c.dir : c.dir })),
+    coins: T.coins.map(c => [X(c[0]), c[1]]), start: { x: X(T.start[0]), y: T.start[1] },
+    goal: Object.assign({ kind: o.goalKind || "flag" }, span(T.goal[0], T.goal[1]).reduce((a, v, i) => (a[i ? "x2" : "x1"] = v, a), {}), { y: T.goal[2] }),
+    flameSpawn: [X(T.flameSpawn[0]), T.flameSpawn[1], m ? -T.flameSpawn[2] : T.flameSpawn[2]], window: !!o.window, winBubble: o.winBubble || "",
+    knobs: Object.assign({}, o.knobs || {}), winLine: o.winLine || "" };
+  return lay;
+}
+const W2_CL = 224;
+const P2_CLIMB_SKIN = { barge: { scene: "barge", sky: ["#0d1a33", "#14284a", "#1d3a60"] }, lighthouse: { scene: "lighthouse", sky: ["#1a1d28", "#22262f"] }, spire: { scene: "spire", sky: ["#1a1424", "#221a2e"], clear: "#1a1424" } };
+const P2_CLIMB_LAYOUTS = {};
+[["barge", 2, [["hull", "Barnacle Hull", {}], ["pulley", "Pulley Crates", {}], ["bounce", "Rigging Nets", { mirror: true }], ["gauntlet", "Bart's Rail", { goalKind: "princess", winBubble: "HAR HAR! FAREWELL,\nBEARD-FACE!" }]], { maxFlames: 2, flameSpeed: 0.45 }],
+ ["lighthouse", 6, [["hull", "Spiral Stairs", { mirror: true, conveyors: [{ y: 156, x1: 40, x2: 180, dir: 1, flip: 160 }] }], ["bounce", "Gear Room", {}], ["pulley", "Lamp Lifts", { mirror: true, conveyors: [{ y: 240, x1: 30, x2: 190, dir: -1, flip: 140 }] }], ["gauntlet", "The Great Beacon", { goalKind: "beacon", mirror: true, winBubble: "THE BEACON IS LIT!" }]], { maxFlames: 3, flameSpeed: 0.55, flameEvery: 400 }],
+ ["spire", 10, [["pulley", "Castle Stairwell", { springs: [{ x: 200, y: 240 }] }], ["gauntlet", "The Armory", { mirror: true }], ["bounce", "Bell Ropes", { elev: 0.9 }], ["gauntlet", "The Tower Window", { goalKind: "door", window: true, elev: 0.85, winBubble: "I'M COMING,\nPRINCESS ROSABELLA!" }]], { maxFlames: 3, flameSpeed: 0.62, flameEvery: 340, flameClimb: 0.5 }]
+].forEach(([skin, stop, lvls, kn]) => lvls.forEach(([t, name, o], i) => {
+  const key = "p2s" + stop + "l" + (i + 1), knobs = Object.assign({}, kn, { timeLimit: 150 - i * 10, maxFlames: kn.maxFlames + (i >= 2 ? 1 : 0), flameSpeed: +(kn.flameSpeed * (1 + 0.08 * i)).toFixed(3) });
+  P2_CLIMB_LAYOUTS[key] = Object.assign(p2ClimbLayout(t, Object.assign({ title: name, skin: P2_CLIMB_SKIN[skin], seed: stop * 10 + i, knobs }, o)), { stop, level: i + 1, p2: true });
+}));
+/* ===== PART 2 Crossing (Frogger style), Part 2 only. New: rowboat mode (Reginald rows a rowboat between drifting hazards instead of
+   hopping on foot), sideways currents that push him, slippery ice floes that slide him on landing, a lever tile that has to be hit
+   before the far dock opens, and a sweeping lighthouse beam that lights only a band of lanes at a time. Field 224 x 256. ===== */
+const P2Crossing = (() => {
+  const W = 224, H = 256, T = 16, TOP = 24;
+  const DEF = { hopFrames: 8, holdRepeat: 13, timeLimit: 80, speedMul: 1, pad: 3, readyInput: true };
+  function create(canvas, layout, opts) {
+    const L = layout, sk = L.skin || {}, rows = L.rows || 14, boat = !!L.rowboat;
+    const rowY = r => TOP + r * T, feet = r => rowY(r) + T - 3;
+    const rex = { x: L.start.col * T + 8, row: L.start.row, y: feet(L.start.row), hop: 0, from: null, to: null, face: 0, anim: 0, inv: 0, slide: 0, slideDir: 0, lastDx: 0, holdT: 0 };
+    let G, clock = 0, switchOn = !L.switch, got = new Set(), msgT = 0, msg = "";
+    const coinList = (L.coins || []).map((c, i) => ({ row: c.row, col: c.col, i }));
+    const lane = r => (L.lanes || []).find(l => l.row === r);
+    function itemsOf(l, clk) {
+      const out = []; if (!l || !l.items) return out;
+      for (const it of l.items) {
+        const len = it.len * T, P = Math.max(it.gap * it.count, W + len + 8), sp = it.speed * G.K.speedMul * (it.dir || 1);
+        for (let k = 0; k < it.count; k++) { const x = (((it.offset || 0) + k * it.gap + sp * clk) % P + P) % P - len; out.push({ x, len, type: it.type, vx: sp, it }); }
+      }
+      return out;
+    }
+    const isWater = l => boat ? (!l || l.kind !== "goal") : !!(l && l.kind === "water");
+    function startHop(dc, dr) {
+      const nr = rex.row + dr, nx = rex.x + dc * T;
+      if (nr < 0 || nr >= rows || nx < 4 || nx > W - 4) { G.sfx("bump"); return; }
+      if (nr === 0) {   // the far side: only the open dock slots (and only once the lever is pulled)
+        const col = Math.round((nx - 8) / T);
+        if (!switchOn) { msg = L.switchMsg || "PULL THE LEVER FIRST!"; msgT = 90; G.sfx("bump"); return; }
+        if (L.goal.cols.indexOf(col) < 0) { G.sfx("bump"); return; }
+      }
+      if (dc) rex.lastDx = dc;
+      rex.from = { x: rex.x, row: rex.row }; rex.to = { x: dc ? Math.round((nx - 8) / T) * T + 8 : nx, row: nr }; rex.hop = 1; rex.face = dc || (dr < 0 ? 0 : 2); G.sfx("hop"); rex.slide = 0;
+    }
+    function respawn() { Object.assign(rex, { x: L.start.col * T + 8, row: L.start.row, y: feet(L.start.row), hop: 0, slide: 0, holdT: 0 }); clock = 0; }
+    function die(kind, text) { G.die(kind, rex.x, text); }
+    function update() {
+      const K = G.K, inp = G.input; clock++;
+      if (msgT > 0) msgT--;
+      if (clock / 60 >= K.timeLimit) return die("time");
+      if (rex.hop) {
+        rex.hop++; const u = Math.min(1, rex.hop / K.hopFrames);
+        rex.x = rex.from.x + (rex.to.x - rex.from.x) * u; rex.y = feet(rex.from.row) + (feet(rex.to.row) - feet(rex.from.row)) * u - (boat ? 0 : Math.sin(Math.PI * u) * 5);
+        if (rex.hop >= K.hopFrames) { rex.hop = 0; rex.row = rex.to.row; rex.y = feet(rex.row); rex.anim++;
+          if (rex.row === 0) { G.win(); return; }
+          const l = lane(rex.row); if (l && l.slip) { rex.slide = 16; rex.slideDir = rex.lastDx || (l.items && l.items[0] ? l.items[0].dir || 1 : 1); }
+          if (L.switch && !switchOn && rex.row === L.switch.row && Math.abs(rex.x - (L.switch.col * T + 8)) < 9) { switchOn = true; G.sfx("exit"); G.fx("text", rex.x, rex.y - 18, "CLUNK!"); msg = L.switchDone || "THE GATE IS OPEN!"; msgT = 120; }
+        }
+        return;
+      }
+      // input: a fresh tap hops at once; holding repeats; JUMP hops forward
+      let dc = 0, dr = 0;
+      if (inp.tap) { const t = inp.tap; inp.tap = null; dc = t === "left" ? -1 : t === "right" ? 1 : 0; dr = t === "up" ? -1 : t === "down" ? 1 : 0; rex.holdT = 0; }
+      else if (inp.jumpQ > 0) { inp.jumpQ = 0; inp.jumpTap = false; dr = -1; }
+      else if (inp.left || inp.right || inp.up || inp.down) { if (++rex.holdT >= K.holdRepeat) { rex.holdT = 0; dc = inp.left ? -1 : inp.right ? 1 : 0; dr = inp.up ? -1 : inp.down ? 1 : 0; if (dc) dr = 0; } }
+      else rex.holdT = 0;
+      if (dc || dr) { startHop(dc, dr); if (rex.hop) return; }
+      const l = lane(rex.row), items = itemsOf(l, clock), pad = K.pad;
+      if (l && l.current) rex.x += l.current * K.speedMul;
+      if (rex.slide > 0) { rex.slide--; rex.x += rex.slideDir * 0.7; }
+      if (isWater(l) && !boat) {   // on foot: ride a platform or splash
+        const on = items.find(it => rex.x >= it.x + pad && rex.x <= it.x + it.len - pad);
+        if (!on) return die("splash", "SPLASH!");
+        rex.x += on.vx;
+        if (on.type === "lily" && on.it.sink && ((clock + (on.it.offset | 0)) % on.it.sink) > on.it.sink - 60) return die("splash", "GLUB!");
+      } else if (l && l.items) {   // the rowboat (all water) or a land lane: everything moving is a hazard
+        if (items.some(it => rex.x + 5 > it.x + pad && rex.x - 5 < it.x + it.len - pad)) return die("hit", boat ? "CRASH!" : "BONK!");
+      }
+      if (rex.x < 3 || rex.x > W - 3) { if (boat) rex.x = Math.max(4, Math.min(W - 4, rex.x)); else return die("splash", "SPLASH!"); }
+      coinList.forEach(c => { if (!got.has(c.i) && c.row === rex.row && Math.abs(rex.x - (c.col * T + 8)) < 9) { got.add(c.i); G.coin(c.col * T + 8, feet(c.row) - 6, c.i); } });
+    }
+    // ---- drawing ----
+    const R = (b, x, y, w, h, c) => { b.fillStyle = c; b.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    const PALS = {
+      harbor: { sky: ["#f0a060", "#d87850", "#9a5060"], water: "#1f5f6a", water2: "#1a5560", hi: "#5fb0b0", safe: "#3a2a1a", land: "#6a5a4a" },
+      frost: { sky: ["#bfe0f4", "#d8eefa", "#eef8ff"], water: "#1f4f8a", water2: "#1a4680", hi: "#9fd3ff", safe: "#eef6ff", land: "#d8e8f4" },
+      marsh: { sky: ["#141a2a", "#1c2438", "#242e44"], water: "#24402e", water2: "#203a2a", hi: "#4a7a4a", safe: "#3a4a2a", land: "#4a5a30" }
+    };
+    const P = PALS[sk.scene] || PALS.harbor;
+    function drawBack(b, f) {
+      P.sky.forEach((c, i) => R(b, 0, i * 8, W, 8, c));
+      if (sk.scene === "harbor") {   // the raided village on the shore, still smoking (kid-safe: smoke, no flames on anyone)
+        for (const [x, w, h] of [[8, 22, 10], [36, 18, 14], [62, 26, 9], [150, 20, 12], [176, 30, 10]]) { R(b, x, 24 - h, w, h, "#3a2a2a"); R(b, x + 2, 22 - h, w - 4, 2, "#5a3a2a"); }
+        for (let k = 0; k < 6; k++) { const x = 20 + k * 36 + Math.sin((f + k * 40) / 50) * 3; R(b, x, 2 + ((f / 3 + k * 9) % 20) * -0.4 + 8, 6, 4, "rgba(80,80,90,.55)"); }
+      } else if (sk.scene === "frost") { b.fillStyle = "#fff"; for (let k = 0; k < 20; k++) b.fillRect((k * 53 + f * 0.3) % W, (k * 29 + f * 0.6) % 24, 1, 1); }
+      else { b.fillStyle = "#e8f0ff"; for (let k = 0; k < 14; k++) b.fillRect((k * 61) % W, (k * 17) % 20 + 2, 1, 1); R(b, 190, 3, 8, 8, "#e8e8c8"); }
+    }
+    function drawLaneBg(b, r, l, f) {
+      const y = rowY(r), water = isWater(l) || (l && l.kind === "water");
+      if (r === 0) return drawGoal(b, y, f);
+      if (water && !(l && l.kind === "safe" && !boat)) { R(b, 0, y, W, T, r & 1 ? P.water : P.water2); b.fillStyle = P.hi; for (let x = ((f >> 2) + r * 13) % 24 - 24; x < W; x += 24) b.fillRect(x + (l && l.current ? (f * l.current) % 24 : 0), y + 5 + (r & 1) * 4, 5, 1);
+        if (l && l.current) { b.fillStyle = "rgba(255,255,255,.35)"; for (let x = 0; x < W; x += 32) { const xx = ((x + f * l.current * 2) % W + W) % W; b.fillRect(xx, y + 8, 6, 1); b.fillRect(xx + (l.current > 0 ? 6 : -1), y + 7, 1, 3); } } }
+      else if (l && l.kind === "land") { R(b, 0, y, W, T, P.land); b.fillStyle = "rgba(0,0,0,.12)"; for (let x = (r * 7) % 12; x < W; x += 12) b.fillRect(x, y + 4 + (x % 3) * 3, 2, 1); }
+      else { R(b, 0, y, W, T, P.safe); R(b, 0, y, W, 1, "rgba(255,255,255,.18)"); if (sk.scene === "marsh") { b.fillStyle = "#5a7a3a"; for (let x = 3; x < W; x += 9) b.fillRect(x, y + 2 + (x % 4), 1, 6); } }
+    }
+    function drawGoal(b, y, f) {
+      const open = switchOn;
+      if (sk.scene === "harbor") {   // the hull of Bart's ship, with rope ladders where the rowboat can tie up
+        R(b, 0, y - 8, W, T + 8, "#4f321b"); for (let yy = y - 8; yy < y + T; yy += 5) R(b, 0, yy, W, 1, "#2a1a0e"); for (let x = 6; x < W; x += 22) R(b, x, y - 4, 2, 2, "#c8c8bc");
+        L.goal.cols.forEach(c => { const x = c * T + 8; R(b, x - 5, y - 8, 1, T + 6, "#d8b27a"); R(b, x + 4, y - 8, 1, T + 6, "#d8b27a"); for (let yy = y - 6; yy < y + T; yy += 4) R(b, x - 5, yy, 10, 1, "#d8b27a"); });
+      } else if (sk.scene === "frost") {
+        R(b, 0, y, W, T, "#f4faff"); R(b, 0, y + T - 2, W, 2, "#bcd4e8"); L.goal.cols.forEach(c => { R(b, c * T + 2, y + 2, 12, 12, "#d8ecff"); }); P2Art.helper(b, (L.goal.cols[0] * T + 8) + 22, y + 15, true, "#3a6a9a");
+      } else {   // the marsh dock behind a sluice gate (open once the lever is pulled), the hermit waiting by his skiff
+        R(b, 0, y, W, T, "#3a2a1a"); for (let x = 0; x < W; x += 8) R(b, x, y, 7, T - 2, "#6b4a2a");
+        L.goal.cols.forEach(c => { const x = c * T; if (!open) { R(b, x, y, T, T, "#4a4a52"); for (let k = 2; k < T; k += 4) R(b, x + k, y, 2, T, "#2a2a30"); } else R(b, x + 1, y + 1, T - 2, T - 2, "#8a6a3a"); });
+        P2Art.helper(b, L.goal.cols[L.goal.cols.length - 1] * T + 30, y + 15, true, "#6a5a3a");
+      }
+    }
+    function drawItem(b, it, y, f) {
+      const x = it.x, w = it.len, t = it.type;
+      if (t === "debris") { R(b, x + 1, y + 3, w - 2, 10, "#3a2a1e"); R(b, x + 1, y + 3, w - 2, 2, "#5a4030"); for (let k = 4; k < w - 3; k += 7) { R(b, x + k, y + 1 - ((f >> 3) + k) % 2, 2, 2, "#ff9a2a"); R(b, x + k, y, 1, 1, "#ffd23f"); } R(b, x + 2, y + 13, w - 4, 1, "#9fd3ff"); }
+      else if (t === "barrel") { for (let k = 0; k < w; k += 16) { R(b, x + k + 2, y + 2, 12, 12, "#8a5426"); R(b, x + k + 2, y + 5, 12, 1, "#3a2a1a"); R(b, x + k + 2, y + 10, 12, 1, "#3a2a1a"); R(b, x + k + 3, y + 2, 2, 12, "#a8703a"); } }
+      else if (t === "skiff") { R(b, x + 2, y + 6, w - 4, 7, "#6b4422"); R(b, x, y + 5, w, 2, "#8a5a2a"); R(b, x + 4, y + 13, w - 8, 1, "#2a1a0e"); P2Art.crew(b, x + w / 2, y + 8, it.vx < 0); }
+      else if (t === "floe") { R(b, x + 1, y + 3, w - 2, 11, "#e8f4ff"); R(b, x + 1, y + 3, w - 2, 2, "#ffffff"); R(b, x + 2, y + 13, w - 4, 1, "#9fc8e8"); for (let k = 6; k < w - 4; k += 11) R(b, x + k, y + 7, 3, 1, "#bcd8ee"); }
+      else if (t === "seal") { R(b, x + 2, y + 6, w - 4, 8, "#7a7f8e"); R(b, x + (it.vx > 0 ? w - 7 : 2), y + 4, 5, 6, "#8a8f9e"); R(b, x + (it.vx > 0 ? w - 5 : 3), y + 5, 1, 1, "#000"); R(b, x + (it.vx > 0 ? 2 : w - 6), y + 12, 4, 2, "#5a5f6e"); }
+      else if (t === "log") { R(b, x + 1, y + 3, w - 2, 10, "#6b4a2a"); R(b, x + 1, y + 3, w - 2, 2, "#8a6a3a"); R(b, x, y + 4, 2, 8, "#c8a06a"); R(b, x + w - 2, y + 4, 2, 8, "#c8a06a"); }
+      else if (t === "lily") { const sinking = it.it.sink && ((clock + (it.it.offset | 0)) % it.it.sink) > it.it.sink - 60; for (let k = 0; k < w; k += 16) { R(b, x + k + 2, y + 4, 12, 9, sinking && (f >> 2) & 1 ? "#2a5a3a" : "#4aae48"); R(b, x + k + 7, y + 4, 2, 4, "#24402e"); } }
+      else if (t === "gator") { R(b, x + 1, y + 6, w - 2, 7, "#3a6a2a"); for (let k = 3; k < w - 6; k += 5) R(b, x + k, y + 5, 2, 1, "#5a8a3a"); const hx = it.vx > 0 ? x + w - 8 : x; R(b, hx, y + 7, 8, 5, "#4a7a3a"); R(b, hx + (it.vx > 0 ? 5 : 2), y + 6, 1, 1, "#ffd23f"); }
+      else if (t === "wisp") { const k = (f >> 3) & 1; R(b, x + w / 2 - 3, y + 4 - k, 6, 6, "#b8ffd8"); R(b, x + w / 2 - 2, y + 5 - k, 4, 4, "#ffffff"); b.fillStyle = "rgba(184,255,216,.25)"; b.fillRect(x + w / 2 - 7, y, 14, 14); }
+      else R(b, x, y + 3, w, 10, "#888");
+    }
+    function drawWorld(b) {
+      const f = G.S.frame; drawBack(b, f);
+      for (let r = 0; r < rows; r++) drawLaneBg(b, r, lane(r), f);
+      if (L.switch) { const x = L.switch.col * T, y = rowY(L.switch.row); R(b, x + 2, y + 10, 12, 4, "#5a5a62"); R(b, x + 7, y + 2, 2, 9, switchOn ? "#8a8a8a" : "#c8c8c8"); R(b, x + (switchOn ? 10 : 3), y + 1, 4, 4, switchOn ? "#3fb04c" : "#e74c3c"); }
+      coinList.forEach(c => { if (!got.has(c.i)) G.drawCoin(c.col * T + 8, feet(c.row) - 6); });
+      (L.lanes || []).forEach(l => itemsOf(l, clock).forEach(it => drawItem(b, it, rowY(l.row), f)));
+      if (L.beam) {   // the lighthouse beam sweeps a lit band up and down the marsh; everywhere else is dark (a small lantern glow around Reginald)
+        const band = L.beam.band || 3, c = (rows - 1) / 2 + (rows / 2) * Math.sin(2 * Math.PI * clock / (L.beam.period || 300)), cy = rex.y - 6;
+        for (let r = 1; r < rows; r++) { const d = Math.abs(r - c); if (d < band / 2) continue; const a = Math.min(0.82, 0.45 + (d - band / 2) * 0.25); b.fillStyle = "rgba(4,8,16," + a.toFixed(2) + ")"; b.fillRect(0, rowY(r), W, T); }
+        const g = b.createRadialGradient(rex.x, cy, 2, rex.x, cy, 26); g.addColorStop(0, "rgba(255,240,180,.28)"); g.addColorStop(1, "rgba(255,240,180,0)"); b.fillStyle = g; b.fillRect(rex.x - 26, cy - 26, 52, 52);
+        const by = TOP + c * T + 8; b.fillStyle = "rgba(255,246,190,.10)"; b.fillRect(0, by - band * T / 2, W, band * T);
+      }
+      if (msgT > 0 && msg) P2Art.bubble(b, rex.x, rex.y - 20, msg);
+    }
+    function drawRex(b) {
+      if (boat) {   // the rowboat with Reginald's top half; the oars dip with each stroke
+        const x = Math.round(rex.x), y = Math.round(rex.y), st = rex.hop ? Math.sin(Math.PI * rex.hop / G.K.hopFrames) : 0;
+        R(b, x - 8, y - 6, 16, 6, "#8a5426"); R(b, x - 9, y - 7, 18, 2, "#a8703a"); R(b, x - 6, y, 12, 1, "#4a2a10");
+        R(b, x - 13, y - 5 - Math.round(st * 2), 5, 1, "#d9b27a"); R(b, x + 8, y - 5 - Math.round(st * 2), 5, 1, "#d9b27a");
+        b.save(); b.beginPath(); b.rect(x - 8, y - 22, 16, 15); b.clip(); P2Art.hero(b, "stand", x - 5, y - 21, rex.lastDx < 0); b.restore();
+        return;
+      }
+      P2Art.heroAt(b, rex.hop ? "jump" : "stand", rex.x, rex.y, rex.lastDx < 0, rex.anim);
+    }
+    G = ArcadeKit.makeGame(canvas, layout, opts, {
+      knobs: Object.assign({}, DEF), rex, respawn, update, drawWorld, drawRex,
+      hud: b => P2Art.hudClock(b, G.K.timeLimit - clock / 60),
+      drawWin: (b, t) => { if (L.winBubble && t < 200) P2Art.bubble(b, 112, 80, L.winBubble); },
+      coinTotal: () => coinList.length,
+      api: GG => (P2Art.useHero(GG), { applyCollected(list) { (list || []).forEach(i => got.add(i)); GG.S.coins = got.size; }, get switchOn() { return switchOn; }, get clock() { return clock; }, get rexRow() { return rex.row; },
+        place(col, row) { rex.x = col * T + 8; rex.row = row; rex.y = feet(row); rex.hop = 0; }, laneItems(r) { return itemsOf(lane(r), clock); }, hopTo(dc, dr) { startHop(dc, dr); } })
+    });
+    return G.api;
+  }
+  return { create, DEF };
+})();
+// ---- 12 Part 2 crossing levels: Smoldering Docks (1, rowboat), Frostbite Strait (3), Lantern Marsh (7) ----
+const P2_CROSSING_LAYOUTS = {};
+(function () {
+  const it = (type, len, count, gap, speed, dir, offset, extra) => Object.assign({ type, len, count, gap, speed, dir, offset: offset || 0 }, extra || {});
+  const add = (stop, level, lay) => { P2_CROSSING_LAYOUTS["p2s" + stop + "l" + level] = Object.assign({ rows: 14, start: { col: 7, row: 13 }, stop, level, p2: true }, lay); };
+  const sk = { harbor: { scene: "harbor" }, frost: { scene: "frost" }, marsh: { scene: "marsh", clear: "#0a0f18" } };
+  // Smoldering Docks: Reginald ROWS through the burning harbor's floating debris, barrels and Bart's skiffs to the side of the Barnacle Barge
+  const docks = (lv, title, sp, cur, extraLanes) => add(1, lv, { title, skin: sk.harbor, rowboat: true, goal: { cols: lv >= 3 ? [3, 10] : [2, 7, 11] },
+    lanes: [
+      { row: 12, items: [it("barrel", 1, 3, 90, 0.45 * sp, 1, 10)] },
+      { row: 11, items: [it("debris", 2, 2, 140, 0.55 * sp, -1, 40)], current: cur ? -0.12 : 0 },
+      { row: 10, items: [it("skiff", 2, 2, 150, 0.7 * sp, 1, 0)] },
+      { row: 9, items: [] },
+      { row: 8, items: [it("barrel", 2, 3, 100, 0.6 * sp, -1, 30)], current: cur ? 0.18 : 0 },
+      { row: 7, items: [it("debris", 3, 2, 170, 0.5 * sp, 1, 80)] },
+      { row: 6, items: [it("skiff", 2, 2, 130, 0.85 * sp, -1, 10)] },
+      { row: 5, items: [] },
+      { row: 4, items: [it("debris", 2, 3, 110, 0.65 * sp, 1, 0)], current: cur ? -0.2 : 0 },
+      { row: 3, items: [it("barrel", 1, 4, 70, 0.8 * sp, -1, 20)] },
+      { row: 2, items: [it("skiff", 3, 2, 160, 0.6 * sp, 1, 60)], current: cur ? 0.15 : 0 },
+      { row: 1, items: lv >= 2 ? [it("debris", 2, 2, 150, 0.9 * sp, -1, 100)] : [] }
+    ].concat(extraLanes || []), coins: [{ row: 9, col: 2 }, { row: 5, col: 11 }, { row: 1, col: 5 }].slice(0, 2 + (lv > 1 ? 1 : 0)),
+    hint: lv === 1 ? "ROW BETWEEN THE DRIFTING JUNK!" : lv === 2 ? "CURRENTS PUSH YOUR BOAT!" : "", knobs: { timeLimit: 75 - lv * 3 }, winBubble: lv === 4 ? "BART'S SHIP! TIME TO CLIMB ABOARD!" : "" });
+  docks(1, "Burning Harbor", 0.9, false); docks(2, "Harbor Currents", 1.0, true); docks(3, "Skiff Patrol", 1.12, true); docks(4, "The Barnacle Barge", 1.25, true);
+  // Frostbite Strait: hop drifting ice floes (slippery), fight sideways arctic currents, dodge sliding seals on the snow banks
+  const frost = (lv, title, sp) => add(3, lv, { title, skin: sk.frost, goal: { cols: [4, 9] },
+    lanes: [
+      { row: 13, kind: "safe" }, { row: 12, kind: "land", items: [it("seal", 2, 2, 140, 0.55 * sp, 1, 0)] },
+      { row: 11, kind: "water", items: [it("floe", 3, 3, 90, 0.4 * sp, -1, 0)], slip: lv >= 2 },
+      { row: 10, kind: "water", items: [it("floe", 2, 3, 85, 0.55 * sp, 1, 20)], current: lv >= 2 ? 0.15 : 0 },
+      { row: 9, kind: "water", items: [it("floe", 4, 2, 130, 0.35 * sp, -1, 40)], slip: true },
+      { row: 8, kind: "safe" }, { row: 7, kind: "land", items: [it("seal", 2, 2, 120, 0.7 * sp, -1, 30)] },
+      { row: 6, kind: "water", items: [it("floe", 3, 3, 95, 0.5 * sp, 1, 0)], current: -0.18 * (lv >= 3 ? 1.4 : 1) },
+      { row: 5, kind: "water", items: [it("floe", 2, 3, 80, 0.62 * sp, -1, 10)], slip: true },
+      { row: 4, kind: "water", items: [it("floe", 3, 2, 120, 0.45 * sp, 1, 70)], current: lv >= 2 ? 0.2 : 0 },
+      { row: 3, kind: "safe" }, { row: 2, kind: "land", items: [it("seal", 2, lv >= 3 ? 3 : 2, 100, 0.8 * sp, 1, 50)] },
+      { row: 1, kind: "water", items: [it("floe", 3, 3, 90, 0.55 * sp, -1, 30)], slip: lv >= 3 }
+    ], coins: [{ row: 8, col: 2 }, { row: 3, col: 12 }, { row: 13, col: 1 }], hint: lv === 1 ? "RIDE THE ICE FLOES!" : lv === 2 ? "ICE IS SLIPPERY!" : "",
+    knobs: { timeLimit: 80 - lv * 4 }, winBubble: lv === 4 ? "THE PILOT SAYS: BART WENT\nUP GLACIER RIDGE!" : "" });
+  frost(1, "Drifting Floes", 0.9); frost(2, "Slippery Ice", 1.0); frost(3, "Arctic Currents", 1.15); frost(4, "The Far Bank", 1.3);
+  // Lantern Marsh: dark! only the sweeping beam (and Reginald's lantern) lights the lanes; logs, lily pads that sink, gators, will-o'-wisps;
+  // pull the sluice lever halfway across to open the dock
+  const marsh = (lv, title, sp) => add(7, lv, { title, skin: sk.marsh, goal: { cols: [6, 7] }, switch: { row: 7, col: lv % 2 ? 2 : 11 }, beam: { band: 4 - (lv >= 3 ? 1 : 0), period: 320 - lv * 20 },
+    switchMsg: "FIND THE SLUICE LEVER!", switchDone: "CLUNK! THE SLUICE IS OPEN!",
+    lanes: [
+      { row: 13, kind: "safe" }, { row: 12, kind: "water", items: [it("log", 3, 3, 100, 0.45 * sp, 1, 0)] },
+      { row: 11, kind: "water", items: [it("lily", 2, 4, 70, 0.3 * sp, -1, 10, { sink: lv >= 2 ? 360 : 0 })] },
+      { row: 10, kind: "land", items: [it("wisp", 1, 2, 150, 0.6 * sp, 1, 40)] },
+      { row: 9, kind: "water", items: [it("log", 4, 2, 140, 0.5 * sp, -1, 30)] },
+      { row: 8, kind: "water", items: [it("lily", 2, 4, 75, 0.35 * sp, 1, 0, { sink: 300 })] },
+      { row: 7, kind: "safe" },
+      { row: 6, kind: "water", items: [it("gator", 3, 2, 150, 0.5 * sp, -1, 0), it("log", 2, 2, 150, 0.5 * sp, -1, 75)] },
+      { row: 5, kind: "water", items: [it("log", 3, 3, 95, 0.6 * sp, 1, 20)] },
+      { row: 4, kind: "land", items: [it("wisp", 1, 3, 110, 0.7 * sp, -1, 0)] },
+      { row: 3, kind: "water", items: [it("lily", 2, 4, 72, 0.4 * sp, -1, 30, { sink: lv >= 3 ? 280 : 0 })] },
+      { row: 2, kind: "water", items: [it("log", 3, 3, 100, 0.55 * sp, 1, 50)] },
+      { row: 1, kind: "safe" }
+    ], coins: [{ row: 7, col: 7 }, { row: 1, col: 1 }, { row: 10, col: 12 }], hint: lv === 1 ? "PULL THE LEVER, THEN CROSS!" : "",
+    knobs: { timeLimit: 95 - lv * 5 }, winBubble: lv === 4 ? "THE HERMIT: TAKE MY SKIFF!\nSNEAK UNDER CINDER KEEP!" : "" });
+  marsh(1, "Dark Water", 0.85); marsh(2, "Sinking Lilies", 0.95); marsh(3, "Gator Channel", 1.08); marsh(4, "The Hermit's Dock", 1.2);
+})();
+/* ===== PART 2 Runner, Part 2 only. Flip-screen run like Part 1's, but on NON-LEVEL ground: slopes, basalt steps (a tall step
+   needs a jump, a small one he walks up), one-way upper ledges for two-tier trails, ice / lava-tube arches he must DUCK or SLIDE under
+   (Down / S, or the DUCK button on touch), steam geysers on a timer, an optional chaser (a giant snowball or a rolling boulder) and
+   special exits: an ice chute slide (Glacier Ridge 4) and a drop through a dungeon grate (Obsidian Canyon 4). Field 224 x 256. ===== */
+const P2Runner = (() => {
+  const W = 224, H = 256;
+  const DEF = { walk: 1.1, crawl: 0.6, grav: 0.2, jumpV: -3.1, stepUp: 6, timeLimit: 100, chaserSpeed: 0.6, chaserWait: 90, chaserGap: 110, geyserH: 64 };
+  function create(canvas, layout, opts) {
+    const L = layout, sk = L.skin || {}, scr = L.screens;
+    const rex = { x: 14, y: 0, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, plat: null, duck: false, slide: 0, scr: 0 };
+    let G, clock = 0, got = new Set(), chaser = L.chaser ? { wx: -80, moving: false, rot: 0, y: 0 } : null, entryX = 14, entryScr = 0, exitT = 0;
+    let ci = 0; const coinList = []; scr.forEach((s, si) => (s.coins || []).forEach(c => coinList.push({ si, x: c[0], y: c[1], i: ci++ })));
+    function groundY(si, x) { let best = null; for (const g of scr[si].ground || []) { if (x < g[0] || x > g[2]) continue; const y = g[0] === g[2] ? Math.min(g[1], g[3]) : g[1] + (g[3] - g[1]) * (x - g[0]) / (g[2] - g[0]); if (best == null || y < best) best = y; } return best; }
+    function ledgeAt(si, x, y) { return (scr[si].ledges || []).find(l => x >= l[0] && x <= l[1] && Math.abs(l[2] - y) < 0.6); }
+    function archBottom(a, t) { return a.swing ? a.bottom - 16 * (0.5 + 0.5 * Math.sin(2 * Math.PI * (t + (a.phase || 0)) / a.swing)) : a.bottom; }
+    // a geyser's steam column stops under an upper ledge, so the high trail is safe from it
+    function colTop(si, g, gy) { let t = gy - G.K.geyserH; for (const l of scr[si].ledges || []) if (g.x + g.w > l[0] && g.x < l[1] && l[2] < gy && l[2] > t) t = l[2]; return t; }
+    const geyserOn = (g, t) => ((t + (g.phase || 0)) % g.period) < g.period * 0.35;
+    const geyserWarn = (g, t) => { const p = (t + (g.phase || 0)) % g.period; return p > g.period - 50; };
+    function respawn() { rex.scr = entryScr; rex.x = entryX; rex.y = groundY(rex.scr, rex.x) || 200; rex.vx = rex.vy = 0; rex.state = "ground"; rex.plat = null; rex.duck = false; rex.slide = 0;
+      if (chaser) { chaser.wx = rex.scr * W + rex.x - G.K.chaserGap; chaser.moving = false; chaser.wait = 60; } }
+    function die(kind, text) { G.die(kind, rex.x, text); }
+    const wxOf = () => rex.scr * W + rex.x;
+    function update() {
+      const K = G.K, inp = G.input; clock++;
+      if (clock / 60 >= K.timeLimit) return die("time");
+      const last = rex.scr === scr.length - 1, goal = L.goal || { x: 196 };
+      // ducking / sliding (only on the ground)
+      const wantDuck = !!inp.down && rex.state === "ground";
+      if (wantDuck && !rex.duck && Math.abs(rex.vx) >= K.walk * 0.9) rex.slide = 20;
+      rex.duck = wantDuck;
+      let dx = (inp.left ? -1 : 0) + (inp.right ? 1 : 0);
+      if (dx) rex.face = dx;
+      let sp = rex.duck ? (rex.slide > 0 ? K.crawl + (K.walk * 1.4 - K.crawl) * rex.slide / 20 : K.crawl) : K.walk;
+      if (rex.slide > 0) { rex.slide--; if (!dx) dx = rex.face; }
+      rex.vx = dx * sp;
+      // jump
+      const jumpNow = inp.jumpQ > 0 || inp.tap === "up"; if (inp.tap === "up") inp.tap = null;
+      if (jumpNow && rex.state === "ground" && !rex.duck) { inp.jumpQ = 0; inp.jumpTap = false; rex.vy = K.jumpV; rex.state = "air"; rex.plat = null; G.sfx("jump"); }
+      else if (jumpNow && rex.state !== "ground") { /* keep the press for a few frames (handled by the kit's jumpQ countdown) */ }
+      // horizontal move with walls (a step taller than stepUp blocks)
+      let nx = rex.x + rex.vx;
+      if (rex.state === "ground") {
+        if (rex.plat) { if (!(nx >= rex.plat[0] && nx <= rex.plat[1])) { rex.state = "air"; rex.vy = 0; rex.plat = null; } }
+        else { const ny = groundY(rex.scr, nx); if (ny != null && ny < rex.y - K.stepUp) nx = rex.x; else if (ny == null || ny > rex.y + K.stepUp) { rex.state = "air"; rex.vy = 0; } else rex.y = ny; }
+      } else { const ny = groundY(rex.scr, nx); if (ny != null && ny < rex.y - 2) nx = rex.x; }
+      rex.x = nx;
+      // screen flips
+      if (rex.x > W - 2) { if (!last) { rex.scr++; rex.x = 4; entryScr = rex.scr; entryX = 14; } else rex.x = W - 2; }
+      if (rex.x < 2) { if (rex.scr > 0) { rex.scr--; rex.x = W - 4; } else rex.x = 2; }
+      // vertical
+      if (rex.state === "air") {
+        const py = rex.y; rex.vy = Math.min(4, rex.vy + K.grav); rex.y += rex.vy;
+        if (rex.vy > 0) {
+          const g = groundY(rex.scr, rex.x), lg = (scr[rex.scr].ledges || []).find(l => rex.x >= l[0] && rex.x <= l[1] && py <= l[2] + 0.5 && rex.y >= l[2]);
+          if (lg && (g == null || lg[2] <= g)) { rex.y = lg[2]; rex.state = "ground"; rex.plat = lg; rex.vy = 0; }
+          else if (g != null && py <= g + 1 && rex.y >= g) { rex.y = g; rex.state = "ground"; rex.vy = 0; }
+        }
+        if (rex.y > H + 8) return die("fall", sk.scene === "canyon" ? "OOPS!" : "OOPS!");
+      } else if (!rex.plat) { const g = groundY(rex.scr, rex.x); if (g != null) rex.y = g; }
+      if (rex.vx) rex.anim++;
+      const s = scr[rex.scr], top = rex.y - (rex.duck ? 8 : 15);
+      // arches: bonk unless ducking under them
+      for (const a of s.arches || []) { const bt = archBottom(a, clock); if (rex.x + 4 > a.x && rex.x - 4 < a.x + a.w && top < bt && rex.y > bt - (a.h || 34)) return die("hit", "BONK!"); }
+      for (const g of s.geysers || []) { if (!geyserOn(g, clock)) continue; const gy = groundY(rex.scr, g.x + g.w / 2) || 216, ct = colTop(rex.scr, g, gy); if (rex.x + 4 > g.x && rex.x - 4 < g.x + g.w && rex.y > ct) return die("hit", "WHOOSH!"); }
+      coinList.forEach(c => { if (c.si === rex.scr && !got.has(c.i) && Math.abs(rex.x - c.x) < 8 && Math.abs(rex.y - 7 - c.y) < 11) { got.add(c.i); G.coin(c.x, c.y, c.i); } });
+      // the chaser rolls along the ground behind him
+      if (chaser) {
+        if (!chaser.moving) { if ((chaser.wait = (chaser.wait == null ? K.chaserWait : chaser.wait) - 1) <= 0) chaser.moving = true; }
+        else { chaser.wx += K.chaserSpeed; chaser.rot += K.chaserSpeed / 9; }
+        const csi = Math.floor(chaser.wx / W), cx = chaser.wx - csi * W; chaser.y = csi >= 0 && csi < scr.length ? (groundY(csi, Math.max(0, Math.min(W, cx))) || chaser.y || 216) : 216;
+        const onTop = rex.state === "ground" ? rex.y < chaser.y - 14 : rex.y < chaser.y - 18;
+        if (chaser.wx + 10 > wxOf() - 3 && chaser.wx - 10 < wxOf() + 3 && !onTop) return die("hit", L.chaser.text || "WHUMP!");
+      }
+      if (last && rex.state === "ground" && !rex.plat && rex.x >= goal.x) { rex.vx = 0; G.win(); }
+    }
+    function winStep(t) {
+      const ex = L.exit;
+      if (ex === "chute") { if (t < 90) { rex.x += 1.6; const g = groundY(rex.scr, Math.min(W, rex.x)); rex.y = g != null ? g : rex.y + 2; rex.duck = true; } }
+      else if (ex === "grate") { if (t > 20 && t < 80) rex.y += 1.4; }
+      exitT = t;
+    }
+    // ---- drawing ----
+    const R = (b, x, y, w, h, c) => { b.fillStyle = c; b.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    const PAL = {
+      glacier: { sky: ["#9fd0f0", "#b8e0f8", "#d0ecff"], far: "#e8f4ff", far2: "#c8dcec", top: "#ffffff", body: "#a8d4f0", deep: "#6aa4d0", ledge: "#d8f0ff", arch: "#bfe8ff", arch2: "#7fc0e8" },
+      canyon: { sky: ["#2a1418", "#3a1c1c", "#4a2420"], far: "#3a2a2a", far2: "#2a1e1e", top: "#5a5560", body: "#34303a", deep: "#1e1a22", ledge: "#4a4550", arch: "#2a2630", arch2: "#ff7a1a" }
+    };
+    const P = PAL[sk.scene] || PAL.glacier;
+    function drawWorld(b) {
+      const f = G.S.frame, si = rex.scr, s = scr[si];
+      P.sky.forEach((c, i) => R(b, 0, 14 + i * 30, W, 30, c)); R(b, 0, 104, W, H - 104, P.sky[2]);
+      b.fillStyle = P.far; for (let k = 0; k < 6; k++) { const x = ((k * 61 - si * 23) % 260 + 260) % 260 - 30; b.beginPath(); b.moveTo(x, 150); b.lineTo(x + 30, 96 + (k % 3) * 12); b.lineTo(x + 62, 150); b.fill(); }
+      R(b, 0, 150, W, 106, P.far2);
+      if (sk.scene === "canyon") { b.fillStyle = "rgba(255,120,40,.25)"; b.fillRect(0, 240, W, 16); for (let k = 0; k < 5; k++) R(b, (k * 47 + f / 4) % W, 242 + (k & 1) * 4, 10, 2, "#ff9a2a"); }
+      else { b.fillStyle = "#fff"; for (let k = 0; k < 24; k++) b.fillRect((k * 37 + f * 0.2) % W, (k * 53 + f * 0.5) % 230 + 14, 1, 1); }
+      for (const g of s.ground || []) {   // ground: a polygon from the surface line down to the bottom edge
+        b.fillStyle = P.body; b.beginPath(); b.moveTo(g[0], g[1]); b.lineTo(g[2], g[3]); b.lineTo(g[2], H); b.lineTo(g[0], H); b.closePath(); b.fill();
+        b.strokeStyle = P.top; b.lineWidth = 3; b.beginPath(); b.moveTo(g[0], g[1] + 1); b.lineTo(g[2], g[3] + 1); b.stroke();
+        if (sk.scene === "canyon") { b.fillStyle = P.deep; for (let x = g[0] + 4; x < g[2] - 2; x += 10) { const y = g[1] + (g[3] - g[1]) * (x - g[0]) / Math.max(1, g[2] - g[0]); b.fillRect(x, y + 6, 1, H - y); } b.fillStyle = "#ff7a1a"; for (let x = g[0] + 8; x < g[2] - 4; x += 23) { const y = g[1] + (g[3] - g[1]) * (x - g[0]) / Math.max(1, g[2] - g[0]); b.fillRect(x, y + 14, 3, 1); } }
+        else { b.fillStyle = P.deep; for (let x = g[0] + 6; x < g[2] - 4; x += 17) { const y = g[1] + (g[3] - g[1]) * (x - g[0]) / Math.max(1, g[2] - g[0]); b.fillRect(x, y + 12, 6, 1); } }
+      }
+      for (const l of s.ledges || []) { R(b, l[0], l[2], l[1] - l[0], 5, P.ledge); R(b, l[0], l[2], l[1] - l[0], 1, P.top); R(b, l[0] + 2, l[2] + 5, 2, 4, P.deep); R(b, l[1] - 4, l[2] + 5, 2, 4, P.deep); }
+      for (const a of s.arches || []) { const bt = archBottom(a, clock), h = a.h || 34; R(b, a.x, bt - h, a.w, h, P.arch); R(b, a.x, bt - h, a.w, 2, P.top); R(b, a.x, bt - 2, a.w, 2, P.arch2); R(b, a.x - 2, bt - h + 2, 2, h - 4, P.deep); R(b, a.x + a.w, bt - h + 2, 2, h - 4, P.deep);
+        if (sk.scene === "canyon") { b.fillStyle = "rgba(255,122,26,.35)"; b.fillRect(a.x, bt, a.w, 3); } else { b.fillStyle = "#e8f8ff"; for (let x = a.x + 2; x < a.x + a.w - 1; x += 5) b.fillRect(x, bt, 2, 2 + (x % 3)); } }
+      for (const g of s.geysers || []) { const gy = groundY(si, g.x + g.w / 2) || 216; R(b, g.x, gy - 2, g.w, 3, "#1a1a1a");
+        if (geyserOn(g, clock)) { const ct = colTop(si, g, gy); for (let k = 0; k < 8; k++) { const yy = gy - 8 - k * 8 - ((clock >> 1) % 8); if (yy < ct) break; R(b, g.x + 1 + ((k + (clock >> 2)) % 3) - 1, yy, g.w - 2, 7, k % 2 ? "rgba(255,255,255,.85)" : "rgba(220,230,240,.8)"); } }
+        else if (geyserWarn(g, clock)) { for (let k = 0; k < 3; k++) R(b, g.x + 2 + k * 4, gy - 4 - ((clock + k * 5) % 10) / 2, 2, 2, "#e8e8e8"); } }
+      coinList.forEach(c => { if (c.si === si && !got.has(c.i)) G.drawCoin(c.x, c.y); });
+      const last = si === scr.length - 1, goal = L.goal || { x: 196 };
+      if (last) { const gy = groundY(si, goal.x + 8) || 216;
+        if (L.exit === "chute") { R(b, goal.x, gy - 2, 34, 4, "#7fc0e8"); R(b, goal.x + 4, gy - 30, 3, 28, "#8a6a3a"); R(b, goal.x - 4, gy - 34, 22, 8, "#c8a06a"); b.font = K_fontS(); b.fillStyle = "#3a2a1a"; b.fillText("CHUTE", goal.x - 2, gy - 28); }
+        else if (L.exit === "grate") { R(b, goal.x, gy - 1, 20, 4, "#2a2a2a"); for (let k = 2; k < 20; k += 4) R(b, goal.x + k, gy - 1, 2, 4, "#7a7a7a"); }
+        else { R(b, goal.x + 6, gy - 30, 2, 30, "#6b4a2a"); R(b, goal.x + 8, gy - 30, 14, 9, sk.scene === "canyon" ? "#ff9a2a" : "#3fb04c"); } }
+      if (chaser) { const csi = Math.floor(chaser.wx / W), cx = chaser.wx - csi * W;
+        if (csi === si) { const r = 10, cy = chaser.y - r; b.fillStyle = sk.scene === "canyon" ? "#4a4048" : "#f4faff"; b.beginPath(); b.arc(cx, cy, r, 0, Math.PI * 2); b.fill(); b.strokeStyle = sk.scene === "canyon" ? "#2a2228" : "#a8d4f0"; b.lineWidth = 1; b.beginPath(); b.arc(cx, cy, r - 3, chaser.rot, chaser.rot + 2); b.stroke(); }
+        else if (csi === si - 1 || (csi < si && chaser.moving)) { R(b, 1, 120, 6, 10, "#ffd23f"); b.font = K_fontS(); b.fillStyle = "#ffd23f"; b.fillText("!", 9, 129); } }
+    }
+    const K_fontS = () => ArcadeKit.fontS;
+    function drawRex(b) {
+      if (G.S.mode === "win" && L.exit === "grate" && exitT > 20) { const gy = groundY(rex.scr, (L.goal || { x: 196 }).x + 8) || 216; b.save(); b.beginPath(); b.rect(0, 0, W, gy); b.clip(); P2Art.heroAt(b, "jump", rex.x, rex.y, rex.face < 0, rex.anim); b.restore(); return; }
+      if (rex.inv > 0 && (G.S.frame >> 2) & 1) return;
+      const st = rex.duck ? "duck" : rex.state === "air" ? "jump" : rex.vx ? "walk" : "stand";
+      P2Art.heroAt(b, st, rex.x, rex.y, rex.face < 0, rex.anim);
+    }
+    G = ArcadeKit.makeGame(canvas, layout, opts, {
+      knobs: Object.assign({}, DEF), rex, respawn, update, drawWorld, drawRex, winStep,
+      hud: b => P2Art.hudClock(b, G.K.timeLimit - clock / 60),
+      drawWin: (b, t) => { if (L.winBubble && t < 200) P2Art.bubble(b, 112, 70, L.winBubble); },
+      coinTotal: () => coinList.length,
+      api: GG => (P2Art.useHero(GG), { applyCollected(list) { (list || []).forEach(i => got.add(i)); GG.S.coins = got.size; }, get scr() { return rex.scr; }, get chaser() { return chaser; }, get clock() { return clock; },
+        place(si, x) { rex.scr = si; rex.x = x; rex.y = groundY(si, x) || 200; rex.state = "ground"; rex.plat = null; entryScr = si; entryX = x; if (chaser) chaser.wx = si * W + x - GG.K.chaserGap; }, groundY })
+    });
+    rex.y = groundY(0, rex.x) || 200;
+    return G.api;
+  }
+  return { create, DEF };
+})();
+// ---- 8 Part 2 runner levels: Glacier Ridge (4) and Obsidian Canyon (8) ----
+const P2_RUNNER_LAYOUTS = {};
+(function () {
+  const g = pts => { const out = []; for (let i = 0; i < pts.length - 1; i++) out.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]); return out; };
+  const SC = {
+    // Glacier Ridge
+    hills: { ground: g([[0, 216], [50, 216], [90, 204], [124, 204], [160, 218], [224, 216]]), coins: [[106, 188]] },
+    pitArch: { ground: g([[0, 216], [80, 216]]).concat(g([[100, 216], [170, 216], [224, 212]])), arches: [{ x: 128, w: 28, bottom: 206 }], coins: [[90, 192]] },
+    shelf: { ground: g([[0, 212], [50, 216], [224, 216]]), ledges: [[64, 132, 196]], arches: [{ x: 156, w: 30, bottom: 206 }], coins: [[98, 182], [171, 212]] },
+    iceSteps: { ground: g([[0, 216], [40, 216]]).concat(g([[40, 206], [90, 206]]), g([[90, 196], [140, 196], [164, 210], [224, 212]])), arches: [{ x: 182, w: 24, bottom: 202 }], coins: [[115, 180]] },
+    icicles: { ground: g([[0, 212], [224, 212]]), arches: [{ x: 56, w: 24, bottom: 202, swing: 150 }, { x: 140, w: 24, bottom: 202, swing: 150, phase: 75 }], coins: [[110, 196]] },
+    gapRun: { ground: g([[0, 212], [60, 212]]).concat(g([[82, 206], [130, 206]]), g([[152, 212], [224, 214]])), coins: [[71, 186], [141, 186]] },
+    finish: { ground: g([[0, 214], [224, 212]]) },
+    chuteEnd: { ground: g([[0, 212], [160, 212], [224, 250]]) },
+    // Obsidian Canyon
+    basalt: { ground: g([[0, 216], [30, 216]]).concat(g([[30, 204], [60, 204]]), g([[60, 192], [96, 192]]), g([[116, 198], [150, 198]]), g([[150, 210], [224, 210]])), coins: [[106, 174]] },
+    basalt2: { ground: g([[0, 210], [44, 210]]).concat(g([[44, 214], [70, 214]]), g([[70, 202], [100, 202]]), g([[100, 190], [130, 190]]), g([[150, 196], [190, 196]]), g([[190, 208], [224, 208]])), coins: [[140, 172]] },
+    vents: { ground: g([[0, 210], [224, 210]]), geysers: [{ x: 70, w: 14, period: 170 }, { x: 150, w: 14, period: 170, phase: 85 }], coins: [[115, 194]] },
+    vents2: { ground: g([[0, 208], [90, 214], [224, 214]]), geysers: [{ x: 50, w: 14, period: 150 }, { x: 110, w: 14, period: 150, phase: 50 }, { x: 170, w: 14, period: 150, phase: 100 }], coins: [[82, 196], [142, 198]] },
+    tier: { ground: g([[0, 216], [224, 216]]), ledges: [[20, 44, 202], [44, 184, 188]], arches: [{ x: 96, w: 30, bottom: 206, h: 14 }], geysers: [{ x: 150, w: 14, period: 160 }], coins: [[114, 172], [200, 210]] },
+    tubes: { ground: g([[0, 212], [70, 212]]).concat(g([[70, 212], [150, 212]]), g([[172, 212], [224, 212]])), arches: [{ x: 30, w: 30, bottom: 202 }, { x: 100, w: 32, bottom: 202 }], coins: [[161, 188]] },
+    exitWalk: { ground: g([[0, 210], [224, 210]]) },
+    grateEnd: { ground: g([[0, 210], [224, 210]]) }
+  };
+  const C = k => JSON.parse(JSON.stringify(SC[k]));
+  const add = (stop, level, lay) => { P2_RUNNER_LAYOUTS["p2s" + stop + "l" + level] = Object.assign({ stop, level, p2: true, goal: { x: 190 } }, lay, { screens: lay.screens.map(C) }); };
+  const gl = { scene: "glacier" }, cn = { scene: "canyon" };
+  add(4, 1, { title: "Ridge Trail", skin: gl, screens: ["hills", "pitArch", "finish"], hint: "HOLD DOWN TO DUCK!", knobs: { timeLimit: 70 } });
+  add(4, 2, { title: "Ice Shelves", skin: gl, screens: ["hills", "shelf", "iceSteps", "finish"], hint: "RUN + DOWN = SLIDE!", knobs: { timeLimit: 85 } });
+  add(4, 3, { title: "Snowball!", skin: gl, screens: ["pitArch", "gapRun", "icicles", "finish"], chaser: { text: "WHUMP!" }, hint: "RUN! A GIANT SNOWBALL!", knobs: { timeLimit: 85, chaserSpeed: 0.55 } });
+  add(4, 4, { title: "The Ice Chute", skin: gl, screens: ["iceSteps", "icicles", "shelf", "chuteEnd"], chaser: { text: "WHUMP!" }, exit: "chute", goal: { x: 150 }, knobs: { timeLimit: 95, chaserSpeed: 0.6 },
+    winBubble: "WHEEE! DOWN THE ICE CHUTE!" });
+  add(8, 1, { title: "Basalt Steps", skin: cn, screens: ["basalt", "vents", "exitWalk"], hint: "JUMP THE TALL STEPS!", knobs: { timeLimit: 75 } });
+  add(8, 2, { title: "Two Trails", skin: cn, screens: ["tier", "basalt2", "tubes", "exitWalk"], hint: "TAKE THE HIGH TRAIL!", knobs: { timeLimit: 90 } });
+  add(8, 3, { title: "Steam Vents", skin: cn, screens: ["basalt", "tier", "vents2", "tubes", "exitWalk"], knobs: { timeLimit: 100 } });
+  add(8, 4, { title: "The Dungeon Grate", skin: cn, screens: ["tier", "vents2", "basalt2", "grateEnd"], chaser: { text: "THUD!" }, exit: "grate", goal: { x: 170 }, hint: "A BOULDER! KEEP MOVING!",
+    knobs: { timeLimit: 100, chaserSpeed: 0.55 }, winBubble: "A GRATE! DOWN INTO\nTHE CINDER KEEP DUNGEONS!" });
+})();
+/* ===== PART 2 Cave (Lode Runner style), Part 2 only. 14 x 15 grid like Part 1's, plus:
+   F false brick (looks like a brick; anyone walking onto it drops through), v one-way trapdoor (a floor you can stand on; press Down
+   to drop through it, it never lets anyone back up), K vault key (counts like gold), g a guard CARRYING gold (he drops it when he
+   falls into a hole, or by himself after a while somewhere Reginald can reach), head-walking (stand and walk on any guard's head,
+   trapped or not), stair-step digging (dig, drop in, dig the next one down) and X = the top hatch: it opens (with the S ladders) once
+   all the gold and keys are taken. P2Cave.solve(layout) checks every map can be finished without any help from the guards. ===== */
+const P2Cave = (() => {
+  const W = 224, H = 256, T = 16, COLS = 14, ROWS = 15, Y0 = 16;
+  const DEF = { rexFrames: 8, climbFrames: 9, fallFrames: 6, guardFrames: 13, guardFall: 8, digFrames: 12, holeFrames: 300, refillFrames: 50, trapFrames: 150, carryDrop: 900, timeLimit: 180, turnHold: 8 };
+  const parse = L => L.map.map(r => r.split(""));
+  // ---- the shared move rules (engine and solver) ----
+  function rules(grid, st) {
+    const at = (c, r) => (c < 0 || c >= COLS || r < 0 || r >= ROWS) ? "=" : grid[r][c];
+    const hole = (c, r) => st.holes.has(c + "," + r);
+    const vOpen = (c, r) => st.vopen && st.vopen.has(c + "," + r);
+    const solid = (c, r) => { const t = at(c, r); if (t === "#") return !hole(c, r); if (t === "=" ) return true; if (t === "v") return !vOpen(c, r); if (t === "X") return !st.open; if (t === "S") return false; return false; };
+    const ladder = (c, r) => { const t = at(c, r); return t === "H" || (t === "S" && st.open); };
+    const bar = (c, r) => at(c, r) === "-";
+    const pass = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS && !solid(c, r);
+    return { at, hole, solid, ladder, bar, pass };
+  }
+  function supportedBy(R, c, r, guardBelow) { if (r >= ROWS - 1) return true; if (R.ladder(c, r) || R.bar(c, r) || R.ladder(c, r + 1)) return true; if (R.solid(c, r + 1)) return true; return !!guardBelow; }
+  // ---- solver: BFS over (cell, collected items, last 2 holes, plus a stair-step move); guards ignored (never needed), digs refill ----
+  function solve(L) {
+    const grid = parse(L), items = [], start = { c: 0, r: 0 };
+    grid.forEach((row, r) => row.forEach((t, c) => { if (t === "$" || t === "K") items.push(c + "," + r); if (t === "P") { start.c = c; start.r = r; } }));
+    const need = items.length, full = (1 << need) - 1, idx = new Map(items.map((k, i) => [k, i]));
+    const key = (c, r, m, hs) => c + "," + r + "|" + m + "|" + hs.join(";");
+    const seen = new Set(), q = [[start.c, start.r, 0, []]]; seen.add(key(start.c, start.r, 0, []));
+    let n = 0;
+    while (q.length) {
+      const [c, r, m0, hs] = q.shift(); if (++n > 1500000) return { ok: false, reason: "too big" };
+      let m = m0; const ii = idx.get(c + "," + r); if (ii != null) m |= 1 << ii;
+      const open = m === full, st = { holes: new Set(hs), open }, R = rules(grid, st);
+      if (open && R.at(c, r) === "X") return { ok: true, states: n };
+      if (R.solid(c, r) && R.at(c, r) !== "v") continue;   // a hole refilled on him
+      const push = (nc, nr, nh) => { const k = key(nc, nr, m, nh || hs); if (!seen.has(k)) { seen.add(k); q.push([nc, nr, m, nh || hs]); } };
+      if (!supportedBy(R, c, r, false)) { if (R.pass(c, r + 1)) push(c, r + 1); continue; }
+      if (hs.length && !R.hole(c, r)) push(c, r, []);   // wait: every open hole fills back in
+      for (const d of [-1, 1]) {
+        if (R.pass(c + d, r)) push(c + d, r);
+        if (R.at(c + d, r + 1) === "#" && !R.hole(c + d, r + 1) && R.pass(c + d, r) && !R.ladder(c + d, r) && R.at(c + d, r) !== "-") { const nh = hs.concat([(c + d) + "," + (r + 1)]).slice(-2); push(c, r, nh); }
+        // stair-step (two side-by-side holes, drop into the near one, dig the next layer down from inside it) as one move
+        const x1 = c + d, x2 = c + 2 * d, ok1 = (x, y) => R.pass(x, y) && !R.ladder(x, y) && R.at(x, y) !== "-";
+        if (ok1(x1, r) && ok1(x2, r) && R.at(x1, r + 1) === "#" && R.at(x2, r + 1) === "#" && R.solid(x1, r + 2) && R.at(x2, r + 2) === "#") push(x2, r + 2, [x1 + "," + (r + 1), x2 + "," + (r + 1), x2 + "," + (r + 2)].slice(-2).concat([]));
+      }
+      if (R.ladder(c, r) && R.pass(c, r - 1)) push(c, r - 1);
+      if (R.pass(c, r + 1) && !R.solid(c, r + 1)) push(c, r + 1);
+      if (R.at(c, r + 1) === "v" && R.pass(c, r + 2)) push(c, r + 2);
+    }
+    return { ok: false, reason: "no path", states: n };
+  }
+  function create(canvas, layout, opts) {
+    const L = layout, sk = L.skin || {};
+    let grid = parse(L), G, clock = 0;
+    const items = [], guards = [], holes = new Map(), vopen = new Map(); let open = false, startC = 0, startR = 0;
+    grid.forEach((row, r) => row.forEach((t, c) => {
+      if (t === "$" || t === "K") { items.push({ c, r, kind: t, i: items.length, got: false }); row[c] = "."; }
+      else if (t === "P") { startC = c; startR = r; row[c] = "."; }
+      else if (t === "G" || t === "g") { guards.push({ c, r, sc: c, sr: r, carry: t === "g" ? items.length : -1, moveT: 0, trap: 0, held: 0 }); if (t === "g") items.push({ c, r, kind: "$", i: items.length, got: false, carried: true }); row[c] = "."; }
+    }));
+    const rex = { c: startC, r: startR, x: startC * T + 8, y: Y0 + startR * T + T, from: null, t: 0, dur: 0, face: 1, anim: 0, inv: 0, dig: 0, holdT: 0, state: "stand" };
+    const st = { holes: { has: k => holes.has(k) }, vopen: { has: k => vopen.has(k) }, get open() { return open; } };
+    const R = rules(grid, st);
+    const guardAt = (c, r, except) => guards.find(g => g !== except && g.c === c && g.r === r && !g.gone);
+    const itemAt = (c, r) => items.find(it => !it.got && !it.carried && it.c === c && it.r === r);
+    const reach = (() => {   // cells Reginald can ever reach (with digging) - a guard's own drop spot is always one of them
+      const s = new Set(), gr = parse(L).map(r => r.map(t => t === "$" || t === "K" || t === "P" || t === "G" || t === "g" ? "." : t)), Rr = rules(gr, { holes: new Set(), open: false });
+      const q = [[startC, startR]]; s.add(startC + "," + startR);
+      while (q.length) { const [c, r] = q.shift(); const nb = [];
+        if (!supportedBy(Rr, c, r, false)) nb.push([c, r + 1]); else { nb.push([c - 1, r], [c + 1, r], [c, r + 1]); if (Rr.ladder(c, r)) nb.push([c, r - 1]); for (const d of [-1, 1]) if (Rr.at(c + d, r + 1) === "#") nb.push([c + d, r + 1]); }
+        nb.forEach(([a, b]) => { if (a >= 0 && a < COLS && b >= 0 && b < ROWS && (Rr.pass(a, b) || Rr.at(a, b) === "#") && !s.has(a + "," + b)) { s.add(a + "," + b); q.push([a, b]); } }); }
+      return s;
+    })();
+    function startMove(o, c, r, dur) { o.from = { x: o.x, y: o.y }; o.c = c; o.r = r; o.t = 0; o.dur = dur; }
+    function tween(o) { if (!o.from) return false; o.t++; const u = Math.min(1, o.t / o.dur); o.x = o.from.x + (o.c * T + 8 - o.from.x) * u; o.y = o.from.y + (Y0 + o.r * T + T - o.from.y) * u; if (u >= 1) o.from = null; return !!o.from; }
+    function collect() { const it = itemAt(rex.c, rex.r); if (it) { it.got = true; G.coin(rex.c * T + 8, Y0 + rex.r * T + 6, it.i); checkOpen(); } }
+    function checkOpen() { if (!open && items.every(it => it.got)) { open = true; G.sfx("exit"); G.fx("text", 112, 30, L.openText || "THE HATCH IS OPEN!"); } }
+    function dig(d) {
+      if (G.S.mode !== "play" || rex.from || rex.dig) return false; d = d || rex.face; rex.face = d;
+      const c = rex.c + d, r = rex.r + 1;
+      if (R.at(c, r) !== "#" || holes.has(c + "," + r) || !R.pass(c, rex.r) || R.ladder(c, rex.r) || R.at(c, rex.r) === "-" || guardAt(c, rex.r)) { G.sfx("bump"); return false; }
+      if (!supportedBy(R, rex.c, rex.r, guardAt(rex.c, rex.r + 1))) return false;
+      holes.set(c + "," + r, { t: 0 }); rex.dig = G.K.digFrames; G.sfx("dig"); return true;
+    }
+    function respawn() { Object.assign(rex, { c: startC, r: startR, x: startC * T + 8, y: Y0 + startR * T + T, from: null, dig: 0, holdT: 0 }); holes.clear(); vopen.clear();
+      guards.forEach(g => { Object.assign(g, { c: g.sc, r: g.sr, x: g.sc * T + 8, y: Y0 + g.sr * T + T, from: null, trap: 0, moveT: 30 }); }); clock = 0; }
+    function die(kind, text) { G.die(kind, rex.x, text); }
+    // ---- guards: shortest path toward Reginald over the same moves (no digging); a hole traps them ----
+    function guardStep(g) {
+      const sup = supportedBy(R, g.c, g.r, guardAt(g.c, g.r + 1, g));
+      if (R.hole(g.c, g.r)) {   // in a hole: trapped
+        if (!g.trap) { g.trap = G.K.trapFrames; G.sfx("trap"); if (g.carry >= 0) { const it = items[g.carry]; const dc = g.c, dr = g.r - 1; it.c = dc; it.r = dr; it.carried = false; g.carry = -1; G.fx("text", dc * T + 8, Y0 + dr * T, "DROP!"); } }
+        if (--g.trap > 0) return; if (R.pass(g.c, g.r - 1) && !guardAt(g.c, g.r - 1, g) && !(rex.c === g.c && rex.r === g.r - 1)) { startMove(g, g.c, g.r - 1, G.K.guardFrames * 2); g.trap = 0; g.out = true; } else g.trap = 30; return;
+      }
+      if (!sup && !g.out) { if (R.pass(g.c, g.r + 1) && !guardAt(g.c, g.r + 1, g)) startMove(g, g.c, g.r + 1, G.K.guardFall); return; }
+      if (g.out) { g.out = false; const d = rex.c >= g.c ? 1 : -1; for (const dd of [d, -d]) if (R.pass(g.c + dd, g.r) && !R.hole(g.c + dd, g.r) && !guardAt(g.c + dd, g.r, g)) { startMove(g, g.c + dd, g.r, G.K.guardFrames); return; } return; }
+      // carrying gold too long: put it down somewhere Reginald can reach
+      if (g.carry >= 0 && ++g.held > G.K.carryDrop / G.K.guardFrames && reach.has(g.c + "," + g.r) && !itemAt(g.c, g.r) && R.at(g.c, g.r) !== "-") { const it = items[g.carry]; it.c = g.c; it.r = g.r; it.carried = false; g.carry = -1; G.fx("text", g.x, g.y - 18, "DROP!"); }
+      const prev = new Map(), q = [[g.c, g.r]], k0 = g.c + "," + g.r; prev.set(k0, null); let found = null;
+      while (q.length && !found) { const [c, r] = q.shift(); const nb = [];
+        if (!supportedBy(R, c, r, false) && !(c === g.c && r === g.r)) nb.push([c, r + 1]); else { nb.push([c - 1, r], [c + 1, r]); if (R.ladder(c, r)) nb.push([c, r - 1]); if (R.ladder(c, r + 1) || R.bar(c, r) || R.ladder(c, r) || !R.solid(c, r + 1)) nb.push([c, r + 1]); }
+        for (const [a, b] of nb) { const k = a + "," + b; if (prev.has(k) || !R.pass(a, b)) continue; prev.set(k, c + "," + r); if (a === rex.c && b === rex.r) { found = k; break; } q.push([a, b]); } }
+      let next = null; if (found) { let k = found; while (prev.get(k) !== k0 && prev.get(k)) k = prev.get(k); next = k.split(",").map(Number); }
+      else { const d = rex.c > g.c ? 1 : rex.c < g.c ? -1 : 0; if (d && R.pass(g.c + d, g.r)) next = [g.c + d, g.r]; }
+      if (!next || guardAt(next[0], next[1], g)) return;
+      startMove(g, next[0], next[1], next[1] > g.r && !R.ladder(next[0], next[1]) ? G.K.guardFall : next[1] !== g.r ? G.K.climbFrames + 4 : G.K.guardFrames);
+    }
+    function update() {
+      const K = G.K, inp = G.input; clock++;
+      if (clock / 60 >= K.timeLimit) return die("time");
+      // holes and trapdoors tick
+      for (const [k, h] of holes) { h.t++; if (h.t >= K.holeFrames + K.refillFrames) { holes.delete(k); const [c, r] = k.split(",").map(Number);
+        if (rex.c === c && rex.r === r) return die("hit", "STUCK!");
+        guards.forEach(g => { if (g.c === c && g.r === r) { Object.assign(g, { c: g.sc, r: g.sr, x: g.sc * T + 8, y: Y0 + g.sr * T + T, from: null, trap: 0, out: false }); G.fx("text", g.x, g.y - 18, "POP!"); } }); } }
+      for (const [k, t] of vopen) { if (t <= 1) vopen.delete(k); else vopen.set(k, t - 1); }
+      // guards
+      guards.forEach(g => { if (g.x == null) { g.x = g.c * T + 8; g.y = Y0 + g.r * T + T; } if (g.moveT > 0) { g.moveT--; return; } if (!tween(g)) guardStep(g); });
+      // contact (standing on a guard's head is safe)
+      for (const g of guards) if (Math.abs(g.x - rex.x) < 10 && Math.abs(g.y - rex.y) < 10 && !(g.trap > 0 && rex.y < g.y - 4)) return die("hit", "CAUGHT!");
+      if (rex.dig > 0) { rex.dig--; return; }
+      if (tween(rex)) return;
+      collect();
+      if (open && R.at(rex.c, rex.r) === "X") { G.win(); return; }
+      const gb = guardAt(rex.c, rex.r + 1);
+      if (!supportedBy(R, rex.c, rex.r, gb)) { rex.state = "fall"; if (R.pass(rex.c, rex.r + 1)) startMove(rex, rex.c, rex.r + 1, K.fallFrames); return; }
+      rex.state = R.ladder(rex.c, rex.r) ? "climb" : R.bar(rex.c, rex.r) ? "hang" : "stand";
+      if (inp.jumpQ > 0) { inp.jumpQ = 0; inp.jumpTap = false; dig(rex.face); return; }
+      let dc = 0, dr = 0;
+      if (inp.left || inp.right) { const d = inp.left ? -1 : 1; if (d !== rex.face && inp.tap) { rex.face = d; rex.holdT = 0; inp.tap = null; return; } rex.face = d; dc = d; }
+      else if (inp.up) dr = -1; else if (inp.down) dr = 1;
+      if (inp.tap) inp.tap = null;
+      if (dc) { if (R.pass(rex.c + dc, rex.r) && !(R.at(rex.c + dc, rex.r) === "X")) { startMove(rex, rex.c + dc, rex.r, K.rexFrames); rex.anim++; } }
+      else if (dr < 0) { if (R.ladder(rex.c, rex.r) && R.pass(rex.c, rex.r - 1)) { startMove(rex, rex.c, rex.r - 1, K.climbFrames); rex.anim++; } }
+      else if (dr > 0) {
+        if (R.at(rex.c, rex.r + 1) === "v" && R.pass(rex.c, rex.r + 2)) { vopen.set(rex.c + "," + (rex.r + 1), 30); G.sfx("clomp"); startMove(rex, rex.c, rex.r + 1, K.fallFrames); }
+        else if (R.pass(rex.c, rex.r + 1) && !guardAt(rex.c, rex.r + 1)) { startMove(rex, rex.c, rex.r + 1, R.ladder(rex.c, rex.r + 1) ? K.climbFrames : K.fallFrames); rex.anim++; }
+      }
+    }
+    // ---- drawing ----
+    const Rr = (b, x, y, w, h, c) => { b.fillStyle = c; b.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    const PAL = { ice: { bg: "#0e1a2c", bg2: "#13223a", brick: "#9fd3f0", brickD: "#5f9fc8", brickL: "#d8f0ff", stone: "#4a5a72", stoneL: "#6a7a92", lad: "#c8a06a", bar: "#d8ecff" },
+      keep: { bg: "#160c0c", bg2: "#1e1010", brick: "#7a4a3a", brickD: "#4a2a20", brickL: "#9a6a52", stone: "#3a3236", stoneL: "#5a5056", lad: "#a8803a", bar: "#8a8a8a" } };
+    const P = PAL[sk.scene] || PAL.ice;
+    function drawWorld(b) {
+      const f = G.S.frame; Rr(b, 0, 0, W, H, P.bg); for (let r = 0; r < ROWS; r += 2) Rr(b, 0, Y0 + r * T, W, T, P.bg2);
+      if (sk.scene === "keep") for (const [x, y] of [[20, 40], [200, 40], [20, 150], [200, 150]]) { Rr(b, x, y, 3, 8, "#5a3a1a"); P2Art.flame(b, x + 1, y, f); }
+      else { b.fillStyle = "rgba(200,235,255,.25)"; for (let k = 0; k < 18; k++) b.fillRect((k * 47) % W, (k * 31 + (f >> 2)) % H, 1, 2); }
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        const t = grid[r][c], x = c * T, y = Y0 + r * T, hk = c + "," + r;
+        if (t === "#" || t === "F") { const h = holes.get(hk); if (h && h.t < G.K.holeFrames) continue; const fill = h ? (h.t - G.K.holeFrames) / G.K.refillFrames : 1;
+          const yy = y + T * (1 - fill); Rr(b, x, yy, T, T * fill, P.brick); Rr(b, x, yy, T, 1, P.brickL); Rr(b, x, y + 7, T, 1, P.brickD); Rr(b, x + 7, yy, 1, Math.max(0, y + 7 - yy), P.brickD); Rr(b, x + 3, y + 8, 1, 8, P.brickD); Rr(b, x + 11, y + 8, 1, 8, P.brickD);
+          if (t === "F") { Rr(b, x + 9, y + 2, 1, 3, P.brickD); } }
+        else if (t === "=") { Rr(b, x, y, T, T, P.stone); Rr(b, x, y, T, 2, P.stoneL); Rr(b, x + 2, y + 6, 4, 2, P.stoneL); Rr(b, x + 9, y + 11, 5, 2, P.stoneL); }
+        else if (t === "v") { const o = vopen.has(hk); Rr(b, x, y, T, 4, o ? "#2a1a10" : "#7a5a2a"); if (!o) { Rr(b, x + 2, y + 1, 12, 1, "#a8803a"); Rr(b, x + 7, y, 2, 4, "#3a2a1a"); } }
+        if (t === "H" || (t === "S" && open)) { Rr(b, x + 3, y, 2, T, P.lad); Rr(b, x + 11, y, 2, T, P.lad); for (let k = 2; k < T; k += 5) Rr(b, x + 3, y + k, 10, 2, P.lad); }
+        else if (t === "-") Rr(b, x, y + 2, T, 1, P.bar);
+        else if (t === "X") { if (open) { Rr(b, x, y, T, T, "#ffe9a8"); Rr(b, x + 2, y + 2, 12, 12, "#fff6d0"); } else { Rr(b, x, y, T, T, "#5a5a62"); Rr(b, x + 2, y + 6, 12, 2, "#8a8a92"); Rr(b, x + 7, y + 4, 2, 6, "#3a3a42"); } }
+      }
+      items.forEach(it => { if (it.got || it.carried) return; const x = it.c * T + 8, y = Y0 + it.r * T + 9;
+        if (it.kind === "K") { Rr(b, x - 4, y - 3, 4, 4, "#ffd23f"); Rr(b, x - 3, y - 2, 2, 2, P.bg); Rr(b, x, y - 2, 6, 2, "#ffd23f"); Rr(b, x + 3, y, 1, 2, "#ffd23f"); Rr(b, x + 5, y, 1, 2, "#ffd23f"); }
+        else G.drawCoin(x, y); });
+      guards.forEach(g => { if (g.x == null) { g.x = g.c * T + 8; g.y = Y0 + g.r * T + T; } const flip = rex.x < g.x;
+        if (g.trap > 0) { b.save(); b.beginPath(); b.rect(0, 0, W, g.y - 2); b.clip(); P2Art.crew(b, g.x, g.y + 3, flip); b.restore(); if ((f >> 4) & 1) P2Art.bubble(b, g.x, g.y - 14, "HEY!"); }
+        else P2Art.crew(b, g.x, g.y, flip);
+        if (g.carry >= 0) G.drawCoin(g.x + (flip ? -6 : 6), g.y - 10); });
+      if (L.hatchHint && !open && G.S.mode === "play" && clock < 200) P2Art.bubble(b, 112, 40, L.hatchHint);
+    }
+    function drawRex(b) {
+      if (rex.inv > 0 && (G.S.frame >> 2) & 1) return;
+      const s = rex.state === "fall" ? "jump" : rex.state === "climb" ? "climb" : rex.state === "hang" ? "hang" : rex.from ? "walk" : "stand";
+      P2Art.heroAt(b, s, rex.x, rex.y, rex.face < 0, rex.anim * 8);
+    }
+    G = ArcadeKit.makeGame(canvas, layout, opts, {
+      knobs: Object.assign({}, DEF), rex, respawn, update, drawWorld, drawRex,
+      hud: b => P2Art.hudClock(b, G.K.timeLimit - clock / 60),
+      drawWin: (b, t) => { if (L.winBubble && t < 200) P2Art.bubble(b, 112, 60, L.winBubble); },
+      coinTotal: () => items.length,
+      api: GG => (P2Art.useHero(GG), { applyCollected(list) { (list || []).forEach(i => { if (items[i]) { items[i].got = true; items[i].carried = false; guards.forEach(g => { if (g.carry === i) g.carry = -1; }); } }); GG.S.coins = items.filter(i => i.got).length; checkOpen(); },
+        pressDig(d) { return dig(d); }, get open() { return open; }, get items() { return items; }, get guards() { return guards; }, get rexCell() { return { c: rex.c, r: rex.r }; }, holes,
+        place(c, r) { rex.c = c; rex.r = r; rex.x = c * T + 8; rex.y = Y0 + r * T + T; rex.from = null; }, takeAll() { items.forEach(it => { it.got = true; it.carried = false; }); guards.forEach(g => { g.carry = -1; }); checkOpen(); } })
+    });
+    G.api.pressDig = d => dig(d);
+    return G.api;
+  }
+  return { create, solve, DEF, COLS, ROWS };
+})();
+// ---- 8 Part 2 cave levels: Frozen Vaults (5, climbing UP through 4 vault screens) and Cinder Keep Dungeons (9) ----
+const P2_CAVE_LAYOUTS = {};
+(function () {
+  const add = (stop, level, lay) => { P2_CAVE_LAYOUTS["p2s" + stop + "l" + level] = Object.assign({ stop, level, p2: true, skin: { scene: stop === 5 ? "ice" : "keep" } }, lay); };
+
+  // FROZEN VAULTS: Reginald climbs UP through four frozen vault screens (each level starts at the bottom, the hatch is at the top)
+  add(5, 1, { title: "The Ice Cellar", hint: "GET THE GOLD! THE HATCH OPENS!", map: [
+    "......X.......",
+    "......S.......",
+    ".$....S.....$.",
+    "==H========H==",
+    "..H........H..",
+    "..H...$....H..",
+    "==H==####==H==",
+    "..H........H..",
+    "..H..G.....H..",
+    "######H#######",
+    "......H.......",
+    "......H.......",
+    "......H.......",
+    ".P$...H....$..",
+    "=============="] });
+  add(5, 2, { title: "False Floors", hint: "SOME ICE BRICKS ARE FAKE!", map: [
+    "...........X..",
+    ".----H.....S..",
+    ".K...H.....S..",
+    "==FF=H========",
+    ".....H........",
+    "..$..H....$...",
+    "##F##H###F###H",
+    ".....H.......H",
+    "..G..H...G...H",
+    "=====H====H==H",
+    "..........H..H",
+    ".-------..H..H",
+    "..........H..H",
+    "..P.$.....H.$H",
+    "=============="] });
+  add(5, 3, { title: "Dig Down Deep", hint: "DIG TWO HOLES, DROP IN, DIG AGAIN!", map: [
+    "X.............",
+    "S.............",
+    "S...K.........",
+    "=========H====",
+    ".........H....",
+    "..$......H..G.",
+    "====H=========",
+    "....H.........",
+    "....H.......$.",
+    "=======##=H===",
+    "=======#==H===",
+    ".......$..H...",
+    "..........H...",
+    "P.........H..$",
+    "=============="] });
+  add(5, 4, { title: "The Top Hatch", hint: "TRAP A GUARD, THEN WALK ON HIS HEAD!", openText: "THE TOP HATCH IS OPEN!", winBubble: "THE TOP HATCH! UP WE GO...", map: [
+    "............X.",
+    "............S.",
+    "..$....g....S.",
+    "=======##==H==",
+    "...........H..",
+    "......K....H..",
+    "=====FF==H====",
+    ".........H....",
+    "....$....H....",
+    "######H#######",
+    "......H.......",
+    "$-----H.......",
+    "......H.......",
+    "P.$...H..G...$",
+    "=============="] });
+  // CINDER KEEP DUNGEONS: guards carry the keys and gold; trap one to make him drop it. One-way trapdoors (v) drop you to the floor below.
+  add(9, 1, { title: "The Dungeon Cells", hint: "TRAP A GUARD: HE DROPS HIS GOLD!", map: [
+    "X.............",
+    "S.............",
+    "S..g......$...",
+    "####======H===",
+    "..........H...",
+    ".$..G.....H...",
+    "===H======v===",
+    "...H..........",
+    "...H.....$....",
+    "===========H==",
+    "...........H..",
+    "...........H..",
+    "...........H..",
+    "..P$....$..H..",
+    "=============="] });
+  add(9, 2, { title: "Trapdoor Vaults", hint: "PRESS DOWN ON A TRAPDOOR!", map: [
+    ".............X",
+    ".............S",
+    "..K......g...S",
+    "=H====v=######",
+    ".H............",
+    ".H.$..G.......",
+    "=====v=====H==",
+    "...........H..",
+    "..$........H..",
+    "====H==v======",
+    "....H.........",
+    "....H.........",
+    "....H.........",
+    "P$..H...G..$..",
+    "=============="] });
+  add(9, 3, { title: "Guard Room", hint: "WATCH FOR FAKE BRICKS!", map: [
+    "...X..........",
+    "...S..........",
+    ".$.S.......K..",
+    "==H===FFF=H===",
+    "..H.......H...",
+    "..H..g....H...",
+    "#######v####H#",
+    "............H.",
+    ".G....$.....H.",
+    "======H=======",
+    "......H.......",
+    ".$----H.......",
+    "......H.......",
+    "P.....H....$..",
+    "=============="] });
+  add(9, 4, { title: "The Spire Trapdoor", hint: "GET EVERY KEY AND COIN!", openText: "A TRAPDOOR TO THE SPIRE!", winBubble: "A TRAPDOOR UP INTO\nTHE CINDER SPIRE!", map: [
+    ".......X......",
+    ".......S......",
+    "..K....S..g...",
+    "=H==v======##=",
+    ".H............",
+    ".H.$......G...",
+    "=H==FF========",
+    ".H............",
+    ".H..g.....$...",
+    "#####v=====H##",
+    "...........H..",
+    "...........H..",
+    "...........H..",
+    "P.....$.G..H.$",
+    "=============="] });
+})();
 /* ================= math-minute backdrops: one pixel-art scene per landmark (1-10) + the Rowboat Duel (11) =================
    Painted once per size into a small canvas behind the fact board (scaled up crisp). The board, dots, message and
    "Facts conquered" line sit on their own solid panels, so the scene never touches the readability of the facts. */
@@ -5427,6 +6457,8 @@ const FFCloud = (() => {
       out.shop = { spent: Math.max(as.spent || 0, gs.spent || 0), owned: uni(as.owned, gs.owned), open: uni(as.open, gs.open).sort(), seen: uni(as.seen, gs.seen).sort(), wearing: as.wearing && as.wearing !== "classic" ? as.wearing : (gs.wearing || as.wearing || "classic") };
     }
     out.reach = Math.max(out.reach || 0, g.reach || 0); out.reachPos = Math.max(out.reachPos || 0, g.reachPos || 0);
+    { const pp = j => j ? (j.bike ? 1 : 0) + (j.best ? (j.best.done ? 999 : (j.best.stop || 0) * 10 + (j.best.level || 1)) : 0) : -1;   // Part 2 (the West map): keep the further-along copy
+      const g2 = guest && guest.p2, a2 = acct && acct.p2; if (g2 || a2) out.p2 = pp(g2) > pp(a2) ? g2 : a2; }
     out.ts = Date.now();
     return out;
   }
@@ -8476,7 +9508,7 @@ const DUEL_LEVELS = [
     intro: "GET OFF\nMY BOAT!" }
 ];
 const DUEL_N = DUEL_LEVELS.length;
-const duelLevelNo = lv => E.STOPS * E.LEVELS + lv;   // Joe t286u: the duel's levels are 41-44 (straight on from the 40 arcade levels)
+const duelLevelNo = lv => (G.part === 2 ? 85 : E.STOPS * E.LEVELS) + lv;   // Part 2's castle duel: levels 86-89   // Joe t286u: the duel's levels are 41-44 (straight on from the 40 arcade levels)
 // Joe 2026-12-02 pm: the start of every duel level went by too fast to read. The opening words (Pete's line, the level name, SWORDS UP!) now stay up 2 s (120 frames) longer; a tap, click or Space/Enter skips it.
 const DUEL_OPEN_EXTRA = 120, DUEL_INTRO_FRAMES = 110 + DUEL_OPEN_EXTRA, DUEL_ENTER_FRAMES = 150 + DUEL_OPEN_EXTRA;
 function duelSkipOpening() { const D = G.D, a = D && D.anim; if (!a || (a.kind !== "intro" && a.kind !== "enter") || a.t < 24 || G.overlay) return false; a.t = a.dur - 1; return true; }
@@ -9207,6 +10239,760 @@ const devOpen = () => {
     if (buf === W) { arm = 0; buf = ""; devOpen(); }
   }, true);
 }
+/* ================= PART 2: "Conquering Fact Families" Part 2 (Joe t496u-t503u, 2026-12-11) =================
+   Spliced INSIDE app-part.js's IIFE (build.sh puts it where the PART2-INCLUDE marker sits), so it can wrap the app's own functions.
+   Everything is additive: Part 1 (the East map, its 44 levels, its saves, points and duel) runs exactly as before while G.part is 1.
+   Part 2 lives in rec.p2 (its own journey, same shape as rec.journey; stop 11 = the Castle Duel) plus p2.bike (Bike Hill done).
+   Levels: Bike Hill 45, landmarks 46-85, Castle Duel 86-89. Pay keys "lv2:" and "mission2"; coin and stats keys start with "w". */
+G.part = 1;
+const P2_NAMES = ["Smoldering Docks", "Barnacle Barge", "Frostbite Strait", "Glacier Ridge", "Frozen Vaults", "Stormlight Lighthouse", "Lantern Marsh", "Obsidian Canyon", "Cinder Keep Dungeons", "Cinder Spire"];
+const P2_END_NAME = "Castle Duel";
+const P2_ENGINE_AT = ["p2crossing", "p2climb", "p2crossing", "p2runner", "p2cave", "p2climb", "p2crossing", "p2runner", "p2cave", "p2climb"];
+const P2_ENGINE_INFO = { p2climb: "Climb", p2crossing: "Crossing", p2runner: "Runner", p2cave: "Cave" };
+const P2_BIKE_NO = 45, P2_BASE = 45;
+const p2LevelNo = (stop, level) => stop >= E.END_STOP ? P2_BASE + E.STOPS * E.LEVELS + Math.min(level || 1, 4) : P2_BASE + (stop - 1) * E.LEVELS + (level || 1);
+// story banners on the West map (before each landmark's math minute)
+const P2_STORY = [
+  "Barnacle Bart grabbed Princess Rosabella! Row across the smoldering harbor to his ship!",
+  "Climb aboard the Barnacle Barge. Rosabella is up at the rail!",
+  "Follow the lifeboat across Frostbite Strait. Watch the ice and the currents!",
+  "The ice pilot pointed up Glacier Ridge. Run, duck and slide!",
+  "Down into the Frozen Vaults! Grab every key and climb up to the top hatch.",
+  "Climb the Stormlight Lighthouse and light the beacon!",
+  "The beam found Bart's ship in Lantern Marsh. Cross in the dark!",
+  "Take the hermit's tip: through Obsidian Canyon to the dungeon grate!",
+  "Sneak through the Cinder Keep Dungeons. Trap a guard to make him drop his key!",
+  "Rosabella is calling from the top of the Cinder Spire. Climb!"
+];
+const P2_END_STORY = "Bart is waiting in the castle with his sword. Duel him through the castle and set Rosabella free!";
+// the win card line after each landmark's 4th level
+const P2_CARD = [
+  "Reginald tied up the rowboat at the Barnacle Barge.", "Bart cut the line! Reginald grabbed the logbook and dove into a lifeboat.", "The ice pilot pointed up the ridge.",
+  "Wheee! Down the ice chute!", "The top hatch opened at the foot of the lighthouse.", "The beacon is lit! Zip-line down!", "The hermit gave Reginald a skiff and a tip.",
+  "Down through the dungeon grate!", "A trapdoor opened into the Cinder Spire!", "Rosabella is at the tower window! On to the castle!"
+];
+// Joe is still brainstorming the Frozen Vaults hook (t503u). PLACEHOLDER: swap these lines when he picks one; nothing else depends on them.
+const P2_VAULT_HOOK = {
+  rescue: "Reginald pushed open the top hatch... and there was Rosabella, tied to a lantern post!",
+  bart: "NOT SO FAST, LAD! THE PRINCESS COMES WITH ME!",
+  after: "Bart grabbed her and ran up the lighthouse stairs. So close!"
+};
+// the Castle Duel's 4 stages (same speed steps as the Part 1 duel; Joe t499u: an old-movie sword fight through the castle, ending at the bridge)
+const P2_CASTLE = [
+  { key: "hall", name: "The Great Hall", SPIN_SECS: 1.0, STRIKE_SECS: 2.0, CLASH_SECS: 3.0, FLIP_SECS: 5.0, FWD_WIN: 6, ANIM: 1.0, water: false,
+    intro: "AHOY, LAD! YE'LL NEVER\nGET YER PRINCESS!", runoff: "TO THE\nSTAIRS!", rexRun: "COME BACK,\nBART!", knock: "across the great hall", msg: "Bart ran for the grand staircase. After him!" },
+  { key: "stairs", name: "The Grand Staircase", SPIN_SECS: 0.85, STRIKE_SECS: 1.65, CLASH_SECS: 2.5, FLIP_SECS: 4.2, FWD_WIN: 6, ANIM: 0.9, water: false,
+    intro: "EN GARDE,\nYE LANDLUBBER!", runoff: "UP TO THE\nWALL I GO!", rexRun: "NOT SO\nFAST!", knock: "down the stairs", msg: "Bart ran up to the castle wall. After him!" },
+  { key: "wall", name: "The Castle Wall", SPIN_SECS: 0.7, STRIKE_SECS: 1.3, CLASH_SECS: 2.0, FLIP_SECS: 3.4, FWD_WIN: 6, ANIM: 0.8, water: false,
+    intro: "SHE'S WATCHIN', LAD!\nTOO BAD YE'LL LOSE!", runoff: "TO ME SHIP!\nTHE BRIDGE!", rexRun: "YOU WON'T\nGET AWAY!", knock: "off the wall", msg: "Bart ran for the drawbridge. After him!" },
+  { key: "bridge", name: "The Drawbridge", SPIN_SECS: 0.55, STRIKE_SECS: 1.0, CLASH_SECS: 1.6, FLIP_SECS: 2.8, FWD_WIN: 6, ANIM: 0.7, water: true,
+    intro: "LAST CHANCE,\nLAD! BACK OFF!" }
+];
+const P2_BIKE = { key: "bike", name: "Bike Hill", SPIN_SECS: 1.2, STRIKE_SECS: 2.2, CLASH_SECS: 3.4, FLIP_SECS: 5.5, FWD_WIN: 8, ANIM: 0.8, water: false, intro: "" };
+
+// ---- the Part 2 journey (rec.p2) ----
+function p2Unlocked(r) { r = r || Progress.cur; return !!r && (!!(r.journey && r.journey.best && r.journey.best.done) || !!r.p2); }
+function p2J(r) {
+  r = r || Progress.cur; if (!r) return null;
+  if (!r.p2 || r.p2.v !== 3) { const keep = r.p2 || {}; r.p2 = Object.assign(E.newJourney(), { bike: !!keep.bike, seen: keep.seen || {} }); }
+  if (!r.p2.seen) r.p2.seen = {};
+  return r.p2;
+}
+const P2_BIKE_J = { v: 3, op: 0, stop: 1, level: 1, phase: "arcade", lives: 9, carry: 0, done: false, best: { stop: 1, level: 1, done: false } };   // Bike Hill never costs lives
+Object.defineProperty(Progress, "J", { configurable: true, get() { if (G.part === 2) { if (G.D && G.D.bike) return P2_BIKE_J; return p2J(this.cur); } return this.cur.journey; } });
+Object.defineProperty(Progress, "best", { configurable: true, get() { return E.touchBest(this.J).best; } });
+Object.defineProperty(Progress, "noPoints", { configurable: true, get() { return !this.cur || !!(this.cur.journey && this.cur.journey.tp) || !!(this.cur.p2 && this.cur.p2.tp) || !!ARCT || !!DUELT; } });
+{ const earn0 = Progress.earn, coinKey0 = Progress.coinKey, stats0 = Progress.stopStats, save0 = Progress.save, lg0 = Progress.loginGuest, lc0 = Progress.loginCloud;
+  Progress.earn = function (n, payKey, at, label) { if (G.part === 2 && payKey) payKey = payKey === "mission" ? "mission2" : String(payKey).replace(/^lv:/, "lv2:"); return earn0.call(this, n, payKey, at, label); };
+  Progress.coinKey = function (stop, level) { return (G.part === 2 ? "w" : "") + coinKey0.call(this, stop, level); };
+  Progress.stopStats = function (op, stop) { return stats0.call(this, op, G.part === 2 ? "w" + stop : stop); };
+  Progress.save = function () { if (this.cur && this.cur.p2) { E.touchBest(this.cur.p2); this.cur.p2.here = G.part === 2; } return save0.call(this); };
+  Progress.sync = function () {   // as before, plus: a Part 2 teacher jump keeps the scoreboard row untouched too
+    if (DUELT) return Promise.resolve(false);
+    if (this.mode !== "cloud" || !this.cur || !FFCloud.user) return Promise.resolve(false);
+    if (!this.cur.created) this.cur.created = Date.now();
+    const snap = this.snapshot();
+    return FFCloud.saveMine(snap, { skipBoard: !!(snap.journey && snap.journey.tp) || !!(snap.p2 && snap.p2.tp) || !FFCloud.hasProgress(snap) }).then(() => true, e => { console.warn("save queued", e); return false; });
+  };
+  const pick = r => { G.part = r && r.p2 && r.p2.here && p2Unlocked(r) ? 2 : 1; if (r && r.p2) p2J(r); return r; };
+  Progress.loginGuest = function () { return pick(lg0.apply(this, arguments)); };
+  Progress.loginCloud = function () { return pick(lc0.apply(this, arguments)); };
+}
+function p2Enter() { if (!Progress.cur) Progress.loginGuest(); p2J(); G.part = 2; document.body.classList.add("p2"); }
+function p2Leave() { G.part = 1; document.body.classList.remove("p2"); }
+
+// ---- Part 2 math: unmastered facts first; Form A unlocks B and C together (formReady); a mastered operation lets the others sub in;
+//      everything mastered -> three-term problems (E.triItem) with a ~3 s quick window ----
+{ const setStop0 = setStop;
+  setStop = function (op, stop) {
+    if (G.part !== 2) { G.p2plan = null; return setStop0(op, stop); }
+    const plan = E.p2Plan(o => Progress.opState(o), op); G.op = op; G.stop = stop; G.p2plan = plan;
+    if (plan.mode === "tri") { G.st = Progress.opState(op); G.pool = Object.assign([], { p2tri: op }); G.poolKey = "p2tri:" + op; return; }
+    G.st = plan.ops.length === 1 ? Progress.opState(plan.ops[0]) : Progress.opState("mixed");
+    G.pool = E.p2Pool(plan.ops); G.poolKey = "p2:" + plan.ops.join(",");
+  };
+  const pick0 = E.pick, ap0 = E.answerPoints;
+  E.pick = (st, pool, rng, key) => pool && pool.p2tri ? E.triItem(pool.p2tri, rng) : pick0(st, pool, rng, key);
+  E.answerPoints = (ok, first, secs, tri) => ap0(ok, first, secs, tri || !!(G.cur && G.cur.f && G.cur.f.tri));
+  const renderEq0 = renderEq;
+  renderEq = function () {
+    const c = G.cur; if (!c || !c.f || !c.f.tri) return renderEq0();
+    const eq = $("#eq"), t = c.f.terms;
+    eq.className = "m0 tri";
+    eq.innerHTML = '<span class="n">' + t[0] + '</span><span class="op">' + t[1] + '</span><span class="n">' + t[2] + '</span><span class="op">' + t[3] + '</span><span class="n">' + t[4] + '</span><span class="op">=</span>' +
+      '<span class="blank' + (c.entry === "" && !c.fixed ? " empty" : "") + (c.fixed ? " fixed" : "") + '" data-pos="3">' + esc(c.fixed ? c.fixed : c.entry) + "</span>";
+    $("#tag").innerHTML = '<b class="t3">3 numbers</b> · left to right';
+    fitEq();
+  };
+}
+
+// ---- level numbers and names ----
+{ const no0 = questLevelNo, name0 = questLevelName, range0 = mapRangeLabel, arc0 = arcLevel, next0 = arcTestNext;
+  questLevelNo = function (stop, level) { if (G.part !== 2) return no0(stop, level); if (G.D && G.D.bike) return P2_BIKE_NO; return p2LevelNo(stop, Math.max(1, level || 1)); };
+  questLevelName = function (stop, level) {
+    if (G.part !== 2) return name0(stop, level);
+    if (G.D && G.D.bike) return "Bike Hill";
+    level = Math.max(1, level || 1);
+    if (stop >= E.END_STOP) return P2_CASTLE[Math.min(4, level) - 1].name;
+    const L = ARCADE_LAYOUTS[P2_ENGINE_AT[stop - 1]]["p2s" + stop + "l" + Math.min(level, 4)];
+    return L ? L.baseTitle : P2_NAMES[stop - 1];
+  };
+  mapRangeLabel = function (stop) { if (G.part !== 2) return range0(stop); const a = p2LevelNo(stop, 1); return a + "-" + (a + 3); };
+  arcLevel = function (stop, level) { if (G.part !== 2) return arc0(stop, level); return { engine: P2_ENGINE_AT[stop - 1], layout: "p2s" + stop + "l" + level }; };
+  arcTestNext = function (layout) { if (!(layout && layout.p2)) return next0(layout); const s = layout.stop, lv = layout.level; if (lv < E.LEVELS) return { stop: s, level: lv + 1, p2: true }; return s < E.STOPS ? { stop: s + 1, level: 1, p2: true } : null; };
+}
+
+// ---- the four Part 2 engines, registered beside Part 1's (Part 1's own engines are not touched) ----
+Object.assign(ARCADE_ENGINES, { p2climb: () => P2Climb, p2crossing: () => P2Crossing, p2runner: () => P2Runner, p2cave: () => P2Cave });
+Object.assign(ARCADE_LAYOUTS, { p2climb: P2_CLIMB_LAYOUTS, p2crossing: P2_CROSSING_LAYOUTS, p2runner: P2_RUNNER_LAYOUTS, p2cave: P2_CAVE_LAYOUTS });
+Object.assign(ARC_CTRL, {
+  p2climb: { btn: "JUMP", hint: "← → walk · ↑ ↓ ladders · Space jump · P pause" },
+  p2crossing: { hint: "Arrows / WASD row or hop one square (up = forward) · Space goes forward · P pause" },
+  p2runner: { btn: "JUMP", duck: true, hint: "← → run · Space or ↑ jump · ↓ duck (run + ↓ = slide) · P pause" },
+  p2cave: { dig: true, hint: "Arrows / WASD move · Z or Q dig left · X or E dig right · Space dig ahead · ↓ on a trapdoor drops · P pause" }
+});
+Object.keys(ARCADE_LAYOUTS).filter(k => /^p2/.test(k)).forEach(eng => Object.keys(ARCADE_LAYOUTS[eng]).forEach(key => {
+  const L = ARCADE_LAYOUTS[eng][key];
+  L.baseTitle = L.baseTitle || L.title; L.title = "Level " + p2LevelNo(L.stop, L.level) + ": " + L.baseTitle;
+  if (L.winLine == null) L.winLine = "";
+  L.awayLines = ["BART GOT", "AWAY!"];
+  if (L.level === 4) L.cardText = P2_CARD[L.stop - 1];
+}));
+{ const start0 = BGM.start; BGM.start = function (name, spd) { return start0.call(this, String(name || "").replace(/^p2/, ""), spd); }; }
+// the runner's DUCK button on touch screens (above the JUMP bar); the arrow pad's down key ducks too
+{ const fit0 = arcFit, scr0 = arcScreen;
+  arcScreen = function (eng, key, test) {
+    if (/^p2/.test(eng)) { const L = ARCADE_LAYOUTS[eng][key]; if (L && L.p2) { if (G.part !== 2) p2Enter(); } }
+    const out = scr0(eng, key, test);
+    const C = ARC_CTRL[eng], scr = document.getElementById("climbscr");
+    if (scr && C && C.duck && !document.getElementById("duckb")) {
+      const d = document.createElement("div"); d.className = "tc duckb"; d.id = "duckb"; d.setAttribute("aria-label", "Duck"); d.textContent = "DUCK"; scr.appendChild(d);
+      const set = on => { if (ARC) { ARC.input.down = on; } d.classList.toggle("on", on); };
+      d.addEventListener("pointerdown", e => { e.preventDefault(); try { d.setPointerCapture(e.pointerId); } catch (x) {} set(true); });
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => d.addEventListener(ev, () => set(false)));
+      arcFit();
+    }
+    return out;
+  };
+  arcFit = function () {
+    fit0();
+    const d = document.getElementById("duckb"), j = document.getElementById("jumpb"); if (!d || !j) return;
+    const r = j.getBoundingClientRect(), h = Math.max(48, r.height * 0.8);
+    Object.assign(d.style, { left: r.left + "px", width: r.width + "px", height: h + "px", top: Math.max(4, r.top - h - 12) + "px", fontSize: Math.max(15, h * 0.3) + "px" });
+  };
+}
+// out of lives in a Part 2 arcade: Bart got away
+{ const lost0 = arcadeLost;
+  arcadeLost = function () {
+    if (G.part !== 2) return lost0();
+    hold("menu", true); cine(null);
+    overlay('<div class="kick">' + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + '</div><h1>Out of lives!</h1>' +
+      "<p>Bart got away this time! Back to your math for " + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + " to earn more lives.</p>" +
+      '<div class="btnrow"><button class="big secondary" data-act="map">Map</button><button class="big primary" data-act="stop">Math minute ▶</button></div>', "arclose");
+  };
+  const lvrex0 = lvRexDraw;
+  lvRexDraw = function (cv) {   // the LEVEL CLEARED card: young Reginald, arms up
+    if (G.part !== 2) return lvrex0(cv);
+    if (!cv) return; const c = cv.getContext("2d"), W = LVREX_CV.w, H = LVREX_CV.h, fl = H - 2; c.clearRect(0, 0, W, H);
+    c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(W / 2 - 6, fl, 12, 1);
+    P2Art.hero(c, ArcadeKit.SPR.cheer ? "cheer" : "jump", Math.round(W / 2 - 5), fl - 16, false);
+  };
+}
+
+// ================= the West map (Part 2): west of Port Town, a left/right slide arrow switches maps =================
+const P2_MAP = { w: 400, h: 225,
+  // route from the east edge (Bike Hill and Grandpa's cabin, near Port Town) westward to the Cinder Spire and the castle
+  stops: [[.80, .74], [.66, .80], [.60, .52], [.70, .30], [.56, .18], [.42, .30], [.40, .58], [.26, .70], [.15, .50], [.12, .26], [.24, .12]],
+  bike: [.93, .62], cabin: [.95, .40] };
+const P2_MAP_ART = {};
+function p2MapArt() {
+  if (P2_MAP_ART.url) return P2_MAP_ART.url;
+  const L = P2_MAP, w = L.w, h = L.h, cv = document.createElement("canvas"); cv.width = w; cv.height = h; const c = cv.getContext("2d"), R = (x, y, ww, hh, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(ww), Math.round(hh)); };
+  const rnd = ArcadeKit.seeded(4507);
+  // sea
+  R(0, 0, w, h, "#1d4f7a"); for (let i = 0; i < 260; i++) R(rnd() * w, rnd() * h, 3, 1, i % 3 ? "#2a6290" : "#3f7aa8");
+  // the frozen north: ice and snow across the top
+  c.fillStyle = "#dceefa"; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w * 0.86, 30); for (let x = w * 0.86; x > 0; x -= 10) c.lineTo(x, 34 + Math.sin(x / 13) * 6 + rnd() * 4); c.lineTo(0, 40); c.fill();
+  for (let i = 0; i < 40; i++) { const x = rnd() * w * 0.86, y = 46 + rnd() * 40; R(x, y, 6 + rnd() * 8, 3, "#e8f4ff"); }   // drifting floes in the strait
+  // the mainland: one big landmass across the middle and south, the east coast is the edge of Port Town's island chain
+  const land = [[w * 0.98, h * 0.50], [w * 0.88, h * 0.58], [w * 0.84, h * 0.66], [w * 0.74, h * 0.62], [w * 0.68, h * 0.66], [w * 0.62, h * 0.60], [w * 0.62, h * 0.42], [w * 0.66, h * 0.36], [w * 0.72, h * 0.22], [w * 0.62, h * 0.16], [w * 0.50, h * 0.14],
+    [w * 0.46, h * 0.22], [w * 0.36, h * 0.24], [w * 0.30, h * 0.38], [w * 0.34, h * 0.50], [w * 0.30, h * 0.62], [w * 0.18, h * 0.80], [w * 0.06, h * 0.86], [0, h * 0.86], [0, h * 0.04], [w * 0.30, h * 0.04], [w * 0.20, h * 0.20]];
+  c.fillStyle = "#3f8a3a"; c.beginPath(); land.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();
+  c.strokeStyle = "#e8d8a0"; c.lineWidth = 2; c.stroke();
+  // snow on the ridge and the vaults
+  c.fillStyle = "#f4faff"; c.beginPath(); c.moveTo(w * 0.62, h * 0.16); c.lineTo(w * 0.72, h * 0.22); c.lineTo(w * 0.66, h * 0.36); c.lineTo(w * 0.52, h * 0.30); c.lineTo(w * 0.46, h * 0.22); c.lineTo(w * 0.50, h * 0.14); c.closePath(); c.fill();
+  for (let i = 0; i < 6; i++) { const x = w * (0.52 + i * 0.03), y = h * 0.22; c.fillStyle = "#c8dcec"; c.beginPath(); c.moveTo(x - 9, y + 10); c.lineTo(x, y - 6 - (i % 2) * 5); c.lineTo(x + 9, y + 10); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.moveTo(x - 3, y - 1); c.lineTo(x, y - 6 - (i % 2) * 5); c.lineTo(x + 3, y - 1); c.fill(); }
+  // the dark south-west: obsidian canyon, the marsh, the volcano keep
+  c.fillStyle = "#4a6a3a"; c.beginPath(); c.ellipse(w * 0.40, h * 0.60, 26, 14, 0, 0, 7); c.fill(); for (let i = 0; i < 30; i++) R(w * 0.40 - 22 + rnd() * 44, h * 0.60 - 10 + rnd() * 20, 2, 2, i % 2 ? "#2a4a3a" : "#7aa04a");
+  c.fillStyle = "#3a2a2e"; c.beginPath(); c.ellipse(w * 0.24, h * 0.68, 34, 12, 0, 0, 7); c.fill(); for (let i = 0; i < 12; i++) R(w * 0.24 - 30 + rnd() * 60, h * 0.68 - 6 + rnd() * 12, 3, 1, "#ff7a1a");
+  c.fillStyle = "#2a2028"; c.beginPath(); c.moveTo(w * 0.04, h * 0.62); c.lineTo(w * 0.15, h * 0.34); c.lineTo(w * 0.26, h * 0.62); c.fill(); R(w * 0.14, h * 0.32, 4, 4, "#ff9a2a");
+  // the castle (Cinder Spire and the keep) up in the north-west
+  R(w * 0.18, h * 0.16, 30, 18, "#5a5060"); for (let k = 0; k < 6; k++) R(w * 0.18 + k * 5, h * 0.16 - 3, 3, 3, "#5a5060"); R(w * 0.18 + 24, h * 0.04, 8, 28, "#6a6070"); R(w * 0.18 + 23, h * 0.04 - 3, 10, 3, "#8a2a2a");
+  // the lighthouse on its point, the marsh lantern glow, the barge at sea, the docks smoke
+  R(w * 0.43, h * 0.22, 4, 14, "#f4f0e8"); R(w * 0.43, h * 0.26, 4, 3, "#c0392b"); R(w * 0.425, h * 0.20, 5, 3, "#ffd23f");
+  R(w * 0.65, h * 0.78, 14, 4, "#5a3a1a"); R(w * 0.66, h * 0.72, 1, 6, "#3a2a1a"); R(w * 0.67, h * 0.72, 6, 4, "#e8e0c8");
+  for (let i = 0; i < 5; i++) R(w * 0.78 + i * 3, h * 0.66 - i * 4, 4, 3, "rgba(90,90,100,.7)");
+  // Bike Hill and Grandpa's cabin (the bridge from Part 1): a green hill in the far east
+  c.fillStyle = "#5aae48"; c.beginPath(); c.moveTo(w * 0.86, h * 0.70); c.quadraticCurveTo(w * 0.94, h * 0.30, w * 1.02, h * 0.36); c.lineTo(w * 1.02, h * 0.74); c.fill();
+  R(w * 0.93, h * 0.36, 16, 10, "#7a4a2a"); c.fillStyle = "#a8432f"; c.beginPath(); c.moveTo(w * 0.93 - 3, h * 0.36); c.lineTo(w * 0.93 + 8, h * 0.36 - 9); c.lineTo(w * 0.93 + 19, h * 0.36); c.fill(); R(w * 0.93 + 6, h * 0.36 + 4, 4, 6, "#3a2a1a"); R(w * 0.93 + 12, h * 0.36 + 3, 3, 3, "#ffe08a");
+  // a compass in the sea, bottom right
+  R(w * 0.90, h * 0.86, 1, 18, "#f8ecc8"); R(w * 0.90 - 8, h * 0.86 + 8, 17, 1, "#f8ecc8"); R(w * 0.90 - 1, h * 0.86 - 2, 3, 3, "#f8c83a");
+  P2_MAP_ART.url = cv.toDataURL(); return P2_MAP_ART.url;
+}
+function p2MapSvg(stopNow, rexFrom, best) {
+  const U = 4, W = P2_MAP.w * U, H = P2_MAP.h * U, P = P2_MAP.stops.map(p => [Math.round(p[0] * P2_MAP.w) * U, Math.round(p[1] * P2_MAP.h) * U]), J = p2J(), bikeDone = !!J.bike;
+  const bk = [Math.round(P2_MAP.bike[0] * P2_MAP.w) * U, Math.round(P2_MAP.bike[1] * P2_MAP.h) * U];
+  let s = '<svg class="mapsvg p2map" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" aria-label="West map">' +
+    '<image href="' + p2MapArt() + '" width="' + W + '" height="' + H + '" style="image-rendering:pixelated"/>';
+  const pts = [bk].concat(P), bestStop = bikeDone ? Math.max(stopNow, best.done ? E.END_STOP : best.stop) : 0;
+  for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 40));
+    for (let k = 1; k < n; k++) { const x = Math.round((a[0] + (b[0] - a[0]) * k / n) / 4) * 4, y = Math.round((a[1] + (b[1] - a[1]) * k / n) / 4) * 4, done = i < bestStop; s += '<rect x="' + (x - 8) + '" y="' + (y - 8) + '" width="16" height="16" fill="' + MC.ink + '"/><rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" fill="' + (done ? MC.gold : "#fcfcfc") + '"/>'; } }
+  // Bike Hill marker
+  s += '<g class="stop p2bike ' + (bikeDone ? "done passed" : "front") + '" data-p2bike="1" role="button" tabindex="0" aria-label="Level ' + P2_BIKE_NO + ': Bike Hill" transform="translate(' + bk[0] + " " + bk[1] + ')"><path class="hit" d="' + mpDisc(15) + '" fill="#000" fill-opacity="0"/>' +
+    '<g class="scirc"><path d="' + mpDisc(13) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(12) + '" fill="' + (bikeDone ? "#3fb04c" : MC.gold) + '"/><text y="6" text-anchor="middle" class="snum" style="font-size:16px" fill="' + MC.ink + '">' + P2_BIKE_NO + "</text></g></g>";
+  P.forEach((p, i) => {
+    const n = i + 1, ls = [1, 2, 3, 4].map(l => !bikeDone ? "locked" : mapLvState(n, l, best)), st = ls.every(x => x === "done") ? "done" : ls.every(x => x === "locked") ? "locked" : "front", cur = bikeDone && n === stopNow;
+    const fill = st === "done" ? "#3fb04c" : st === "locked" ? "#9a9cb4" : MC.gold, a = p2LevelNo(n, 1);
+    s += '<g class="stop ' + st + (st === "done" ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" role="button" ' + (st === "locked" ? 'aria-disabled="true" tabindex="-1"' : 'tabindex="0"') + ' aria-label="' + (st === "locked" ? "Locked: levels " : "Levels ") + a + "-" + (a + 3) + '" transform="translate(' + p[0] + " " + p[1] + ')">' +
+      '<path class="hit" d="' + mpDisc(15) + '" fill="#000" fill-opacity="0"/>' + (st === "front" && !cur ? '<path class="ring" d="' + mpDisc(15) + '" fill="' + MC.gold + '" opacity=".4"/>' : "") +
+      '<g class="scirc"><path d="' + mpDisc(13) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(12) + '" fill="' + fill + '"/>' +
+      (st === "done" ? '<text y="8" text-anchor="middle" class="snum" style="font-size:22px" fill="#fff">✓</text>' : '<text y="-5" text-anchor="middle" class="snum" fill="' + (st === "locked" ? "#4a4a62" : MC.ink) + '" style="font-size:' + (n === E.END_STOP ? 14 : 16) + 'px">' + a + "-" + (a + 3) + "</text>" +
+        (st === "locked" ? '<g transform="translate(0 10)" fill="#4a4a62"><rect x="-8" y="-4" width="4" height="12"/><rect x="4" y="-4" width="4" height="12"/><rect x="-8" y="-8" width="16" height="4"/><rect x="-12" y="4" width="24" height="16"/></g>'
+          : [1, 2, 3, 4].map(l => { const x = (l - 2.5) * 20 - 6, on = ls[l - 1] === "done"; return '<rect x="' + x + '" y="9" width="12" height="12" fill="' + MC.ink + '"/><rect x="' + (x + 2) + '" y="11" width="8" height="8" fill="' + (on ? "#3fb04c" : "#f8ecc8") + '"/>'; }).join(""))) + "</g></g>";
+  });
+  // Reginald's marker: Rex (on his bike) before Bike Hill is beaten, then young Reginald
+  const at = bikeDone ? P[Math.min(stopNow, E.END_STOP) - 1] : bk, from = rexFrom && bikeDone ? P[rexFrom - 1] : at, rs = p2MarkerSprite(bikeDone);
+  s += '<g id="rexm" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.w / 2) + " " + (-32 - rs.h - 24) + ')"><image href="' + rs.url + '" width="' + rs.w + '" height="' + rs.h + '" style="image-rendering:pixelated"/></g>' +
+    '<g transform="translate(0 -52)" fill="' + MC.gold + '" stroke="' + MC.ink + '" stroke-width="4" paint-order="stroke"><rect x="-12" y="-4" width="24" height="4"/><rect x="-8" y="0" width="16" height="4"/><rect x="-4" y="4" width="8" height="4"/></g></g>';
+  return s + "</svg>";
+}
+const P2_MARK = {};
+function p2MarkerSprite(hero) {
+  const k = hero ? "h" : "r"; if (P2_MARK[k]) return P2_MARK[k];
+  const cv = document.createElement("canvas"); cv.width = 16; cv.height = 20; const c = cv.getContext("2d");
+  if (hero) P2Art.hero(c, "stand", 3, 3, false); else { ArcadeKit.spr(c, ArcadeKit.SPR.stand, 3, 4, false, REX_KID_PAL); ArcadeKit.spr(c, INTRO_SPR.hat, 1, 2, false, INTRO_PAL); }
+  return (P2_MARK[k] = { url: cv.toDataURL(), w: 16 * 4, h: 20 * 4 });
+}
+{ const svg0 = mapSvg, story0 = storyFor, map0 = mapScreen, pick0 = mapPickerOpen;
+  mapSvg = function (opIdx, stopNow, rexFrom, bestStop, bestAt) { return G.part === 2 ? p2MapSvg(stopNow, rexFrom, bestAt) : svg0(opIdx, stopNow, rexFrom, bestStop, bestAt); };
+  storyFor = function (J) {
+    if (G.part !== 2) return story0(J);
+    if (!J.done && !p2J().bike) return null;
+    if (J.done) return null;
+    if (J.stop === E.END_STOP) return { head: questLevelLabel(E.END_STOP, J.level || 1), text: P2_END_STORY };
+    if (J.phase !== "math") return null;
+    return { head: questLevelLabel(J.stop, J.level || 1), text: P2_STORY[J.stop - 1] };
+  };
+  mapPickerOpen = function (n, byKey) { if (G.part === 2 && !p2J().bike) return; return pick0(n, byKey); };
+  mapScreen = function (rexFrom) {
+    if (G.p2Proceed) { G.p2Proceed = false; p2Enter(); }
+    if (G.part === 2 && !p2Unlocked()) p2Leave();
+    document.body.classList.toggle("p2", G.part === 2);
+    const out = map0(rexFrom);
+    const scr = document.querySelector(".cscreen.map"); if (!scr || !Progress.cur) return out;
+    if (G.part === 2) {
+      scr.classList.add("p2");
+      const J = p2J(), bar = scr.querySelector(".mbar");
+      if (!J.bike && bar) { bar.className = "mbar storied"; bar.innerHTML = '<div class="mstory" data-act="p2-bike" role="button" aria-label="Start Bike Hill"><div class="msk"><span>Level ' + P2_BIKE_NO + ': Bike Hill</span></div><p class="mst" id="mstext"></p></div><button class="big primary" data-act="p2-bike">Ride up Bike Hill ▶</button>';
+        typeStory(document.getElementById("mstext"), "Rex is riding his bike to Grandpa's house! Answer fast to pedal up the hill. Slow or wrong answers roll you back.", 400); }
+      else if (J.done && bar) { const i = bar.querySelector(".minfo"); if (i) i.innerHTML = "<b>Part 2 complete!</b> Reginald rescued Princess Rosabella."; const b = bar.querySelector("[data-act=ending-replay]"); if (b) { b.dataset.act = "p2-ending"; b.textContent = "Watch the ending ▶"; } }
+      const mh = scr.querySelector(".mtop .mtitle"); if (mh) mh.textContent = "WEST";
+      scr.querySelectorAll(".mshop, .mtrophy").forEach(el => el.remove && el.remove());
+    }
+    if (p2Unlocked()) {   // the slide arrow: on the East map it points left (west), on the West map right (east)
+      const west = G.part !== 2, a = document.createElement("button");
+      a.className = "p2arrow " + (west ? "toWest" : "toEast"); a.dataset.act = west ? "p2-west" : "p2-east"; a.setAttribute("aria-label", west ? "Slide to the West map (Part 2)" : "Slide to the East map (Part 1)");
+      a.innerHTML = west ? '<span class="ar">◀</span><span class="tx">WEST</span>' : '<span class="tx">EAST</span><span class="ar">▶</span>';
+      (scr.querySelector(".mwrap") || scr).appendChild(a);
+    }
+    return out;
+  };
+}
+function p2SlideTo(part) {   // slide the current map out, the other map in
+  const w = document.querySelector(".cscreen.map .mapsvg"), dir = part === 2 ? 1 : -1;
+  const go = () => { if (part === 2) p2Enter(); else p2Leave(); if (Progress.cur) Progress.save(); mapScreen(); const n = document.querySelector(".cscreen.map .mapsvg"); if (n && ANIM) { n.style.transform = "translateX(" + (-dir * 60) + "%)"; n.style.opacity = "0"; requestAnimationFrame(() => requestAnimationFrame(() => { n.style.transition = "transform .45s ease-out, opacity .45s"; n.style.transform = ""; n.style.opacity = ""; })); } };
+  SFX.step();
+  if (w && ANIM) { w.style.transition = "transform .35s ease-in, opacity .35s"; w.style.transform = "translateX(" + (dir * 60) + "%)"; w.style.opacity = "0"; setTimeout(go, 330); } else go();
+}
+// math-minute backdrops for the Part 2 landmarks (own canvas, so Part 1's scene cache is never touched)
+{ const sync0 = syncScene;
+  syncScene = function () {
+    const on = G.part === 2 && G.screen !== "title";
+    document.body.classList.toggle("p2", G.part === 2);
+    let cv = document.getElementById("p2scene"); const work = document.getElementById("work");
+    if (!on) { if (cv) cv.hidden = true; return sync0(); }
+    sync0();
+    if (!work) return;
+    if (!cv) { cv = document.createElement("canvas"); cv.id = "p2scene"; cv.setAttribute("aria-hidden", "true"); const s0 = document.getElementById("scenecv"); work.insertBefore(cv, s0 ? s0.nextSibling : work.firstChild); }
+    cv.hidden = false;
+    const stop = Progress.cur ? Math.max(1, Math.min(E.END_STOP, Progress.J.stop || 1)) : 1, cw = work.clientWidth || 800, ch = work.clientHeight || 600, H = 170, W = Math.max(90, Math.min(420, Math.round(H * cw / ch)));
+    const key = (G.D && G.D.bike ? "bike" : stop) + "|" + W; if (cv.dataset.k === key && cv.width === W) return; cv.dataset.k = key; cv.width = W; cv.height = H;
+    p2PaintScene(cv.getContext("2d"), W, H, G.D && G.D.bike ? 0 : stop);
+  };
+}
+function p2PaintScene(b, W, H, stop) {
+  const R = (x, y, w, h, c) => { b.fillStyle = c; b.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }, band = (cols, y0, y1) => { const h = (y1 - y0) / cols.length; cols.forEach((c, i) => R(0, y0 + i * h, W, h + 1, c)); };
+  const r = ArcadeKit.seeded(900 + stop);
+  const SK = {
+    0: [["#7cc4f2", "#9ad2f4", "#bfe2f2"], "#5aae48"], 1: [["#f0a060", "#d87850", "#9a5060"], "#1f5f6a"], 2: [["#5a7aa0", "#7a9ab8", "#a8c0d8"], "#1f4a6a"], 3: [["#bfe0f4", "#d8eefa", "#eef8ff"], "#1f4f8a"],
+    4: [["#9fd0f0", "#b8e0f8", "#d0ecff"], "#e8f4ff"], 5: [["#0e1a2c", "#13223a", "#1a2c48"], "#4a5a72"], 6: [["#1a2440", "#2a3458", "#3a4470"], "#1a3048"], 7: [["#141a2a", "#1c2438", "#242e44"], "#24402e"],
+    8: [["#2a1418", "#3a1c1c", "#4a2420"], "#34303a"], 9: [["#160c0c", "#1e1010", "#2a1414"], "#3a3236"], 10: [["#2a1a30", "#4a2a40", "#8a3a3a"], "#3a3040"], 11: [["#3a3040", "#4a4050", "#5a5060"], "#6a5a4a"] }[stop] || [["#7cc4f2", "#9ad2f4", "#bfe2f2"], "#5aae48"];
+  band(SK[0], 0, H * 0.62); R(0, H * 0.62, W, H * 0.38, SK[1]);
+  if (stop === 0) { b.fillStyle = "#5aae48"; b.beginPath(); b.moveTo(0, H * 0.75); b.quadraticCurveTo(W * 0.6, H * 0.2, W, H * 0.3); b.lineTo(W, H); b.lineTo(0, H); b.fill(); R(W * 0.78, H * 0.24, 22, 14, "#7a4a2a"); }
+  if (stop === 1 || stop === 7) for (let i = 0; i < 8; i++) R(r() * W, H * 0.64 + r() * H * 0.3, 10, 1, "rgba(255,255,255,.3)");
+  if (stop === 1) for (let i = 0; i < 6; i++) R(i * W / 6 + 4, H * 0.5, 18, H * 0.12, "#3a2a2a");
+  if (stop === 2) { R(W * 0.2, H * 0.36, W * 0.6, H * 0.3, "#4f321b"); R(W * 0.48, H * 0.06, 3, H * 0.32, "#3a2a1a"); R(W * 0.38, H * 0.1, W * 0.24, H * 0.18, "#e8e0c8"); }
+  if (stop === 3 || stop === 4) for (let i = 0; i < 10; i++) R(r() * W, H * 0.66 + r() * H * 0.28, 16, 5, "#f4faff");
+  if (stop === 4 || stop === 3) { b.fillStyle = "#e8f4ff"; for (let i = 0; i < 4; i++) { const x = i * W / 3; b.beginPath(); b.moveTo(x - 20, H * 0.62); b.lineTo(x + 20, H * 0.2 + (i % 2) * 20); b.lineTo(x + 60, H * 0.62); b.fill(); } }
+  if (stop === 5 || stop === 9) for (let y = H * 0.62; y < H; y += 10) for (let x = (y / 10 % 2) * 8; x < W; x += 16) R(x, y, 15, 9, stop === 5 ? "#9fd3f0" : "#7a4a3a");
+  if (stop === 6) { R(W * 0.45, H * 0.12, 16, H * 0.5, "#f4f0e8"); R(W * 0.45, H * 0.3, 16, 6, "#c0392b"); R(W * 0.44, H * 0.06, 18, 8, "#ffd23f"); b.fillStyle = "rgba(255,240,160,.18)"; b.beginPath(); b.moveTo(W * 0.46, H * 0.1); b.lineTo(0, 0); b.lineTo(0, H * 0.3); b.fill(); }
+  if (stop === 7) for (let i = 0; i < 9; i++) R(r() * W, H * 0.3 + r() * H * 0.3, 2, 2, "#b8ffd8");
+  if (stop === 8) { for (let i = 0; i < 6; i++) R(i * W / 6, H * 0.5 - (i % 3) * 10, W / 6 - 2, H * 0.5, "#2a2630"); for (let i = 0; i < 8; i++) R(r() * W, H * 0.9 + r() * 10, 6, 2, "#ff7a1a"); }
+  if (stop === 9 || stop === 10) for (let i = 0; i < 3; i++) { const x = W * (0.2 + i * 0.3); R(x, H * 0.3, 3, 8, "#5a3a1a"); R(x - 1, H * 0.26, 5, 5, "#ff9a2a"); }
+  if (stop === 10) { R(W * 0.4, 0, W * 0.2, H * 0.62, "#4a4050"); R(W * 0.47, H * 0.2, 8, 12, "#ffe9a8"); }
+  if (stop === 11) { for (let x = 0; x < W; x += 30) { R(x + 8, H * 0.1, 10, H * 0.3, "#a8323a"); R(x + 8, H * 0.1, 10, 3, "#ffd23f"); } for (let y = H * 0.62; y < H; y += 12) for (let x = (y / 12 % 2) * 12; x < W; x += 24) R(x, y, 12, 12, "#8a7a6a"); }
+}
+
+// ================= Bike Hill (the bridge from Part 1) and the Castle Duel: both run on the duel engine =================
+let P2_DUEL_ORIG = null;
+function p2SwapDuel(list) {
+  if (!P2_DUEL_ORIG) P2_DUEL_ORIG = DUEL_LEVELS.slice();
+  const tri = list[0].key !== "bike" && E.p2Plan(o => Progress.opState(o), "mixed").mode === "tri";
+  const k = tri ? 1.5 : 1;   // three-number problems get 1.5x the time at every speed step
+  DUEL_LEVELS.splice(0, DUEL_LEVELS.length, ...list.map(L => Object.assign({}, L, { SPIN_SECS: +(L.SPIN_SECS * k).toFixed(2), STRIKE_SECS: +(L.STRIKE_SECS * k).toFixed(2), CLASH_SECS: +(L.CLASH_SECS * k).toFixed(2), FLIP_SECS: +(L.FLIP_SECS * k).toFixed(2) })));
+}
+function p2RestoreDuel() { if (P2_DUEL_ORIG) { DUEL_LEVELS.splice(0, DUEL_LEVELS.length, ...P2_DUEL_ORIG); P2_DUEL_ORIG = null; } }
+Object.assign(DUEL_LAND, { hall: 186, stairs: 196, wall: 194 });
+Object.assign(DUEL_EDGE, { hall: 161, stairs: 177, wall: 177, bridge: 193 });
+{ const ss0 = setStop; setStop = function (op, stop) { return ss0(G.part === 2 && (G.p2bikeArm || (G.D && G.D.bike)) ? "mixed" : op, stop); }; }
+Object.defineProperty(Progress, "J", { configurable: true, get() { if (G.part === 2) { if (G.p2bikeArm || (G.D && G.D.bike)) return P2_BIKE_J; return p2J(this.cur); } return this.cur.journey; } });
+function p2BikeStart(test) {
+  p2Enter(); arcCleanup(); overlay(null); cine(null); if (!test) ARCT = null;
+  if (test) { ARCT = null; if (!DUELT) DUELT = { snap: JSON.stringify(Progress.cur) }; DUELT.lv = 1; DUELT.p2 = true; DUELT.bike = true; }
+  P2_BIKE_J.best.done = !!p2J().bike || !!test;   // the per-move duel points pay on the first climb only
+  G.p2bikeArm = true; p2SwapDuel([P2_BIKE, P2_BIKE, P2_BIKE, P2_BIKE]);
+  duelScreen({ lv: 4 });
+  G.p2bikeArm = false;
+  if (!G.D) { p2RestoreDuel(); return; }
+  G.D.bike = true; G.D.p2 = true; G.D.test = !!test; duelHeader(); duelHint(); syncScene();
+}
+{ const scr0 = duelScreen, stop0 = duelStop, head0 = duelHeader, hint0 = duelHint, lose0 = duelLose, win0 = duelWin, out0 = duelOut, tend0 = duelTestEnd, msg0 = setMsg, draw0 = duelDraw;
+  duelScreen = function (opts) {
+    if (G.part !== 2 || G.p2bikeArm) return scr0(opts);
+    p2SwapDuel(P2_CASTLE); scr0(opts);
+    if (!G.D) { p2RestoreDuel(); return; }
+    G.D.p2 = true; duelHeader(); duelHint();
+  };
+  duelStop = function (keepTest) { stop0(keepTest); p2RestoreDuel(); };
+  duelHeader = function () { head0(); const D = G.D; if (D && D.bike) { $("#h-level").textContent = ""; $("#h-lvname").textContent = "Level " + P2_BIKE_NO + ": Bike Hill"; } };
+  duelHint = function () { const D = G.D; if (D && D.bike) return setMsg("Answer fast to pedal up the hill! Slow or wrong answers roll Rex back.", "good"); return hint0(); };
+  duelLose = function () {
+    const D = G.D; if (!(D && D.bike)) return lose0();
+    D.phase = "lose"; G.cur = null; renderEq(); SFX.bump(); setMsg("Whoa! Rex rolled all the way down. Try again!", "bad");
+    duelAnim("p2roll", 120, () => { D.p = 0; D.from = 0; D.run = []; D.phase = "restart"; if (D.stats) D.stats.restarts++; duelAnim("restart", 60, () => { D.phase = "fight"; duelNext(); }); });
+  };
+  duelWin = function () {
+    const D = G.D; if (!(D && D.p2)) return win0();
+    G.cur = null; renderEq(); SFX.win();
+    if (D.bike) {
+      D.phase = "win"; setMsg("Rex made it to the top of Bike Hill!", "quick");
+      return duelAnim("p2top", 170, () => {
+        D.phase = "done"; hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 60);
+        const test = !!DUELT, J = p2J();
+        if (!test) { const first = !J.bike; J.bike = true; if (first) Progress.earn(E.levelPoints(4), "lv2:bike", false); Progress.save(); Progress.sync(); }
+        duelStop(test);
+        p2Cine(P2_SCENES.cabin.concat(P2_SCENES.raid), () => { if (test) { duelTestRestore(); return arcTestMenu(); } mapScreen(); });
+      });
+    }
+    D.phase = "win"; setMsg("Splash! Bart tumbled into the moat! Rosabella is free!", "quick");
+    duelAnim("win", 170, () => {
+      D.phase = "done"; hold("menu", true); confetti(innerWidth / 2, innerHeight / 3, 60);
+      if (DUELT) { duelStop(true); return p2Cine(P2_SCENES.ending, () => { duelTestRestore(); arcTestMenu(); }, { end: true }); }
+      Progress.earn(E.PTS.MISSION, "mission", false);   // (the earn wrapper makes this "mission2": paid once, Part 2 only)
+      { const J = Progress.J; if (J.stop === E.END_STOP && !J.done) E.nextJourney(J); Progress.save(); Progress.sync(); }
+      duelStop(); p2Cine(P2_SCENES.ending, () => mapScreen(), { end: true });
+    });
+  };
+  duelOut = function () {
+    if (G.part !== 2 || DUELT) return out0();
+    duelStop(); hold("menu", true);
+    afterSafe(() => overlay('<div class="kick">' + esc(questLevelLabel(E.END_STOP, Progress.J.level || 1)) + '</div><h1>Out of lives!</h1><p>Bart got away this time. A math minute earns more lives, then the duel starts over at ' + esc(questLevelLabel(E.END_STOP, 1)) + '.</p>' +
+      '<div class="btnrow"><button class="big secondary" data-act="map">Map</button><button class="big primary" data-act="stop">Math minute ▶</button></div>', "duelout"));
+  };
+  duelTestEnd = function (won) {
+    if (!(DUELT && DUELT.p2)) return tend0(won);
+    const lv = DUELT.lv || 1, best = G.D ? G.D.best : lv, bike = !!DUELT.bike;
+    duelStop(); hold("menu", true);
+    overlay('<div class="kick">Arcade Test · ' + (bike ? "Bike Hill" : P2_END_NAME) + "</div><h1>" + (won ? "Cleared!" : "Out of lives") + "</h1><p>" + (won ? "Test run: no points, nothing saved." : "In the real game this sends Reginald back to the math round, then the duel starts over.") + "</p>" +
+      '<div class="btnrow"><button class="big primary" data-act="p2-arctest" data-stop="' + (bike ? 0 : E.END_STOP) + '" data-level="' + (won ? 1 : Math.max(1, best)) + '">Play again</button><button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="title">Title</button></div>', "arctestend");
+  };
+  // what the duel says, in Part 2's words
+  const words = t => {
+    const D = G.D; if (!t || !D || !D.p2) return t;
+    if (D.bike) return String(t).replace("Pete strikes!", "Rex rolls back!").replace("Pete steps back.", "Up the hill!").replace("🤸 Flip! 3 in a row, fast!", "🚴 Wheelie! 3 fast in a row!").replace("🌀 Spin move!", "🚴 Pedal power!")
+      .replace("⚔️ Strike!", "🚴 Pedal!").replace("🛡️ Clash!", "Holding steady").replace("pushes Pete back", "moves you up").replace(/Pete/g, "the hill").replace(/Rex/g, "Rex");
+    return String(t).replace(/Pirate Pete/g, "Barnacle Bart").replace(/Pete/g, "Bart").replace(/Rex/g, "Reginald").replace(/the lagoon/g, "the moat").replace("tumbled down the hill", "tumbled down");
+  };
+  setMsg = function (t, cls) { return msg0(words(t), cls); };
+  duelDraw = function () {
+    const D = G.D; if (!D || !D.p2) return draw0();
+    if (D.bike) return p2BikeDraw();
+    const K = ArcadeKit, S0 = K.SPR, spr0 = K.spr, paint0 = K.paintRex, away0 = K.drawAwayTitle, bub0 = duelBubble, lab0 = duelLabel;
+    const isBart = s => s === P2Art.BART || s === P2Art.BART_RUN || (s && s.length === 3 && s[0] === P2Art.BART[0]);
+    K.SPR = Object.assign({}, S0, { cap: P2Art.BART, capRun: P2Art.BART_RUN, parrot: ["."], parrot2: ["."], hat: ["rrrrr", ".rrr."] });
+    K.spr = (b, s, x, y, flip, pal) => spr0(b, s, x, y, flip, isBart(s) ? P2Art.BART_PAL : s === K.SPR.hat ? { r: "#c0392b" } : pal);
+    K.paintRex = (c, s, x, y, flip) => { spr0(c, s, x, y, flip, P2Art.HERO_PAL); if (s.length >= 10) spr0(c, P2Art.BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, P2Art.BAND_PAL); };
+    K.drawAwayTitle = (b, W, t, H) => away0(b, W, t, H, ["BART GOT", "AWAY!"]);
+    duelBubble = (b, x, y, text) => bub0(b, x, y, /MOTHER/.test(text || "") ? "HAR HAR! BACK TO\nYER CABIN, LAD!" : /RUBY/.test(text || "") ? "" : text);
+    duelLabel = (b, text, y, col, small) => lab0(b, String(text).replace("PETE", "BART"), y, col, small);
+    try { draw0(); } finally { K.SPR = S0; K.spr = spr0; K.paintRex = paint0; K.drawAwayTitle = away0; duelBubble = bub0; duelLabel = lab0; }
+    // the drawbridge win: Rosabella runs out of the gate to Reginald
+    const a = D.anim, L = DUEL_LEVELS[D.lv - 1];
+    if (L && L.key === "bridge" && (D.phase === "win" || D.phase === "done")) {
+      const t = a && a.kind === "win" ? a.t : 170, b = D.b, gx = 20, rx = duelX(L.FWD_WIN) - DUEL_GAP - 14, px = t < 40 ? gx : Math.min(rx, gx + (t - 40) * 1.6);
+      if (t > 30) P2Art.princess(b, px, DUEL_DECK, t > 110, false);
+      if (t > 110) duelBubble(b, px, DUEL_DECK - 22, "MY HERO!");
+    }
+  };
+}
+// the castle stages (224 x 96, floor at DUEL_DECK)
+function p2BgHall(b, f) {
+  const R = (x, y, w, h, c) => duelRect(b, c, x, y, w, h);
+  R(0, 0, DUEL_W, DUEL_H, "#4a4050"); for (let y = 0; y < DUEL_DECK; y += 8) for (let x = (y / 8 % 2) * 8; x < DUEL_W; x += 16) R(x, y, 15, 7, "#544a5c");
+  for (const x of [30, 100, 170]) { R(x, 8, 18, 34, "#a8323a"); R(x, 8, 18, 3, "#ffd23f"); R(x + 7, 18, 4, 10, "#ffd23f"); R(x + 2, 42, 4, 4, "#a8323a"); R(x + 12, 42, 4, 4, "#a8323a"); }
+  for (const x of [66, 136, 206]) { R(x, 26, 3, 8, "#5a3a1a"); const k = (f >> 3) & 1; R(x - 1, 21 - k, 5, 5, "#ff9a2a"); R(x, 19 - k, 3, 3, "#ffd23f"); }
+  for (let x = 0; x < DUEL_W; x += 12) R(x, DUEL_DECK, 12, DUEL_H - DUEL_DECK, (x / 12) % 2 ? "#d8d0c0" : "#3a3440");
+  R(0, DUEL_DECK, DUEL_W, 1, "#1a1620");
+}
+function p2BgStairs(b, f) {
+  const R = (x, y, w, h, c) => duelRect(b, c, x, y, w, h);
+  R(0, 0, DUEL_W, DUEL_H, "#3e3848"); for (let i = 0; i < 12; i++) R(110 + i * 9, 56 - i * 5, 120, 5, i % 2 ? "#6a6070" : "#5a5262"); for (let i = 0; i < 12; i++) R(116 + i * 9, 56 - i * 5, 14, 5, "#a8323a");
+  R(20, 10, 40, 30, "#2a2430"); R(24, 14, 32, 22, "#6a8ab8"); R(39, 14, 2, 22, "#2a2430"); R(24, 24, 32, 2, "#2a2430");
+  R(0, DUEL_DECK, DUEL_W, DUEL_H - DUEL_DECK, "#5a5262"); R(0, DUEL_DECK, DUEL_W, 2, "#7a7082"); R(30, DUEL_DECK + 2, 170, 4, "#a8323a");
+}
+function p2BgWall(b, f) {
+  const R = (x, y, w, h, c) => duelRect(b, c, x, y, w, h);
+  duelSkyBand(b, ["#7cc4f2", "#93d0f3", "#acdcf2", "#c8e6ee"], 12); R(0, 48, DUEL_W, 20, "#7aa060"); duelClouds(b, f, 12);
+  R(176, 0, 34, DUEL_DECK, "#6a6070"); R(172, 0, 42, 6, "#7a7082"); R(186, 14, 14, 16, "#2a2430");
+  P2Art.princess(b, 193, 30, ((f >> 5) & 1) === 1, true);   // Rosabella watching from the tower window
+  if (((f >> 6) & 3) === 0) duelBubble(b, 170, 14, "BE CAREFUL!");
+  R(0, DUEL_DECK, DUEL_W, DUEL_H - DUEL_DECK, "#6a6070"); for (let x = 0; x < DUEL_W; x += 16) R(x, DUEL_DECK - 8, 10, 8, "#7a7082"); R(0, DUEL_DECK, DUEL_W, 2, "#8a8092");
+  for (let y = DUEL_DECK + 8; y < DUEL_H; y += 8) for (let x = (y / 8 % 2) * 8; x < DUEL_W; x += 16) R(x, y, 15, 1, "#5a5262");
+}
+function p2BgBridge(b, f) {
+  const R = (x, y, w, h, c) => duelRect(b, c, x, y, w, h);
+  duelSkyBand(b, ["#f6b25a", "#e88a5a", "#c86a5a", "#9a5a6a"], 18); duelClouds(b, f, 10);
+  R(0, 6, 34, DUEL_DECK - 6, "#6a6070"); for (let x = 0; x < 34; x += 8) R(x, 2, 5, 4, "#6a6070"); R(8, 30, 20, DUEL_DECK - 30, "#2a2430");   // the castle gate
+  duelWaves(b, f, 70, "#2a5a6a", "#1f4a5a", "#9fd3e0");   // the moat
+  R(34, DUEL_DECK, 160, 6, "#8a5a2b"); for (let x = 34; x < 194; x += 8) R(x, DUEL_DECK, 1, 6, "#5a3a1a"); R(34, DUEL_DECK + 6, 160, 1, "#3a2a1a");
+  R(36, 20, 1, DUEL_DECK - 20, "#3a3a3a"); R(190, 20, 1, DUEL_DECK - 20, "#3a3a3a");   // the chains
+}
+Object.assign(DUEL_BG, { hall: p2BgHall, stairs: p2BgStairs, wall: p2BgWall, bridge: p2BgBridge });
+// Bike Hill: Rex pedals up toward the "To Grandpa's House" sign; rolling to the bottom = try again
+function p2BikeDraw() {
+  const D = G.D, b = D.b, f = D.f, a = D.anim, C = duelCfg(), K = ArcadeKit, R = (x, y, w, h, c) => duelRect(b, c, x, y, w, h);
+  const N = DUEL.BACK_LOSE + C.FWD_WIN, X0 = 26, X1 = 186, xOf = p => X0 + (p + DUEL.BACK_LOSE) / N * (X1 - X0), yOf = x => 98 - (x - 10) * 0.30;
+  duelSkyBand(b, ["#7cc4f2", "#93d0f3", "#acdcf2", "#c8e6ee", "#e2f0e8"], 20); duelClouds(b, f, 14);
+  b.fillStyle = "#4a9a40"; b.beginPath(); b.moveTo(0, DUEL_H); b.lineTo(0, yOf(0)); b.lineTo(200, yOf(200)); b.quadraticCurveTo(212, yOf(200) - 3, 224, yOf(200) - 2); b.lineTo(224, DUEL_H); b.fill();
+  b.strokeStyle = "#c8b48a"; b.lineWidth = 3; b.beginPath(); b.moveTo(0, yOf(0) + 2); b.lineTo(200, yOf(200) + 2); b.lineTo(224, yOf(200)); b.stroke();
+  for (let x = 6; x < 200; x += 23) R(x, yOf(x) + 8 + (x % 3), 2, 2, "#2f7a2a");
+  // the sign at the top and Grandpa's cabin just over the crest
+  const sx = 160, sy = yOf(160); R(sx, sy - 22, 2, 22, "#6b4a2a"); R(sx - 32, sy - 30, 70, 10, "#c8a06a"); R(sx - 32, sy - 30, 70, 1, "#e8c890");
+  b.font = K.fontS; b.fillStyle = "#3a2a1a"; b.fillText("TO GRANDPA'S", sx - 30, sy - 23);
+  { const cy = yOf(200); R(204, cy - 14, 18, 12, "#7a4a2a"); b.fillStyle = "#a8432f"; b.beginPath(); b.moveTo(201, cy - 14); b.lineTo(213, cy - 23); b.lineTo(225, cy - 14); b.fill(); R(211, cy - 8, 4, 6, "#3a2a1a"); R(206, cy - 11, 3, 3, "#ffe08a"); }
+  // where Rex is this frame
+  const ease = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u); let p = D.p, label = null, col = "#9ff07a", spin = 0, wobble = 0;
+  if (a && DUEL_STEP[a.kind] !== undefined) { const u = ease(a.t / a.dur); p = D.from + (D.p - D.from) * u; spin = a.kind === "pete" || a.kind === "timeout" ? -1 : D.p > D.from ? 1 : 0;
+    label = { pete: "ROLLING BACK!", timeout: "TOO SLOW!", clash: "HOLD ON!", rex: "PEDAL!", spin: "PEDAL POWER!", flip: "WHEELIE!" }[a.kind]; col = spin < 0 ? "#ff8a6a" : a.kind === "clash" ? "#fff" : "#9ff07a"; if (a.kind === "flip") wobble = Math.sin(Math.PI * u) * 0.35; }
+  let x = xOf(p);
+  if (a && a.kind === "p2roll") { const u = a.t / a.dur; x = xOf(-DUEL.BACK_LOSE) - u * 22; spin = -1; label = a.t < 70 ? "WHOA!" : "TRY AGAIN!"; col = "#ff8a6a"; }
+  if (a && a.kind === "restart") { x = xOf(0) * Math.min(1, a.t / 40) + xOf(-DUEL.BACK_LOSE) * (1 - Math.min(1, a.t / 40)); label = "PEDAL UP!"; col = "#ffd23f"; }
+  if (a && a.kind === "enter") { x = -14 + (xOf(0) + 14) * Math.min(1, a.t / 70); if (a.t > 40) label = "LEVEL " + P2_BIKE_NO + ": BIKE HILL"; col = "#ffd23f"; }
+  if (D.phase === "win" || D.phase === "done") { const t = a && a.kind === "p2top" ? a.t : 170; x = xOf(C.FWD_WIN) + t * 0.5; label = t > 30 ? "GRANDPA'S HOUSE!" : null; col = "#ffd23f"; }
+  const y = yOf(Math.max(0, Math.min(x, 200))), ang = -0.29 + wobble;
+  // the bike and Rex (10-year-old Rex: big hat, no beard)
+  b.save(); b.translate(Math.round(x), Math.round(y)); b.rotate(ang);
+  const wr = (f * (spin || 0) * 0.2), wheel = cx => { b.strokeStyle = "#1a1a1a"; b.lineWidth = 1.5; b.beginPath(); b.arc(cx, -4, 4, 0, 7); b.stroke(); b.fillStyle = "#8a8a8a"; b.fillRect(cx + Math.cos(wr) * 3 - 0.5, -4 + Math.sin(wr) * 3 - 0.5, 1, 1); };
+  wheel(-7); wheel(7); b.fillStyle = "#c0392b"; b.fillRect(-7, -6, 14, 2); b.fillRect(-1, -11, 2, 6); b.fillRect(5, -11, 2, 5); b.fillRect(4, -12, 4, 1);
+  K.spr(b, K.SPR.stand.slice(0, 11), -5, -22, false, REX_KID_PAL); K.spr(b, INTRO_SPR.hat, -7, -24, false, INTRO_PAL);
+  const leg = Math.sin(f * 0.3 * (spin || 0.2)) * 2; b.fillStyle = "#3b4a6b"; b.fillRect(-2, -11, 2, 4 + leg); b.fillRect(1, -11, 2, 4 - leg);
+  b.restore();
+  if (a && a.kind === "p2roll" && a.t > 20 && a.t < 100) duelDust(b, x, y, a.t);
+  duelBoard(!!(G.cur && D.phase === "fight"), x > 108 ? 0 : DUEL_W, 0);   // the board sits on the side away from the rider
+  if (label && (!a || a.t / a.dur < 0.9 || a.kind === "enter")) duelLabel(b, label, 88, col);
+  // HUD: the level, and the hill track (the yellow dot is Rex)
+  b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(0, 0, DUEL_W, 10); b.font = K.fontS; b.fillStyle = "#ffd23f"; b.fillText("LV " + P2_BIKE_NO + " BIKE HILL", 4, 8);
+  const n = N + 1, sw = 9, x0 = DUEL_W - 4 - n * sw;
+  for (let s = -DUEL.BACK_LOSE; s <= C.FWD_WIN; s++) { const xx = x0 + (s + DUEL.BACK_LOSE) * sw; b.fillStyle = s === D.p ? "#ffd23f" : s < 0 ? "#ff8a6a" : s > 0 ? "#9ff07a" : "#ffffff"; b.fillRect(xx, 3, s === D.p ? 6 : 4, s === D.p ? 5 : 4); }
+  if (D.phase === "done" || (a && a.kind === "p2top" && a.t > 140)) { b.fillStyle = "rgba(11,24,48," + Math.min(1, ((a ? a.t : 170) - 140) / 30).toFixed(2) + ")"; b.fillRect(0, 0, DUEL_W, DUEL_H); }
+}
+
+// ================= Part 2 cutscenes: the cabin, the raid, the landmark transitions and the ending =================
+// a scene = { draw(b, t, W, H), lines: [{ who: "rex"|"mom"|"narr"|"pete", name, text }] } ; Space / tap types out the line or goes on
+let P2C = null;
+const P2_WHO = { rex: "rex", gpa: "pete", narr: "narr", reg: "rex", bart: "pete", prin: "mom", gma: "mom", pilot: "narr", hermit: "pete" };
+function p2Cine(scenes, then, opts) {
+  opts = opts || {};
+  if (P2C) p2CineStop();
+  arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
+  cine('<div class="cscreen intro p2cine" id="p2cine"><div class="iwrap"><canvas id="p2cv" width="256" height="144" aria-label="Story scene"></canvas>' +
+    '<div class="ibox" id="p2box" hidden><div class="iname" id="p2name"></div><div class="itext" id="p2text"></div><div class="inext" id="p2next">▼</div></div></div>' +
+    '<button class="iskip" data-act="p2-cine-skip">Skip ▶▶</button><button class="tmute imute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
+    '<div class="ihint">Tap or press Space to go on</div></div>', "intro");
+  audio();
+  const cv = document.getElementById("p2cv"), b = cv.getContext("2d");
+  const C = P2C = { scenes, then, si: 0, li: -1, n: 0, t: 0, lt: 0, bc: { n: 0 }, raf: 0, last: performance.now(), acc: 0, wait: 0, end: !!opts.end, L: [] };
+  const on = (t, ev, fn, cap) => { t.addEventListener(ev, fn, cap); C.L.push([t, ev, fn, cap]); };
+  const next = () => {
+    const sc = C.scenes[C.si]; if (!sc) return;
+    const L = sc.lines[C.li];
+    if (L && C.n < L.text.length) { C.n = L.text.length; return; }   // first tap: show the whole line
+    C.li++; C.n = 0; C.wait = 0;
+    if (C.li >= sc.lines.length) { C.si++; C.li = 0; C.t = 0; if (C.si >= C.scenes.length) return p2CineFinish(); }
+    C.lt = 0; showLine();
+  };
+  const showLine = () => { const sc = C.scenes[C.si], L = sc && sc.lines[C.li], box = document.getElementById("p2box"); if (!box) return; if (!L) { box.hidden = true; return; } box.hidden = false; document.getElementById("p2name").textContent = L.name || ""; document.getElementById("p2text").textContent = ""; document.getElementById("p2next").style.visibility = "hidden"; };
+  C.next = next;
+  on(document.getElementById("p2cine"), "click", e => { if (e.target.closest("button")) return; next(); });
+  on(document, "keydown", e => { if (!P2C || e.repeat) return; if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); e.stopImmediatePropagation(); next(); } else if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); p2CineFinish(); } }, true);
+  C.li = 0; showLine();
+  const tick = now => {
+    if (P2C !== C) return;
+    C.acc += Math.min(200, now - C.last); C.last = now;
+    while (C.acc >= 1000 / 60) {
+      C.acc -= 1000 / 60; C.t++; C.lt++;
+      const sc = C.scenes[C.si], L = sc && sc.lines[C.li];
+      if (L && C.n < L.text.length) { if (C.wait > 0) C.wait--; else if (C.lt > (sc.delay || 20)) { const a = C.n; C.n++; const ch = L.text[a]; C.wait = ch === "," ? 14 : ".!?".indexOf(ch) >= 0 && L.text[a + 1] === " " ? 30 : 1; typedBlips(L.text, a, C.n, C.bc, P2_WHO[L.who] || "narr"); } }
+    }
+    const sc = C.scenes[C.si]; if (!sc) return;
+    b.clearRect(0, 0, 256, 144); sc.draw(b, C.t, 256, 144);
+    const L = sc.lines[C.li], tx = document.getElementById("p2text");
+    if (L && tx) { const s = L.text.slice(0, C.n); if (tx.textContent !== s) tx.textContent = s; document.getElementById("p2next").style.visibility = C.n >= L.text.length ? "visible" : "hidden"; }
+    C.raf = requestAnimationFrame(tick);
+  };
+  C.raf = requestAnimationFrame(tick);
+}
+function p2CineStop() { const C = P2C; if (!C) return; cancelAnimationFrame(C.raf); C.L.forEach(([t, ev, fn, cap]) => t.removeEventListener(ev, fn, cap)); P2C = null; }
+function p2CineFinish() { const C = P2C; if (!C) return; p2CineStop(); cine(null); hold("menu", false); if (C.end) flashScores(); if (C.then) C.then(); }
+// --- scene painters ---
+const p2R = (b, x, y, w, h, c) => { b.fillStyle = c; b.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+function p2Kid(b, x, y, flip, t, walk) { const K = ArcadeKit, st = walk && ((t >> 3) & 1) ? K.SPR.walk : K.SPR.stand; K.spr(b, st, Math.round(x) - 5, Math.round(y) - 16, flip, REX_KID_PAL); K.spr(b, INTRO_SPR.hat, Math.round(x) - 7, Math.round(y) - 18, flip, INTRO_PAL); }
+function p2Sky(b, cols) { cols.forEach((c, i) => p2R(b, 0, i * 15, 256, 16, c)); }
+function p2Cabin(b, t, opts) {   // Grandpa's cabin: log walls, a fire, a rocking chair, a door on the right
+  opts = opts || {};
+  p2R(b, 0, 0, 256, 144, "#6b4223"); for (let y = 0; y < 104; y += 9) { p2R(b, 0, y, 256, 8, y % 18 ? "#7a4c28" : "#86552d"); p2R(b, 0, y + 8, 256, 1, "#4a2c14"); }
+  p2R(b, 0, 104, 256, 40, "#5a3818"); for (let y = 110; y < 144; y += 8) p2R(b, 0, y, 256, 1, "#46290f");
+  p2R(b, 20, 50, 46, 54, "#8a8a92"); p2R(b, 28, 72, 30, 32, "#1a1010"); const fl = (t >> 3) & 1;   // fireplace
+  p2R(b, 32, 92 - fl, 22, 12, "#ff7a1a"); p2R(b, 36, 86 + fl, 14, 10, "#ffd23f"); p2R(b, 40, 82, 6, 6, "#fff2a8"); p2R(b, 16, 46, 54, 5, "#5a3418");
+  p2R(b, 96, 40, 30, 24, "#4a2c14"); p2R(b, 99, 43, 24, 18, opts.night ? "#2b2d6b" : "#9fd8ff"); p2R(b, 110, 43, 2, 18, "#4a2c14");   // window
+  p2R(b, 140, 58, 26, 20, "#5a3418"); p2R(b, 143, 61, 20, 14, "#c8b48a"); p2R(b, 146, 64, 6, 6, "#c0392b");   // a picture of a ship
+  const dx = 222, open = opts.door || 0; p2R(b, dx - 2, 62, 24, 42, "#3a2210"); p2R(b, dx, 64, 20, 40, open ? "#ffd98a" : "#8a5a2b"); if (!open) p2R(b, dx + 15, 84, 2, 2, "#f3c65a");
+  p2R(b, 60, 102, 120, 3, "#a44a3a");   // rug
+}
+function p2Chair(b, x, t) { const r = Math.round(Math.sin(t / 20) * 1.5); p2R(b, x - 9, 70 + r, 3, 32, "#5a3418"); p2R(b, x - 9, 88 + r, 18, 3, "#5a3418"); p2R(b, x + 6, 91 + r, 3, 11, "#5a3418"); p2R(b, x - 12, 102, 24, 2, "#3a2210"); }
+function p2Village(b, t, fire) {
+  p2Sky(b, fire ? ["#e88a5a", "#d87850", "#c86a5a", "#9a5a6a", "#7a4a6a", "#5a3a5a"] : ["#7cc4f2", "#93d0f3", "#acdcf2", "#c8e6ee", "#e2f0e8", "#f2e3c0"]);
+  p2R(b, 0, 90, 256, 54, "#5aae48"); p2R(b, 0, 112, 256, 32, "#c8b48a");
+  for (let i = 0; i < 4; i++) { const x = 8 + i * 62; p2R(b, x, 62, 44, 30, "#e9d8b0"); b.fillStyle = "#a8432f"; b.beginPath(); b.moveTo(x - 4, 62); b.lineTo(x + 22, 46); b.lineTo(x + 48, 62); b.fill(); p2R(b, x + 18, 76, 9, 16, "#6b4a2a");
+    if (fire && i % 2 === 0) for (let k = 0; k < 4; k++) { const s = ((t >> 2) + k * 3 + i) % 9; p2R(b, x + 10 + k * 8, 44 - s * 2, 6, 6, "rgba(90,90,100,.6)"); } }
+  p2R(b, 200, 112, 56, 32, "#2a6290"); for (let x = 204; x < 256; x += 12) p2R(b, x + ((t >> 4) & 3), 118, 6, 1, "#9fd3f0");   // the sea at the right
+  // Bart's ship waiting off shore
+  p2R(b, 214, 98, 40, 10, "#3a2a1a"); p2R(b, 232, 66, 2, 32, "#2a1a0a"); p2R(b, 224, 70, 18, 16, "#1a1a1a"); p2R(b, 230, 74, 6, 6, "#f4f0e8");
+}
+function p2Carry(b, x, y, flip, t) {   // Bart running with Rosabella over his shoulder
+  P2Art.bart(b, (t >> 3) & 1, x, y, flip);
+  b.save(); b.translate(Math.round(x) + (flip ? -2 : 2), Math.round(y) - 18); b.rotate(flip ? Math.PI / 2 : -Math.PI / 2); P2Art.princess(b, 0, 6, ((t >> 4) & 1) === 1, flip); b.restore();
+}
+const P2_SCENES = {
+  cabin: [
+    { draw: (b, t) => { p2Cabin(b, t); p2Chair(b, 100, t); P2Art.grandpa(b, 100, 102, false); p2Kid(b, Math.min(150, 236 - t * 0.9), 104, true, t, t < 95); },
+      lines: [{ who: "rex", name: "REX", text: "Hi, Grandpa! I made it all the way up Bike Hill!" },
+        { who: "gpa", name: "GRANDPA REGINALD", text: "Well done, Rex! Come sit by the fire. Did I ever tell you about the time I chased Barnacle Bart?" },
+        { who: "rex", name: "REX", text: "Barnacle Bart? Who's that?" },
+        { who: "gpa", name: "GRANDPA REGINALD", text: "Long ago, when I was young and had a fine red beard... a pirate named Barnacle Bart raided our village. Let me tell you the story." }] }],
+  raid: [
+    { draw: (b, t) => { p2Village(b, t, true); const x = 40 + (t * 0.8) % 260; p2Carry(b, Math.min(x, 200), 112, false, t); if (t > 30) P2Art.crew(b, Math.min(200, x - 30), 112, false); if (t > 50) P2Art.crew(b, Math.min(200, x - 52), 112, false); if (x < 200 && ((t >> 5) & 1)) P2Art.bubble(b, Math.min(x, 200) - 10, 64, "HELP! HELP!\nSAVE ME!", 80); },
+      lines: [{ who: "narr", name: "", text: "One morning, Barnacle Bart and his crew came ashore and raided the village." },
+        { who: "prin", name: "PRINCESS ROSABELLA", text: "Help! Help! Save me!" },
+        { who: "bart", name: "BARNACLE BART", text: "HAR HAR! The princess is coming with me!" }] },
+    { draw: (b, t) => { p2Village(b, t, true); P2Art.hero(b, "stand", 60, 96, false); p2R(b, 200, 98, 56, 10, "#3a2a1a"); if ((t >> 4) & 1) P2Art.bubble(b, 50, 60, "STOP!", 40); },
+      lines: [{ who: "reg", name: "YOUNG REGINALD", text: "Stop! Bring her back, Bart!" },
+        { who: "narr", name: "", text: "Bart's ship sailed west, past Port Town, toward the far lands. Reginald set out after it..." }] }],
+  ending: [
+    { draw: (b, t) => { p2Sky(b, ["#f6b25a", "#e88a5a", "#c86a5a", "#9a5a6a", "#7a4a6a", "#5a3a5a"]); p2R(b, 0, 100, 256, 44, "#2a5a6a"); p2R(b, 40, 96, 176, 6, "#8a5a2b"); p2R(b, 0, 30, 40, 72, "#6a6070");
+        P2Art.hero(b, "stand", 110, 80, false); P2Art.princess(b, 138, 96, true, true); for (let i = 0; i < 5; i++) { const k = (t + i * 23) % 90; p2R(b, 124 + Math.sin(i + t / 9) * 8, 70 - k * 0.4, 2, 2, "#ff6a8a"); } },
+      lines: [{ who: "prin", name: "PRINCESS ROSABELLA", text: "My hero! Thank you, Reginald!" },
+        { who: "narr", name: "", text: "Barnacle Bart climbed out of the moat, dripping wet, and sailed far, far away. He never came back." }] },
+    { draw: (b, t) => { p2Cabin(b, t, { night: true, door: t > 40 && t < 120 ? 1 : 0 }); p2Chair(b, 100, t); P2Art.grandpa(b, 100, 102, false); p2Kid(b, 140, 104, true, t, false); if (t > 60) P2Art.grandma(b, Math.max(190, 232 - (t - 60) * 0.6), 104, true); },
+      lines: [{ who: "gpa", name: "GRANDPA REGINALD", text: "And that, Rex, is how I rescued the princess." },
+        { who: "rex", name: "REX", text: "Wow, Grandpa! What happened to Princess Rosabella?" },
+        { who: "narr", name: "", text: "Just then, the cabin door opened and Grandma walked in." },
+        { who: "rex", name: "REX", text: "Hi, Grandma Rose!" }] },
+    { draw: (b, t) => { p2R(b, 0, 0, 256, 144, "#0b1830"); for (let i = 0; i < 30; i++) p2R(b, (i * 53) % 256, (i * 29) % 100, 1, 1, "#fff"); b.font = ArcadeKit.font; b.fillStyle = "#ffd23f"; b.textAlign = "center"; b.fillText("THE END", 128, 70); b.font = ArcadeKit.fontS; b.fillStyle = "#f8ecc8"; b.fillText("MAN VS. MATH: FACT FAMILIES", 128, 88); b.textAlign = "left"; },
+      lines: [{ who: "narr", name: "", text: "You conquered Fact Families! Great job!" }] }]
+};
+// the physical transition after each landmark (its 4th level)
+function p2TransScene(stop) {
+  const card = P2_CARD[stop - 1], skies = { day: ["#7cc4f2", "#93d0f3", "#acdcf2", "#c8e6ee", "#e2f0e8", "#f2e3c0"], ice: ["#bfe0f4", "#cfe8f8", "#d8eefa", "#e2f2fc", "#eef8ff", "#f4faff"], night: ["#0e1a2c", "#13223a", "#1a2c48", "#22365a", "#2a4068", "#33507a"], fire: ["#2a1418", "#3a1c1c", "#4a2420", "#5a2a20", "#6a3020", "#7a3a22"] };
+  const sea = (b, t, c) => { p2R(b, 0, 100, 256, 44, c || "#2a6290"); for (let x = 0; x < 256; x += 14) p2R(b, (x + t / 2) % 256, 108 + (x % 3) * 9, 7, 1, "#9fd3f0"); };
+  const D = {
+    1: (b, t) => { p2Sky(b, skies.day); sea(b, t); p2R(b, 160, 70, 90, 32, "#4f321b"); p2R(b, 200, 20, 3, 52, "#3a2a1a"); const x = Math.min(150, 10 + t * 0.6); p2R(b, x - 12, 98, 24, 5, "#8a5426"); P2Art.hero(b, "stand", x - 5, 82, false); },
+    2: (b, t) => { p2Sky(b, skies.day); sea(b, t); p2R(b, 140, 60, 116, 40, "#4f321b"); P2Art.bart(b, 0, 200, 60, true); if (t > 30 && t < 110) P2Art.bubble(b, 150, 22, "SNIP!", 36); const x = Math.max(40, 130 - t * 0.6); p2R(b, x - 12, 98, 24, 5, "#e8e0c8"); P2Art.hero(b, "stand", x - 5, 82, false); p2R(b, x + 4, 88, 5, 4, "#7a3b12"); },
+    3: (b, t) => { p2Sky(b, skies.ice); sea(b, t, "#1f4f8a"); for (let i = 0; i < 4; i++) p2R(b, 20 + i * 54, 98, 40, 6, "#f4faff"); b.fillStyle = "#e8f4ff"; b.beginPath(); b.moveTo(150, 100); b.lineTo(230, 20); b.lineTo(256, 100); b.fill(); P2Art.helper(b, 200, 98, true, "#3a5a8a"); P2Art.hero(b, "stand", Math.min(150, 20 + t * 0.6), 82, false); if (t > 40) P2Art.bubble(b, 150, 50, "UP THE RIDGE!", 70); },
+    4: (b, t) => { p2Sky(b, skies.ice); b.fillStyle = "#f4faff"; b.beginPath(); b.moveTo(0, 40); b.lineTo(256, 130); b.lineTo(0, 144); b.fill(); p2R(b, 0, 130, 256, 14, "#9fd3f0"); const x = Math.min(240, (t * 1.6) % 300); P2Art.hero(b, "duck", x - 5, 40 + x * 0.35 - 4, false); },
+    5: (b, t) => { p2Sky(b, skies.night); p2R(b, 0, 104, 256, 40, "#3a4a5a"); p2R(b, 170, 20, 18, 84, "#f4f0e8"); p2R(b, 170, 50, 18, 8, "#c0392b"); p2R(b, 168, 12, 22, 10, "#3a3a3a"); p2R(b, 60, 100, 30, 6, "#5a3a1a"); const up = Math.min(16, t * 0.3); P2Art.hero(b, "stand", 70, 100 - up, false); },
+    6: (b, t) => { p2Sky(b, skies.night); sea(b, t, "#1a3048"); p2R(b, 40, 20, 18, 84, "#f4f0e8"); p2R(b, 38, 12, 22, 10, "#ffd23f"); b.fillStyle = "rgba(255,240,160,.25)"; b.beginPath(); b.moveTo(56, 16); b.lineTo(256, 70); b.lineTo(256, 100); b.fill(); p2R(b, 200, 88, 40, 10, "#3a2a1a"); p2R(b, 218, 60, 2, 28, "#2a1a0a"); p2R(b, 210, 64, 16, 14, "#1a1a1a");
+      b.strokeStyle = "#8a8a8a"; b.beginPath(); b.moveTo(58, 26); b.lineTo(170, 100); b.stroke(); const k = Math.min(1, t / 120); P2Art.hero(b, "climb", 58 + 108 * k - 5, 26 + 74 * k - 2, false); },
+    7: (b, t) => { p2Sky(b, skies.night); p2R(b, 0, 100, 256, 44, "#24402e"); for (let i = 0; i < 12; i++) p2R(b, (i * 37) % 256, 60 + (i * 13) % 30, 2, 2, "#b8ffd8"); P2Art.helper(b, 60, 100, false, "#5a4a3a"); const x = Math.min(200, 90 + Math.max(0, t - 40) * 0.6); p2R(b, x - 12, 102, 24, 5, "#8a5426"); P2Art.hero(b, "stand", x - 5, 86, false); if (t < 80) P2Art.bubble(b, 40, 60, "TAKE MY SKIFF!", 74); },
+    8: (b, t) => { p2Sky(b, skies.fire); p2R(b, 0, 96, 256, 48, "#2a2630"); p2R(b, 110, 96, 36, 6, "#555"); for (let x = 112; x < 146; x += 6) p2R(b, x, 96, 2, 6, "#222"); const y = t < 50 ? 80 : Math.min(140, 80 + (t - 50) * 1.4); P2Art.hero(b, "stand", 122, y, false); },
+    9: (b, t) => { p2R(b, 0, 0, 256, 144, "#1e1010"); for (let y = 0; y < 144; y += 10) for (let x = (y / 10 % 2) * 10; x < 256; x += 20) p2R(b, x, y, 19, 9, "#2a1414"); p2R(b, 100, 104, 50, 4, "#000"); const y = t < 40 ? 88 : Math.max(10, 88 - (t - 40) * 1.2); P2Art.hero(b, "climb", 120, y, false); },
+    10: (b, t) => { p2Sky(b, skies.fire); p2R(b, 100, 0, 60, 144, "#4a4050"); p2R(b, 118, 30, 24, 28, "#2a2430"); P2Art.princess(b, 130, 58, ((t >> 4) & 1) === 1, false); if ((t >> 5) & 1) P2Art.bubble(b, 150, 20, "HELP! HELP!\nSAVE ME!", 80); P2Art.hero(b, "stand", 40, 120, false); }
+  };
+  const lines = [{ who: "narr", name: "", text: card }];
+  if (stop === 2) lines.unshift({ who: "prin", name: "PRINCESS ROSABELLA", text: "Help! Help! Save me!" });
+  if (stop === 10) lines.push({ who: "reg", name: "YOUNG REGINALD", text: "Hold on, Rosabella! I'm coming!" });
+  const out = [{ draw: D[stop], lines }];
+  if (stop === 5) {   // the Frozen Vaults near-rescue (placeholder lines: P2_VAULT_HOOK)
+    out.unshift({ draw: (b, t) => { p2Sky(b, skies.night); p2R(b, 0, 104, 256, 40, "#3a4a5a"); p2R(b, 170, 20, 18, 84, "#f4f0e8"); p2R(b, 168, 12, 22, 10, "#3a3a3a"); P2Art.hero(b, "stand", 60, 88, false); P2Art.princess(b, 130, 104, true, true); P2Art.bart(b, (t >> 3) & 1, 156, 104, true); },
+      lines: [{ who: "narr", name: "", text: P2_VAULT_HOOK.rescue }, { who: "bart", name: "BARNACLE BART", text: P2_VAULT_HOOK.bart }, { who: "narr", name: "", text: P2_VAULT_HOOK.after }] });
+    out.pop(); out.push({ draw: D[5], lines: [{ who: "narr", name: "", text: "Reginald climbed out of the top hatch, right at the foot of the lighthouse." }] });
+  }
+  if (stop === 6) lines.push({ who: "narr", name: "", text: "The beam lit up Bart's ship, hiding out in Lantern Marsh!" });
+  return out;
+}
+{ const ab0 = afterBeat;
+  afterBeat = function (from) {
+    if (G.part !== 2 || !Progress.cur || DUELT) return ab0(from);
+    const J = Progress.J, done = from && J.stop === from + 1 && (J.level || 1) === 1 && !(p2J().seen || {})["t" + from];   // just finished a landmark's 4th level
+    if (!done) return ab0(from);
+    p2J().seen["t" + from] = 1; Progress.save();
+    p2Cine(p2TransScene(from), () => ab0(from));
+  };
+}
+
+// ================= teacher tools, the Arcade Test rows, the click handler, CSS and debug hooks =================
+{ const intro0 = introScreen; introScreen = function (kind, opts) { G.p2EndTest = !!(opts && opts.test); G.p2Proceed = false; return intro0(kind, opts); }; }
+{ const tp0 = teacherPanel;
+  teacherPanel = function () {
+    tp0();
+    const card = document.querySelector("#overlay-root .card"); if (!card) return;
+    const T = G.p2tp = G.p2tp || { stop: 0, level: 1 }, nm = s => s === 0 ? "Bike Hill" : s === E.END_STOP ? P2_END_NAME : P2_NAMES[s - 1];
+    const lvNo = T.stop === 0 ? P2_BIKE_NO : p2LevelNo(T.stop, T.level);
+    const sec = document.createElement("div"); sec.className = "p2tp";
+    sec.innerHTML = '<h2 style="margin-top:16px">Part 2 · West map</h2><div class="seg">' +
+      Array.from({ length: 12 }, (_, s) => '<button data-act="p2-tpstop" data-stop="' + s + '" class="' + (T.stop === s ? "sel" : "") + '">' + (s === 0 ? "Bike" : s === E.END_STOP ? "Duel" : s) + "</button>").join("") + "</div>" +
+      (T.stop ? '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-act="p2-tplevel" data-level="' + l + '" class="' + (T.level === l ? "sel" : "") + '">' + (T.stop === E.END_STOP ? "Stage " : "Level ") + l + "</button>").join("") + "</div>" : "") +
+      '<p style="font-size:.85rem;margin:6px 0 0">Level ' + lvNo + ": " + esc(nm(T.stop)) + (T.stop === 0 ? " · the duel-style hill climb after level 44" : T.stop === E.END_STOP ? " · 4-stage sword duel (Great Hall, Grand Staircase, Castle Wall, Drawbridge)" : " · " + P2_ENGINE_INFO[P2_ENGINE_AT[T.stop - 1]].name + " level " + T.level) + "</p>" +
+      '<div class="btnrow"><button class="big primary" data-act="p2-tp-jump">Jump (Part 2)</button><button class="big secondary" data-act="p2-tp-play">Play this (test, nothing saved)</button><button class="big secondary" data-act="p2-tp-west">Open West map</button><button class="big secondary" data-act="p2-tp-ending">🎬 Part 2 ending</button></div>' +
+      '<p style="font-size:.82rem;margin-top:6px">Jump unlocks Part 2 on this device (Bike Hill counts as done unless you jump to Bike) and turns points off, the same as Part 1 jumps.</p>';
+    const last = card.querySelector(".btnrow:last-of-type"); card.insertBefore(sec, last || null);
+  };
+}
+{ const atm0 = arcTestMenu;
+  arcTestMenu = function () {
+    const part = G.part; G.part = 1; try { atm0(); } finally { G.part = part; document.body.classList.toggle("p2", part === 2); }
+    const tb = document.getElementById("arctable"); if (!tb) return;
+    G.part = 2; const rows = [];
+    rows.push('<div class="arcrow p2row"><div class="aln"><b>Level ' + P2_BIKE_NO + '</b><small>Part 2 · Bike Hill</small></div><div class="arclevels"><button class="arclev" data-act="p2-arctest" data-stop="0" data-level="1">' + P2_BIKE_NO + "</button></div></div>");
+    for (let s = 1; s <= E.END_STOP; s++) rows.push('<div class="arcrow p2row"><div class="aln"><b>Levels ' + mapRangeLabel(s) + '</b><small>' + esc(s === E.END_STOP ? P2_END_NAME : P2_NAMES[s - 1]) + '</small></div><div class="arclevels">' +
+      [1, 2, 3, 4].map(lv => '<button class="arclev" data-act="p2-arctest" data-stop="' + s + '" data-level="' + lv + '" aria-label="' + esc(questLevelLabel(s, lv)) + '">' + questLevelNo(s, lv) + "</button>").join("") + "</div></div>");
+    G.part = part;
+    tb.insertAdjacentHTML("beforeend", '<div class="arcrow p2head"><b>Part 2 · West map</b></div>' + rows.join(""));
+    const h = document.querySelector("#overlay-root .card h2"); if (h) h.textContent = "All 89 levels";
+  };
+}
+{ const ate0 = arcTestEnd;
+  arcTestEnd = function (won, st) {
+    const t = ARCT, L = t && ARCADE_LAYOUTS[t.eng] && ARCADE_LAYOUTS[t.eng][t.key];
+    ate0(won, st);
+    if (L && L.p2) { const nx = won ? arcTestNext(L) : null, n = document.getElementById("arcnext"); if (n && nx) n.innerHTML = "<b>Next up: Level " + p2LevelNo(nx.stop, nx.level) + " · " + esc(P2_NAMES[nx.stop - 1]) + "</b><br>starting…"; }
+  };
+}
+function p2DuelTestStart(lv) {
+  if (!Progress.cur) Progress.loginGuest();
+  arcCleanup(); ARCT = null; clearTimeout(arcTestEnd.t); arcTestEnd.tok = (arcTestEnd.tok || 0) + 1;
+  if (!DUELT) DUELT = { snap: JSON.stringify(Progress.cur) };
+  DUELT.lv = Math.max(1, Math.min(DUEL_N, lv || 1)); DUELT.p2 = true; DUELT.bike = false; overlay(null);
+  p2Enter(); Object.assign(p2J(), { op: 0, stop: E.END_STOP, level: 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1, bike: true });
+  return duelScreen({ lv: DUELT.lv });
+}
+function p2PlayTest(stop, level) {
+  overlay(null); if (!Progress.cur) Progress.loginGuest();
+  if (stop === 0) return p2BikeStart(true);
+  if (stop === E.END_STOP) return p2DuelTestStart(level);
+  p2Enter(); const built = arcLevel(stop, level); return arcScreen(built.engine, built.layout, true);
+}
+document.addEventListener("click", e => {
+  const bk = e.target.closest && e.target.closest("[data-p2bike]");
+  if (bk && bk.closest(".cscreen.map")) { e.stopImmediatePropagation(); e.preventDefault(); SFX.step(); return p2BikeStart(); }
+  const t = e.target.closest && e.target.closest("[data-act]"); if (!t) return;
+  const a = t.dataset.act;
+  if (a === "arctest-play" && G.overlay === "arctest" && G.part === 2) p2Leave();   // a Part 1 row of the Arcade Test menu
+  if (a === "ending-proceed" && INTRO && INTRO.kind === "ending") { G.p2Proceed = !G.p2EndTest && p2Unlocked(); return; }   // Part 1's ending -> "Proceed": straight to the West map
+  if (a === "ending-replay" && G.part === 2) { e.stopImmediatePropagation(); overlay(null); return p2Cine(P2_SCENES.ending, () => mapScreen(), { end: true }); }
+  if (a === "title" || a === "intro-replay") { if (G.part === 2 && a === "title") p2Leave(); return; }
+  if (!/^p2-/.test(a)) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  const T = G.p2tp = G.p2tp || { stop: 0, level: 1 };
+  if (a === "p2-west") return p2SlideTo(2);
+  if (a === "p2-east") return p2SlideTo(1);
+  if (a === "p2-bike") { SFX.step(); return p2BikeStart(); }
+  if (a === "p2-ending") return p2Cine(P2_SCENES.ending, () => mapScreen(), { end: true });
+  if (a === "p2-cine-skip") return p2CineFinish();
+  if (a === "p2-arctest") return p2PlayTest(+t.dataset.stop, +(t.dataset.level || 1));
+  if (a === "p2-tpstop") { T.stop = +t.dataset.stop; T.level = 1; return teacherPanel(); }
+  if (a === "p2-tplevel") { T.level = +t.dataset.level; return teacherPanel(); }
+  if (a === "p2-tp-play") { G.tp = null; return p2PlayTest(T.stop, T.level); }
+  if (a === "p2-tp-ending") { G.tp = null; overlay(null); p2Enter(); return p2Cine(P2_SCENES.ending, () => mapScreen(), { end: true }); }
+  if (a === "p2-tp-west") { G.tp = null; overlay(null); arcCleanup(); duelStop(); p2Enter(); return mapScreen(); }
+  if (a === "p2-tp-jump") {
+    G.tp = null; overlay(null); arcCleanup(); duelStop(); p2Enter();
+    const J = p2J(); J.bike = T.stop !== 0;
+    Object.assign(J, { op: 0, stop: Math.max(1, T.stop), level: T.stop === E.END_STOP ? 1 : T.level, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false, tp: 1 });
+    Progress.save(); return mapScreen();
+  }
+}, true);
+document.addEventListener("keydown", e => {   // the map arrow keys: [ and ] (or Shift+arrow) slide between the East and West maps
+  if (G.screen !== "map" || G.overlay || !p2Unlocked() || e.repeat) return;
+  if ((e.key === "[" || (e.shiftKey && e.key === "ArrowLeft")) && G.part !== 2) { e.preventDefault(); p2SlideTo(2); }
+  else if ((e.key === "]" || (e.shiftKey && e.key === "ArrowRight")) && G.part === 2) { e.preventDefault(); p2SlideTo(1); }
+});
+{ const st = document.createElement("style"); st.textContent =
+  ".p2arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:54px;min-height:78px;padding:10px 8px;" +
+  "background:rgba(11,24,48,.86);color:#ffd23f;border:3px solid #ffd23f;border-radius:12px;font:900 15px/1 system-ui,sans-serif;letter-spacing:.06em;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 0 rgba(0,0,0,.35)}" +
+  ".p2arrow .ar{font-size:26px}.p2arrow.toWest{left:8px}.p2arrow.toEast{right:8px}.p2arrow:hover,.p2arrow:focus-visible{background:#ffd23f;color:#0b1830}" +
+  ".cscreen.map .mwrap{position:relative}.cscreen.map .mapsvg{will-change:transform}" +
+  "#p2scene{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges}body.p2 #scenecv{visibility:hidden}" +
+  "#duckb{position:fixed;z-index:30;display:flex;align-items:center;justify-content:center;border-radius:14px;background:rgba(80,140,220,.55);color:#fff;font-weight:900;letter-spacing:.08em;border:3px solid rgba(255,255,255,.7);touch-action:none;user-select:none;-webkit-user-select:none}#duckb.on{background:rgba(80,140,220,.9)}" +
+  "#eq.tri{font-size:84px;gap:.2em}#tag .t3{color:#ffd23f}" +
+  ".arcrow.p2head{justify-content:center;padding:8px 0 2px;color:#ffd23f}" +
+  ".p2cine .ibox .iname{min-height:1em}#p2cv{width:100%;aspect-ratio:16 / 9;image-rendering:pixelated;image-rendering:crisp-edges;border:4px solid #1b2346;border-radius:6px;background:#000}";
+  document.head.appendChild(st); }
+window.__FF = window.__FF || {};
+window.__FF.p2 = { P2Art, p2J, p2Enter, p2Leave, p2Unlocked, p2BikeStart, p2PlayTest, p2DuelTestStart, p2Cine, p2CineFinish, P2_SCENES, p2TransScene, p2SlideTo, mapScreen: (...a) => mapScreen(...a), arcScreen: (...a) => arcScreen(...a), duelScreen: (...a) => duelScreen(...a), teacherPanel: (...a) => teacherPanel(...a), arcTestMenu: (...a) => arcTestMenu(...a), P2_VAULT_HOOK, P2_NAMES, afterBeat: f => afterBeat(f), syncScene: () => syncScene(), get D() { return G.D; }, get cine() { return P2C; }, G };
+// a returning player who was on the West map last time lands there again
+if (Progress.cur && Progress.cur.p2 && Progress.cur.p2.here === 2 && p2Unlocked()) G.part = 2;
+
 titleScreen();
 { const m = DEBUG && /[?&]mission=1/.exec(location.search); if (m) { if (!Progress.cur) Progress.loginGuest(); window.__FF.previewMission(); } }   // QA preview, shown at once so the title 'Tap to start' never flashes first (Joe 2026-12-02)   // QA preview: ?debug=1&mission=1 shows the Mission Accomplished screen (no points)
 { const m = DEBUG && /[?&]duel=([1-4])/.exec(location.search); if (m) setTimeout(() => window.__FF.duelLevel(+m[1]), 400); }   // QA preview: ?debug=1&duel=N opens a test duel (no points) at level N

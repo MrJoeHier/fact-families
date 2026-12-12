@@ -61,8 +61,8 @@ const FFEngine = (() => {
     if (op === "mul") return x * y === z;
     return y !== 0 && x === y * z;
   }
-  function check(f, pos, v) { const n = [f.x, f.y, f.z]; n[pos] = v; return holds(f.op, n[0], n[1], n[2]); }
-  function answerOf(f, pos) { return [f.x, f.y, f.z][pos]; }
+  function check(f, pos, v) { if (f && f.tri) return v === f.ans; const n = [f.x, f.y, f.z]; n[pos] = v; return holds(f.op, n[0], n[1], n[2]); }
+  function answerOf(f, pos) { if (f && f.tri) return f.ans; return [f.x, f.y, f.z][pos]; }
   // auto-check while typing (no Go key): "right" the moment the digits equal the answer,
   // "wrong" once as many digits as the answer are typed but they don't match, else "wait"
   function autoCheck(entry, answer) {
@@ -130,6 +130,7 @@ const FFEngine = (() => {
   // REVIEW of an exploded item (only once a whole pool is exploded): nothing changes, right or wrong. An exploded fact
   // NEVER comes back into play (Joe 2026-12-01: facts mastered only ever goes up; the list only narrows).
   function grade(st, id, correct, secs, rng) {
+    if (String(id).slice(0, 4) === "tri:") return { kind: !correct ? "wrong" : secs <= TRI_QUICK_SECS ? "quick" : secs <= TRI_SLOW_SECS ? "ok" : "slow", step: 0, exploded: false, review: true, tri: true };   // Part 2 three-term step-up: no mastery state, nothing changes
     if (st.done[id]) {
       const kind = !correct ? "wrong" : secs <= QUICK_SECS ? "quick" : secs <= SLOW_SECS ? "ok" : "slow";
       return { kind, step: 0, exploded: false, review: true };
@@ -253,7 +254,7 @@ const FFEngine = (() => {
     OP_ORDER.forEach(op => { const f = awardFirstWay(rec, op); if (f) got.push({ op, n: f, kind: "first" }); const n = awardOpMastery(rec, op); if (n) got.push({ op, n, kind: "family" }); });
     return got;
   }
-  function answerPoints(correct, firstTry, secs) { if (!correct || !firstTry) return 0; return secs <= QUICK_SECS ? PTS.QUICK : secs <= SLOW_SECS ? PTS.OK : 0; }
+  function answerPoints(correct, firstTry, secs, tri) { if (!correct || !firstTry) return 0; const q = tri ? TRI_QUICK_SECS : QUICK_SECS, sl = tri ? TRI_SLOW_SECS : SLOW_SECS; return secs <= q ? PTS.QUICK : secs <= sl ? PTS.OK : 0; }
   function timeBonus(secsLeft) { return Math.max(0, Math.floor(Math.max(0, +secsLeft || 0) * PTS.PER_SEC + 1e-6)); }
   function roundBonus(win, mistakes, secsLeft) { return win ? { perfect: mistakes === 0 ? PTS.PERFECT : 0, time: timeBonus(secsLeft) } : { perfect: 0, time: 0 }; }
   function levelPoints(level) { return PTS.LEVEL[Math.max(1, Math.min(LEVELS, level | 0 || 1)) - 1]; }
@@ -301,7 +302,41 @@ const FFEngine = (() => {
     const t = rescale10xParts(rec), add = Math.max(0, t.levels + t.coins + t.first + t.family + t.mission);
     p.paid[RESCALE_KEY] = 1; p.total = (+p.total || 0) + add; return add;
   }
-  return { RESCALE_KEY, OLD_PTS, rescale10x, rescale10xParts, QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
+
+  // ---- PART 2 math (Joe t496u / t497u, 2026-12-11) ----
+  // Part 2 keeps pulling facts that are NOT mastered yet. Inside one operation the existing form gate applies: once every form A
+  // ("2 + 2 = __") of that operation has exploded, form B ("__ + 2 = 4") and form C ("2 + __ = 4", stored as B0 / B1) unlock together.
+  // When a landmark's own operation is mastered all three ways, the operations that are still unmastered sub in for it. Once ALL FOUR
+  // operations are mastered all three ways, the landmark steps up to three-term mental-math problems (triItem) in its own operation.
+  const TRI_QUICK_SECS = 3.0, TRI_SLOW_SECS = 7.5;   // a slightly more generous quick window for three numbers
+  function p2Plan(stateOf, stopOp) {
+    const unm = ops => ops.filter(o => !opMastered(stateOf(o), o));
+    const home = stopOp === "mixed" ? OP_ORDER.slice() : [stopOp];
+    let use = unm(home), sub = false;
+    if (!use.length) { use = unm(OP_ORDER); sub = use.length > 0; }
+    if (!use.length) return { mode: "tri", op: stopOp, ops: [], sub: false };
+    return { mode: "facts", ops: use, sub };
+  }
+  function p2Pool(ops) { return [].concat(...ops.map(o => poolFor(o, FORM_B_FROM))); }
+  // three-term problems: exact whole-number answers, never negative, every division step clean. Mixed = left to right "+/-" or "x then +".
+  function triItem(op, rng) {
+    rng = rng || Math.random;
+    const R = (a, b) => a + Math.floor(rng() * (b - a + 1));
+    let k = op === "mixed" ? ["mixA", "mixM"][R(0, 1)] : op, t, ans;
+    if (k === "add") { const a = R(1, 9), b = R(1, 9), c = R(1, 9); t = [a, "+", b, "+", c]; ans = a + b + c; }
+    else if (k === "sub") { const b = R(1, 9), c = R(1, 9), a = Math.min(20, b + c + R(0, 9)); t = [a, OPS.sub, b, OPS.sub, c]; ans = a - b - c; }
+    else if (k === "mul") { let a, b, c; do { a = R(2, 5); b = R(2, 5); c = R(2, 5); } while (a * b * c > 100); t = [a, OPS.mul, b, OPS.mul, c]; ans = a * b * c; }
+    else if (k === "div") { let a, b, c, q; do { q = R(1, 9); b = R(2, 5); c = R(2, 5); a = q * b * c; } while (a > 100); t = [a, OPS.div, b, OPS.div, c]; ans = q; }
+    else if (k === "mixA") { const a = R(2, 9), b = R(1, 9), c = R(1, Math.min(9, a + b)); t = [a, "+", b, OPS.sub, c]; ans = a + b - c; }
+    else { const a = R(2, 9), b = R(2, 9), c = R(1, 9); t = [a, OPS.mul, b, "+", c]; ans = a * b + c; }
+    return { id: "tri:" + k + ":" + t.join(""), op: op, tri: true, terms: t, ans, pos: 3, form: "T", review: true, x: t[0], y: t[2], z: ans };
+  }
+  function triValue(t) {   // left to right, x before + (the only mixed shape is a x b + c); used by the tests
+    if (t[1] === OPS.mul && t[3] === "+") return t[0] * t[2] + t[4];
+    const ap = (v, o, w) => o === "+" ? v + w : o === OPS.sub ? v - w : o === OPS.mul ? v * w : v / w;
+    return ap(ap(t[0], t[1], t[2]), t[3], t[4]);
+  }
+  return { TRI_QUICK_SECS, TRI_SLOW_SECS, p2Plan, p2Pool, triItem, triValue, RESCALE_KEY, OLD_PTS, rescale10x, rescale10xParts, QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
     SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, STOP_OPS, LEVELS, opAtStop, mixedState, upgradeJourney, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
     autoCheck, newJourney, bestPos, touchBest, canMoveTo, moveTo, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
     OP_FIRST_BONUS, firstWayPool, opFirstMastered, awardFirstWay, remaining, eligible, formAId, formReady, conquered, livesFor, PTS, OP_MASTERY_BONUS, opMasteryPool, opMastered, awardOpMastery, awardDueOpMastery, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };

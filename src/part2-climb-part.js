@@ -1,0 +1,206 @@
+/* ===== PART 2 Climb (Donkey Kong style), opt-in for Part 2 only: moving pulley elevators (vertical) and ferry platforms (sideways),
+   direction-switching conveyor floors, bouncy hammocks that launch Reginald up two floors, and lantern flames that roam the floors and
+   CLIMB LADDERS after him. Floors are one-way girders (you can pass up through them, never fall through). Field 224 x 256. ===== */
+const P2Climb = (() => {
+  const W = 224, H = 256;
+  const DEF = { walk: 0.95, climbSpd: 0.75, grav: 0.18, jumpV: -2.3, springV: -5.75, fallDie: 58, timeLimit: 150, flameSpeed: 0.5, flameClimb: 0.42, flameEvery: 460, maxFlames: 2, flameFirst: 90, convSpd: 0.55 };
+  const ease = (a, b, f, per, ph) => a + (b - a) * (0.5 - 0.5 * Math.cos(2 * Math.PI * ((f + (ph || 0)) % per) / per));
+  function create(canvas, layout, opts) {
+    const L = layout, sk = L.skin || {}, rex = { x: L.start.x, y: L.start.y, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, plat: null, apex: 0, lad: null };
+    let G, clock = 0, flames = [], spawnT = 0, springsT = {}, got = new Set();
+    const coinList = (L.coins || []).map((c, i) => ({ x: c[0], y: c[1], i }));
+    const statics = L.floors.map((f, i) => ({ id: "f" + i, y: f[0], x1: f[1], x2: f[2] }));
+    function movers(f) {
+      const out = [];
+      (L.elevators || []).forEach((e, i) => { const y = ease(e.y2, e.y1, f, e.period, e.phase), y0 = ease(e.y2, e.y1, f - 1, e.period, e.phase); out.push({ id: "e" + i, y, x1: e.x, x2: e.x + e.w, dy: y - y0, dx: 0, mover: e }); });
+      (L.hmovers || []).forEach((m, i) => { const x = ease(m.x1, m.x2 - m.w, f, m.period, m.phase), x0 = ease(m.x1, m.x2 - m.w, f - 1, m.period, m.phase); out.push({ id: "h" + i, y: m.y, x1: x, x2: x + m.w, dx: x - x0, dy: 0, mover: m }); });
+      return out;
+    }
+    let mv = movers(0);
+    const surfaces = () => statics.concat(mv);
+    const byId = id => surfaces().find(s => s.id === id);
+    const convDir = c => c.dir * (Math.floor(clock / (c.flip || 1e9)) % 2 ? -1 : 1);
+    const convAt = (x, y) => (L.conveyors || []).find(c => Math.abs(c.y - y) < 0.6 && x >= c.x1 && x <= c.x2);
+    const floorAt = (x, y) => statics.find(s => Math.abs(s.y - y) < 0.6 && x >= s.x1 - 1 && x <= s.x2 + 1);
+    function respawn() {
+      Object.assign(rex, { x: L.start.x, y: L.start.y, vx: 0, vy: 0, state: "ground", face: 1, plat: null, lad: null, apex: L.start.y });
+      const f0 = surfaces().find(s => Math.abs(s.y - rex.y) < 0.6 && rex.x >= s.x1 && rex.x <= s.x2); rex.plat = f0 ? f0.id : null;
+      flames = []; spawnT = G ? G.K.flameFirst : DEF.flameFirst; clock = 0;
+      (L.flames || []).forEach(f => flames.push({ x: f[0], y: f[1], dir: f[2] || 1, st: "walk", cool: 0 }));
+    }
+    function die(kind, text) { G.die(kind, rex.x, text); }
+    function updateFlames() {
+      const K = G.K;
+      if (--spawnT <= 0 && flames.length < K.maxFlames && L.flameSpawn) { spawnT = K.flameEvery; const sp = L.flameSpawn; flames.push({ x: sp[0], y: sp[1], dir: sp[2] || -1, st: "walk", cool: 30 }); G.sfx("throw"); }
+      flames.forEach(fl => {
+        if (fl.cool > 0) fl.cool--;
+        if (fl.st === "climb") {
+          fl.y += fl.vy * K.flameClimb;
+          if ((fl.vy < 0 && fl.y <= fl.lad.y1) || (fl.vy > 0 && fl.y >= fl.lad.y2)) { fl.y = fl.vy < 0 ? fl.lad.y1 : fl.lad.y2; fl.st = "walk"; fl.cool = 50; fl.dir = G.rng() < 0.5 ? -1 : 1; }
+          return;
+        }
+        const f = floorAt(fl.x, fl.y); if (!f) { fl.y += 2; if (fl.y > H + 20) fl.dead = true; return; }
+        const c = convAt(fl.x, fl.y); fl.x += fl.dir * K.flameSpeed + (c ? convDir(c) * K.convSpd * 0.6 : 0);
+        if (fl.x < f.x1 + 3) { fl.x = f.x1 + 3; fl.dir = 1; } if (fl.x > f.x2 - 3) { fl.x = f.x2 - 3; fl.dir = -1; }
+        if (fl.cool) return;
+        for (const ld of (L.ladders || [])) {
+          if (Math.abs(fl.x - ld.x) > 0.8) continue;
+          const up = Math.abs(fl.y - ld.y2) < 0.6, down = Math.abs(fl.y - ld.y1) < 0.6; if (!up && !down) continue;
+          const toward = (up && rex.y < fl.y - 4) || (down && rex.y > fl.y + 4);
+          if (G.rng() < (toward ? 0.75 : 0.25)) { fl.st = "climb"; fl.lad = ld; fl.vy = up ? -1 : 1; fl.x = ld.x; }
+          fl.cool = 40; break;
+        }
+      });
+      flames = flames.filter(f => !f.dead);
+    }
+    function update() {
+      const K = G.K, inp = G.input; clock++; mv = movers(clock);
+      if (clock / 60 >= K.timeLimit) return die("time");
+      const dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+      if (dx) rex.face = dx;
+      if (rex.state === "climb") {
+        const ld = rex.lad; let moved = false;
+        if (inp.up) { rex.y -= K.climbSpd; moved = true; } else if (inp.down) { rex.y += K.climbSpd; moved = true; }
+        if (moved) rex.anim++;
+        if (rex.y <= ld.y1) { rex.y = ld.y1; rex.state = "ground"; const f = floorAt(rex.x, rex.y); rex.plat = f ? f.id : null; }
+        else if (rex.y >= ld.y2) { rex.y = ld.y2; rex.state = "ground"; const f = floorAt(rex.x, rex.y); rex.plat = f ? f.id : null; }
+      } else if (rex.state === "ground") {
+        let s = byId(rex.plat);
+        if (s && s.mover) { rex.x += s.dx; rex.y = s.y; }
+        const ladUp = (L.ladders || []).find(ld => Math.abs(rex.x - ld.x) < 4 && Math.abs(rex.y - ld.y2) < 1.5);
+        const ladDn = (L.ladders || []).find(ld => Math.abs(rex.x - ld.x) < 4 && Math.abs(rex.y - ld.y1) < 1.5);
+        if (inp.up && ladUp) { rex.state = "climb"; rex.lad = ladUp; rex.x = ladUp.x; return; }
+        if (inp.down && ladDn) { rex.state = "climb"; rex.lad = ladDn; rex.x = ladDn.x; return; }
+        rex.vx = dx * K.walk; rex.x += rex.vx; if (dx) rex.anim++;
+        const c = s && !s.mover && convAt(rex.x, rex.y); if (c) rex.x += convDir(c) * K.convSpd;
+        rex.x = Math.max(4, Math.min(W - 4, rex.x));
+        if (inp.jumpQ > 0 || inp.jumpTap) { inp.jumpQ = 0; inp.jumpTap = false; rex.vy = K.jumpV; rex.state = "air"; rex.apex = rex.y; rex.plat = null; G.sfx("jump"); S.jumps++; return; }
+        for (let i = 0; i < (L.springs || []).length; i++) { const sp = L.springs[i]; if (Math.abs(rex.y - sp.y) < 0.6 && Math.abs(rex.x - sp.x) < 6) { rex.vy = K.springV; rex.state = "air"; rex.apex = rex.y; rex.plat = null; springsT[i] = 24; G.sfx("bonus"); return; } }
+        s = byId(rex.plat);
+        if (!s || rex.x < s.x1 - 2 || rex.x > s.x2 + 2) { rex.state = "air"; rex.vy = 0.3; rex.apex = rex.y; rex.plat = null; }
+      } else {
+        const y0 = rex.y; rex.vy = Math.min(4, rex.vy + K.grav); rex.y += rex.vy; rex.x = Math.max(4, Math.min(W - 4, rex.x + rex.vx * 0.9)); rex.apex = Math.min(rex.apex, rex.y);
+        if (rex.vy > 0) {
+          const land = surfaces().filter(s => rex.x >= s.x1 - 2 && rex.x <= s.x2 + 2 && y0 <= s.y + 0.8 + Math.max(0, -(s.dy || 0)) && rex.y >= s.y - 0.01).sort((a, b) => a.y - b.y)[0];
+          if (land) { rex.y = land.y; rex.state = "ground"; rex.plat = land.id; rex.vy = 0; if (rex.y - rex.apex > K.fallDie) return die("fall", "OOF!"); }
+        }
+        if (rex.y > H + 8) return die("fall", "OOPS!");
+      }
+      coinList.forEach(c => { if (!got.has(c.i) && Math.abs(rex.x - c.x) < 7 && Math.abs(rex.y - 8 - c.y) < 10) { got.add(c.i); G.coin(c.x, c.y, c.i); } });
+      updateFlames();
+      if (rex.inv <= 0) for (const fl of flames) if (Math.abs(fl.x - rex.x) < 6 && Math.abs((fl.y - 5) - (rex.y - 8)) < 10) return die("hit", "OUCH!");
+      const g = L.goal; if (rex.state === "ground" && Math.abs(rex.y - g.y) < 1 && rex.x >= g.x1 && rex.x <= g.x2) { G.win(); }
+      Object.keys(springsT).forEach(k => { if (springsT[k] > 0) springsT[k]--; });
+    }
+    // ---- drawing ----
+    const R = (b, x, y, w, h, c) => { b.fillStyle = c; b.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    let bg = null;
+    function background() {
+      const c = document.createElement("canvas"); c.width = W; c.height = H; const b = c.getContext("2d"), sky = sk.sky || ["#0b1a3a", "#17305e", "#2a4a7a"];
+      sky.forEach((col, i) => R(b, 0, i * H / sky.length, W, H / sky.length + 1, col));
+      const rnd = ArcadeKit.seeded(L.seed || 7);
+      if (sk.scene === "barge") {   // the side of Bart's barnacle-crusted ship: wet planks, portholes, barnacles; the sea at the bottom
+        for (let y = 20; y < 236; y += 8) { R(b, 0, y, W, 7, (y >> 3) & 1 ? "#5a3a20" : "#4f321b"); R(b, 0, y + 7, W, 1, "#2a1a0e"); }
+        for (let i = 0; i < 70; i++) R(b, rnd() * W, 20 + rnd() * 210, 2, 2, rnd() < 0.5 ? "#c8c8bc" : "#9a9a8e");
+        for (const [x, y] of [[40, 50], [184, 92], [56, 176], [170, 210], [112, 134]]) { R(b, x - 6, y - 6, 12, 12, "#2a1a0e"); R(b, x - 4, y - 4, 8, 8, "#9fc8e8"); R(b, x - 3, y - 3, 3, 3, "#e8f6ff"); }
+        R(b, 0, 244, W, 12, "#1f4f7a"); for (let x = 0; x < W; x += 12) R(b, x, 244, 6, 1, "#9fd3ff");
+      } else if (sk.scene === "lighthouse") {   // inside Stormlight Lighthouse: round stone walls, a stormy window, big brass gears
+        for (let y = 16; y < H; y += 10) for (let x = ((y / 10) & 1) * 10 - 10; x < W; x += 20) { R(b, x, y, 19, 9, (x + y) % 3 ? "#5a5e6a" : "#50545e"); }
+        for (const [x, y] of [[36, 60], [176, 140]]) { R(b, x - 12, y - 18, 24, 32, "#2a2e38"); R(b, x - 10, y - 16, 20, 28, "#2c3e6b"); R(b, x - 10, y - 4, 20, 16, "#1f2e52"); R(b, x - 1, y - 16, 2, 28, "#2a2e38"); R(b, x - 10, y - 2, 20, 2, "#2a2e38"); }
+        for (const [x, y, r] of [[112, 96, 16], [196, 40, 10], [20, 196, 12]]) { b.fillStyle = "#8a6a2a"; b.beginPath(); b.arc(x, y, r, 0, 7); b.fill(); b.fillStyle = "#c8a04a"; b.beginPath(); b.arc(x, y, r - 4, 0, 7); b.fill(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; R(b, x + Math.cos(a) * r - 2, y + Math.sin(a) * r - 2, 4, 4, "#8a6a2a"); } R(b, x - 2, y - 2, 4, 4, "#4a3a1a"); }
+      } else {   // Cinder Spire: castle stone, banners and torches
+        for (let y = 16; y < H; y += 12) for (let x = ((y / 12) & 1) * 12 - 12; x < W; x += 24) R(b, x, y, 23, 11, (x * 3 + y) % 5 ? "#4a3e52" : "#433849");
+        for (const x of [30, 194]) { R(b, x - 8, 40, 16, 40, "#8a1f2a"); R(b, x - 8, 80, 8, 6, "#8a1f2a"); R(b, x, 80, 8, 4, "#8a1f2a"); R(b, x - 3, 52, 6, 6, "#ffd23f"); }
+        for (const [x, y] of [[100, 180], [140, 90]]) { R(b, x - 1, y, 3, 8, "#5a3a20"); R(b, x - 2, y - 5, 5, 5, "#ff9a2a"); R(b, x - 1, y - 7, 3, 3, "#ffd23f"); }
+        R(b, 92, 20, 40, 14, "#1d2148"); for (let i = 0; i < 6; i++) R(b, 94 + rnd() * 36, 22 + rnd() * 10, 1, 1, "#fff");
+      }
+      return c;
+    }
+    function drawFloor(b, x1, x2, y) {
+      const w = x2 - x1, sc = sk.scene;
+      if (sc === "barge") { R(b, x1, y, w, 5, "#a8703a"); R(b, x1, y, w, 1, "#d9a066"); R(b, x1, y + 5, w, 1, "#4a2a10"); for (let x = x1 + 6; x < x2; x += 14) R(b, x, y + 2, 1, 1, "#4a2a10"); }
+      else if (sc === "lighthouse") { R(b, x1, y, w, 5, "#7a7f8e"); R(b, x1, y, w, 1, "#b8bccb"); R(b, x1, y + 5, w, 1, "#2a2e38"); for (let x = x1 + 4; x < x2; x += 10) R(b, x, y + 2, 2, 1, "#3a3e48"); }
+      else { R(b, x1, y, w, 6, "#8a7f8e"); R(b, x1, y, w, 1, "#c8bcc8"); R(b, x1, y + 6, w, 1, "#2a2230"); for (let x = x1 + 8; x < x2; x += 16) R(b, x, y + 1, 1, 5, "#5a5060"); }
+    }
+    function drawWorld(b) {
+      if (!bg) bg = background(); b.drawImage(bg, 0, 0);
+      const f = G.S.frame;
+      // ladders
+      (L.ladders || []).forEach(ld => { const rope = sk.scene === "barge", side = rope ? "#c8a46a" : "#b0b4c0"; R(b, ld.x - 5, ld.y1, 1, ld.y2 - ld.y1, side); R(b, ld.x + 4, ld.y1, 1, ld.y2 - ld.y1, side); for (let y = ld.y1 + 3; y < ld.y2; y += 5) R(b, ld.x - 5, y, 10, 1, side); });
+      statics.forEach(s => drawFloor(b, s.x1, s.x2, s.y));
+      // conveyors: a dark belt with chevrons running the way it moves right now (it switches every few seconds; a warning blink first)
+      (L.conveyors || []).forEach(c => {
+        const d = convDir(c), warn = c.flip && (clock % c.flip) > c.flip - 50 && ((f >> 3) & 1);
+        R(b, c.x1, c.y, c.x2 - c.x1, 5, "#2a2a30"); R(b, c.x1, c.y, c.x2 - c.x1, 1, warn ? "#ff8a3a" : "#5a5a66");
+        for (let x = c.x1 + ((f * (d > 0 ? 1 : -1) * 0.5) % 8 + 8) % 8; x < c.x2 - 3; x += 8) { const col = warn ? "#ff8a3a" : "#ffd23f"; if (d > 0) { R(b, x, c.y + 1, 1, 1, col); R(b, x + 1, c.y + 2, 1, 1, col); R(b, x, c.y + 3, 1, 1, col); } else { R(b, x + 1, c.y + 1, 1, 1, col); R(b, x, c.y + 2, 1, 1, col); R(b, x + 1, c.y + 3, 1, 1, col); } }
+        R(b, c.x1 - 2, c.y - 1, 4, 7, "#8a6a2a"); R(b, c.x2 - 2, c.y - 1, 4, 7, "#8a6a2a");
+      });
+      // hammocks / spring nets
+      (L.springs || []).forEach((sp, i) => { const dip = springsT[i] > 0 ? 3 : 1; b.fillStyle = "#e8d8a8"; for (let k = -8; k <= 8; k++) { const yy = sp.y - 4 + Math.round(dip * (1 - (k * k) / 64)); b.fillRect(sp.x + k, yy, 1, 1); if (k % 3 === 0) b.fillRect(sp.x + k, yy - 1, 1, 1); } R(b, sp.x - 10, sp.y - 8, 2, 8, "#6a4a2a"); R(b, sp.x + 8, sp.y - 8, 2, 8, "#6a4a2a"); });
+      // elevators (a crate platform on pulley ropes) and ferry platforms
+      mv.forEach(s => { if (s.id[0] === "e") { R(b, s.x1 + 3, 14, 1, s.y - 14, "#c8a46a"); R(b, s.x2 - 4, 14, 1, s.y - 14, "#c8a46a"); R(b, s.x1 + 1, 13, s.x2 - s.x1 - 2, 3, "#8a6a2a"); }
+        R(b, s.x1, s.y, s.x2 - s.x1, 4, "#c8904f"); R(b, s.x1, s.y, s.x2 - s.x1, 1, "#f0c890"); R(b, s.x1, s.y + 4, s.x2 - s.x1, 1, "#4a2a10"); });
+      coinList.forEach(c => { if (!got.has(c.i)) G.drawCoin(c.x, c.y); });
+      // the goal at the top
+      const g = L.goal, gx = (g.x1 + g.x2) / 2;
+      if (g.kind === "princess") { P2Art.bart(b, false, gx + 18, g.y, true); P2Art.princess(b, gx - 2, g.y, (f >> 4) & 1, false); if (((f / 120) | 0) % 2 === 0) P2Art.bubble(b, gx - 2, g.y - 26, "HELP! HELP!\nSAVE ME!"); }
+      else if (g.kind === "beacon") { R(b, gx - 10, g.y - 24, 20, 24, "#3a3e48"); R(b, gx - 8, g.y - 22, 16, 14, G.S.mode === "win" ? "#fff6a8" : "#8a8a6a"); R(b, gx - 12, g.y - 26, 24, 3, "#8a6a2a"); R(b, gx - 4, g.y - 32, 8, 6, "#8a6a2a"); }
+      else if (g.kind === "door") { R(b, gx - 9, g.y - 22, 18, 22, "#2a1a0e"); R(b, gx - 7, g.y - 20, 14, 20, "#6b3e1f"); R(b, gx + 3, g.y - 11, 2, 2, "#ffd23f"); if (L.window) { R(b, gx + 18, g.y - 44, 16, 18, "#1d2148"); P2Art.princess(b, gx + 26, g.y - 26, (f >> 4) & 1, true); if (((f / 140) | 0) % 2 === 0) P2Art.bubble(b, gx + 10, g.y - 48, "HELP! HELP!\nSAVE ME!"); } }
+      else { R(b, gx - 2, g.y - 20, 2, 20, "#c8c8c8"); R(b, gx, g.y - 20, 12, 8, "#ffd23f"); }
+      flames.forEach(fl => P2Art.flame(b, fl.x, fl.y, f + (fl.x | 0)));
+    }
+    function drawRex(b) { P2Art.heroAt(b, rex.state === "air" ? "jump" : rex.state === "climb" ? "climb" : (rex.vx ? "walk" : "stand"), rex.x, rex.y, rex.face < 0, rex.anim); }
+    const S = { jumps: 0 };
+    G = ArcadeKit.makeGame(canvas, layout, opts, {
+      knobs: Object.assign({}, DEF), rex,
+      respawn, update, drawWorld, drawRex,
+      hud: b => P2Art.hudClock(b, G.K.timeLimit - clock / 60),
+      drawWin: (b, t) => { if (L.winBubble && t < 200) P2Art.bubble(b, 112, 90, L.winBubble); },
+      coinTotal: () => coinList.length,
+      api: GG => (P2Art.useHero(GG), { applyCollected(list) { (list || []).forEach(i => got.add(i)); GG.S.coins = got.size; }, get flames() { return flames; }, get clock() { return clock; }, teleport(x, y) { rex.x = x; rex.y = y; rex.state = "air"; rex.vy = 0; } })
+    });
+    respawn();
+    return G.api;
+  }
+  return { create, DEF };
+})();
+// ---- the 12 Part 2 climb levels: Barnacle Barge (2), Stormlight Lighthouse (6), Cinder Spire (10) ----
+const P2_CLIMB_T = {
+  hull: { floors: [[240, 0, 224], [198, 0, 224], [156, 0, 224], [114, 0, 224], [72, 0, 224], [36, 64, 172]], ladders: [[196, 198, 240], [28, 156, 198], [120, 114, 156], [196, 72, 114], [100, 36, 72]],
+    coins: [[60, 228], [150, 186], [80, 144], [170, 102], [40, 60], [140, 24]], start: [16, 240], goal: [150, 172, 36], flameSpawn: [80, 36, 1] },
+  pulley: { floors: [[240, 0, 224], [198, 0, 96], [198, 136, 224], [156, 0, 96], [156, 136, 224], [114, 0, 96], [114, 136, 224], [72, 0, 96], [72, 136, 224], [36, 40, 184]],
+    ladders: [[24, 198, 240], [60, 156, 198], [200, 114, 156], [160, 72, 114], [176, 36, 72]], elevators: [{ x: 96, w: 40, y1: 72, y2: 198, period: 360 }],
+    coins: [[150, 228], [30, 186], [180, 144], [40, 102], [60, 60], [116, 24]], start: [200, 240], goal: [44, 70, 36], flameSpawn: [150, 36, -1] },
+  bounce: { floors: [[240, 0, 224], [198, 0, 224], [156, 100, 224], [114, 0, 150], [72, 60, 224], [36, 110, 224]],
+    ladders: [[200, 198, 240], [180, 156, 198], [130, 72, 114], [200, 36, 72]], springs: [{ x: 24, y: 198 }],
+    conveyors: [{ y: 198, x1: 56, x2: 168, dir: 1, flip: 150 }, { y: 72, x1: 80, x2: 186, dir: -1, flip: 130 }],
+    coins: [[110, 228], [130, 144], [200, 144], [40, 102], [100, 102], [150, 60], [140, 24]], start: [16, 240], goal: [190, 220, 36], flameSpawn: [150, 36, -1] },
+  gauntlet: { floors: [[240, 0, 224], [198, 0, 80], [198, 150, 224], [156, 0, 140], [114, 120, 224], [72, 0, 140], [36, 176, 224]],
+    ladders: [[40, 198, 240], [20, 156, 198], [130, 72, 114]], hmovers: [{ y: 198, x1: 80, x2: 150, w: 28, period: 300 }], springs: [{ x: 204, y: 198 }],
+    conveyors: [{ y: 114, x1: 140, x2: 224, dir: -1, flip: 140 }], elevators: [{ x: 140, w: 36, y1: 36, y2: 72, period: 320 }],
+    coins: [[120, 228], [100, 144], [40, 144], [180, 102], [30, 60], [100, 60], [200, 24]], start: [12, 240], goal: [196, 222, 36], flameSpawn: [60, 72, 1] }
+};
+function p2ClimbLayout(t, o) {
+  const T = P2_CLIMB_T[t], m = !!o.mirror, X = x => m ? W2_CL - x : x, span = (a, b) => m ? [W2_CL - b, W2_CL - a] : [a, b];
+  const lay = { title: o.title, skin: o.skin, seed: o.seed || 3, hint: o.hint || "",
+    floors: T.floors.map(f => [f[0]].concat(span(f[1], f[2]))), ladders: T.ladders.map(l => ({ x: X(l[0]), y1: l[1], y2: l[2] })),
+    elevators: (T.elevators || []).map(e => Object.assign({}, e, { x: m ? W2_CL - e.x - e.w : e.x, period: Math.round(e.period * (o.elev || 1)) })),
+    hmovers: (T.hmovers || []).map(h => Object.assign({}, h, span(h.x1, h.x2).reduce((a, v, i) => (a[i ? "x2" : "x1"] = v, a), {}), { period: Math.round(h.period * (o.elev || 1)) })),
+    springs: (T.springs || []).concat(o.springs || []).map(s => ({ x: X(s.x), y: s.y })),
+    conveyors: (T.conveyors || []).concat(o.conveyors || []).map(c => Object.assign({}, c, span(c.x1, c.x2).reduce((a, v, i) => (a[i ? "x2" : "x1"] = v, a), {}), { dir: m ? -c.dir : c.dir })),
+    coins: T.coins.map(c => [X(c[0]), c[1]]), start: { x: X(T.start[0]), y: T.start[1] },
+    goal: Object.assign({ kind: o.goalKind || "flag" }, span(T.goal[0], T.goal[1]).reduce((a, v, i) => (a[i ? "x2" : "x1"] = v, a), {}), { y: T.goal[2] }),
+    flameSpawn: [X(T.flameSpawn[0]), T.flameSpawn[1], m ? -T.flameSpawn[2] : T.flameSpawn[2]], window: !!o.window, winBubble: o.winBubble || "",
+    knobs: Object.assign({}, o.knobs || {}), winLine: o.winLine || "" };
+  return lay;
+}
+const W2_CL = 224;
+const P2_CLIMB_SKIN = { barge: { scene: "barge", sky: ["#0d1a33", "#14284a", "#1d3a60"] }, lighthouse: { scene: "lighthouse", sky: ["#1a1d28", "#22262f"] }, spire: { scene: "spire", sky: ["#1a1424", "#221a2e"], clear: "#1a1424" } };
+const P2_CLIMB_LAYOUTS = {};
+[["barge", 2, [["hull", "Barnacle Hull", {}], ["pulley", "Pulley Crates", {}], ["bounce", "Rigging Nets", { mirror: true }], ["gauntlet", "Bart's Rail", { goalKind: "princess", winBubble: "HAR HAR! FAREWELL,\nBEARD-FACE!" }]], { maxFlames: 2, flameSpeed: 0.45 }],
+ ["lighthouse", 6, [["hull", "Spiral Stairs", { mirror: true, conveyors: [{ y: 156, x1: 40, x2: 180, dir: 1, flip: 160 }] }], ["bounce", "Gear Room", {}], ["pulley", "Lamp Lifts", { mirror: true, conveyors: [{ y: 240, x1: 30, x2: 190, dir: -1, flip: 140 }] }], ["gauntlet", "The Great Beacon", { goalKind: "beacon", mirror: true, winBubble: "THE BEACON IS LIT!" }]], { maxFlames: 3, flameSpeed: 0.55, flameEvery: 400 }],
+ ["spire", 10, [["pulley", "Castle Stairwell", { springs: [{ x: 200, y: 240 }] }], ["gauntlet", "The Armory", { mirror: true }], ["bounce", "Bell Ropes", { elev: 0.9 }], ["gauntlet", "The Tower Window", { goalKind: "door", window: true, elev: 0.85, winBubble: "I'M COMING,\nPRINCESS ROSABELLA!" }]], { maxFlames: 3, flameSpeed: 0.62, flameEvery: 340, flameClimb: 0.5 }]
+].forEach(([skin, stop, lvls, kn]) => lvls.forEach(([t, name, o], i) => {
+  const key = "p2s" + stop + "l" + (i + 1), knobs = Object.assign({}, kn, { timeLimit: 150 - i * 10, maxFlames: kn.maxFlames + (i >= 2 ? 1 : 0), flameSpeed: +(kn.flameSpeed * (1 + 0.08 * i)).toFixed(3) });
+  P2_CLIMB_LAYOUTS[key] = Object.assign(p2ClimbLayout(t, Object.assign({ title: name, skin: P2_CLIMB_SKIN[skin], seed: stop * 10 + i, knobs }, o)), { stop, level: i + 1, p2: true });
+}));

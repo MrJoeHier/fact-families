@@ -95,3 +95,10 @@ Then visit `http://127.0.0.1:8000/`.
 - `python3 qa/pirate-ship.test.py http://127.0.0.1:PORT/` (Jolly Rogers and dark, bigger sails wherever the Black Factor appears)
 - `qa/cloud.test.py` (accounts + scoreboard; emulators only, see 8 above)
 - `python3 qa/landmarks.test.py http://127.0.0.1:PORT/` (screenshots go to `$OUT`, default `/tmp/ffqa/`)
+
+## Part 2: the West map (Bike Hill to the Castle Duel)
+Opens after the Part 1 duel is won (or with the teacher tools). A left/right slide arrow on the map switches between the East map (Part 1, still replayable) and the West map.
+Level 45 Bike Hill (duel-style hill climb), levels 46-85 across ten landmarks, levels 86-89 the Castle Sword Duel, then the ending.
+Code: src/part2-*.js (separate Part 2 engines and one wrapper file spliced into app-part.js at the PART2-INCLUDE marker, so Part 1's engines stay untouched).
+The Frozen Vaults story lines are a placeholder: edit P2_VAULT_HOOK in src/part2-part.js.
+Tests: node qa/part2-math.test.js, node qa/p2cave-solve.js (every cave map solvable), python3 qa/part2.test.py [url].

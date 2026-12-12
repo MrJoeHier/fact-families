@@ -91,10 +91,10 @@ const ArcadeKit = (() => {
   // Big yellow "PETE GOT AWAY!" in the 5x5 pixel font, drawn on the frozen 224-wide playfield
   // the instant the last life is lost (scale 3, two lines). A short white flash, then the letters.
   // t is frames since the loss. H defaults to the arcade field height.
-  function drawAwayTitle(b, W, t, H) {
+  function drawAwayTitle(b, W, t, H, lines0) {
     H = H || 256;
     if (t < 10) { b.fillStyle = "rgba(255,255,255," + (0.5 * (1 - t / 10)).toFixed(3) + ")"; b.fillRect(0, 0, W, H); }
-    const lines = ["PETE GOT", "AWAY!"], scale = 3, pitch = 5 * scale + 2, lh = 5 * scale + 6;
+    const lines = lines0 || ["PETE GOT", "AWAY!"], scale = 3, pitch = 5 * scale + 2, lh = 5 * scale + 6;
     const totalH = lines.length * lh, y0 = Math.round((H - totalH) / 2) - 2;
     const wob = t > 6 ? Math.round(Math.sin(t / 5) * 1) : 0;
     b.fillStyle = "rgba(0,0,0,.62)"; b.fillRect(2, y0 - 8, W - 4, totalH + 16);
@@ -249,7 +249,7 @@ const ArcadeKit = (() => {
       if (S.mode === "ready" && !(K.introFrames && !S.deaths && S.t < K.introFrames - 75)) { const ry = (hooks && hooks.readyY) || 120, TT = layout.title.toUpperCase(); b.font = font;
         const tn = wrapText(b, TT, TITLE_W).length - 1, up = ry - tn * 10 >= 24, dy = up ? 0 : tn * 10;   // a 2-line title grows up, or down (and READY! with it) when it would hit the HUD
         G.centerText(TT, ry, "#ffd23f", null, up, TITLE_W); G.centerText(S.deaths ? "TRY AGAIN!" : "READY!", ry + 14 + dy, "#fff"); if (layout.hint && !S.deaths) G.centerText(layout.hint, ry + 28 + dy, "#9fd3ff", "s"); }
-      if (S.mode === "over") drawAwayTitle(b, W, S.t, H);
+      if (S.mode === "over") drawAwayTitle(b, W, S.t, H, layout.awayLines);
       if (S.mode === "win" && S.t > K.winFrames - 110) { G.centerText("STAGE CLEAR!", 128, "#ffd23f"); G.centerText(layout.winLine != null ? layout.winLine : "WELL DONE, REX!", 142, "#fff", "s"); }
       if (S.paused) { b.fillStyle = "rgba(0,0,0,.55)"; b.fillRect(0, 13, W, H - 13); G.centerText("PAUSED", 128, "#fff"); }
       // Joe t323u: keep "Level N: Name" at the top of arcade screens during play. The 13 px HUD is full, so a slim strip sits just under it.

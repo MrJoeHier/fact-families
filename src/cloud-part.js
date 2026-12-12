@@ -164,6 +164,8 @@ const FFCloud = (() => {
       out.shop = { spent: Math.max(as.spent || 0, gs.spent || 0), owned: uni(as.owned, gs.owned), open: uni(as.open, gs.open).sort(), seen: uni(as.seen, gs.seen).sort(), wearing: as.wearing && as.wearing !== "classic" ? as.wearing : (gs.wearing || as.wearing || "classic") };
     }
     out.reach = Math.max(out.reach || 0, g.reach || 0); out.reachPos = Math.max(out.reachPos || 0, g.reachPos || 0);
+    { const pp = j => j ? (j.bike ? 1 : 0) + (j.best ? (j.best.done ? 999 : (j.best.stop || 0) * 10 + (j.best.level || 1)) : 0) : -1;   // Part 2 (the West map): keep the further-along copy
+      const g2 = guest && guest.p2, a2 = acct && acct.p2; if (g2 || a2) out.p2 = pp(g2) > pp(a2) ? g2 : a2; }
     out.ts = Date.now();
     return out;
   }
