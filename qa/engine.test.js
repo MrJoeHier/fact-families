@@ -277,8 +277,9 @@ t("op mastery: all three formats required; once per operation: add/sub 35,000, m
   E.opMasteryPool("mul").forEach(f => { rec.pools.mul.done[f.id] = 1; });
   E.opMasteryPool("div").forEach(f => { rec.pools.div.done[f.id] = 1; });
   const got = E.awardDueOpMastery(rec);
-  assert.deepEqual(got.map(x => x.op + ":" + x.kind + ":" + x.n), ["sub:first:20000", "mul:first:25000", "mul:family:40000", "div:first:30000", "div:family:45000"], "first way, then the family, per operation");
-  assert.equal(rec.points.total, 90000 + 20000 + 25000 + 40000 + 30000 + 45000);
+  assert.deepEqual(got.map(x => x.op + ":" + x.kind + ":" + x.n), ["sub:first:20000", "mul:first:25000", "mul:family:40000", "div:first:30000", "div:grand:145000"], "first way, then the family, per operation; the last family becomes the grand finale (Joe t522u)");
+  assert.equal(got[4].family, 45000); assert.equal(got[4].grand, 100000); assert.equal(rec.points.paid.opmall, 1); assert.equal(rec.points.paid["opm:div"], 1);
+  assert.equal(rec.points.total, 90000 + 20000 + 25000 + 40000 + 30000 + 45000 + 100000);
   assert.equal(E.awardDueOpMastery(rec).length, 0, "all four stay paid after a reload-style second pass");
 });
 t("first way: once per operation for form A only (pay key opm1:): add/sub 20,000, mul 25,000, div 30,000 (Joe t463u); before the family, never double-paid", () => {

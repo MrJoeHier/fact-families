@@ -249,9 +249,21 @@ const FFEngine = (() => {
     return addPoints(rec, OP_FIRST_BONUS[op] || 0, "opm1:" + op);
   }
   // both celebrations can come due in the same moment: for each operation the first way is listed before the whole family, each paid once
+  // Joe t522u: the GRAND FINALE, once ever (pay key "opmall"): every fact, all three ways, in all four operations. It replaces the last
+  // operation's family screen (that family bonus is still paid, plus OP_ALL_BONUS), so the list never has a family screen after it.
+  const OP_ALL_BONUS = 100000;
+  function allOpsMastered(rec) { return !!(rec && rec.pools) && OP_ORDER.every(op => opMastered(rec.pools[op], op)); }
   function awardDueOpMastery(rec) {
     const got = [];
     OP_ORDER.forEach(op => { const f = awardFirstWay(rec, op); if (f) got.push({ op, n: f, kind: "first" }); const n = awardOpMastery(rec, op); if (n) got.push({ op, n, kind: "family" }); });
+    if (allOpsMastered(rec)) {
+      const g = addPoints(rec, OP_ALL_BONUS, "opmall");
+      if (g) {
+        let i = -1; for (let k = got.length - 1; k >= 0; k--) if (got[k].kind === "family") { i = k; break; }
+        const fam = i >= 0 ? got.splice(i, 1)[0] : null;
+        got.push({ op: fam ? fam.op : OP_ORDER[OP_ORDER.length - 1], n: (fam ? fam.n : 0) + g, kind: "grand", family: fam ? fam.n : 0, grand: g });
+      }
+    }
     return got;
   }
   function answerPoints(correct, firstTry, secs, tri) { if (!correct || !firstTry) return 0; const q = tri ? TRI_QUICK_SECS : QUICK_SECS, sl = tri ? TRI_SLOW_SECS : SLOW_SECS; return secs <= q ? PTS.QUICK : secs <= sl ? PTS.OK : 0; }
@@ -339,6 +351,6 @@ const FFEngine = (() => {
   return { TRI_QUICK_SECS, TRI_SLOW_SECS, p2Plan, p2Pool, triItem, triValue, RESCALE_KEY, OLD_PTS, rescale10x, rescale10xParts, QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
     SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, STOP_OPS, LEVELS, opAtStop, mixedState, upgradeJourney, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
     autoCheck, newJourney, bestPos, touchBest, canMoveTo, moveTo, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
-    OP_FIRST_BONUS, firstWayPool, opFirstMastered, awardFirstWay, remaining, eligible, formAId, formReady, conquered, livesFor, PTS, OP_MASTERY_BONUS, opMasteryPool, opMastered, awardOpMastery, awardDueOpMastery, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };
+    OP_FIRST_BONUS, firstWayPool, opFirstMastered, awardFirstWay, remaining, eligible, formAId, formReady, conquered, livesFor, PTS, OP_MASTERY_BONUS, OP_ALL_BONUS, allOpsMastered, opMasteryPool, opMastered, awardOpMastery, awardDueOpMastery, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };
 })();
 /*ENGINE-END*/

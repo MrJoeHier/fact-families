@@ -522,25 +522,39 @@ function opGoal(op) {
   const st = Progress.cur && Progress.cur.pools && Progress.cur.pools[op];
   const count = pool => { let n = 0; if (st && st.done) pool.forEach(f => { if (st.done[f.id]) n++; }); return n; };
   let q = []; try { q = pendingOpMastery; } catch (e) {}   // (declared further down; renderHud can run before that line during start-up)
-  const pend = k => q.some(p => p.op === op && p.kind === k);
+  const pend = k => q.some(p => p.op === op && (p.kind === k || (k === "family" && p.kind === "grand")));   // the grand finale stands in for the last family screen
   const fw = E.firstWayPool(op), fg = count(fw);
   if (fg < fw.length || pend("first")) return { op, kind: "first", got: fg, tot: fw.length };
   const am = E.opMasteryPool(op), ag = count(am);
   if (ag < am.length || pend("family")) return { op, kind: "family", got: ag, tot: am.length };
   return null;
 }
+// Joe t522u: the overall meter in two stages instead of one 2,000+ count. Stage 1 "All Facts Mastered": the first way (form A) of all four
+// operations; stage 2 "All Advanced Facts Mastered": everything else (the second and third ways). There is no all-operations bonus in the
+// engine, so filling stage 1 is a meter rollover only: it stays full (burst + power-up) for the rest of that round / duel, then moves on.
+let mastAllHold = null;
+function allGoal() {
+  const rec = Progress.cur; let fg = 0, ft = 0, ag = 0, at = 0;
+  E.OP_ORDER.forEach(op => { const st = rec && rec.pools && rec.pools[op], d = st && st.done ? st.done : {};
+    E.firstWayPool(op).forEach(f => { ft++; if (d[f.id]) fg++; });
+    E.opMasteryPool(op).forEach(f => { if (f.form === "A") return; at++; if (d[f.id]) ag++; }); });
+  const round = G.R || G.D || null;
+  if (fg < ft) { mastAllHold = { round, armed: true }; return { op: null, kind: "allfirst", got: fg, tot: ft }; }
+  if (mastAllHold && mastAllHold.armed && mastAllHold.round === round && round) return { op: null, kind: "allfirst", got: fg, tot: ft };   // just filled: hold it full this round
+  mastAllHold = null;
+  return { op: null, kind: "alladv", got: ag, tot: at };
+}
 function hudGoal() {
   if (!Progress.cur || !G.pool) return null;
-  const t = mastTotals(), all = { op: null, kind: "all", got: t.got, tot: t.tot };
-  if (G.pool.p2tri) return all;   // Part 2 three-number step-up: everything is mastered, so the meter just stands full
+  if (G.pool.p2tri) return allGoal();   // Part 2 three-number step-up: stage 2 (full once every way is mastered)
   // mixed rounds and the sword duel draw from several operations: one steady overall meter instead of flipping per problem
   const ops = E.OP_ORDER.filter(op => G.pool.some(f => (f.op || f.id.slice(0, f.id.indexOf(":"))) === op));
-  if (ops.length !== 1 || G.op === "mixed" || document.body.classList.contains("duel")) return all;
-  return opGoal(ops[0]) || all;
+  if (ops.length !== 1 || G.op === "mixed" || document.body.classList.contains("duel")) return allGoal();
+  return opGoal(ops[0]) || allGoal();
 }
 // Joe t507u: meter sounds, by facts LEFT in the current goal (first way, Advanced, All Facts), once per fact mastered, 100 ms behind the
 // explode boom. Same synth, so the sound setting mutes them. Fixed pitch every time, so they never sound like the answers' rising notes:
-//   10..6 left: a bright 8-bit bell ding;  5..1 left: the bell plus a quick high shimmer;  full: a short power-up sweep (the FACTS MASTERED!
+//   20..11 left: a bright 8-bit bell ding;  10..1 left: the bell plus a quick high shimmer (Joe t522u: start the build-up earlier);  full: a short power-up sweep (the FACTS MASTERED!
 //   fanfare comes later, at the end of the round, so they never overlap). All one-shots: nothing loops, so nothing outlives the round.
 const MAST_BELL = mtof(88);   // E6
 function mastDing() { const D = 0.1, f = MAST_BELL; tone(f, D, 0.3, "square", 0.03); tone(f * 2, D, 0.22, "sine", 0.03); tone(f * 3, D, 0.12, "sine", 0.012); }
@@ -554,15 +568,15 @@ function renderMast() {
   const pct = g.tot ? Math.max(0, Math.min(100, g.got / g.tot * 100)) : 0, nm = MAST_NAME[g.op] || "";
   // Joe t507u: "Addition Facts Mastered 12/45", then "Advanced Addition Facts Mastered 60/135"; "All Facts Mastered N/M" on mixed rounds / the duel.
   // Short forms ("Addition", "Adv. Addition", "All Facts") take over when the long one would not fit on the top row.
-  const long = g.kind === "first" ? nm + " Facts Mastered" : g.kind === "family" ? "Advanced " + nm + " Facts Mastered" : "All Facts Mastered";
-  const short = g.kind === "first" ? nm : g.kind === "family" ? "Adv. " + nm : "All Facts";
+  const long = g.kind === "first" ? nm + " Facts Mastered" : g.kind === "family" ? "Advanced " + nm + " Facts Mastered" : g.kind === "alladv" ? "All Advanced Facts Mastered" : "All Facts Mastered";
+  const short = g.kind === "first" ? nm : g.kind === "family" ? "Adv. " + nm : g.kind === "alladv" ? "All Adv. Facts" : "All Facts";
   el.querySelector(".hmi").textContent = g.op ? E.OPS[g.op] : "💥";
   el.querySelector(".hgl").textContent = long; el.querySelector("b").textContent = g.got + "/" + g.tot;
   el.querySelector(".mastfill").style.width = pct.toFixed(2) + "%";
-  el.classList.toggle("full", g.got >= g.tot); el.dataset.goal = g.op ? g.op + "-" + g.kind : "all";
+  el.classList.toggle("full", g.got >= g.tot); el.dataset.goal = g.op ? g.op + "-" + g.kind : g.kind === "alladv" ? "alladv" : "all";
   const togo = g.tot - g.got, key = el.dataset.goal;
-  if (mastPrev && mastPrev.key === key && mastPrev.uid === Progress.cur && g.got > mastPrev.got && g.got - mastPrev.got <= 3) { if (togo <= 0) mastCharge(); else if (togo <= 5) mastChime(); else if (togo <= 10) mastDing(); }
-  mastPrev = { key, got: g.got, uid: Progress.cur }; el.dataset.near = togo <= 0 ? "full" : togo <= 3 ? "hot" : togo <= 5 ? "pulse" : togo <= 10 ? "glow" : "";   // by facts left, like the sounds
+  if (mastPrev && mastPrev.key === key && mastPrev.uid === Progress.cur && g.got > mastPrev.got && g.got - mastPrev.got <= 3) { if (togo <= 0) mastCharge(); else if (togo <= 10) mastChime(); else if (togo <= 20) mastDing(); }
+  mastPrev = { key, got: g.got, uid: Progress.cur }; el.dataset.near = togo <= 0 ? "full" : togo <= 3 ? "hot" : togo <= 10 ? "pulse" : togo <= 20 ? "glow" : "";   // by facts left, like the sounds
   el.querySelector(".mastfill").style.setProperty("--mw", (el.querySelector(".mastbar").clientWidth || 80) + "px");   // the All Facts strip spans the whole bar, so its colors don't squash as it fills
   el.setAttribute("aria-valuemax", String(g.tot)); el.setAttribute("aria-valuenow", String(g.got)); el.setAttribute("aria-label", long + ": " + g.got + " of " + g.tot);
   const hd = el.closest("header"), chips = hd && hd.querySelector(".chips"), left = hd && hd.querySelector(".hleft");
@@ -664,6 +678,7 @@ const OPM_WORD = { add: "ADDITION", sub: "SUBTRACTION", mul: "MULTIPLICATION", d
 const OPM_EQ = { add: ["2 + 2 = __", "__ + 2 = 4", "2 + __ = 4"], sub: ["5 − 2 = __", "__ − 2 = 3", "5 − __ = 3"], mul: ["2 × 3 = __", "__ × 3 = 6", "2 × __ = 6"], div: ["6 ÷ 2 = __", "__ ÷ 2 = 3", "6 ÷ __ = 3"] };
 function opmMeta(op, kind) {
   const m = OPM[op] || OPM.add, w = OPM_WORD[op] || OPM_WORD.add, eq = OPM_EQ[op] || OPM_EQ.add;
+  if (kind === "grand") return { title: "ALL FACTS MASTERED!", label: "Every fact, every operation, all three ways!", eqs: E.OP_ORDER.map(o => OPM_EQ[o][0]), sym: "+ − × ÷" };   // Joe t522u grand finale
   return kind === "first" ? { title: w + " FACTS MASTERED!", label: "First way:", eqs: eq.slice(0, 1), sym: m.sym }
     : { title: w + " FACT FAMILY COMPLETE!", label: "Every way:", eqs: eq, sym: m.sym };
 }
@@ -690,14 +705,14 @@ function closeOpMastery() {
   if (after) after();
 }
 function showOpMastery(item, then, preview) {
-  const op = typeof item === "string" ? item : item.op, kind = (item && item.kind) === "first" ? "first" : "family";
-  const n = (item && item.n) || (kind === "first" ? E.OP_FIRST_BONUS[op] : E.OP_MASTERY_BONUS[op]) || 10000;
+  const op = typeof item === "string" ? item : item.op, kind = (item && item.kind) === "first" ? "first" : (item && item.kind) === "grand" ? "grand" : "family";
+  const n = (item && item.n) || (kind === "first" ? E.OP_FIRST_BONUS[op] : kind === "grand" ? (E.OP_MASTERY_BONUS[op] || 0) + E.OP_ALL_BONUS : E.OP_MASTERY_BONUS[op]) || 10000;
   const meta = opmMeta(op, kind), still = reducedMotion();
   opmAfter = then || opmAfter; opmStopShow(); opmOn = { op, n, kind, preview: !!preview, ready: false };
   const old = document.querySelector(".opm"); if (old) old.remove();
   if (typeof BGM !== "undefined" && BGM.stop) BGM.stop(80);
   const wrap = document.createElement("div");
-  wrap.className = "opm opm-" + op + " opm-" + kind + (still ? " still" : "");
+  wrap.className = "opm " + (kind === "grand" ? "" : "opm-" + op + " ") + "opm-" + kind + (still ? " still" : "");   // the grand finale wears its own colors, not the last operation's
   wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-labelledby", "opmhead");
   wrap.innerHTML = '<div class="opmfx" aria-hidden="true"></div><div class="opmstage">' +
     '<canvas class="opmrex" width="' + OPM_CV.w + '" height="' + OPM_CV.h + '" role="img" aria-label="Pixel Rex doing a victory dance"></canvas>' +
@@ -710,7 +725,7 @@ function showOpMastery(item, then, preview) {
   document.body.appendChild(wrap);
   const me = opmOn, songLen = SFX.opMastery(op) || opmSong(op).len;   // about 10 s; the dance and the effects run as long as the song
   opmDance(wrap.querySelector(".opmrex"), op, still ? 0 : songLen);
-  if (!still) { opmCountUp(wrap.querySelector("#opmaward"), n); opmWaves(op, wrap.querySelector(".opmfx"), songLen, me); }
+  if (!still) { opmCountUp(wrap.querySelector("#opmaward"), n); opmWaves(kind === "grand" ? "grand" : op, wrap.querySelector(".opmfx"), songLen, me); }
   // Continue unlocks after a short beat (so a stray tap doesn't skip the moment); it always works after that, even mid-song
   const go = wrap.querySelector(".opmgo");
   setTimeout(() => { if (opmOn !== me || !go) return; me.ready = true; go.disabled = false; try { go.focus(); } catch (e) {} }, still ? 250 : OPM_GO_DELAY);
@@ -719,7 +734,7 @@ const OPM_GO_DELAY = 1500;
 // the effects repeat in waves for the length of the song, then stop on their final frame
 function opmWaves(op, layer, len, me) {
   const waves = Math.max(1, Math.round(len / 3.3));
-  for (let i = 0; i < waves; i++) setTimeout(() => { if (opmOn !== me || !layer.isConnected) return; layer.innerHTML = ""; opmFx(op, layer); }, i * 3300);
+  for (let i = 0; i < waves; i++) setTimeout(() => { if (opmOn !== me || !layer.isConnected) return; layer.innerHTML = ""; opmFx(op === "grand" ? E.OP_ORDER[i % 4] : op, layer); }, i * 3300);   // the grand finale cycles all four operations' effects
 }
 /* ---- pixel Rex's victory dance (the arcade sprite, never the photo), beat-synced to the operation's song ----
    Outfit hook: rexOutfit() is the outfit Rex wears (Progress.cur.shop.wearing, bought in the Outfit Shop; "default" = the classic
@@ -833,7 +848,7 @@ function opmFx(op, layer) {
     }
   }
 }
-function previewOpMastery(op, then, kind) { showOpMastery({ op, kind: kind === "first" ? "first" : "family" }, then || opmAfter, true); }
+function previewOpMastery(op, then, kind) { showOpMastery({ op, kind: kind === "first" || kind === "grand" ? kind : "family" }, then || opmAfter, true); }
 
 /* ================= MISSION ACCOMPLISHED! (after Rex wins duel level 4) =================
    Joe 2026-12-02: "Winning the final Pete duel needs big celebration screen - Rex up close holding the rubies and rowing off
@@ -2186,6 +2201,8 @@ function teacherPanel() {
     '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm1" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · first way</button>").join("") + "</div>" +
     '<p style="font-size:.82rem;margin-top:10px">Preview the fact-family-complete celebration (all three ways, +35,000 / 40,000 / 45,000 by operation; does not award points):</p>' +
     '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · family</button>").join("") + "</div>" +
+    '<p style="font-size:.82rem;margin-top:10px">Preview the grand finale (every fact, all four operations, all three ways: replaces the last family screen, that family bonus + ' + fmtPts(E.OP_ALL_BONUS) + ' once; does not award points):</p>' +
+    '<div class="btnrow"><button class="big secondary" data-act="tp-opmall">★ All facts mastered · grand finale</button></div>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-msn">🏴‍☠️ Mission Accomplished screen</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
 }
@@ -3614,6 +3631,7 @@ document.addEventListener("click", e => {
   if (a === "tp-arcade") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "arcade", lives: 3, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); G.tp = null; overlay(null); return arcadeScreen(); }
   if (a === "tp-jump") { Object.assign(J, { op: 0, stop: G.tp.stop, level: G.tp.level || 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false, tp: 1 }); Progress.save(); G.tp = null; return mapScreen(); }
   if (a === "tp-explode") { const op = E.opAtStop(G.tp.stop), st = Progress.opState(op); E.poolFor(op, G.tp.stop).forEach(f => { st.done[f.id] = 1; delete st.m[f.id]; delete st.w[f.id]; }); Progress.save(); toast("All facts at that stop exploded (review mode)"); noteOpMastery(); if (pendingOpMastery.length) { overlay(null); flushOpMastery(() => teacherPanel()); } return; }
+  if (a === "tp-opmall") { overlay(null); previewOpMastery("div", () => teacherPanel(), "grand"); return; }
   if (a === "tp-opm") { overlay(null); previewOpMastery(t.dataset.op, () => teacherPanel()); return; }
   if (a === "tp-opm1") { overlay(null); previewOpMastery(t.dataset.op, () => teacherPanel(), "first"); return; }
   if (a === "msn-go") { if (msnOn && !msnOn.ready) return; closeMission(); return; }
