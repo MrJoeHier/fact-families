@@ -806,6 +806,46 @@ header.hud .meterbar .fillbar { border-radius:0; background-image:repeating-line
 header.hud .meter .pct { min-width:3.4em; text-align:right; }
 header.hud .hscorechip { background:none; border:0; padding:0; color:#ffd23f; font-size:clamp(.8rem, 1.6vw, 1.1rem); letter-spacing:.06em; white-space:nowrap; }
 header.hud .hscorechip.off { opacity:.45; }
+/* Joe t507u: a "next goal" meter beside lives and coins: the operation symbol, the goal ("Addition Facts Mastered" / "Advanced Addition Facts Mastered", the same milestones as the
+   FACTS MASTERED! celebrations), the count and a small segmented bar. The level name sits on its own slim line under the metrics so the top row never truncates. */
+header.hud { flex-wrap:wrap; row-gap:1px; }
+header.hud .chips { margin-left:auto; }
+header.hud .hmast { display:flex; align-items:center; gap:6px; color:#fff; font-size:clamp(.72rem, 1.3vw, 1rem); white-space:nowrap; }
+header.hud .hmast[hidden] { display:none; }
+header.hud .hmast .hmi { font-family:-apple-system, "Segoe UI", system-ui, sans-serif; font-weight:900; font-size:1.25em; line-height:1; color:#ffd23f; text-shadow:2px 2px 0 #14101c; min-width:.8em; text-align:center; }
+header.hud .hmast .hgl { color:#9fd3ff; font-size:.7em; text-transform:uppercase; }
+/* Joe t507u: one color per operation, the Advanced (all three ways) stage a deeper shade of it; no yellow / orange / red (those are the fact colors).
+   The label and symbol take a readable tint of the same color; All Facts gets the four colors in one segmented strip. */
+header.hud .hmast { --gc:#8ff0a0; --gt:#8ff0a0; }
+header.hud .hmast .hmi, header.hud .hmast .hgl { color:var(--gt); }
+header.hud .hmast .mastfill { background-color:var(--gc); }
+header.hud .hmast[data-goal="add-first"] { --gc:#8ff0a0; --gt:#9df5ad; } header.hud .hmast[data-goal="add-family"] { --gc:#1fae48; --gt:#4fd675; }
+header.hud .hmast[data-goal="sub-first"] { --gc:#9fd3ff; --gt:#a9d8ff; } header.hud .hmast[data-goal="sub-family"] { --gc:#2c6cf0; --gt:#78a6ff; }
+header.hud .hmast[data-goal="mul-first"] { --gc:#d6a8ff; --gt:#dcb4ff; } header.hud .hmast[data-goal="mul-family"] { --gc:#8a3ae6; --gt:#b98bff; }
+header.hud .hmast[data-goal="div-first"] { --gc:#8ff3ea; --gt:#9af6ee; } header.hud .hmast[data-goal="div-family"] { --gc:#0f9e90; --gt:#3fd2c3; }
+header.hud .hmast[data-goal="all"] { --gc:#b9a6ff; --gt:#ece4ff; }
+/* Joe t507u: anticipation as the goal nears full (transform / box-shadow only, so the top row never shifts):
+   10..6 facts left soft glow, 5..4 left brighter glow + slow throb + sparkle pixels on the fill edge, last 1-3 faster, full = one bright burst */
+header.hud .mastbar { transform-origin:50% 50%; will-change:transform; }
+header.hud .hmast[data-near="glow"] .mastbar { box-shadow:2px 2px 0 #000, 0 0 6px 1px var(--gc); }
+header.hud .hmast[data-near="pulse"] .mastbar { box-shadow:2px 2px 0 #000, 0 0 9px 3px var(--gc); animation:mastThrob 1.8s ease-in-out infinite; }
+header.hud .hmast[data-near="hot"] .mastbar { box-shadow:2px 2px 0 #000, 0 0 12px 4px var(--gc); animation:mastThrob .7s ease-in-out infinite; }
+header.hud .hmast[data-near="pulse"] .mastfill::after, header.hud .hmast[data-near="hot"] .mastfill::after { content:""; position:absolute; right:1px; top:1px; width:2px; height:2px; background:#fff;
+  box-shadow:-5px 3px 0 #fff, -10px 0 0 rgba(255,255,255,.8), -3px 5px 0 rgba(255,255,255,.7), -14px 4px 0 #fff; animation:mastSpark .45s steps(2, end) infinite; }
+header.hud .hmast[data-near="pulse"] .mastfill::after { animation-duration:.9s; }
+header.hud .hmast[data-near="full"] .mastbar { box-shadow:2px 2px 0 #000, 0 0 10px 3px var(--gc); animation:mastBurst .9s ease-out 1; }
+@keyframes mastThrob { 0%, 100% { transform:scale(1); } 50% { transform:scale(1.06); } }
+@keyframes mastSpark { 0% { opacity:1; } 50% { opacity:.25; } 100% { opacity:1; } }
+@keyframes mastBurst { 0% { transform:scale(1); box-shadow:2px 2px 0 #000, 0 0 0 0 #fff; } 25% { transform:scale(1.3); box-shadow:2px 2px 0 #000, 0 0 22px 10px #fff; filter:brightness(1.8); } 100% { transform:scale(1); box-shadow:2px 2px 0 #000, 0 0 10px 3px var(--gc); filter:none; } }
+@media (prefers-reduced-motion: reduce) { header.hud .hmast .mastbar { animation:none !important; transform:none !important; } header.hud .hmast .mastfill::after { display:none; } }
+header.hud .hmast[data-goal="all"] .mastfill { background-color:transparent; background-image:repeating-linear-gradient(90deg, transparent 0 6px, rgba(0,0,0,.35) 6px 8px), linear-gradient(90deg, #4fd675 0 25%, #4f8cff 25% 50%, #a46bff 50% 75%, #2fc9b9 75% 100%); background-size:auto, var(--mw, 100%) 100%; }
+header.hud .mastbar { display:block; position:relative; width:clamp(44px, 6vw, 90px); height:12px; box-sizing:border-box; border:2px solid #f8ecc8; background:#14101c; box-shadow:2px 2px 0 #000; overflow:hidden; }
+header.hud .mastfill { position:absolute; left:0; top:0; bottom:0; width:0; background-color:#ffc83a; background-image:repeating-linear-gradient(90deg, transparent 0 6px, rgba(0,0,0,.35) 6px 8px); transition:width .35s ease; }
+header.hud::after { content:""; order:7; flex:0 0 100%; height:0; }   /* line break: metrics above, name + level name below */
+header.hud .whobadge.inbar { order:8; margin:0 8px 0 0; font-size:.62rem; min-height:20px; padding:1px 8px 1px 5px; }   /* the player's name rides on the second line, beside the level name */
+header.hud .brand { order:9; flex:1 1 0; min-width:0; overflow:visible; text-overflow:clip; font-size:clamp(.6rem, 1.15vw, .8rem); line-height:1.15; padding:0 0 1px; }
+header.hud .brand:empty { display:none; }
+@media (orientation: landscape) and (max-height: 520px) { header.hud .mastbar { width:40px; height:10px; } header.hud .hmast { gap:5px; } header.hud .hmast .hgl { font-size:.62em; } header.hud .brand { font-size:.6rem; line-height:1.1; } }
 header.hud .icon-btn { width:34px; height:34px; font-size:.9rem; border-radius:0; background:transparent; border:1px solid rgba(248,236,200,.3); color:rgba(248,236,200,.8); }
 
 
@@ -838,7 +878,7 @@ header.hud .icon-btn { width:34px; height:34px; font-size:.9rem; border-radius:0
 <div id="app">
   <header class="hud">
     <!-- Joe t363u: the math pages wear the same arcade-style bar as the map: heart x lives and coin + wallet on the left, Level N: Name in the middle, clock / accuracy / score / pause on the right -->
-    <div class="hleft"><span class="hlives" id="h-lives" aria-label="0 lives"><span class="hspr" data-spr="heart"></span><b>x0</b></span><span class="hwal" id="h-wal" aria-label="0 coins"><span class="hspr" data-spr="coin"></span><b>0</b></span></div>
+    <div class="hleft"><span class="hlives" id="h-lives" aria-label="0 lives"><span class="hspr" data-spr="heart"></span><b>x0</b></span><span class="hwal" id="h-wal" aria-label="0 coins"><span class="hspr" data-spr="coin"></span><b>0</b></span><span class="hmast" id="h-mast" role="progressbar" aria-label="Next goal" aria-valuemin="0" hidden><span class="hmi" aria-hidden="true">+</span><span class="hgl"></span><b>0/0</b><span class="mastbar" aria-hidden="true"><span class="mastfill"></span></span></span></div>
     <div class="brand" id="h-lvname"></div>
     <div class="chips">
       <div class="htime timer" id="h-time" aria-label="Time left"><span class="hspr" data-spr="clock"></span><span class="tv">60</span></div>

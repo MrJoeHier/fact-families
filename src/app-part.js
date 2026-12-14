@@ -507,7 +507,71 @@ function renderHud() {
   const hl = $("#h-lives"), hw = $("#h-wal"); if (!hl || !hw) return;
   hl.querySelector("b").textContent = "x" + lives; hl.setAttribute("aria-label", lives + (lives === 1 ? " life" : " lives"));
   hw.querySelector("b").textContent = w; hw.setAttribute("aria-label", w + " coins in your wallet");
+  renderMast();
 }
+// Joe t507u: the overall total, all three ways across every operation (shown on the math-minute results card)
+function mastTotals() {
+  const rec = Progress.cur; let got = 0, tot = 0;
+  E.OP_ORDER.forEach(op => { const pool = E.opMasteryPool(op), st = rec && rec.pools && rec.pools[op]; tot += pool.length; if (st && st.done) pool.forEach(f => { if (st.done[f.id]) got++; }); });
+  return { got, tot };
+}
+// Joe t507u: the HUD's "next goal" meter. Goals are the two mastery celebrations per operation: first way (E.firstWayPool, pay key opm1)
+// then all three ways (E.opMasteryPool, pay key opm), counted from the same done marks the bonuses read, so a full bar is exactly the
+// FACTS MASTERED! moment. A goal that is reached but whose celebration is still waiting (pendingOpMastery) stays shown full until it plays.
+function opGoal(op) {
+  const st = Progress.cur && Progress.cur.pools && Progress.cur.pools[op];
+  const count = pool => { let n = 0; if (st && st.done) pool.forEach(f => { if (st.done[f.id]) n++; }); return n; };
+  let q = []; try { q = pendingOpMastery; } catch (e) {}   // (declared further down; renderHud can run before that line during start-up)
+  const pend = k => q.some(p => p.op === op && p.kind === k);
+  const fw = E.firstWayPool(op), fg = count(fw);
+  if (fg < fw.length || pend("first")) return { op, kind: "first", got: fg, tot: fw.length };
+  const am = E.opMasteryPool(op), ag = count(am);
+  if (ag < am.length || pend("family")) return { op, kind: "family", got: ag, tot: am.length };
+  return null;
+}
+function hudGoal() {
+  if (!Progress.cur || !G.pool) return null;
+  const t = mastTotals(), all = { op: null, kind: "all", got: t.got, tot: t.tot };
+  if (G.pool.p2tri) return all;   // Part 2 three-number step-up: everything is mastered, so the meter just stands full
+  // mixed rounds and the sword duel draw from several operations: one steady overall meter instead of flipping per problem
+  const ops = E.OP_ORDER.filter(op => G.pool.some(f => (f.op || f.id.slice(0, f.id.indexOf(":"))) === op));
+  if (ops.length !== 1 || G.op === "mixed" || document.body.classList.contains("duel")) return all;
+  return opGoal(ops[0]) || all;
+}
+// Joe t507u: meter sounds, by facts LEFT in the current goal (first way, Advanced, All Facts), once per fact mastered, 100 ms behind the
+// explode boom. Same synth, so the sound setting mutes them. Fixed pitch every time, so they never sound like the answers' rising notes:
+//   10..6 left: a bright 8-bit bell ding;  5..1 left: the bell plus a quick high shimmer;  full: a short power-up sweep (the FACTS MASTERED!
+//   fanfare comes later, at the end of the round, so they never overlap). All one-shots: nothing loops, so nothing outlives the round.
+const MAST_BELL = mtof(88);   // E6
+function mastDing() { const D = 0.1, f = MAST_BELL; tone(f, D, 0.3, "square", 0.03); tone(f * 2, D, 0.22, "sine", 0.03); tone(f * 3, D, 0.12, "sine", 0.012); }
+function mastChime() { mastDing(); const D = 0.1, f = MAST_BELL; tone(f, D, 0.5, "triangle", 0.03); [1.5, 2, 3, 2, 3, 4].forEach((m, i) => tone(f * m, D + 0.06 + i * 0.035, 0.07, "triangle", 0.018)); }
+function mastCharge() { noiseSweep(0.1, 0.38, 0.06, 300, 6500, 1.4); tone(110, 0.1, 0.38, "square", 0.025, 880); }
+let mastPrev = null;
+const MAST_NAME = { add: "Addition", sub: "Subtraction", mul: "Multiplication", div: "Division" };
+function renderMast() {
+  const el = $("#h-mast"); if (!el) return;
+  const g = hudGoal(); el.hidden = !g; if (!g) return;
+  const pct = g.tot ? Math.max(0, Math.min(100, g.got / g.tot * 100)) : 0, nm = MAST_NAME[g.op] || "";
+  // Joe t507u: "Addition Facts Mastered 12/45", then "Advanced Addition Facts Mastered 60/135"; "All Facts Mastered N/M" on mixed rounds / the duel.
+  // Short forms ("Addition", "Adv. Addition", "All Facts") take over when the long one would not fit on the top row.
+  const long = g.kind === "first" ? nm + " Facts Mastered" : g.kind === "family" ? "Advanced " + nm + " Facts Mastered" : "All Facts Mastered";
+  const short = g.kind === "first" ? nm : g.kind === "family" ? "Adv. " + nm : "All Facts";
+  el.querySelector(".hmi").textContent = g.op ? E.OPS[g.op] : "💥";
+  el.querySelector(".hgl").textContent = long; el.querySelector("b").textContent = g.got + "/" + g.tot;
+  el.querySelector(".mastfill").style.width = pct.toFixed(2) + "%";
+  el.classList.toggle("full", g.got >= g.tot); el.dataset.goal = g.op ? g.op + "-" + g.kind : "all";
+  const togo = g.tot - g.got, key = el.dataset.goal;
+  if (mastPrev && mastPrev.key === key && mastPrev.uid === Progress.cur && g.got > mastPrev.got && g.got - mastPrev.got <= 3) { if (togo <= 0) mastCharge(); else if (togo <= 5) mastChime(); else if (togo <= 10) mastDing(); }
+  mastPrev = { key, got: g.got, uid: Progress.cur }; el.dataset.near = togo <= 0 ? "full" : togo <= 3 ? "hot" : togo <= 5 ? "pulse" : togo <= 10 ? "glow" : "";   // by facts left, like the sounds
+  el.querySelector(".mastfill").style.setProperty("--mw", (el.querySelector(".mastbar").clientWidth || 80) + "px");   // the All Facts strip spans the whole bar, so its colors don't squash as it fills
+  el.setAttribute("aria-valuemax", String(g.tot)); el.setAttribute("aria-valuenow", String(g.got)); el.setAttribute("aria-label", long + ": " + g.got + " of " + g.tot);
+  const hd = el.closest("header"), chips = hd && hd.querySelector(".chips"), left = hd && hd.querySelector(".hleft");
+  if (hd && chips && left && hd.offsetParent !== null) {   // visible: fall back to the short label if the top row would wrap
+    const wraps = () => chips.offsetTop > left.offsetTop + 6 || hd.scrollWidth > hd.clientWidth + 1;
+    if (wraps()) el.querySelector(".hgl").textContent = short;
+  }
+}
+addEventListener("resize", () => { try { renderMast(); } catch (e) {} });
 function renderHeader(drain) { syncScene();
   const R = G.R;
   $("#h-lvname").textContent = G.st ? questLevelLabel(G.stop, journeyLevel()) : "";
@@ -526,6 +590,7 @@ function renderPips() {
   $("#pips").innerHTML = h;
 }
 function renderConq() {
+  renderMast();
   if (!G.pool) return;
   const c = E.conquered(G.st, G.pool);
   const el = $("#conq"), duel = document.body.classList.contains("duel");
@@ -545,7 +610,7 @@ function renderEq() {
   const part = i => i === c.pos ? '<span class="blank' + (c.entry === "" && !c.fixed ? " empty" : "") + (c.fixed ? " fixed" : "") + '" data-pos="' + i + '">' + esc(c.fixed ? c.fixed : c.entry) + "</span>" : '<span class="n">' + nums[i] + "</span>";
   eq.className = "m" + c.step;
   eq.innerHTML = part(0) + '<span class="op">' + E.OPS[f.op] + "</span>" + part(1) + '<span class="op">=</span>' + part(2);
-  $("#tag").innerHTML = c.step === 1 ? "<b>●</b> yellow-orange · 1 of 3" : c.step === 2 ? "<b class='t2'>●●</b> red-orange · 2 of 3" : "";
+  $("#tag").innerHTML = c.step === 1 ? "<b>●</b> 1 of 3" : c.step === 2 ? "<b class='t2'>●●</b> 2 of 3" : "";
   fitEq();
 }
 function fitEq() {
@@ -607,7 +672,7 @@ function reducedMotion() { try { return !ANIM || matchMedia("(prefers-reduced-mo
 function noteOpMastery() {
   if (Progress.noPoints || !Progress.cur) return [];
   const got = E.awardDueOpMastery(Progress.cur);
-  if (got.length) { pendingOpMastery = pendingOpMastery.concat(got); Progress.save(); renderPts(true); }
+  if (got.length) { pendingOpMastery = pendingOpMastery.concat(got); Progress.save(); renderPts(true); renderMast(); }
   return got;
 }
 function flushOpMastery(then) {
@@ -620,7 +685,7 @@ function afterSafe(then) { noteOpMastery(); if (!flushOpMastery(then)) then(); }
 function closeOpMastery() {
   const el = document.querySelector(".opm"); if (el) el.remove();
   opmStopShow();
-  const after = opmAfter; opmOn = null; opmAfter = null;
+  const after = opmAfter; opmOn = null; opmAfter = null; renderMast();   // the HUD goal meter moves on to the next goal once its celebration has played
   if (pendingOpMastery.length) return showOpMastery(pendingOpMastery.shift(), after, false);
   if (after) after();
 }
@@ -2335,7 +2400,7 @@ function winCard(l) {
   hold("menu", true); SFX.win(); confetti(innerWidth / 2, innerHeight / 3, 60);
   const R = G.R;
   overlay("<h1>Math minute passed!</h1>" +   // Joe t363u: no level-name repeat (it's in the top bar) and no overall "Facts conquered" line
-    '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span></div>" +
+    '<div class="stats"><span><b>' + R.solved + "/" + E.PROBLEMS_PER_ROUND + "</b>solved</span><span><b>" + R.quick + "</b>quick</span><span><b>" + R.conquered + "</b>💥 conquered</span><span><b>" + R.mistakes + "</b>mistakes</span><span><b>" + (t => t.got + "/" + t.tot)(mastTotals()) + "</b>facts mastered</span></div>" +
     livesHtml(l, R.carry) +   // Joe t384u: no points box on the win card (points still count in the HUD score)
     '<div class="btnrow"><button class="big secondary" data-act="map">Map</button><button class="big primary" data-act="arcade">To ' + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + ' ▶</button></div>', "win");   // Joe t392u: forward button on the right
 }
