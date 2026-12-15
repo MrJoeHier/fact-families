@@ -109,17 +109,20 @@ with sync_playwright() as p:
         check(ev("document.getElementById('h-lvname').textContent") == "Bike Hill", "header: Bike Hill (no number)")
         check(until("__FF.p2.D.phase === 'fight' && !!__FF.cur()", 12000), "Bike Hill: first problem")
         c = ev("__FF.cur()"); print("   first bike problem", c and c["id"])
-        ev("__FF.wrong(300)"); page.wait_for_timeout(100); check(ev("__FF.p2.D.p") == -1, "a wrong answer rolls Rex back")
-        check("rolls back" in ev("document.getElementById('msg').textContent"), "message says Rex rolls back (%s)" % ev("document.getElementById('msg').textContent"))
-        rolled = False
-        for _ in range(40):
-            if ev("!!(__FF.p2.D && (__FF.p2.D.phase === 'lose' || (__FF.p2.D.anim && __FF.p2.D.anim.kind === 'p2roll')))"): rolled = True; break
-            if ev("!!(__FF.p2.D && __FF.p2.D.phase === 'fight' && !__FF.p2.D.anim && __FF.cur())"): ev("__FF.wrong(300)")
-            page.wait_for_timeout(100)
-        check(rolled, "rolling to the bottom = try again")
-        check(until("__FF.p2.D.phase === 'fight' && __FF.p2.D.p === 0", 12000), "Bike Hill restarts at the start, no life lost")
-        duel_play(4); shot("bike.png"); keep("part2-bike-hill.png")
-        duel_play(40, stop_js="!!document.getElementById('p2title') || !!__FF.p2.cine")
+        # Joe t548u: Bike Hill is four hills with real physics (qa/bike4.test.py tests it in depth)
+        x0 = ev("__FF.G.D.bk.x"); ev("__FF.wrong(300)"); page.wait_for_timeout(500); check(ev("__FF.G.D.bk.x") < x0, "a wrong answer slips the bike back a little")
+        check("slips back" in ev("document.getElementById('msg').textContent"), "message says the bike slips back (%s)" % ev("document.getElementById('msg').textContent"))
+        BREADY = "(() => { const D = __FF.G.D; return !!__FF.p2.cine || !D || (D.bk && D.phase === 'fight' && !__FF.G.busy && !!__FF.cur()) || D.phase === 'done'; })()"
+        def bike_play(n):
+            for _ in range(n):
+                if not until(BREADY, 12000): return False
+                if ev("!!document.querySelector('[data-act=p2-bike-go]')"): page.click("[data-act=p2-bike-go]"); return True
+                if ev("!!__FF.p2.cine || !__FF.G.D"): return True
+                if ev("__FF.G.D.phase === 'fight'"): ev("__FF.solve(600)")
+                page.wait_for_timeout(40)
+            return False
+        bike_play(5); shot("bike.png"); keep("part2-bike-hill.png")
+        bike_play(200)
         check(until("!!document.getElementById('p2title')", 15000), "top of the hill -> the Part 2 title (Reginald)")   # Joe t548u
         ev("__FF.p2.p2TitleFinish()"); check(until("!!document.querySelector('.tcont')", 3000), "title story typed, Continue shows"); page.click(".tcont")
         check(until("!!__FF.p2.cine", 5000), "Continue -> Rex comes in to Grandpa's cabin")
