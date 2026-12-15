@@ -364,7 +364,7 @@ function p2BikeStart(test) {
         const test = !!DUELT, J = p2J();
         if (!test) { const first = !J.bike; J.bike = true; if (first) Progress.earn(E.levelPoints(4), "lv2:bike", false); Progress.save(); Progress.sync(); }
         duelStop(test);
-        p2Cine(P2_SCENES.cabin.concat(P2_SCENES.raid), () => { if (test) { duelTestRestore(); return arcTestMenu(); } p2Leave(); mapScreen(); setTimeout(() => { if (G.screen === "map" && G.part !== 2 && p2Unlocked()) p2SlideTo(2); }, ANIM ? 650 : 0); });
+        p2GoTitle({ test });
       });
     }
     D.phase = "win"; setMsg("Splash! Bart tumbled into the moat! Rosabella is free!", "quick");
@@ -525,11 +525,13 @@ function p2Cine(scenes, then, opts) {
     while (C.acc >= 1000 / 60) {
       C.acc -= 1000 / 60; C.t++; C.lt++;
       const sc = C.scenes[C.si], L = sc && sc.lines[C.li];
-      if (L && C.n < L.text.length) { if (C.wait > 0) C.wait--; else if (C.lt > (sc.delay || 20)) { const a = C.n; C.n++; const ch = L.text[a]; C.wait = ch === "," ? 14 : ".!?".indexOf(ch) >= 0 && L.text[a + 1] === " " ? 30 : 1; typedBlips(L.text, a, C.n, C.bc, P2_WHO[L.who] || "narr"); } }
+      if (L && C.n < L.text.length) { if (C.wait > 0) C.wait--; else if (C.lt > (L.delay != null ? L.delay : sc.delay || 20)) { const a = C.n; C.n++; const ch = L.text[a]; C.wait = ch === "," ? 14 : ".!?".indexOf(ch) >= 0 && L.text[a + 1] === " " ? 30 : 1; typedBlips(L.text, a, C.n, C.bc, P2_WHO[L.who] || "narr"); } }
     }
     const sc = C.scenes[C.si]; if (!sc) return;
-    b.clearRect(0, 0, 256, 144); sc.draw(b, C.t, 256, 144);
     const L = sc.lines[C.li], tx = document.getElementById("p2text");
+    b.clearRect(0, 0, 256, 144); sc.draw(b, C.t, 256, 144, L, !!(L && C.n < L.text.length));
+    if (L && L.delay != null) { const bx = document.getElementById("p2box"); if (bx) bx.hidden = C.n === 0 && C.lt <= L.delay; }   // a line with its own delay (the arrival): the box stays out of sight until the first letter
+    
     if (L && tx) { const s = L.text.slice(0, C.n); if (tx.textContent !== s) tx.textContent = s; document.getElementById("p2next").style.visibility = C.n >= L.text.length ? "visible" : "hidden"; }
     C.raf = requestAnimationFrame(tick);
   };
@@ -537,9 +539,64 @@ function p2Cine(scenes, then, opts) {
 }
 function p2CineStop() { const C = P2C; if (!C) return; cancelAnimationFrame(C.raf); C.L.forEach(([t, ev, fn, cap]) => t.removeEventListener(ev, fn, cap)); P2C = null; }
 function p2CineFinish() { const C = P2C; if (!C) return; p2CineStop(); cine(null); hold("menu", false); if (C.end) flashScores(); if (C.then) C.then(); }
+// ================= the Part 2 title (Joe t548u): Reginald's own title page, then Rex comes in to Grandpa's =================
+// P2_GAME_NAME is the one place to change the game name as Reginald says it; P2_TITLE_SUB is the two-line sub-title on the picture (change it too if the name changes).
+const P2_GAME_NAME = "Man vs. Math: Conquering Fact Families, Part 2", P2_TITLE_SUB = "Conquering Fact Families<br>Part 2";
+const P2_TITLE_ART = "assets/p2-title-tower-ship.jpg";   // painted like the Part 1 title: young Reginald Ranger, Princess Rosabella in the tower, Barnacle Bart on his ship
+const P2_TITLE_SAY = "Hi, I'm Reginald Ranger, and this is " + P2_GAME_NAME + ".~~\nOne day, my grandson, Rex, came to see me...";
+let P2T = null;
+function p2TitleStop() { if (!P2T) return; clearTimeout(P2T.timer); P2T.dead = true; P2T = null; }
+// THE HOOK: the Bike Hill win ("You made it! Click to start Part 2!") calls p2GoTitle(). opts.test = an Arcade Test run (defaults to whether one is running); opts.then = where to go afterwards
+// (default: the East map sliding over to the West map). Title -> Continue -> Rex arrives and talks with Grandpa -> the village raid -> then().
+function p2GoTitle(opts) {
+  opts = opts || {};
+  const test = opts.test != null ? !!opts.test : !!DUELT;
+  const then = opts.then || (() => { if (test) { duelTestRestore(); return arcTestMenu(); } p2Leave(); mapScreen(); setTimeout(() => { if (G.screen === "map" && G.part !== 2 && p2Unlocked()) p2SlideTo(2); }, ANIM ? 650 : 0); });
+  p2TitleStop(); if (P2C) p2CineStop(); introStop();
+  arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
+  cine('<div class="cscreen title p2title" id="p2title"><div class="tbgblur" style="background-image:url(' + P2_TITLE_ART + ')"></div><img class="hero" src="' + P2_TITLE_ART + '" alt="Reginald Ranger, young and bearded in a red bandana, with Princess Rosabella waving from a castle tower and Barnacle Bart on his pirate ship"><div class="tgrad"></div>' +
+    '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
+    '<button class="iskip" data-act="p2-title-skip">Skip ▶▶</button>' +
+    '<div class="tsay" id="p2tsay" hidden data-act="p2-title-tap"><div class="iname">REGINALD RANGER</div><div class="itext" id="p2tsaytext"></div><div class="inext" id="p2tsaynext">▼</div></div>' +
+    '<div class="tbox"><div class="tlogo"><span class="tl1">MAN <span>vs.</span></span><span class="tl2">MATH</span></div><div class="tsub">' + P2_TITLE_SUB + "</div></div></div>", "intro");
+  const T = P2T = { n: 0, c: { n: 0 }, timer: 0, dead: false, ready: false, then, test };
+  const box = document.getElementById("p2tsay"), tx = document.getElementById("p2tsaytext");
+  T.draw = () => { if (tx) tx.textContent = sayShown(P2_TITLE_SAY, T.n); };
+  T.typed = () => { if (T.ready || T.dead) return; T.ready = true; const sc = document.getElementById("p2title"); if (sc && !sc.querySelector(".tcont")) sc.insertAdjacentHTML("beforeend", '<button class="tcont" data-act="p2-title-go" type="button">Continue ▶</button>'); };
+  const run = () => {
+    if (P2T !== T || !box) return;
+    box.hidden = false; T.draw();
+    const tick = () => {
+      if (P2T !== T) return;
+      if (T.n < P2_TITLE_SAY.length) { const a = T.n; T.n++; typedBlips(P2_TITLE_SAY, a, T.n, T.c, "pete"); T.draw(); T.timer = setTimeout(tick, typePauseMs(P2_TITLE_SAY, a)); }
+      else T.typed();
+    };
+    T.timer = setTimeout(tick, TYPE_MS);
+  };
+  if (settings.sound) { audio(); IntroTheme.load(); IntroTheme.play({ lead: IntroTheme.LEAD, onLine: run }); } else T.timer = setTimeout(run, 900);
+}
+function p2TitleFinish() {   // tap / Space: finish the typing; once it's all there (the Continue button is up) go on
+  const T = P2T; if (!T) return;
+  if (T.n < P2_TITLE_SAY.length) { T.n = P2_TITLE_SAY.length; clearTimeout(T.timer); if (T.draw) T.draw(); const box = document.getElementById("p2tsay"); if (box) box.hidden = false; return T.typed(); }
+  if (T.ready) p2TitleGo();
+}
+function p2TitleGo() {   // Continue: the theme fades while Rex comes in
+  const T = P2T; if (!T || T.dead) return;
+  const then = T.then; p2TitleStop(); IntroTheme.fadeOut(1);
+  p2Cine(P2_SCENES.cabin.concat(P2_SCENES.raid), then);
+}
+function p2TitleSkip() { const T = P2T; if (!T) return; const then = T.then; p2TitleStop(); IntroTheme.fadeOut(IntroTheme.SKIP_FADE); cine(null); hold("menu", false); then(); }
+document.addEventListener("keydown", e => {
+  if (!P2T || e.repeat) return;
+  if (e.key === " " || e.key === "Enter") { if (e.target && e.target.closest && e.target.closest("button")) return; e.preventDefault(); e.stopImmediatePropagation(); p2TitleFinish(); }
+  else if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); p2TitleSkip(); }
+}, true);
 // --- scene painters ---
 const p2R = (b, x, y, w, h, c) => { b.fillStyle = c; b.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 function p2Kid(b, x, y, flip, t, walk) { const K = ArcadeKit, st = walk && ((t >> 3) & 1) ? K.SPR.walk : K.SPR.stand; K.spr(b, st, Math.round(x) - 5, Math.round(y) - 16, flip, REX_KID_PAL); K.spr(b, INTRO_SPR.hat, Math.round(x) - 7, Math.round(y) - 18, flip, INTRO_PAL); }
+const P2_ARR = { gx: 92, door: 234, stop: 148, speed: 1.15 };   // Grandpa's chair, where Rex comes in, where Rex stops (he never goes past it), his pace (px per frame)
+const p2ArriveX = t => Math.max(P2_ARR.stop, P2_ARR.door - t * P2_ARR.speed);
+function p2Big(b, x, y, fn) { b.save(); b.translate(Math.round(x), y); b.scale(2, 2); b.translate(-Math.round(x), -y); fn(); b.restore(); }   // draw something 2x, growing from its feet
 function p2Sky(b, cols) { cols.forEach((c, i) => p2R(b, 0, i * 15, 256, 16, c)); }
 function p2Cabin(b, t, opts) {   // Grandpa's cabin: log walls, a fire, a rocking chair, a door on the right
   opts = opts || {};
@@ -567,12 +624,18 @@ function p2Carry(b, x, y, flip, t) {   // Bart running with Rosabella over his s
   b.save(); b.translate(Math.round(x) + (flip ? -2 : 2), Math.round(y) - 18); b.rotate(flip ? Math.PI / 2 : -Math.PI / 2); P2Art.princess(b, 0, 6, ((t >> 4) & 1) === 1, flip); b.restore();
 }
 const P2_SCENES = {
-  cabin: [
-    { draw: (b, t) => { p2Cabin(b, t); p2Chair(b, 100, t); P2Art.grandpa(b, 100, 102, false); p2Kid(b, Math.min(150, 236 - t * 0.9), 104, true, t, t < 95); },
-      lines: [{ who: "rex", name: "REX", text: "Hi, Grandpa! I made it all the way up Bike Hill!" },
-        { who: "gpa", name: "GRANDPA REGINALD", text: "Well done, Rex! Come sit by the fire. Did I ever tell you about the time I chased Barnacle Bart?" },
-        { who: "rex", name: "REX", text: "Barnacle Bart? Who's that?" },
-        { who: "gpa", name: "GRANDPA REGINALD", text: "Long ago, when I was young and had a fine red beard... a pirate named Barnacle Bart raided our village. Let me tell you the story." }] }],
+  cabin: [   // Joe t548u: Rex comes in through the door, walks to Grandpa's chair and STOPS there (before, min() let him keep walking off the left of the screen); both are drawn 2x so they read on a phone
+    { draw: (b, t, w, h, L, typing) => {
+        const GX = P2_ARR.gx, RX = P2_ARR.stop, rx = p2ArriveX(t), arrived = rx <= RX, hop = (who) => (typing && L && L.who === who && ((t >> 3) & 1)) ? -1 : 0;
+        p2Cabin(b, t, { door: t < 95 ? 1 : 0 });
+        p2Big(b, GX, 104, () => { p2Chair(b, GX, t); P2Art.grandpa(b, GX, 102 + hop("gpa"), false); });
+        p2Big(b, rx, 104, () => p2Kid(b, rx, 104 + hop("rex"), true, t, !arrived)); },
+      lines: [{ who: "rex", name: "REX", text: "Hi Grandpa Reginald!", delay: 100 },
+        { who: "gpa", name: "GRANDPA REGINALD", text: "Hiya Rex, what's new?" },
+        { who: "rex", name: "REX", text: "I just defeated Pirate Pete and recovered the ruby treasure!" },
+        { who: "gpa", name: "GRANDPA REGINALD", text: "Well done, my boy. That reminds me of an adventure when I was a young lad..." },
+        { who: "rex", name: "REX", text: "Tell me, Grandpa, tell me!" },
+        { who: "gpa", name: "GRANDPA REGINALD", text: "It all began when Barnacle Bart raided my village and kidnapped Princess Rosabella..." }] }],
   raid: [
     { draw: (b, t) => { p2Village(b, t, true); const x = 40 + (t * 0.8) % 260; p2Carry(b, Math.min(x, 200), 112, false, t); if (t > 30) P2Art.crew(b, Math.min(200, x - 30), 112, false); if (t > 50) P2Art.crew(b, Math.min(200, x - 52), 112, false); if (x < 200 && ((t >> 5) & 1)) P2Art.bubble(b, Math.min(x, 200) - 10, 64, "HELP! HELP!\nSAVE ME!", 80); },
       lines: [{ who: "narr", name: "", text: "One morning, Barnacle Bart and his crew came ashore and raided the village." },
@@ -646,7 +709,7 @@ function p2TransScene(stop) {
       Array.from({ length: 12 }, (_, s) => '<button data-act="p2-tpstop" data-stop="' + s + '" class="' + (T.stop === s ? "sel" : "") + '">' + (s === 0 ? "Bike" : s === E.END_STOP ? "Duel" : s) + "</button>").join("") + "</div>" +
       (T.stop ? '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-act="p2-tplevel" data-level="' + l + '" class="' + (T.level === l ? "sel" : "") + '">' + (T.stop === E.END_STOP ? "Stage " : "Level ") + l + "</button>").join("") + "</div>" : "") +
       '<p style="font-size:.85rem;margin:6px 0 0">' + (T.stop === 0 ? "Bike Hill" : "Level " + lvNo + ": " + esc(nm(T.stop))) + (T.stop === 0 ? " · the hill climb on the East map (\u201c" + P2_ROAD_LABEL + "\u201d) after the Part 1 ending; winning it opens the West map" : T.stop === E.END_STOP ? " · 4-stage sword duel (Great Hall, Grand Staircase, Castle Wall, Drawbridge)" : " · " + P2_ENGINE_INFO[P2_ENGINE_AT[T.stop - 1]].name + " level " + T.level) + "</p>" +
-      '<div class="btnrow"><button class="big primary" data-act="p2-tp-jump">Jump (Part 2)</button><button class="big secondary" data-act="p2-tp-play">Play this (test, nothing saved)</button><button class="big secondary" data-act="p2-tp-west">Open West map</button><button class="big secondary" data-act="p2-tp-ending">🎬 Part 2 ending</button></div>' +
+      '<div class="btnrow"><button class="big primary" data-act="p2-tp-jump">Jump (Part 2)</button><button class="big secondary" data-act="p2-tp-play">Play this (test, nothing saved)</button><button class="big secondary" data-act="p2-tp-west">Open West map</button><button class="big secondary" data-act="p2-tp-ending">🎬 Part 2 ending</button><button class="big secondary" data-act="p2-tp-title">🎬 Part 2 title</button></div>' +
       '<p style="font-size:.82rem;margin-top:6px">Jump unlocks Part 2 on this device (Bike Hill counts as done; jumping to Bike puts you on the East map with the road showing) and turns points off, the same as Part 1 jumps.</p>';
     // Joe t543u-t545u: right under the Part 1 stop/level picker (it sat at the very bottom of a long inner-scrolling card, easy to miss)
     sec.style.cssText = "border:3px solid #ffd23f;border-radius:10px;padding:2px 12px 12px;margin:12px 0";
@@ -691,6 +754,7 @@ function p2PlayTest(stop, level) {
 document.addEventListener("click", e => {
   const bk = e.target.closest && e.target.closest("[data-p2bike]");
   if (bk && bk.closest(".cscreen.map")) { e.stopImmediatePropagation(); e.preventDefault(); SFX.step(); return p2BikeStart(); }
+  if (P2T && e.target.closest && e.target.closest("#p2title") && !e.target.closest("button, [data-act]")) { e.stopImmediatePropagation(); return p2TitleFinish(); }   // a tap anywhere on the title finishes the typing, then goes on
   const t = e.target.closest && e.target.closest("[data-act]"); if (!t) return;
   const a = t.dataset.act;
   if (a === "arctest-play" && G.overlay === "arctest" && G.part === 2) p2Leave();   // a Part 1 row of the Arcade Test menu
@@ -705,6 +769,10 @@ document.addEventListener("click", e => {
   if (a === "p2-bike") { SFX.step(); return p2BikeStart(); }
   if (a === "p2-ending") return p2Cine(P2_SCENES.ending, () => mapScreen(), { end: true });
   if (a === "p2-cine-skip") return p2CineFinish();
+  if (a === "p2-title-go") return p2TitleGo();
+  if (a === "p2-title-skip") return p2TitleSkip();
+  if (a === "p2-title-tap") return p2TitleFinish();
+  if (a === "p2-tp-title") { G.tp = null; overlay(null); p2Enter(); return p2GoTitle({ test: false, then: () => mapScreen() }); }
   if (a === "p2-arctest") return p2PlayTest(+t.dataset.stop, +(t.dataset.level || 1));
   if (a === "p2-tpstop") { T.stop = +t.dataset.stop; T.level = 1; return teacherPanel(); }
   if (a === "p2-tplevel") { T.level = +t.dataset.level; return teacherPanel(); }
@@ -743,7 +811,7 @@ document.addEventListener("keydown", e => {   // the map arrow keys: [ and ] (or
   ".p2cine .ibox .iname{min-height:1em}#p2cv{width:100%;aspect-ratio:16 / 9;image-rendering:pixelated;image-rendering:crisp-edges;border:4px solid #1b2346;border-radius:6px;background:#000}";
   document.head.appendChild(st); }
 window.__FF = window.__FF || {};
-window.__FF.p2 = { P2Art, p2J, p2Enter, p2Leave, p2Unlocked, p2BikeStart, p2PlayTest, p2DuelTestStart, p2Cine, p2CineFinish, P2_SCENES, p2TransScene, p2SlideTo, mapScreen: (...a) => mapScreen(...a), arcScreen: (...a) => arcScreen(...a), duelScreen: (...a) => duelScreen(...a), teacherPanel: (...a) => teacherPanel(...a), arcTestMenu: (...a) => arcTestMenu(...a), P2_VAULT_HOOK, P2_NAMES, afterBeat: f => afterBeat(f), syncScene: () => syncScene(), get D() { return G.D; }, get cine() { return P2C; }, G };
+window.__FF.p2 = { p2ArriveX, P2_ARR, p2GoTitle, p2TitleFinish, P2_GAME_NAME, P2_TITLE_SAY, P2Art, p2J, p2Enter, p2Leave, p2Unlocked, p2BikeStart, p2PlayTest, p2DuelTestStart, p2Cine, p2CineFinish, P2_SCENES, p2TransScene, p2SlideTo, mapScreen: (...a) => mapScreen(...a), arcScreen: (...a) => arcScreen(...a), duelScreen: (...a) => duelScreen(...a), teacherPanel: (...a) => teacherPanel(...a), arcTestMenu: (...a) => arcTestMenu(...a), P2_VAULT_HOOK, P2_NAMES, afterBeat: f => afterBeat(f), syncScene: () => syncScene(), get D() { return G.D; }, get cine() { return P2C; }, G };
 // a returning player who was on the West map last time lands there again
 if (Progress.cur && Progress.cur.p2 && Progress.cur.p2.here === 2 && p2Unlocked()) G.part = 2;
 

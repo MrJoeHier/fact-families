@@ -496,6 +496,12 @@ header .hwal.bump b { display:inline-block; animation:walbump .45s ease; }
   font-family:"Arcade MVM", monospace; font-size:clamp(11px, 1.45vw, 17px); line-height:1.7; text-align:left; box-shadow:0 10px 30px rgba(0,0,0,.55); transition:opacity .25s; }
 .tsay[hidden] { display:none; } .tsay.gone { opacity:0; pointer-events:none; }
 .tsay .iname { background:#ffd43b; }
+/* the Part 2 title (Joe t548u): Skip goes top-left so the sound button keeps its spot top-right, like Part 1's title; the sub-line stays on two lines */
+.p2title .iskip { right:auto; left:max(14px, env(safe-area-inset-left)); }
+.p2title .tsub { max-width:none; }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .p2cine .iwrap { gap:10px; width:min(94vw, calc(52vh * 16 / 9)); } .p2cine .ibox { min-height:0; padding:24px 14px 12px; font-size:12px; line-height:1.45; } }   /* phone landscape: the longest line (4 rows) must still fit under the scene */
+.p2title .tlogo, .p2title .tsub { left:-6vw; }
+@media (max-aspect-ratio: 1/1) { .p2title .tlogo, .p2title .tsub { left:0; } }
 
 .iname { position:absolute; top:-16px; left:14px; background:#ffd43b; color:#3a0a06; font-size:.85em; padding:6px 10px; border:3px solid #fff; border-radius:4px; }
 .ibox.mom .iname { background:#ff8fb1; }

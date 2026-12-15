@@ -119,8 +119,10 @@ with sync_playwright() as p:
         check(rolled, "rolling to the bottom = try again")
         check(until("__FF.p2.D.phase === 'fight' && __FF.p2.D.p === 0", 12000), "Bike Hill restarts at the start, no life lost")
         duel_play(4); shot("bike.png"); keep("part2-bike-hill.png")
-        duel_play(40, stop_js="!!__FF.p2.cine")
-        check(until("!!__FF.p2.cine", 15000), "top of the hill -> Grandpa's cabin")
+        duel_play(40, stop_js="!!document.getElementById('p2title') || !!__FF.p2.cine")
+        check(until("!!document.getElementById('p2title')", 15000), "top of the hill -> the Part 2 title (Reginald)")   # Joe t548u
+        ev("__FF.p2.p2TitleFinish()"); check(until("!!document.querySelector('.tcont')", 3000), "title story typed, Continue shows"); page.click(".tcont")
+        check(until("!!__FF.p2.cine", 5000), "Continue -> Rex comes in to Grandpa's cabin")
         check(ev("__FF.p2.p2J().bike") is True, "Bike Hill saved as done")
         check(ev("__FF.points") >= 1000, "Bike Hill paid points the first time (%s)" % ev("__FF.points"))
         page.wait_for_timeout(1800); shot("cabin.png")
