@@ -231,7 +231,7 @@ with sync_playwright() as p:
     check(ev("!!__FF.msn") and ev("__FF.msn.preview") and "Preview: no points awarded." in page.inner_text(".msn"), "QA hook __FF.previewMission() opens it with +200,000 and no points")
     check(page.locator(".msngo").is_disabled(), "Continue unlocks only after a short beat (a stray tap can't skip it)")
     page.wait_for_function("__FF.msn && __FF.msn.ready", timeout=8000)
-    sg = ev("__FF.msnSong()"); check(9.5 <= sg["len"] <= 11 and len(sg["notes"]) > 80, "the victory song is about 10 s (%.1f s, %d notes)" % (sg["len"], len(sg["notes"])))
+    sg = ev("__FF.msnSong()"); check(17 <= sg["len"] <= 20 and len(sg["notes"]) > 80, "the victory song plays twice and builds to the final hit: about 18.6 s (%.1f s, %d notes)" % (sg["len"], len(sg["notes"])))
     jj = ev("JSON.stringify(__FF.J)")
     page.click('[data-act="msn-go"]'); page.wait_for_timeout(300)
     check(ev("__FF.msn") is None and page.locator(".msn").count() == 0 and ev("__FF.points") == pts2 and ev("__FF.G.screen") == "intro" and ev("__FF.intro.kind") == "ending", "preview: Continue goes into the mom ending; a preview never changes points")

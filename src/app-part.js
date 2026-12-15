@@ -1028,7 +1028,7 @@ function previewOpMastery(op, then, kind) { showOpMastery({ op, kind: kind === "
    into the drink (Joe 2026-12-02), so the final win pays that once in total. Mute is honored by tone()/noise(); reduced motion shows one still frame with no confetti. */
 let msnOn = null, msnAfter = null, msnRaf = 0, MSN_SONG = null;
 const MSN_GO_DELAY = 1500, MSN_CV = { w: 160, h: 90 };
-function msnSong() {   // a bright pirate-hornpipe fanfare in C major, 4 bars of 4 beats at 120 bpm, played twice (16 s; the 2nd time with a countermelody and a fuller band), then a big held chord: about 18.2 s
+function msnSong() {   // a bright pirate-hornpipe fanfare in C major, 4 bars of 4 beats at 120 bpm, played twice (16 s; the 2nd time with a countermelody and a fuller band), the last quarter building, then a big held chord: about 18.6 s
   if (MSN_SONG) return MSN_SONG;
   const N = [], D = [], r3 = x => Math.round(x * 1000) / 1000, b = 0.5;
   const n = (nm, t, d, type, g) => N.push([nHz(nm), r3(t), r3(d), type, g]), dr = (t, d, g, f) => D.push([r3(t), r3(d), g, f]);
@@ -1061,15 +1061,35 @@ function msnSong() {   // a bright pirate-hornpipe fanfare in C major, 4 bars of
     bass[bar].forEach((nm, i) => n(nm.replace(/\d$/, d => +d + 1), t0 + i * b + b / 2, b * 0.4, "triangle", 0.07));   // octave-walking bass
     for (let k = 1; k < 16; k += 2) dr(t0 + k * b / 4, 0.02, 0.018, 9000);
     dr(t0 + 2.5 * b, 0.08, 0.1, 120);
-    if (bar === 3) for (let k = 0; k < 8; k++) dr(t0 + 2 * b + k * b / 4, 0.06, 0.04 + k * 0.011, 1700 + k * 150); });   // snare fill into the finish
+    if (bar < 2) return;
+    // Joe t547u: the last quarter (12-16 s) builds and keeps building into the final hit. Layers come in one by one:
+    // bar 3 (12-14 s): a crash, a harmony a third under the descant, the tune doubled an octave up, offbeat snares, a pulsing 8th bass;
+    // bar 4 (14-16 s): another crash, a shimmering tremolo chord, a bass line climbing G up to G, kick on every 8th, a snare roll that
+    // speeds up (16ths, then 32nds), a rising noise swell, and a run up into the final chord. Everything also swells louder (see cres below).
+    dr(t0, 1.1, bar === 2 ? 0.07 : 0.09, 6500);   // crash
+    const HARM = bar === 2 ? [["A5", 1], ["D6", 1], ["C6", 1], ["B5", 1]] : [["B5", 3], ["D6", .5], ["B5", .5]];
+    let th = t0; HARM.forEach(([nm, bt]) => { n(nm, th, Math.max(0.14, bt * b * 0.95), "sine", 0.045); th += bt * b; });   // harmony third under the descant
+    let to = t0; line.forEach(([nm, bt]) => { n(nm.replace(/\d$/, d => +d + 1), to, Math.max(0.1, bt * b * 0.85), "square", 0.016); to += bt * b; });   // tune doubled an octave up
+    for (let k = 0; k < 8; k++) n(bass[bar][k >> 1].replace(/\d$/, d => +d + 1), t0 + k * b / 2, b * 0.4, "square", 0.014);   // pulsing 8th bass
+    if (bar === 2) { for (let k = 1; k < 8; k += 2) dr(t0 + k * b / 2, 0.08, 0.06, 1700); return; }
+    const RISE = ["G2", "A2", "B2", "C3", "D3", "E3", "F3", "G3"];
+    RISE.forEach((nm, k) => n(nm, t0 + k * b / 2, b * 0.48, "triangle", 0.1 + k * 0.006));   // bass climbs G to G
+    for (let k = 0; k < 8; k++) dr(t0 + k * b / 2, 0.09, 0.14, 120);   // kick on every 8th
+    for (let k = 0; k < 24; k++) chord("B5 D6 G6", t0 + k * b / 8 * 1.333, 0.1, "square", 0.006 + k * 0.0006);   // shimmering tremolo chord, getting louder
+    for (let k = 0; k < 12; k++) dr(t0 + k * b / 4, 0.05, 0.03 + k * 0.005, 1700 + k * 60);   // snare roll: 16ths ...
+    for (let k = 0; k < 8; k++) dr(t0 + 3 * b + k * b / 8, 0.04, 0.09 + k * 0.006, 2400 + k * 120);   // ... then 32nds into the hit
+    for (let k = 0; k < 16; k++) dr(t0 + k * b / 4, 0.14, 0.008 + k * 0.0028, 900 * Math.pow(9, k / 15));   // rising noise swell
+    ["G4", "A4", "B4", "C5", "D5", "E5", "F5", "G5"].forEach((nm, k) => n(nm, t0 + 3 * b + k * b / 8, b / 8 * 0.95, "triangle", 0.04 + k * 0.004)); });   // the run up into the final chord
   pass(0, false); pass(16 * b, true);
-  const T = 32 * b;   // the big finish: a held C major chord with a tremolo roll, a sparkle run, a cymbal wash
-  chord("C3 G3 C4 E4 G4", T, 2.15, "triangle", 0.07); chord("C5 E5 G5", T, 0.5, "square", 0.04);
-  for (let k = 0; k < 14; k++) chord("E5 G5 C6", T + 0.3 + k * 0.14, 0.2, "square", 0.03 * (1 - k / 16));
+  const T = 32 * b, C0 = 24 * b, cres = t => t < C0 || t >= T ? 1 : 1 + 0.5 * (t - C0) / (T - C0);   // a steady swell over the last quarter
+  N.forEach(x => { x[4] = r3(x[4] * cres(x[1]) * 1000) / 1000; }); D.forEach(x => { x[2] = r3(x[2] * cres(x[0]) * 1000) / 1000; });   // the big finish: a held C major chord with a tremolo roll, a sparkle run, a cymbal wash
+  chord("C3 G3 C4 E4 G4", T, 2.55, "triangle", 0.07); chord("C5 E5 G5", T, 0.5, "square", 0.045); chord("C4 E4 G4 C5", T, 0.35, "square", 0.02);
+  for (let k = 0; k < 17; k++) chord("E5 G5 C6", T + 0.3 + k * 0.14, 0.2, "square", 0.032 * (1 - k / 19));
+  dr(T, 2.2, 0.1, 9000);   // a bigger, longer cymbal wash
   ["C6", "E6", "G6", "C7", "G6", "C7"].forEach((x, i) => n(x, T + 0.1 + i * 0.13, 0.45, "sine", 0.05));
-  n("C2", T, 2.2, "triangle", 0.14); dr(T, 1.5, 0.12, 6500); dr(T, 0.2, 0.18, 110);
-  n("E6", T, 1.8, "sine", 0.045); n("C6", T, 1.8, "sine", 0.04); n("G3", T, 2.0, "triangle", 0.06);   // the countermelody resolves (F to E, D to C) on the final hit
-  return (MSN_SONG = { notes: N, drums: D, len: T + 2.2, bpm: 120 });
+  n("C2", T, 2.6, "triangle", 0.14); dr(T, 1.8, 0.12, 6500); dr(T, 0.25, 0.17, 110);
+  n("E6", T, 2.2, "sine", 0.045); n("C6", T, 2.2, "sine", 0.04); n("G3", T, 2.4, "triangle", 0.06); n("G5", T, 2.2, "sine", 0.03);   // the countermelody resolves (F to E, D to C) on the final hit
+  return (MSN_SONG = { notes: N, drums: D, len: T + 2.6, bpm: 120 });
 }
 const msnRowLen = () => msnSong().len;
 function msnPlay() {
@@ -1100,7 +1120,7 @@ function msnRuby(c, x, y, s) {   // a faceted ruby like the one in the crystal c
 }
 function msnDrawScene(c, t, outfit) {   // one frame of the sunset lagoon at time t (seconds), 160 x 90
   const K = ArcadeKit, S = K.SPR, W = MSN_CV.w, H = MSN_CV.h, R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
-  const HOR = 46, tt = Math.max(0, t), spd = Math.min(tt, 10.2) + Math.max(0, Math.min(tt, 18.2) - 10.2) * 0.5;   // Joe t540u: the island keeps easing away through the doubled song
+  const HOR = 46, tt = Math.max(0, t), spd = Math.min(tt, 10.2) + Math.max(0, Math.min(tt, msnRowLen()) - 10.2) * 0.5;   // Joe t540u: the island keeps easing away through the doubled song
   ["#3d2a78", "#62348a", "#8c3f90", "#b94d8a", "#e0665a", "#f3875a", "#f9b05c", "#fcd37a"].forEach((col, i) => R(col, 0, i * 6, W, 6));
   R("#fde6a0", 0, 42, W, 4);
   // the sun, half set behind the sea, with rays
