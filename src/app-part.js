@@ -170,7 +170,7 @@ function streakFreq(n) {
    add: warm, rising build (C, F, G, Ab-Bb, then a run up to a big C chord)
    sub: cool, peeling-away descending lines (A minor, G, F, E), then a bright turn to A major
    mul: bold chord stabs that multiply (1, 2, 3, then 4 hits a beat), then big hits and a held chord
-   div: call (triangle) and response (sine) sharing each phrase, then both voices together
+   div: heroic anthem, one falling hook three times, stepping up D, E, F# major, then the biggest finish of the four
    Returns { notes: [[Hz, t0, dur, type, gain]], drums: [[t0, dur, gain, bandpass Hz]], len, bpm }. */
 function nHz(nm) { const m = /^([A-G])([#b]?)(\d)$/.exec(nm), k = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
   return Math.round(440 * Math.pow(2, (k + (+m[3] + 1) * 12 - 69) / 12) * 100) / 100; }
@@ -210,34 +210,43 @@ function opmSong(op) {
     ["C6", "E6", "G6", "C7", "G6", "C7"].forEach((x, i) => n(x, H + 0.15 + i * 0.16, 0.4, "sine", 0.045)); dr(H, 1.4, 0.11, 6000);
     len = H + 2.3;
   } else if (op === "div") {
-    // Joe t532u: Division's song rewritten to top them all: 160 BPM (mul is 144), D major with a heroic square-wave hook, a third-below
-    // harmony, 16th-note arpeggios, a driving octave bass, kick / snare / 16th hats with a snare-roll fill, then a key change UP a whole
-    // step to E major for the finale (hook an octave higher), two stabs and a big ending hit (the second fireworks volley lands on it).
-    bpm = 160; b = 60 / bpm; const e8 = b / 2;
-    const NM = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, mid = x => { const m = /^([A-G])([#b]?)(\d)$/.exec(x); return NM[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) + (+m[3] + 1) * 12; };
+    // Joe t549u picked option A of three (t546u): a heroic anthem, 160 BPM, ~11.6 s. One falling hook (D5 down to D4) plays three times, stepping up
+    // a whole tone each time, D -> E -> F# major, with a chromatic lift into each new key (pass 2 adds a third below, a 16th arpeggio and the full kit;
+    // pass 3 adds octave + fifth doubling and 16th hats), then a bigger finish than Multiplication: an 8-note F# major hit, long roll, sub bass, cymbal wash, sparkle run.
+    const MAJ = [0, 2, 4, 5, 7, 9, 11];
     const hz = k => Math.round(440 * Math.pow(2, (k - 69) / 12) * 100) / 100, nk = (k, t, d, type, g) => N.push([hz(k), r3(t), r3(d), type, g]);
-    const lead = (line, t0, up, g) => { const tk = line.split(" "); tk.forEach((x, i) => { if (x === "-") return; let d = 1; while (tk[i + d] === "-") d++;
-      const k = mid(x) + up; nk(k, t0 + i * e8, d * e8 * 0.92, "square", g); nk(k - (/^(D|A)/.test(x) ? 3 : 4), t0 + i * e8, d * e8 * 0.9, "sine", g * 0.5); }); };   // lead + a third below
-    const CH = { D: [50, 54, 57], G: [43, 47, 50], A: [45, 49, 52] };
-    const bed = (chs, t0, up, g) => chs.forEach((c, h) => { const tc = t0 + h * 2 * b, tones = CH[c].map(k => k + up);
-      for (let k = 0; k < 8; k++) nk(tones[k % 3] + 12 + (k >= 4 ? 12 : 0), tc + k * b / 4, b * 0.22, "triangle", g);      // 16th arpeggio
-      for (let k = 0; k < 4; k++) nk(tones[0] - 12 + (k % 2 ? 12 : 0), tc + k * e8, e8 * 0.85, "triangle", 0.11); });     // driving octave bass
-    const kit = (t0, fill) => { for (let k = 0; k < 4; k++) { dr(t0 + k * b, 0.1, 0.14, 120); if (k % 2) dr(t0 + k * b, 0.09, 0.08, 1500); }
-      dr(t0 + 2.5 * b, 0.08, 0.1, 120); for (let k = 0; k < 16; k++) dr(t0 + k * b / 4, 0.02, k % 2 ? 0.016 : 0.026, 9000);
-      if (fill) for (let k = 0; k < 8; k++) dr(t0 + 2 * b + k * b / 4, 0.06, 0.04 + k * 0.01, 1700 + k * 150); };
-    const P1 = "D5 - A4 D5 F#5 - A5 - G5 - F#5 E5 D5 - E5 -", P2 = "D5 - A4 D5 F#5 - A5 - B5 - A5 G5 F#5 E5 D5 -";
-    lead(P1, 0, 0, 0.045); bed(["D", "D"], 0, 0, 0.022); bed(["G", "A"], 4 * b, 0, 0.022); kit(0); kit(4 * b);
-    lead(P2, 8 * b, 0, 0.05); bed(["D", "D"], 8 * b, 0, 0.025); bed(["G", "A"], 12 * b, 0, 0.025); kit(8 * b); kit(12 * b, true);
-    const K = 16 * b;   // key change: up a whole step (E major), hook an octave higher, everything a little louder
-    lead(P2, K, 2 + 12, 0.04); lead(P2, K, 2, 0.035); bed(["D", "D"], K, 2, 0.03); bed(["G", "A"], K + 4 * b, 2, 0.03); kit(K); kit(K + 4 * b, true);
-    const S = K + 8 * b;
-    [0, 0.75 * b].forEach(dt => { [52, 56, 59, 64, 68].forEach(k => nk(k + 12, S + dt, 0.22, "square", 0.035)); nk(40, S + dt, 0.3, "triangle", 0.13); dr(S + dt, 0.2, 0.12, 120); dr(S + dt, 0.25, 0.09, 5000); });
-    const H = S + 2 * b; hit = H;
-    [52, 56, 59, 64, 68, 71].forEach(k => nk(k + 12, H, 2.1, "square", 0.03)); roll("E4 G#4 B4 E5", H + 0.3, 1.8, "square", 0.022);
-    nk(40, H, 2.2, "triangle", 0.13); nk(52, H, 2.1, "triangle", 0.08);
-    [88, 92, 95, 100, 95, 100, 104].forEach((k, i) => nk(k, H + 0.12 + i * 0.13, 0.4, "sine", 0.045));
-    dr(H, 0.35, 0.16, 110); dr(H, 1.5, 0.12, 6000);
-    len = H + 2.2;
+    const dg = (sc, ton, d) => ton + Math.floor(d / 7) * 12 + sc[((d % 7) + 7) % 7];   // scale degree d (0 = tonic, 7 = octave) in a major scale
+    const seq = (str, t0, step, cb) => { const tk = str.split(" "); tk.forEach((x, i) => { if (x === "-" || x === "r") return; let d = 1; while (tk[i + d] === "-") d++; cb(+x, t0 + i * step, d * step, i); }); };
+    const kick = (t, g) => dr(t, 0.1, g || 0.14, 120), snare = (t, g) => dr(t, 0.09, g || 0.08, 1600), hat = (t, g) => dr(t, 0.02, g || 0.026, 9000);
+    const fill = (t0, beats, g0, g1) => { for (let k = 0; k < 8; k++) dr(t0 + k * b * beats / 8, 0.06, g0 + (g1 - g0) * k / 7, 1700 + k * 150); };
+    const crash = (t, g) => { dr(t, 1.0, g, 6500); dr(t, 0.3, g * 1.3, 110); };
+    const rollK = (ks, t, d, type, g) => { const steps = Math.floor(d / 0.14); for (let k = 0; k < steps; k++) ks.forEach(x => nk(x, t + k * 0.14, 0.2, type, g * (1 - 0.75 * k / steps))); };
+    // the big finish: an 8-note chord, a long fading roll, deep bass + sub, a rising/falling sparkle run, a cymbal wash and a kick boom
+    const finale = (H, bass, ks, hi, gs) => { hit = H;
+      ks.forEach(k => nk(k, H, 2.4, "square", gs)); ks.forEach(k => nk(k + 12 > 100 ? k : k + 12, H, 1.2, "triangle", gs * 0.7)); rollK(ks.slice(1, 6), H + 0.3, 2.0, "square", gs * 0.8);
+      nk(bass, H, 2.5, "triangle", 0.2); nk(bass + 12, H, 2.4, "triangle", 0.14); nk(bass + 7, H, 2.2, "triangle", 0.07); nk(bass - 12 + 12, H, 0.5, "sine", 0.18);
+      hi.forEach((k, i) => nk(k, H + 0.1 + i * 0.12, 0.55, "sine", 0.07));
+      dr(H, 0.45, 0.3, 110); dr(H, 0.2, 0.18, 1600); dr(H, 2.0, 0.2, 6000); dr(H + 0.02, 0.8, 0.14, 3000); len = H + 2.6; };
+    bpm = 160; b = 60 / bpm; const e8 = b / 2, s16 = b / 4, TON = [62, 64, 66], HOOK = "7 - 7 6 5 - 4 2 4 - 3 2 1 - 0 -", ROOT = [0, 0, 3, 0];
+    // three passes of one falling hook, D -> E -> F# major (a whole step up each time, with a chromatic lift into the new key)
+    for (let p = 0; p < 3; p++) { const T0 = p * 8 * b, ton = TON[p], d = x => dg(MAJ, ton, x), hook = p < 2 ? HOOK.replace(/0 -$/, "0 r") : HOOK, g = [0.05, 0.056, 0.062][p];
+      seq(hook, T0, e8, (x, t, du) => { nk(d(x), t, du * 0.93, "square", g);
+        if (p >= 1) nk(d(x - 2), t, du * 0.9, "sine", 0.045);                        // a third below
+        if (p === 2) { nk(d(x + 7), t, du * 0.9, "square", 0.026); nk(d(x - 4), t, du * 0.9, "triangle", 0.04); } });   // octave above and fifth below
+      if (p < 2) { const s = dg(MAJ, TON[p + 1], 7); nk(s - 2, T0 + 15 * e8, s16 * 0.9, "square", g + 0.01); nk(s - 1, T0 + 15 * e8 + s16, s16 * 0.9, "square", g + 0.01); }
+      ROOT.forEach((r, h) => { const tc = T0 + h * 2 * b, tri = [r, r + 2, r + 4];
+        if (p === 0) [0, 1].forEach(k => nk(d(r - 7), tc + k * b, b * 0.85, "triangle", 0.12));
+        else for (let k = 0; k < 4; k++) nk(d(r - 7 + (k % 2 ? 7 : 0)), tc + k * e8, e8 * 0.85, "triangle", 0.11);
+        if (p >= 1) for (let k = 0; k < 8; k++) nk(d(tri[[0, 1, 2, 1][k % 4]] + 7), tc + k * s16, s16 * 0.85, "triangle", p === 2 ? 0.026 : 0.02);
+        [0, 1].forEach(k => { tri.forEach(x => nk(d(x), tc + k * b + e8, 0.12, "square", 0.017)); if (p >= 1) nk(d(r + 7), tc + k * b + e8, 0.12, "square", 0.017); });
+        if (p) snare(tc + b, 0.08);
+        [0, 1].forEach(k => { kick(tc + k * b, 0.13 + p * 0.01); hat(tc + k * b + e8, 0.026);
+          if (p === 2) { hat(tc + k * b + s16, 0.016); hat(tc + k * b + s16 * 3, 0.016); hat(tc + k * b, 0.016); } });
+        if (p) kick(tc + 1.5 * b, 0.07); });
+      if (p < 2) fill(T0 + 7 * b, 1, 0.04, 0.12); else fill(T0 + 6 * b, 2, 0.04, 0.15);
+      if (p) crash(T0, 0.07 + p * 0.02); }
+    finale(24 * b, 42, [54, 58, 61, 66, 70, 73, 78], [90, 94, 97, 102, 97, 102, 106], 0.056);
+    N.forEach(x => { if (x[1] < hit - 0.01) x[4] = Math.round(x[4] * 1.15 * 1000) / 1000; });   // the body a touch louder (the finish is still the loudest moment)
   } else {   // add
     bpm = 138; b = 60 / bpm;
     const bars = [["C4 E4 G4 C5 E4 G4 C5 E5", "C3"], ["F4 A4 C5 F5 A4 C5 F5 A5", "F3"], ["G4 B4 D5 G5 B4 D5 G5 B5", "G3"], ["Ab4 C5 Eb5 Ab5 Bb4 D5 F5 Bb5", "Ab2 Bb2"]];
