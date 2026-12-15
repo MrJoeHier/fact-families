@@ -725,7 +725,7 @@ function showOpMastery(item, then, preview) {
   document.body.appendChild(wrap);
   const me = opmOn, songLen = SFX.opMastery(op) || opmSong(op).len;   // about 10 s; the dance and the effects run as long as the song
   opmDance(wrap.querySelector(".opmrex"), op, still ? 0 : songLen);
-  if (!still) { opmCountUp(wrap.querySelector("#opmaward"), n); opmWaves(kind === "grand" ? "grand" : op, wrap.querySelector(".opmfx"), songLen, me); }
+  if (!still) { opmCountUp(wrap.querySelector("#opmaward"), n, kind === "grand" ? 2600 : 1800); opmWaves(kind === "grand" ? "grand" : op, wrap.querySelector(".opmfx"), songLen, me); }
   // Continue unlocks after a short beat (so a stray tap doesn't skip the moment); it always works after that, even mid-song
   const go = wrap.querySelector(".opmgo");
   setTimeout(() => { if (opmOn !== me || !go) return; me.ready = true; go.disabled = false; try { go.focus(); } catch (e) {} }, still ? 250 : OPM_GO_DELAY);
@@ -782,14 +782,28 @@ function opmDance(cv, op, len) {
   opmDanceRaf = requestAnimationFrame(tick);
 }
 function opmStopShow() { cancelAnimationFrame(opmDanceRaf); opmDanceRaf = 0; SFX.opMasteryStop(); }
-function opmCountUp(el, n) {
+// Joe t528u: the bonus counts up from 0 on every mastery screen (first way, family, grand finale) with rate-limited coin ticks (one fixed,
+// soft pitch, so it never sounds like the answers' rising notes) and a "ching" when it lands. The song is ducked a little while it counts.
+// Mute is honored (tone() goes through audio()). Continue removes the screen, which stops the count and the ticks at once.
+const OPM_TICK_MS = 70;
+function opmTick() { tone(mtof(91), 0, 0.035, "square", 0.018); tone(mtof(103), 0, 0.025, "sine", 0.01); }
+function opmChing() { tone(mtof(83), 0, 0.09, "square", 0.05); tone(mtof(88), 0.08, 0.45, "square", 0.05); tone(mtof(100), 0.08, 0.35, "sine", 0.025); }
+function opmDuck(on) {
+  const bus = SFX.opmBus; if (!bus) return;
+  try { const t = bus.context.currentTime; bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(on ? 0.72 : 1, t + 0.15); } catch (e) {}
+}
+function opmCountUp(el, n, dur) {
   if (!el) return;
-  const t0 = performance.now(), dur = 1000;
+  dur = dur || 1800;
+  const t0 = performance.now(), bus = SFX.opmBus; let lastTick = -1e9, done = false;
+  opmDuck(true);
+  const finish = () => { if (done) return; done = true; if (SFX.opmBus === bus) opmDuck(false); };
   const tick = now => {
-    if (!document.body.contains(el)) return;
+    if (!document.body.contains(el)) return finish();   // Continue / closed: stop counting and ticking
     const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
     el.textContent = "+" + fmtPts(Math.round(n * e));
-    if (p < 1) requestAnimationFrame(tick);
+    if (p < 1) { if (now - lastTick >= OPM_TICK_MS) { lastTick = now; opmTick(); } requestAnimationFrame(tick); }
+    else { opmChing(); finish(); }
   };
   requestAnimationFrame(tick);
 }
