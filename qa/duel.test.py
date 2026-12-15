@@ -214,7 +214,7 @@ with sync_playwright() as p:
     check(ev("__FF.G.screen") == "intro" and ev("__FF.intro.kind") == "ending" and ev("__FF.G.overlay") is None and page.locator(".msn").count() == 0, "Continue goes straight to Mom's ending (no 'Rowboat Duel won!' card in between)")
     shot("duel-win-5-ending.png")
     page.click(".iskip"); page.wait_for_function("__FF.intro && __FF.intro.phase === 'theend'", timeout=5000)
-    check(page.locator(".iproceed").is_visible() and page.inner_text(".iproceed") == "Proceed to Episode II" and ev("__FF.G.screen") == "intro", "Skip lands on the THE END frame with 'Proceed to Episode II' (it does not jump away)")
+    check(page.locator(".iproceed").is_visible() and page.inner_text(".iproceed") == "Next adventure?" and ev("__FF.G.screen") == "intro", "Skip lands on the THE END frame with 'Next adventure?' (it does not jump away)")
     shot("duel-win-6-the-end.png")
     page.wait_for_timeout(1500); check(ev("__FF.G.screen") == "intro", "THE END holds: no auto-advance to the scores / map")
     page.click(".iproceed"); skip_score_flash(page)

@@ -269,7 +269,7 @@ with sync_playwright() as p:
             page.click('[data-act="msn-go"]'); page.wait_for_timeout(600)
             check(page.evaluate("__FF.intro.kind") == "ending" and page.evaluate("__FF.G.overlay") is None, "Continue -> straight to the dinner ending")
             page.click(".iskip"); page.wait_for_function("__FF.intro && __FF.intro.phase === 'theend'", timeout=5000)
-            check(page.inner_text(".iproceed") == "Proceed to Episode II", "THE END frame: Proceed to Episode II")
+            check(page.inner_text(".iproceed") == "Next adventure?", "THE END frame: Next adventure?")
             page.click(".iproceed"); skip_score_flash(page)
             check(page.evaluate("__FF.J.done") is True and "quest complete" in page.inner_text("#cine").lower(), "after the ending: quest complete on the map")
             page.screenshot(path=OUT + "desktop-16-quest-complete.png")

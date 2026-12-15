@@ -445,7 +445,7 @@ header .hwal.bump b { display:inline-block; animation:walbump .45s ease; }
 .tveil.attract.talk > .tprompt { font-size:clamp(11px, 1.4vw, 18px); padding:12px 16px; border-width:3px; }
 .tveil.attract.talk .tscores { --sf:clamp(9px, min(1.4vw, 2vh), 16px); padding-bottom:calc(3.5vh + clamp(96px, 19vh, 170px) + 14px + env(safe-area-inset-bottom)); }
 .tveil.attract.seq > .tprompt { visibility:hidden; animation:none; }   /* the opening is running (Joe t281u): no PRESS ANY KEY any more; the Continue button takes over when Rex is done */
-.tcont { position:absolute; z-index:9; left:2vw; bottom:calc(3.5vh + env(safe-area-inset-bottom)); min-height:56px; padding:0 28px; white-space:nowrap; cursor:pointer; font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(18px, 3.2vmin, 26px); color:#3a0a06; background:#f3c65a; border:3px solid #3a0a06; border-radius:12px; box-shadow:0 5px 0 #8a5a0a; animation:tcontin .5s ease-out both; }   /* same yellow pixel button as Skip / Proceed to Episode II; sits bottom-left, clear of Rex's speech box (bottom-right) */
+.tcont { position:absolute; z-index:9; left:2vw; bottom:calc(3.5vh + env(safe-area-inset-bottom)); min-height:56px; padding:0 28px; white-space:nowrap; cursor:pointer; font-family:"Arcade MVM", monospace; font-weight:400; font-size:clamp(18px, 3.2vmin, 26px); color:#3a0a06; background:#f3c65a; border:3px solid #3a0a06; border-radius:12px; box-shadow:0 5px 0 #8a5a0a; animation:tcontin .5s ease-out both; }   /* same yellow pixel button as Skip / Next adventure?; sits bottom-left, clear of Rex's speech box (bottom-right) */
 .tcont:active { transform:translateY(3px); box-shadow:0 2px 0 #8a5a0a; }
 @keyframes tcontin { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion:reduce) { .tcont { animation:none; } }
@@ -7812,12 +7812,12 @@ function previewOpMastery(op, then, kind) { showOpMastery({ op, kind: kind === "
    Joe 2026-12-02: "Winning the final Pete duel needs big celebration screen - Rex up close holding the rubies and rowing off
    waving goodbye to Pete who's thrashing about in the water. 5000 point bonus for mission accomplished!"
    A full-screen pixel scene (arcade Rex in his current outfit, the ruby sack, the rowboat, Pete splashing in the lagoon behind
-   him, the parrot flapping), the headline, a +200,000 count-up, confetti, an ~10 s victory song (msnSong, data so QA renders exactly
+   him, the parrot flapping), the headline, a +200,000 count-up, confetti, an ~18 s victory song (msnSong, data so QA renders exactly
    what the game plays) and Continue. The +200,000 is paid once ever (20,000 before Joe t463u; 5,000 on 2026-12-02) (pay key "mission", see duelWin); it REPLACES the old 1,000 for Pete
    into the drink (Joe 2026-12-02), so the final win pays that once in total. Mute is honored by tone()/noise(); reduced motion shows one still frame with no confetti. */
 let msnOn = null, msnAfter = null, msnRaf = 0, MSN_SONG = null;
 const MSN_GO_DELAY = 1500, MSN_CV = { w: 160, h: 90 };
-function msnSong() {   // a bright pirate-hornpipe fanfare in C major, 4 bars of 4 beats at 120 bpm (8 s), then a big held chord: about 10.2 s
+function msnSong() {   // a bright pirate-hornpipe fanfare in C major, 4 bars of 4 beats at 120 bpm, played twice (16 s; the 2nd time with a countermelody and a fuller band), then a big held chord: about 18.2 s
   if (MSN_SONG) return MSN_SONG;
   const N = [], D = [], r3 = x => Math.round(x * 1000) / 1000, b = 0.5;
   const n = (nm, t, d, type, g) => N.push([nHz(nm), r3(t), r3(d), type, g]), dr = (t, d, g, f) => D.push([r3(t), r3(d), g, f]);
@@ -7829,16 +7829,35 @@ function msnSong() {   // a bright pirate-hornpipe fanfare in C major, 4 bars of
     [["E5", .5], ["F5", .5], ["G5", .5], ["A5", .5], ["B5", .5], ["A5", .5], ["G5", .5], ["B5", .5]]];
   const bass = [["C3", "C3", "C3", "G2"], ["C3", "C3", "G2", "G2"], ["F2", "F2", "C3", "C3"], ["G2", "G2", "G2", "G2"]];
   const stab = ["C4 E4 G4", "C4 E4 G4", "A3 C4 F4", "G3 B3 D4"];
-  mel.forEach((line, bar) => { let t = bar * 4 * b;
+  // Joe t540u: the tune plays TWICE (about 18 s). Pass 1 is the original hornpipe note for note. Pass 2 repeats it and adds a real
+  // countermelody: a sine descant above the tune that moves when the tune holds and holds when the tune runs (bar 4 holds D while the
+  // tune climbs), plus fuller 4-note stabs, a 16th arpeggio, an octave-walking bass, busier hats and kick, a snare fill, then the final cadence.
+  const CTR = [
+    [["C6", 1.5], ["E6", .5], ["D6", .5], ["C6", .5], ["D6", .5], ["E6", .5]],
+    [["C6", 2], ["B5", 2]],
+    [["C6", 1], ["F6", 1], ["E6", 1], ["D6", 1]],
+    [["D6", 3], ["F6", .5], ["D6", .5]]];
+  const STAB4 = ["C4 E4 G4 C5", "G3 B3 D4 G4", "F3 A3 C4 F4", "G3 B3 D4 F4"], ARP = ["C5 E5 G5 E5", "C5 E5 G5 D5", "F5 A5 C6 A5", "G5 B5 D6 B5"];
+  const pass = (P, big) => mel.forEach((line, bar) => { const t0 = P + bar * 4 * b; let t = t0;
     line.forEach(([nm, bt]) => { n(nm, t, Math.max(0.12, bt * b * 0.92), "square", 0.06); n(nm.replace(/\d$/, d => +d - 1), t, Math.max(0.12, bt * b * 0.9), "triangle", 0.035); t += bt * b; });
-    bass[bar].forEach((nm, i) => n(nm, bar * 4 * b + i * b, b * 0.8, "triangle", 0.12));
-    for (let i = 0; i < 4; i++) { chord(stab[bar], bar * 4 * b + i * b + b / 2, 0.16, "square", 0.018); dr(bar * 4 * b + i * b, 0.09, 0.15, 120); dr(bar * 4 * b + i * b + b / 2, 0.03, 0.03, 9000); }
-    dr(bar * 4 * b + b, 0.1, 0.08, 1600); dr(bar * 4 * b + 3 * b, 0.1, 0.08, 1600); });
-  const T = 16 * b;   // the big finish: a held C major chord with a tremolo roll, a sparkle run, a cymbal wash
+    bass[bar].forEach((nm, i) => n(nm, t0 + i * b, b * 0.8, "triangle", 0.12));
+    for (let i = 0; i < 4; i++) { chord(stab[bar], t0 + i * b + b / 2, 0.16, "square", 0.018); dr(t0 + i * b, 0.09, 0.15, 120); dr(t0 + i * b + b / 2, 0.03, 0.03, 9000); }
+    dr(t0 + b, 0.1, 0.08, 1600); dr(t0 + 3 * b, 0.1, 0.08, 1600);
+    if (!big) return;
+    let tc = t0; CTR[bar].forEach(([nm, bt]) => { n(nm, tc, Math.max(0.14, bt * b * 0.95), "sine", 0.055); n(nm, tc, Math.max(0.12, bt * b * 0.6), "triangle", 0.02); tc += bt * b; });   // the countermelody
+    chord(STAB4[bar], t0 + 2 * b, 0.22, "square", 0.012);
+    const ar = ARP[bar].split(" "); for (let k = 0; k < 16; k++) n(ar[k % 4], t0 + k * b / 4, b * 0.2, "triangle", 0.016);   // 16th arpeggio
+    bass[bar].forEach((nm, i) => n(nm.replace(/\d$/, d => +d + 1), t0 + i * b + b / 2, b * 0.4, "triangle", 0.07));   // octave-walking bass
+    for (let k = 1; k < 16; k += 2) dr(t0 + k * b / 4, 0.02, 0.018, 9000);
+    dr(t0 + 2.5 * b, 0.08, 0.1, 120);
+    if (bar === 3) for (let k = 0; k < 8; k++) dr(t0 + 2 * b + k * b / 4, 0.06, 0.04 + k * 0.011, 1700 + k * 150); });   // snare fill into the finish
+  pass(0, false); pass(16 * b, true);
+  const T = 32 * b;   // the big finish: a held C major chord with a tremolo roll, a sparkle run, a cymbal wash
   chord("C3 G3 C4 E4 G4", T, 2.15, "triangle", 0.07); chord("C5 E5 G5", T, 0.5, "square", 0.04);
   for (let k = 0; k < 14; k++) chord("E5 G5 C6", T + 0.3 + k * 0.14, 0.2, "square", 0.03 * (1 - k / 16));
   ["C6", "E6", "G6", "C7", "G6", "C7"].forEach((x, i) => n(x, T + 0.1 + i * 0.13, 0.45, "sine", 0.05));
   n("C2", T, 2.2, "triangle", 0.14); dr(T, 1.5, 0.12, 6500); dr(T, 0.2, 0.18, 110);
+  n("E6", T, 1.8, "sine", 0.045); n("C6", T, 1.8, "sine", 0.04); n("G3", T, 2.0, "triangle", 0.06);   // the countermelody resolves (F to E, D to C) on the final hit
   return (MSN_SONG = { notes: N, drums: D, len: T + 2.2, bpm: 120 });
 }
 const msnRowLen = () => msnSong().len;
@@ -7870,7 +7889,7 @@ function msnRuby(c, x, y, s) {   // a faceted ruby like the one in the crystal c
 }
 function msnDrawScene(c, t, outfit) {   // one frame of the sunset lagoon at time t (seconds), 160 x 90
   const K = ArcadeKit, S = K.SPR, W = MSN_CV.w, H = MSN_CV.h, R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
-  const HOR = 46, tt = Math.max(0, t), spd = Math.min(tt, 10.2);
+  const HOR = 46, tt = Math.max(0, t), spd = Math.min(tt, 10.2) + Math.max(0, Math.min(tt, 18.2) - 10.2) * 0.5;   // Joe t540u: the island keeps easing away through the doubled song
   ["#3d2a78", "#62348a", "#8c3f90", "#b94d8a", "#e0665a", "#f3875a", "#f9b05c", "#fcd37a"].forEach((col, i) => R(col, 0, i * 6, W, 6));
   R("#fde6a0", 0, 42, W, 4);
   // the sun, half set behind the sea, with rays
@@ -8873,7 +8892,7 @@ const INTRO_PAL = { M: "#7a3b1e", m: "#c0392b", Q: "#d9577a", W: "#fbf6ea" };
 const REX_KID_PAL = Object.assign({}, ArcadeKit.PAL, { B: "#f1c27d" });
 let INTRO = null;
 function introStop() { if (INTRO) { cancelAnimationFrame(INTRO.raf); INTRO.L.forEach(([t, ev, fn]) => t.removeEventListener(ev, fn)); INTRO = null; } }
-// Joe 2026-12-02 t272u: the ending ends on a held THE END frame with a "Proceed to Episode II" button (Episode II is not built: the button only
+// Joe 2026-12-02 t272u: the ending ends on a held THE END frame with a "Next adventure?" button (Episode II is not built: the button only
 // leaves the ending, to the place the ending always went: the high-score flash, then the map). Skip / Esc jump to that frame, they no longer leave.
 // opts.test (Arcade Test, teacher preview, ?mission=1): nothing is saved or synced; the button calls opts.then (default: the map).
 function introScreen(kind, opts) {
@@ -8883,7 +8902,7 @@ function introScreen(kind, opts) {
   arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
   cine('<div class="cscreen intro" id="introscr"><div class="iwrap"><canvas id="introcv" width="256" height="144" aria-label="' + (END ? "Rex brings the ruby treasure home" : "Rex walks home") + '"></canvas>' +
     '<div class="ibox" id="ibox" hidden><div class="iname" id="iname"></div><div class="itext" id="itext"></div><div class="inext" id="inext">▼</div></div></div>' +
-    '<button class="iskip" data-act="intro-skip">Skip ▶▶</button>' + (END ? '<button class="big primary iproceed" data-act="ending-proceed" hidden>Proceed to Episode II</button>' : "") + '<button class="tmute imute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
+    '<button class="iskip" data-act="intro-skip">Skip ▶▶</button>' + (END ? '<button class="big primary iproceed" data-act="ending-proceed" hidden>Next adventure?</button>' : "") + '<button class="tmute imute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<div class="ihint">Tap or press Space to go on</div></div>', "intro");
   audio();
   const cv = document.getElementById("introcv"), b = cv.getContext("2d"), K = ArcadeKit, W = 256, H = 144;
@@ -8950,17 +8969,33 @@ function introScreen(kind, opts) {
     if (END) { sp(INTRO_SPR.dinner, tX + 4, tY - 3, false, K.PAL); sp(INTRO_SPR.dinner, tX + 24, tY - 3, false, K.PAL); b.fillStyle = "#f3c65a"; b.fillRect(tX + 20, tY - 8, 2, 8); b.fillStyle = "#ffcc55"; b.fillRect(tX + 20, tY - 11, 2, 3); }
     else { sp(INTRO_SPR.book, tX + 5, tY - 5, false, K.PAL); b.fillStyle = "#fff"; b.fillRect(tX + 18, tY - 3, 12, 3); sp(INTRO_SPR.cookie, tX + 22, tY - 5, false, K.PAL); }
   }
+  // Joe t540u: on Mom's "Oh Rex, you're such a good boy!" line (emom2) she runs over and hugs Rex (arms around him, a little heart floats up),
+  // then steps back to her spot on Rex's next line. Positions come from the line index + frames into the line, so Skip / tapping ahead stay correct.
+  const MOM_X = 176, HUG_X = 147, momLegs = (spr, f) => f ? spr.slice(0, 19).concat(["..SS....SS..", "..SS....SS..", ".SS......SS.", ".SS......SS.", ".SS......SS.", "OOO.....OOO."]) : spr;
+  function momPose() {
+    if (!END || I.phase !== "talk" || I.line < 0) return { x: MOM_X, run: false, hug: false, t: 0 };
+    const v = LINES[I.line] && LINES[I.line].v, lt = I.lt || 0;
+    if (v === "emom2") { const p = Math.min(1, lt / 26); return { x: Math.round(MOM_X + (HUG_X - MOM_X) * p), run: p < 1, hug: p >= 1, t: lt - 26 }; }
+    if (v === "erex2") { const p = Math.min(1, lt / 34); return { x: Math.round(HUG_X + (MOM_X - HUG_X) * p), run: false, hug: lt < 8, t: 999 }; }
+    return { x: MOM_X, run: false, hug: false, t: 0 };
+  }
   function speakerBob(who) { return I.line >= 0 && LINES[I.line] && LINES[I.line].who === who && I.shown < LINES[I.line].text.length && ((I.t >> 3) & 1) ? 1 : 0; }
   function draw() {
     if (!I.inside) { street(); if (I.phase === "street" || (I.phase === "door" && I.t < 26)) drawRex(I.x, 104, I.phase === "street", false, 0, END); }
     else {
       const close = I.phase === "talk" || I.phase === "cheer" || I.phase === "theend";   // camera cuts to a 2x close-up for the talking
       if (close) b.setTransform(2, 0, 0, 2, -200, -84);
-      room(); const talkM = speakerBob("mom");
-      sp(talkM ? INTRO_SPR.momTalk : INTRO_SPR.mom, 176, 104 - INTRO_SPR.mom.length - talkM, true);
+      room(); const talkM = speakerBob("mom"), mp = momPose(), runF = mp.run ? ((I.t >> 2) & 1) : 0;
+      sp(momLegs(talkM ? INTRO_SPR.momTalk : INTRO_SPR.mom, runF), mp.x, 104 - INTRO_SPR.mom.length - talkM - runF, true);
       const carry = END && (I.phase === "fadein" || I.phase === "walkin");
       if (END && !carry) sp(INTRO_SPR.chest, 122, 98, false, K.PAL);   // the ruby chest, set down on the floor
       if (I.phase !== "fadein" || I.t > 10) drawRex(I.x, 104, I.phase === "walkin", I.face < 0, (I.phase === "cheer" || I.phase === "theend") ? Math.max(0, 6 - Math.abs((I.t % 24) - 12)) : speakerBob("rex"), carry);
+      if (mp.hug) {   // her arms wrap around Rex's back (drawn in front of him), and a little pink heart floats up between them
+        b.fillStyle = INTRO_PAL.Q; b.fillRect(140, 94, mp.x - 140 + 2, 2); b.fillStyle = "#f1c27d"; b.fillRect(139, 94, 2, 3);
+        if (mp.t >= 0 && mp.t < 150) { const hy = Math.round(78 - mp.t * 0.1), hx = 146;
+          b.globalAlpha = mp.t > 110 ? Math.max(0, (150 - mp.t) / 40) : 1; b.fillStyle = "#ff5c8a";
+          [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."].forEach((row, ry) => { for (let rx = 0; rx < row.length; rx++) if (row[rx] === "X") b.fillRect(hx + rx, hy + ry, 1, 1); });
+          b.fillStyle = "#ffd0de"; b.fillRect(hx + 1, hy + 1, 1, 1); b.globalAlpha = 1; } }
       b.setTransform(1, 0, 0, 1, 0, 0);
       if (END && ((I.phase === "cheer" && I.t > 30) || I.phase === "theend")) { b.font = '16px "Arcade MVM", monospace'; b.textAlign = "center"; b.fillStyle = "#3a2208"; b.fillText("THE END", 130, 34); b.fillStyle = "#ffd23f"; b.fillText("THE END", 128, 32); b.textAlign = "left"; }
 
@@ -8969,7 +9004,7 @@ function introScreen(kind, opts) {
   }
   function footstep() { tone(150 + (I.steps++ % 2) * 30, 0, 0.04, "triangle", 0.05); }
   function startLine(i) {
-    I.line = i; I.shown = 0; I.wait = 0; I.pause = 0; I.bc = { n: 0 };
+    I.line = i; I.shown = 0; I.wait = 0; I.pause = 0; I.bc = { n: 0 }; I.lt = 0;
     const L = LINES[i], box = document.getElementById("ibox"); if (!box) return;
     box.hidden = false; box.className = "ibox " + L.who + (L.text.split("\n").length > 3 ? " long" : ""); document.getElementById("iname").textContent = L.who.toUpperCase();
     document.getElementById("itext").textContent = ""; document.getElementById("inext").classList.remove("show");
@@ -9005,7 +9040,7 @@ function introScreen(kind, opts) {
   }
   I.finish = finish; I.advance = advance;
   function step() {
-    I.t++;
+    I.t++; I.lt = (I.lt || 0) + 1;
     if (I.phase === "street") { I.x += 1.0; if ((I.t & 15) === 0) footstep(); if (I.x >= 179) { I.x = 179; I.phase = "door"; I.t = 0; } }
     else if (I.phase === "door") { if (I.t === 8) { I.door = 1; tone(220, 0, 0.18, "triangle", 0.06, 330); } if (I.t === 40) { I.door = 0; tone(140, 0, 0.08, "square", 0.05); } if (I.t > 44) I.fade = (I.t - 44) / 24; if (I.t >= 70) { I.phase = "fadein"; I.t = 0; I.inside = true; I.x = 19; I.door = 1; } }
     else if (I.phase === "fadein") { I.fade = Math.max(0, 1 - I.t / 24); if (I.t >= 26) { I.phase = "walkin"; I.t = 0; I.fade = 0; } }
@@ -10636,6 +10671,10 @@ window.__FF = {
   showMission, previewMission, closeMission, msnSong, get msn() { return msnOn; }, msnDraw: msnDrawScene, MSN_REX_SAYS, MSN_PETE_SAYS, MSN_PETE_GO, arcTestEnd, ARC_TEST_NEXT_MS, duelFit,
   noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopNorm, shopOpenRows, shopBuy, shopWear, shopHasNew, shopAffordableRows,
   // QA: render an operation's mastery song offline through the same tone()/noise() synth and master gain (for the .wav previews)
+  msnRender(sr) { sr = sr || 44100; const keep = [AC, master, settings.sound], len = Math.ceil((msnSong().len + 0.6) * sr);   // QA: the Mission Accomplished song, offline
+    AC = new OfflineAudioContext(2, len, sr); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); settings.sound = true;
+    try { msnPlay(); } finally { msnPlay.bus = null; } const ctx = AC; [AC, master, settings.sound] = keep;
+    return ctx.startRendering().then(b => [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))]); },
   opmRender(op, sr) { sr = sr || 44100; const keep = [AC, master, settings.sound], len = Math.ceil((opmSong(op).len + 0.6) * sr);
     AC = new OfflineAudioContext(2, len, sr); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); settings.sound = true;
     try { SFX.opMastery(op); } finally { SFX.opmBus = null; } const ctx = AC; [AC, master, settings.sound] = keep;

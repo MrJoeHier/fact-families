@@ -189,7 +189,7 @@ with sync_playwright() as p:
         adv(); adv()
         check(wait_for(page, "__FF.intro && __FF.intro.phase === 'cheer'", 2000), "THE END")
         page.wait_for_timeout(1200); page.screenshot(path=OUT + "ending-%s-3-end.png" % size)
-        check(wait_for(page, "__FF.intro && __FF.intro.phase === 'theend'", 8000) and page.locator(".iproceed").is_visible() and page.inner_text(".iproceed") == "Proceed to Episode II", "THE END holds with the 'Proceed to Episode II' button (no auto-advance)")
+        check(wait_for(page, "__FF.intro && __FF.intro.phase === 'theend'", 8000) and page.locator(".iproceed").is_visible() and page.inner_text(".iproceed") == "Next adventure?", "THE END holds with the 'Next adventure?' button (no auto-advance)")
         page.wait_for_timeout(2500); check(ev(page, "__FF.G.screen") == "intro" and not ev(page, "!!document.getElementById('attractflash')"), "THE END stays up until the button is pressed")
         tap(page, touch, ".iproceed")
         check(wait_for(page, "!!document.getElementById('attractflash')", 8000), "the ending flashes the high-score table (quest complete)")

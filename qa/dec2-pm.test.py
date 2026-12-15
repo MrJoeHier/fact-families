@@ -67,7 +67,7 @@ with sync_playwright() as p:
     check(ev("__FF.G.screen") == "intro" and ev("__FF.intro.kind") == "ending", "Continue -> the mom ending")
     check(ev("localStorage.getItem('ff.guest.v2')") == before and ev("__FF.points") == pts0, "nothing saved during the test ending: guest save byte-for-byte unchanged, points unchanged")
     page.click(".iskip"); page.wait_for_function("__FF.intro && __FF.intro.phase === 'theend'", timeout=5000)
-    check(page.inner_text(".iproceed") == "Proceed to Episode II", "THE END frame has the Proceed to Episode II button")
+    check(page.inner_text(".iproceed") == "Next adventure?", "THE END frame has the Next adventure? button")
     page.click(".iproceed"); page.wait_for_timeout(600)
     check(ev("__FF.G.overlay") == "arctest", "Proceed returns to the Arcade Test menu")
     check(ev("localStorage.getItem('ff.guest.v2')") == before and ev("__FF.points") == pts0 and ev("JSON.stringify(__FF.J)") != "null", "after the ending: the real save is exactly as before")
