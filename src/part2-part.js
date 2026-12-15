@@ -636,14 +636,7 @@ const P2_SCENES = {
         { who: "gpa", name: "GRANDPA REGINALD", text: "Well done, my boy. That reminds me of an adventure when I was a young lad..." },
         { who: "rex", name: "REX", text: "Tell me, Grandpa, tell me!" },
         { who: "gpa", name: "GRANDPA REGINALD", text: "It all began when Barnacle Bart raided my village and kidnapped Princess Rosabella..." }] }],
-  raid: [
-    { draw: (b, t) => { p2Village(b, t, true); const x = 40 + (t * 0.8) % 260; p2Carry(b, Math.min(x, 200), 112, false, t); if (t > 30) P2Art.crew(b, Math.min(200, x - 30), 112, false); if (t > 50) P2Art.crew(b, Math.min(200, x - 52), 112, false); if (x < 200 && ((t >> 5) & 1)) P2Art.bubble(b, Math.min(x, 200) - 10, 64, "HELP! HELP!\nSAVE ME!", 80); },
-      lines: [{ who: "narr", name: "", text: "One morning, Barnacle Bart and his crew came ashore and raided the village." },
-        { who: "prin", name: "PRINCESS ROSABELLA", text: "Help! Help! Save me!" },
-        { who: "bart", name: "BARNACLE BART", text: "HAR HAR! The princess is coming with me!" }] },
-    { draw: (b, t) => { p2Village(b, t, true); P2Art.hero(b, "stand", 60, 96, false); p2R(b, 200, 98, 56, 10, "#3a2a1a"); if ((t >> 4) & 1) P2Art.bubble(b, 50, 60, "STOP!", 40); },
-      lines: [{ who: "reg", name: "YOUNG REGINALD", text: "Stop! Bring her back, Bart!" },
-        { who: "narr", name: "", text: "Bart's ship sailed west, past Port Town, toward the far lands. Reginald set out after it..." }] }],
+  raid: P2K_RAID,
   ending: [
     { draw: (b, t) => { p2Sky(b, ["#f6b25a", "#e88a5a", "#c86a5a", "#9a5a6a", "#7a4a6a", "#5a3a5a"]); p2R(b, 0, 100, 256, 44, "#2a5a6a"); p2R(b, 40, 96, 176, 6, "#8a5a2b"); p2R(b, 0, 30, 40, 72, "#6a6070");
         P2Art.hero(b, "stand", 110, 80, false); P2Art.princess(b, 138, 96, true, true); for (let i = 0; i < 5; i++) { const k = (t + i * 23) % 90; p2R(b, 124 + Math.sin(i + t / 9) * 8, 70 - k * 0.4, 2, 2, "#ff6a8a"); } },
