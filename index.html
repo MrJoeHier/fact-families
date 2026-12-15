@@ -6908,27 +6908,120 @@ let ANIM = 1; // 0 in tests to skip animations
 
 /* ================= audio + haptics (copied synth from long division) ================= */
 let AC = null, master = null, toneOut = null;   // toneOut: a temporary bus (the mastery song) that tone()/noise() feed instead of master
+/* Audio that keeps working (Joe t536u: on his MacBook Air the sound sometimes died until a reload, and sometimes the title music never
+   started while the footsteps did). One shared AudioContext for the whole game. It can stop at any time: Safari "interrupted" / "suspended"
+   after sleep or a lid close, an AirPods / Bluetooth switch, another app taking the sound, a hidden tab; or it can die ("closed") or freeze
+   (says "running" but its clock stops). So:
+   - every tap / key (pointerdown, pointerup, touchend, click, keydown) and every return to the page (visible, focus, pageshow) resumes it;
+   - a closed or frozen context is replaced by a fresh one, made inside a tap so Safari lets it start;
+   - when it is running again, audioRevive() restarts the music that should be playing (BGM.revive, IntroTheme.revive). The "wanted" music is
+     what the players already track: BGM playing && !paused, IntroTheme want; celebration songs are one-shots that carry on after a resume;
+   - the title theme waits for a running context instead of starting into a stopped one (where it was lost), and starts the moment one runs;
+   - if the context is still stuck after a tap, a small "Tap for sound" pill shows until it runs. Mute (settings.sound) is honored throughout. */
+const AUD = { made: 0, recreated: 0, resumes: 0, revived: 0, stalls: 0, resyncs: 0, bad: false, why: "", madeAt: 0, chk: 0, dev: 0, hb: { ct: -1, wall: 0 } };
+const isOfflineAC = ac => typeof OfflineAudioContext !== "undefined" && ac instanceof OfflineAudioContext;   // the QA song render swaps one in
+function makeAC() {
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+  let ac = null; try { ac = new C(); } catch (e) { return null; }
+  const old = AC; AC = ac; master = ac.createGain(); master.gain.value = 0.55; master.connect(ac.destination);
+  AUD.made++; AUD.bad = false; AUD.madeAt = performance.now(); AUD.hb.ct = -1;
+  ac.onstatechange = () => audioStateChanged(ac);
+  if (old && !isOfflineAC(old)) { try { old.onstatechange = null; if (old.state !== "closed") { const p = old.close(); if (p && p.catch) p.catch(() => {}); } } catch (e) {} }
+  return ac;
+}
+function tryResume() {
+  const ac = AC; if (!ac || isOfflineAC(ac) || ac.state === "running" || ac.state === "closed") return;   // "suspended" before the first tap, "interrupted" on Safari after sleep / a call / another app
+  AUD.resumes++;
+  try { const p = ac.resume(); if (p && p.then) p.then(() => { if (ac === AC && ac.state === "running") audioRevive("resume"); }, () => {}); } catch (e) {}
+}
 function audio() {
   if (!settings.sound) return null;
   try {
-    if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); }
-    if (AC.state !== "running" && AC.state !== "closed") { const p = AC.resume(); if (p && p.catch) p.catch(() => {}); }   // "suspended" before the first tap, "interrupted" on iOS after a call / Siri / app switch
+    if (AC && isOfflineAC(AC)) return AC;
+    if (!AC || AC.state === "closed") { if (!makeAC()) return null; }   // never reuse a closed context
+    if (AC.state !== "running") tryResume();
   } catch (e) { return null; }
   return AC;
 }
-/* iPad / iPhone audio unlock (Joe t375u: sounds played but the title theme did not on one iPad).
-   Safari only lets a context start from a real tap (touchend / click) or key, not from touchstart / pointerdown and not from a timer.
-   So on EVERY such gesture, until the context is running, resume it and play one silent sample (the classic iOS unlock),
-   then give the title theme a nudge in case it was waiting. Costs nothing once the context is running. */
-let audioUnlocked = false;
-function unlockAudio() {
-  if (!settings.sound) return;
-  const ac = audio(); if (!ac) return;
-  try { const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0); } catch (e) {}
-  if (ac.state === "running") audioUnlocked = true;
-  try { IntroTheme.kick(); } catch (e) {}
+function audioStateChanged(ac) {
+  if (ac !== AC) return;
+  if (ac.state === "running") { AUD.bad = false; soundHint(false); audioRevive("statechange"); }
+  else if (ac.state !== "closed" && settings.sound && !document.hidden) tryResume();   // Chrome lets it back on by itself once the page has had a tap; Safari waits for the next tap
 }
-["touchend", "click", "keydown", "pointerup"].forEach(ev => document.addEventListener(ev, () => { if (!audioUnlocked || !AC || AC.state !== "running") unlockAudio(); }, true));
+// the music that should be playing starts again (after a resume, a fresh context, or a return to the page)
+function audioRevive(why) {
+  if (!settings.sound || !AC || isOfflineAC(AC) || AC.state !== "running") return;
+  AUD.revived++; AUD.why = why || "";
+  try { BGM.revive(); } catch (e) {}
+  try { IntroTheme.revive(); } catch (e) {}
+}
+// a quiet "Tap for sound" pill, only while the context is stuck after a tap (never with sound off)
+function soundHint(on) {
+  let el = document.getElementById("sndhint");
+  if (!on || !settings.sound) { if (el) el.hidden = true; return; }
+  if (!el) {
+    el = document.createElement("div"); el.id = "sndhint"; el.setAttribute("role", "status"); el.textContent = "🔇 Tap for sound";
+    el.style.cssText = "position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#3b2a1a;color:#f6e7c4;padding:8px 16px;border-radius:999px;font-weight:700;font-size:15px;z-index:300;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.35)";
+    document.body.appendChild(el);
+  }
+  el.hidden = false;
+}
+// a moment after a tap or a return: still not running, or "running" with a frozen clock, means this context is stuck
+function audioCheckSoon(ms, fromTap) {
+  const ac = AC; if (!ac || isOfflineAC(ac)) return;
+  clearTimeout(AUD.chk); const ct0 = ac.currentTime;
+  AUD.chk = setTimeout(() => {
+    if (ac !== AC || !settings.sound || document.hidden) { if (!settings.sound) soundHint(false); return; }
+    if (ac.state === "running" && ac.currentTime - ct0 < 0.05) { AUD.stalls++; AUD.bad = true; soundHint(true); }   // frozen: the next tap makes a fresh one
+    else if (ac.state !== "running") { if (fromTap) AUD.bad = true; soundHint(fromTap); }
+    else soundHint(false);
+  }, ms);
+}
+/* iPad / iPhone / Mac Safari unlock (Joe t375u). Safari only lets a context start from a real tap or key, not from a timer, so on EVERY
+   gesture: replace a dead or frozen context, resume, play one silent sample (the classic unlock), and give the title theme a nudge. */
+let audioUnlocked = false;
+function unlockAudio(e) {
+  if (!settings.sound) { soundHint(false); return; }
+  if (e && e.type === "keydown" && e.repeat) return;
+  if (AC && !isOfflineAC(AC) && (AC.state === "closed" || AUD.bad) && performance.now() - AUD.madeAt > 1500) { AUD.recreated++; makeAC(); }
+  const ac = audio(); if (!ac || isOfflineAC(ac)) return;
+  if (ac.state !== "running" || !audioUnlocked) { try { const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0); } catch (e2) {} }
+  if (ac.state === "running") audioUnlocked = true;
+  try { IntroTheme.kick(); } catch (e2) {}
+  audioCheckSoon(700, true);
+}
+["pointerdown", "pointerup", "touchend", "click", "keydown"].forEach(ev => document.addEventListener(ev, unlockAudio, true));
+// back to the page (tab shown again, window focused, back/forward cache, wake from sleep): resume and restart the wanted music
+function audioWake(why) {
+  if (!settings.sound || !AC || isOfflineAC(AC) || document.hidden) return;
+  if (AC.state === "closed") makeAC();
+  if (AC.state !== "running") tryResume(); else audioRevive(why);
+  audioCheckSoon(900, false);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) audioWake("visible"); });
+window.addEventListener("focus", () => audioWake("focus"));
+window.addEventListener("pageshow", () => audioWake("pageshow"));
+// output device change (AirPods / Bluetooth / headphones in or out): Chrome on a Mac can keep the old context "running" but silent, so
+// build a fresh one and carry the music over. Chrome lets a page that has had a tap start it without a new tap; Safari gets the pill.
+function audioDeviceChanged() {
+  clearTimeout(AUD.dev); AUD.dev = setTimeout(() => {   // one change often fires several events
+    if (!settings.sound || !AC || isOfflineAC(AC)) return;
+    const active = audioUnlocked || !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
+    if (active && AC.state !== "closed") { AUD.recreated++; makeAC(); }
+    audioWake("device");
+  }, 500);
+}
+try { if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", audioDeviceChanged); } catch (e) {}
+// heartbeat: notice a sleep (a long gap in the timer) and a frozen clock while music should be playing
+setInterval(() => {
+  const now = performance.now(), hb = AUD.hb, gap = hb.wall ? now - hb.wall : 0; hb.wall = now;
+  if (document.hidden || !settings.sound || !AC || isOfflineAC(AC)) { hb.ct = -1; return; }
+  if (gap > 15000) { hb.ct = -1; audioWake("sleep"); return; }
+  let wanted = false; try { wanted = BGM.playing || IntroTheme.playing; } catch (e) {}
+  if (AC.state !== "running" || !wanted) { hb.ct = -1; return; }
+  if (hb.ct >= 0 && gap > 1500 && AC.currentTime - hb.ct < 0.1) { AUD.stalls++; AUD.bad = true; soundHint(true); }
+  hb.ct = AC.currentTime;
+}, 2000);
 
 function tone(f, t0, dur, type, g, f2) {
   const ac = audio(); if (!ac) return;
@@ -7159,7 +7252,7 @@ const BGM = (() => {
   };
   function bus() {
     const ac = audio(); if (!ac) return null;
-    if (!gain || gain.context !== ac) { gain = ac.createGain(); gain.gain.value = 0.28; gain.connect(master); }
+    if (!gain || gain.context !== ac) { gain = ac.createGain(); gain.gain.value = playing && !paused ? vol : 0.0001; gain.connect(master); }   // a fresh context gets a fresh bus
     return ac;
   }
   function blip(f, t, dur, type, g) {
@@ -7178,16 +7271,21 @@ const BGM = (() => {
   function schedule() {
     if (!playing || paused) return;
     const ac = bus(); if (!ac) { timer = setTimeout(schedule, 200); return; }
-    const tune = TUNES[name] || TUNES.climb, div = tune.div || 4, len = tune.melody.length;
-    const stepDur = (60 / (tune.bpm * rate)) / div, horizon = ac.currentTime + 0.3;
-    while (origin + step * stepDur < horizon) {
-      const t = origin + step * stepDur, i = step % len, m = tune.melody[i], b = tune.bass[i];
-      if (m) blip(midi(m), t, stepDur * 0.9, "square", 0.07);
-      if (b) blip(midi(b), t, stepDur * 1.1, "triangle", 0.05);
-      if (tune.hat[i]) tick(t, 0.025);
-      step++;
-    }
-    timer = setTimeout(schedule, 70);
+    try {
+      const tune = TUNES[name] || TUNES.climb, div = tune.div || 4, len = tune.melody.length;
+      const stepDur = (60 / (tune.bpm * rate)) / div, now = ac.currentTime, horizon = now + 0.3, due = origin + step * stepDur;
+      // stale clock (timers slowed in a hidden tab, a long suspend, or a fresh context whose clock starts at 0): pick up from here,
+      // never a burst of late notes and never a long silence while the clock catches up
+      if (due < now - 0.25 || due > now + 1.5) { origin = now + 0.06 - step * stepDur; AUD.resyncs++; }
+      while (origin + step * stepDur < horizon) {
+        const t = origin + step * stepDur, i = step % len, m = tune.melody[i], b = tune.bass[i];
+        if (m) blip(midi(m), t, stepDur * 0.9, "square", 0.07);
+        if (b) blip(midi(b), t, stepDur * 1.1, "triangle", 0.05);
+        if (tune.hat[i]) tick(t, 0.025);
+        step++;
+      }
+    } catch (e) {}
+    timer = setTimeout(schedule, 70);   // always re-armed, so the loop can't die
   }
   function start(n, spd) {
     stop(0);
@@ -7214,7 +7312,14 @@ const BGM = (() => {
     gain.gain.cancelScheduledValues(ac.currentTime); gain.gain.setValueAtTime(0.0001, ac.currentTime); gain.gain.linearRampToValueAtTime(vol, ac.currentTime + 0.15);
     schedule();
   }
-  return { start, stop, pause, resume, TUNES, get name() { return name; }, get playing() { return playing && !paused; }, get rate() { return rate; } };
+  // the context came back (or is a fresh one): carry on from the current step at the right volume
+  function revive() {
+    if (!playing || paused || !settings.sound) return;
+    const ac = bus(); if (!ac) return;
+    try { const t = ac.currentTime; gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(vol, t + 0.15); } catch (e) {}
+    clearTimeout(timer); schedule();
+  }
+  return { start, stop, pause, resume, revive, TUNES, get name() { return name; }, get playing() { return playing && !paused; }, get rate() { return rate; } };
 })();
 
 const canVibrate = typeof navigator !== "undefined" && !!navigator.vibrate;
@@ -8177,13 +8282,17 @@ const IntroTheme = (() => {
   function launch(c, bf) {   // start the decoded theme (also used again by kick() if the first start was blocked)
     if (!c || c.my !== tok || !want || src) return;
     const ac = audio(); if (!ac) return c.line();
+    // a stopped context would swallow the start (Joe t536u: no title music, but the footsteps later played): wait until it runs.
+    // revive() / kick() launch it the moment it does; meanwhile the caller's clock and Rex's story don't wait more than 1.5 s
+    if (ac.state !== "running" && !isOfflineAC(ac)) { if (!c.wt) c.wt = setTimeout(() => { if (!c.begun) c.line(); }, 1500); return; }
+    const off = c.resumeAt != null ? c.resumeAt : (c.opts.offset ? Math.max(0, c.opts.offset()) : 0); c.resumeAt = null;   // a file that arrives late joins the track where the caller's clock already is
+    if (off > bf.duration - 0.5) return;   // the track would already be over
     gain = ac.createGain(); gain.connect(master || ac.destination);
     const s = src = ac.createBufferSource(); s.buffer = bf; s.loop = false; s.connect(gain);
     s.onended = () => { if (src === s) { try { s.disconnect(); } catch (e) {} src = null; playing = false; want = false; } };
     const t = ac.currentTime, top = VOL;
     gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(top, t + 0.12);
-    const off = c.opts.offset ? Math.max(0, Math.min(bf.duration - 0.5, c.opts.offset())) : 0;   // a file that arrives late joins the track where the caller's clock already is
-    s.start(t, off); playing = true; c.begin(true);
+    s.start(t, off); playing = true; c.t0 = t; c.off = off; c.begun = true; c.begin(true);
     if (c.lead > 0) lineT = setTimeout(c.line, c.lead * 1000); else c.line();
   }
   // <audio> fallback: only if the file can't be decoded for Web Audio on this device
@@ -8204,6 +8313,18 @@ const IntroTheme = (() => {
     if (!want || !settings.sound || !pend || pend.my !== tok) return;
     if (el) { if (el.paused && !el.ended) { try { const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } return; }
     if (!src && buf && !fading && (!pend.opts.offset || pend.opts.offset() < buf.duration - 1)) launch(pend, buf);
+    else revive();
+  }
+  // the context runs again: start a theme that was waiting; if the context was replaced, carry the track over at the same spot
+  function revive() {
+    if (!want || !settings.sound || !pend || pend.my !== tok || fading || el || !buf) return;
+    const ac = AC; if (!ac || ac.state !== "running") return;
+    if (src && gain && gain.context !== ac) {
+      const s = src, oc = gain.context; src = null; playing = false;
+      pend.resumeAt = (pend.off || 0) + Math.max(0, oc.currentTime - (pend.t0 || 0));
+      try { s.onended = null; s.stop(); s.disconnect(); } catch (e) {}
+    }
+    if (!src) launch(pend, buf);
   }
   function fadeOut(secs) {
     if (secs == null) secs = FADE;
@@ -8228,7 +8349,7 @@ const IntroTheme = (() => {
     if (gain) { try { gain.gain.cancelScheduledValues(0); gain.gain.value = 0.0001; } catch (e) {} }
   }
   function reset() { stop(); started = false; fading = false; want = false; }
-  return { load, play, kick, fadeOut, stop, reset, VOL, LEAD, FADE, SKIP_FADE,
+  return { load, play, kick, revive, fadeOut, stop, reset, VOL, LEAD, FADE, SKIP_FADE,
     get playing() { return !!((src || el) && playing && !fading); },
     get fading() { return fading; },
     get started() { return started; },
@@ -10658,7 +10779,7 @@ document.addEventListener("dblclick", e => e.preventDefault(), { passive: false 
 /* ================= debug hook for tests ================= */
 window.__FF = {
   E, G, Progress, settings, holds, hold, gnow, cnow, timeLeft, cnow,
-  setAnim(v) { ANIM = v; }, audioState() { return { ctx: AC ? AC.state : null, theme: IntroTheme.playing, fallback: IntroTheme.usingFallback, loaded: IntroTheme.loaded }; }, setRng(fn) { G.rng = fn; },
+  setAnim(v) { ANIM = v; }, audioState() { return { ctx: AC ? AC.state : null, theme: IntroTheme.playing, fallback: IntroTheme.usingFallback, loaded: IntroTheme.loaded, made: AUD.made, recreated: AUD.recreated, revived: AUD.revived, stalls: AUD.stalls, resyncs: AUD.resyncs, bad: AUD.bad, t: AC ? AC.currentTime : 0, bgm: BGM.playing, hint: !!(document.getElementById("sndhint") && !document.getElementById("sndhint").hidden) }; }, get audioCtx() { return AC; }, audioDeviceChanged, audioWake, setRng(fn) { G.rng = fn; },
   advance(ms) { skew += ms; },               // jump the clock forward (timer tests)
   cur() { const c = G.cur; return c && { id: c.f.id, op: c.f.op, x: c.f.x, y: c.f.y, z: c.f.z, pos: c.pos, step: c.step, review: c.review, answer: E.answerOf(c.f, c.pos), entry: c.entry }; },
   // answer the current problem as if it took `ms` milliseconds (uses the real submit path)
