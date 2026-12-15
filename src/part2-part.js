@@ -222,8 +222,11 @@ function p2RoadSvg() {
   const lx = 28 * u, ly = 104 * u, lw = 62 * u, lh = 15 * u;
   return '<g class="stop p2road ' + (done ? "done passed" : "front") + '" data-p2bike="1" role="button" tabindex="0" aria-label="' + P2_ROAD_LABEL + '">' +
     '<rect class="hit" x="' + (x - 64) + '" y="' + (ly - 8) + '" width="' + (lx + lw - x + 72) + '" height="' + (y + 64 - ly + 8) + '" fill="#000" fill-opacity="0"/>' +
-    '<g transform="translate(' + x + " " + y + ')">' + (done ? "" : '<path class="ring" d="' + mpDisc(15) + '" fill="' + MC.gold + '" opacity=".4"/>') +
-    '<g class="scirc"><path d="' + mpDisc(13) + '" fill="' + ink + '"/><path d="' + mpDisc(12) + '" fill="' + fill + '"/>' + bike + "</g></g>" +
+    // Joe t535u: until Bike Hill is won the circle is a beacon: two glow rings ripple out and the circle swells gently (CSS transform/opacity only;
+    // reduced motion: one steady highlight ring). The tap target (.hit above) never moves. Once won: the plain green done marker.
+    '<g transform="translate(' + x + " " + y + ')">' + (done ? "" : '<path class="p2halo" d="' + mpDisc(15) + '" fill="' + MC.gold + '" opacity=".4"/>' +
+      [1, 2].map(k => '<path class="p2glow g' + k + '" fill-rule="evenodd" d="' + mpDisc(18) + mpDisc(15) + '" fill="#fff6b0"/>').join("")) +
+    '<g class="p2pulse"><g class="scirc"><path d="' + mpDisc(13) + '" fill="' + ink + '"/><path d="' + mpDisc(12) + '" fill="' + fill + '"/>' + bike + "</g></g></g>" +
     '<g class="p2roadlbl"><rect x="' + (lx - 4) + '" y="' + (ly - 4) + '" width="' + (lw + 8) + '" height="' + (lh + 8) + '" fill="' + ink + '"/><rect x="' + lx + '" y="' + ly + '" width="' + lw + '" height="' + lh + '" fill="' + MC.gold + '"/>' +
     '<text x="' + (lx + lw / 2) + '" y="' + (ly + 26) + '" text-anchor="middle" class="snum" fill="' + ink + '" style="font-size:13px">Road to the next</text>' +
     '<text x="' + (lx + lw / 2) + '" y="' + (ly + 50) + '" text-anchor="middle" class="snum" fill="' + ink + '" style="font-size:13px">adventure...</text></g></g>';
@@ -721,6 +724,13 @@ document.addEventListener("keydown", e => {   // the map arrow keys: [ and ] (or
 { const st = document.createElement("style"); st.textContent =
   ".p2arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:54px;min-height:78px;padding:10px 8px;" +
   "background:rgba(11,24,48,.86);color:#ffd23f;border:3px solid #ffd23f;border-radius:12px;font:900 15px/1 system-ui,sans-serif;letter-spacing:.06em;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 0 rgba(0,0,0,.35)}" +
+  ".mapsvg .p2road .p2glow,.mapsvg .p2road .p2halo{pointer-events:none}.mapsvg .p2road .p2glow,.mapsvg .p2road .p2pulse{transform-origin:0 0}" +
+  ".mapsvg .p2road.front .p2glow{opacity:0;animation:p2glow 1.8s ease-out infinite}.mapsvg .p2road.front .p2glow.g2{animation-delay:-.9s}" +
+  "@keyframes p2glow{0%{opacity:.85;transform:scale(.85)}100%{opacity:0;transform:scale(1.7)}}" +
+  ".mapsvg .p2road.front .p2pulse{animation:p2pulse 1.8s ease-in-out infinite}@keyframes p2pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}" +
+  ".mapsvg .p2road.front .p2halo{animation:p2halo 1.8s ease-in-out infinite}@keyframes p2halo{0%,100%{opacity:.3}50%{opacity:.7}}" +
+  ".mapsvg .p2road.front .p2roadlbl{animation:p2lbl 1.8s ease-in-out infinite}@keyframes p2lbl{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}" +
+  "@media (prefers-reduced-motion: reduce){.mapsvg .p2road.front .p2glow,.mapsvg .p2road.front .p2pulse,.mapsvg .p2road.front .p2halo,.mapsvg .p2road.front .p2roadlbl{animation:none}.mapsvg .p2road.front .p2glow.g1{opacity:.9;transform:scale(1.08)}.mapsvg .p2road.front .p2halo{opacity:.55}}" +
   ".p2arrow .ar{font-size:26px}.p2arrow.toWest{left:8px}.p2arrow.toEast{right:8px}.p2arrow:hover,.p2arrow:focus-visible{background:#ffd23f;color:#0b1830}" +
   ".cscreen.map .mwrap{position:relative}.cscreen.map .mapsvg{will-change:transform}" +
   "#p2scene{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges}body.p2 #scenecv{visibility:hidden}" +
