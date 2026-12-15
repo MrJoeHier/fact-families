@@ -921,11 +921,11 @@ Object.assign(CROSSING_LAYOUTS, {
     lanes: [
       { row: 1, type: "water", kind: "rock", dir: 1, speed: 0, len: 22, count: 5, spacing: 48, offset: 35, fins: { kind: "shark", dir: -1, speed: 0.4, len: 10, count: 1, spacing: 300, offset: 41 }, wave: { period: 340, warn: 80, dur: 36, phase: 200 } },
       { row: 2, type: "water", kind: "dolphin", dir: -1, speed: 0.55, len: 38, count: 3, spacing: 96, offset: 3, leap: { period: 120, dur: 46, stagger: 40 } },
-      { row: 3, type: "water", kind: "log", dir: 1, speed: 0.36, len: 70, count: 3, spacing: 112, offset: 35, gators: [0, 1, 2], wave: { period: 360, warn: 80, dur: 36, phase: 60 } },
+      { row: 3, type: "water", kind: "log", dir: 1, speed: 0.36, len: 70, count: 3, spacing: 112, offset: 35, gators: [0, 1, 2] },   // Joe 2026-12-15 t551u: no surf on the gator rows (was wave period 360)
       { row: 4, type: "tide", spans: [[-2, 66], [94, 162], [190, 226]], tide: { period: 300, warn: 70, wet: 80, phase: 0 } },
       { row: 5, type: "water", kind: "turtles", dir: -1, speed: 0.42, len: 54, count: 3, spacing: 112, offset: 19, dive: { items: [0, 2], period: 220, warn: 50, under: 70, phase: [0, 110] } },
-      { row: 6, type: "water", kind: "lily", dir: 1, speed: 0.38, len: 38, count: 4, spacing: 64, offset: 35, whirl: [{ x: 96, core: 7 }], fins: { kind: "shark", dir: -1, speed: 0.42, len: 10, count: 1, spacing: 300, offset: 200 } },
-      { row: 7, type: "water", kind: "log", dir: -1, speed: 0.36, len: 70, count: 3, spacing: 112, offset: 67, gators: [0, 1, 2], wave: { period: 380, warn: 80, dur: 36, phase: 300 } },
+      { row: 6, type: "water", kind: "lily", dir: 1, speed: 0.38, len: 38, count: 4, spacing: 64, offset: 35, whirl: [{ x: 24, core: 7 }], fins: { kind: "shark", dir: -1, speed: 0.42, len: 10, count: 1, spacing: 300, offset: 200 } },   // Joe 2026-12-15 t552u: 2nd whirlpool moved out to the left edge (was x 96)
+      { row: 7, type: "water", kind: "log", dir: -1, speed: 0.36, len: 70, count: 3, spacing: 112, offset: 67, gators: [0, 1, 2] },   // Joe 2026-12-15 t551u: no surf on the gator rows (was wave period 380)
       { row: 8, type: "tide", spans: [[14, 98], [126, 210]], tide: { period: 320, warn: 70, wet: 90, phase: 160 } },
       { row: 9, type: "water", kind: "dolphin", dir: 1, speed: 0.55, len: 38, count: 3, spacing: 96, offset: 51, leap: { period: 140, dur: 46, stagger: 40 } },   // Joe 2026-12-04 t349u: dolphins leap every 140 (was 120), like Level 39's
       { row: 10, type: "water", kind: "lily", dir: -1, speed: 0.36, len: 38, count: 4, spacing: 64, offset: 3, whirl: [{ x: 150, core: 7 }], fins: { kind: "shark", dir: 1, speed: 0.48, len: 10, count: 1, spacing: 300, offset: 150 }, wave: { period: 520, warn: 80, dur: 36, phase: 0 } },   // t349u: surf here every 520 (was 340) - with the dolphins above, it trapped Rex right at the start
