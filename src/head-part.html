@@ -605,6 +605,14 @@ header .hwal.bump b { display:inline-block; animation:walbump .45s ease; }
 @media (max-height: 520px) { .opm-grand .opmrex { width:auto; height:17vh; } .opm-grand .opmsym { font-size:1.1rem; } .opm-grand .opmhead { font-size:clamp(1rem, 5.2vh, 1.6rem); }
   .opm-grand .opmhead::after { margin-top:4px; height:4px; } .opm-grand .opmsub { margin:0 0 2px; font-size:.85rem; } .opm-grand .opmaward { font-size:clamp(1.8rem, 11vh, 2.8rem); } .opm-grand .opmgo { margin-top:4px; min-height:46px; } .opm-grand .opmstage { gap:4px; } }
 .opm-grand .opmeqs { flex-direction:row; flex-wrap:wrap; justify-content:center; gap:4px 34px; max-width:min(760px, 96vw); }
+/* Joe t532u: celebration fireworks (8-bit pixels, transform/opacity only, never takes taps) */
+.opmfw { position:absolute; inset:0; z-index:4; pointer-events:none; overflow:hidden; }
+.opmfwr, .opmfwp { position:absolute; display:block; background:var(--c); box-shadow:0 0 6px var(--c); image-rendering:pixelated; }
+.opmfwr { animation:opmFwRise .52s cubic-bezier(.2,.7,.4,1) both; }
+.opmfwp { animation:opmFwBurst 1.25s cubic-bezier(.15,.8,.35,1) both; }
+@keyframes opmFwRise { 0% { transform:translateY(var(--rise)); opacity:.6; } 100% { transform:translateY(0); opacity:1; } }
+@keyframes opmFwBurst { 0% { transform:translate(0, 0) scale(1.4); opacity:1; } 70% { opacity:1; } 100% { transform:translate(var(--dx), var(--dy)) scale(.8); opacity:0; } }
+@media (prefers-reduced-motion: reduce) { .opmfw { display:none; } }
 .opmfx { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
 .opmstage { position:relative; z-index:5; isolation:isolate; width:min(920px, 100%); text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px; }
 .opmrex { width:clamp(150px, 33vh, 300px); height:auto; aspect-ratio:44 / 34; margin:0 auto -4px; image-rendering:crisp-edges; image-rendering:pixelated; display:block; filter:drop-shadow(0 6px 0 rgba(0,0,0,.35)); animation:opmHeadIn .45s both; }

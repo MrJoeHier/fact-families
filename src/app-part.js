@@ -89,7 +89,7 @@ function opmSong(op) {
   const chord = (nms, t, d, type, g) => nms.split(" ").forEach(x => n(x, t, d, type, g));
   // an 8-bit tremolo roll so a final chord rings to the end of the song instead of dying away (re-struck every 0.14 s, fading)
   const roll = (nms, t, d, type, g) => { const steps = Math.floor(d / 0.14); for (let k = 0; k < steps; k++) chord(nms, t + k * 0.14, 0.2, type, g * (1 - 0.75 * k / steps)); };
-  let bpm, b, len;
+  let bpm, b, len, hit = 0;
   if (op === "sub") {
     bpm = 126; b = 60 / bpm;
     const runs = [["E5 D5 C5 B4 A4 G4 A4", "A2"], ["D5 C5 B4 A4 G4 F4 G4", "G2"], ["C5 B4 A4 G4 F4 E4 F4", "F2"], ["B4 A4 G#4 F#4 E4 D4 E4 G#4", "E2"]];
@@ -117,17 +117,34 @@ function opmSong(op) {
     ["C6", "E6", "G6", "C7", "G6", "C7"].forEach((x, i) => n(x, H + 0.15 + i * 0.16, 0.4, "sine", 0.045)); dr(H, 1.4, 0.11, 6000);
     len = H + 2.3;
   } else if (op === "div") {
-    bpm = 120; b = 60 / bpm;
-    const pairs = [["G4 A4 B4 D5", "D5 B4 A4 G4", "G2", "D3"], ["E4 F#4 G4 B4", "B4 G4 F#4 E4", "E2", "B2"], ["C5 D5 E5 G5", "G5 E5 D5 C5", "C3", "G3"], ["D5 E5 F#5 A5", "A5 F#5 E5 D5", "D3", "A3"]];
-    pairs.forEach(([call, resp, r1, r2], i) => { const t0 = i * 4 * b;
-      call.split(" ").forEach((x, k) => n(x, t0 + k * b / 2, k === 3 ? b * 0.9 : b * 0.45, "triangle", 0.11));            // the call
-      resp.split(" ").forEach((x, k) => n(x, t0 + 2 * b + k * b / 2, k === 3 ? b * 0.9 : b * 0.45, "sine", 0.12));       // the response
-      n(r1, t0, b * 1.9, "triangle", 0.09); n(r2, t0 + 2 * b, b * 1.9, "triangle", 0.08);
-      for (let k = 0; k < 4; k++) { dr(t0 + k * b, 0.03, 0.06, 1200); dr(t0 + k * b + b / 2, 0.02, 0.025, 7000); } });
-    const T = 16 * b; [["G4", "B4"], ["A4", "C5"], ["B4", "D5"]].forEach(([x, y], k) => { n(x, T + k * b / 2, b * 0.45, "triangle", 0.1); n(y, T + k * b / 2, b * 0.45, "sine", 0.1); });
-    const H = T + 1.5 * b; chord("G4 B4 D5 G5", H, 1.45, "triangle", 0.075); roll("G4 B4 D5", H + 0.3, 1.2, "triangle", 0.045); chord("B5 D6", H, 1.45, "sine", 0.06); n("G2", H, 1.5, "triangle", 0.1);
-    dr(H, 0.9, 0.08, 6000);
-    len = H + 1.5;
+    // Joe t532u: Division's song rewritten to top them all: 160 BPM (mul is 144), D major with a heroic square-wave hook, a third-below
+    // harmony, 16th-note arpeggios, a driving octave bass, kick / snare / 16th hats with a snare-roll fill, then a key change UP a whole
+    // step to E major for the finale (hook an octave higher), two stabs and a big ending hit (the second fireworks volley lands on it).
+    bpm = 160; b = 60 / bpm; const e8 = b / 2;
+    const NM = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, mid = x => { const m = /^([A-G])([#b]?)(\d)$/.exec(x); return NM[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) + (+m[3] + 1) * 12; };
+    const hz = k => Math.round(440 * Math.pow(2, (k - 69) / 12) * 100) / 100, nk = (k, t, d, type, g) => N.push([hz(k), r3(t), r3(d), type, g]);
+    const lead = (line, t0, up, g) => { const tk = line.split(" "); tk.forEach((x, i) => { if (x === "-") return; let d = 1; while (tk[i + d] === "-") d++;
+      const k = mid(x) + up; nk(k, t0 + i * e8, d * e8 * 0.92, "square", g); nk(k - (/^(D|A)/.test(x) ? 3 : 4), t0 + i * e8, d * e8 * 0.9, "sine", g * 0.5); }); };   // lead + a third below
+    const CH = { D: [50, 54, 57], G: [43, 47, 50], A: [45, 49, 52] };
+    const bed = (chs, t0, up, g) => chs.forEach((c, h) => { const tc = t0 + h * 2 * b, tones = CH[c].map(k => k + up);
+      for (let k = 0; k < 8; k++) nk(tones[k % 3] + 12 + (k >= 4 ? 12 : 0), tc + k * b / 4, b * 0.22, "triangle", g);      // 16th arpeggio
+      for (let k = 0; k < 4; k++) nk(tones[0] - 12 + (k % 2 ? 12 : 0), tc + k * e8, e8 * 0.85, "triangle", 0.11); });     // driving octave bass
+    const kit = (t0, fill) => { for (let k = 0; k < 4; k++) { dr(t0 + k * b, 0.1, 0.14, 120); if (k % 2) dr(t0 + k * b, 0.09, 0.08, 1500); }
+      dr(t0 + 2.5 * b, 0.08, 0.1, 120); for (let k = 0; k < 16; k++) dr(t0 + k * b / 4, 0.02, k % 2 ? 0.016 : 0.026, 9000);
+      if (fill) for (let k = 0; k < 8; k++) dr(t0 + 2 * b + k * b / 4, 0.06, 0.04 + k * 0.01, 1700 + k * 150); };
+    const P1 = "D5 - A4 D5 F#5 - A5 - G5 - F#5 E5 D5 - E5 -", P2 = "D5 - A4 D5 F#5 - A5 - B5 - A5 G5 F#5 E5 D5 -";
+    lead(P1, 0, 0, 0.045); bed(["D", "D"], 0, 0, 0.022); bed(["G", "A"], 4 * b, 0, 0.022); kit(0); kit(4 * b);
+    lead(P2, 8 * b, 0, 0.05); bed(["D", "D"], 8 * b, 0, 0.025); bed(["G", "A"], 12 * b, 0, 0.025); kit(8 * b); kit(12 * b, true);
+    const K = 16 * b;   // key change: up a whole step (E major), hook an octave higher, everything a little louder
+    lead(P2, K, 2 + 12, 0.04); lead(P2, K, 2, 0.035); bed(["D", "D"], K, 2, 0.03); bed(["G", "A"], K + 4 * b, 2, 0.03); kit(K); kit(K + 4 * b, true);
+    const S = K + 8 * b;
+    [0, 0.75 * b].forEach(dt => { [52, 56, 59, 64, 68].forEach(k => nk(k + 12, S + dt, 0.22, "square", 0.035)); nk(40, S + dt, 0.3, "triangle", 0.13); dr(S + dt, 0.2, 0.12, 120); dr(S + dt, 0.25, 0.09, 5000); });
+    const H = S + 2 * b; hit = H;
+    [52, 56, 59, 64, 68, 71].forEach(k => nk(k + 12, H, 2.1, "square", 0.03)); roll("E4 G#4 B4 E5", H + 0.3, 1.8, "square", 0.022);
+    nk(40, H, 2.2, "triangle", 0.13); nk(52, H, 2.1, "triangle", 0.08);
+    [88, 92, 95, 100, 95, 100, 104].forEach((k, i) => nk(k, H + 0.12 + i * 0.13, 0.4, "sine", 0.045));
+    dr(H, 0.35, 0.16, 110); dr(H, 1.5, 0.12, 6000);
+    len = H + 2.2;
   } else {   // add
     bpm = 138; b = 60 / bpm;
     const bars = [["C4 E4 G4 C5 E4 G4 C5 E5", "C3"], ["F4 A4 C5 F5 A4 C5 F5 A5", "F3"], ["G4 B4 D5 G5 B4 D5 G5 B5", "G3"], ["Ab4 C5 Eb5 Ab5 Bb4 D5 F5 Bb5", "Ab2 Bb2"]];
@@ -141,7 +158,7 @@ function opmSong(op) {
     ["C6", "E6", "G6", "C7"].forEach((x, i) => n(x, H + 0.12 + i * 0.13, 0.5, "sine", 0.05)); dr(H, 1.3, 0.1, 6000);
     len = H + 2.2;
   }
-  return (OPM_SONG[op] = { notes: N, drums: D, len: r3(len), bpm });
+  return (OPM_SONG[op] = { notes: N, drums: D, len: r3(len), bpm, hit: r3(hit || Math.max(0, len - 2.2)) });
 }
 const SFX = {
   log: [],
@@ -672,15 +689,16 @@ const OPM = { add: { title: "ADDITION FACTS MASTERED!", sub: "Every addition fac
   div: { title: "DIVISION FACTS MASTERED!", sub: "Every division fact, all three ways!", sym: "÷" } };
 // Joe 2026-12-02 (he calls the three formats "ways"): two celebrations per operation.
 //   "first": every fact mastered in the FIRST WAY only (form A, "2 + 2 = __"), +20,000 add/sub, +25,000 mul, +30,000 div once (pay key opm1:<op>)
-//   "family": all three ways, +35,000 add/sub, +40,000 mul, +45,000 div once (pay key opm:<op>), now worded "FACT FAMILY COMPLETE" with the whole family on screen
+//   "family": all three ways, +35,000 add/sub, +40,000 mul, +45,000 div once (pay key opm:<op>), worded "ADVANCED <OP> FACTS MASTERED!" (Joe t532u)
 // If both come due together the first way is shown first, then the family. Sample numbers form a real fact family (5 - 2 = 3, 2 x 3 = 6, 6 / 2 = 3).
 const OPM_WORD = { add: "ADDITION", sub: "SUBTRACTION", mul: "MULTIPLICATION", div: "DIVISION" };
 const OPM_EQ = { add: ["2 + 2 = __", "__ + 2 = 4", "2 + __ = 4"], sub: ["5 − 2 = __", "__ − 2 = 3", "5 − __ = 3"], mul: ["2 × 3 = __", "__ × 3 = 6", "2 × __ = 6"], div: ["6 ÷ 2 = __", "__ ÷ 2 = 3", "6 ÷ __ = 3"] };
 function opmMeta(op, kind) {
   const m = OPM[op] || OPM.add, w = OPM_WORD[op] || OPM_WORD.add, eq = OPM_EQ[op] || OPM_EQ.add;
-  if (kind === "grand") return { title: "ALL FACTS MASTERED!", label: "Every fact, every operation, all three ways!", eqs: E.OP_ORDER.map(o => OPM_EQ[o][0]), sym: "+ − × ÷" };   // Joe t522u grand finale
-  return kind === "first" ? { title: w + " FACTS MASTERED!", label: "First way:", eqs: eq.slice(0, 1), sym: m.sym }
-    : { title: w + " FACT FAMILY COMPLETE!", label: "Every way:", eqs: eq, sym: m.sym };
+  if (kind === "grand") return { title: "ALL FACTS MASTERED!", label: "Every fact, every operation, all three ways!", eqs: [], sym: "+ − × ÷" };   // Joe t522u grand finale
+  // Joe t532u: no sample problems on any celebration and no "First way:" label (the family screen keeps a one-line subtitle)
+  return kind === "first" ? { title: w + " FACTS MASTERED!", label: "", eqs: [], sym: m.sym }
+    : { title: "ADVANCED " + w + " FACTS MASTERED!", label: m.sub, eqs: [], sym: m.sym };
 }
 let pendingOpMastery = [], opmOn = null, opmAfter = null;
 function reducedMotion() { try { return !ANIM || matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return !ANIM; } }
@@ -718,14 +736,15 @@ function showOpMastery(item, then, preview) {
     '<canvas class="opmrex" width="' + OPM_CV.w + '" height="' + OPM_CV.h + '" role="img" aria-label="Pixel Rex doing a victory dance"></canvas>' +
     '<div class="opmsym">' + meta.sym + "</div>" +
     '<h1 class="opmhead" id="opmhead">' + esc(meta.title) + "</h1>" +
-    '<p class="opmsub">' + esc(meta.label) + "</p>" +
-    '<div class="opmeqs" aria-label="' + esc(meta.eqs.join(", ").replace(/__/g, "blank")) + '">' + meta.eqs.map(q => "<div>" + esc(q).replace("__", '<span class="opmblank">__</span>') + "</div>").join("") + "</div>" +
+    (meta.label ? '<p class="opmsub">' + esc(meta.label) + "</p>" : "") +
     '<div class="opmaward" id="opmaward">+' + (still ? fmtPts(n) : "0") + "</div>" +
     '<button class="big primary opmgo" data-act="opm-go" disabled>Continue ▶</button></div>';
   document.body.appendChild(wrap);
-  const me = opmOn, songLen = SFX.opMastery(op) || opmSong(op).len;   // about 10 s; the dance and the effects run as long as the song
-  opmDance(wrap.querySelector(".opmrex"), op, still ? 0 : songLen);
-  if (!still) { opmCountUp(wrap.querySelector("#opmaward"), n, kind === "grand" ? 2600 : 1800); opmWaves(kind === "grand" ? "grand" : op, wrap.querySelector(".opmfx"), songLen, me); }
+  const sop = kind === "grand" ? "div" : op;   // Joe t532u: the grand finale always plays the (new, most epic) Division song
+  const me = opmOn, songLen = SFX.opMastery(sop) || opmSong(sop).len;
+  if (!still) setTimeout(() => { if (opmOn === me) opmFireworks(wrap, kind === "grand" ? OPM_FW_ALL : OPM_FW[op] || OPM_FW.add, kind === "grand" ? 8 : 5); }, Math.max(3600, opmSong(sop).hit * 1000));   // the song's ending hit   // about 10 s; the dance and the effects run as long as the song
+  opmDance(wrap.querySelector(".opmrex"), sop, still ? 0 : songLen);
+  if (!still) { opmCountUp(wrap.querySelector("#opmaward"), n, kind === "grand" ? 2600 : 1800, () => { if (opmOn === me) opmFireworks(wrap, kind === "grand" ? OPM_FW_ALL : OPM_FW[op] || OPM_FW.add, kind === "grand" ? 7 : 4); }); opmWaves(kind === "grand" ? "grand" : op, wrap.querySelector(".opmfx"), songLen, me); }
   // Continue unlocks after a short beat (so a stray tap doesn't skip the moment); it always works after that, even mid-song
   const go = wrap.querySelector(".opmgo");
   setTimeout(() => { if (opmOn !== me || !go) return; me.ready = true; go.disabled = false; try { go.focus(); } catch (e) {} }, still ? 250 : OPM_GO_DELAY);
@@ -792,20 +811,51 @@ function opmDuck(on) {
   const bus = SFX.opmBus; if (!bus) return;
   try { const t = bus.context.currentTime; bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(on ? 0.72 : 1, t + 0.15); } catch (e) {}
 }
-function opmCountUp(el, n, dur) {
+function opmCountUp(el, n, dur, onLand) {
   if (!el) return;
   dur = dur || 1800;
-  const t0 = performance.now(), bus = SFX.opmBus; let lastTick = -1e9, done = false;
+  // Joe t532u: start from a visible +0 once the number has popped in (the opmAward pop is 0.35 s delay + about 0.6 s), then a gentle
+  // ease-out (mostly linear) so the low numbers are seen, not a fast curve that looks like it starts near the top.
+  const DELAY = 650, t0 = performance.now() + DELAY, bus = SFX.opmBus; let lastTick = -1e9, done = false;
+  el.textContent = "+0";
   opmDuck(true);
   const finish = () => { if (done) return; done = true; if (SFX.opmBus === bus) opmDuck(false); };
   const tick = now => {
     if (!document.body.contains(el)) return finish();   // Continue / closed: stop counting and ticking
-    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    if (now < t0) { requestAnimationFrame(tick); return; }
+    const p = Math.min(1, (now - t0) / dur), e = 0.85 * p + 0.15 * (1 - Math.pow(1 - p, 2));
     el.textContent = "+" + fmtPts(Math.round(n * e));
     if (p < 1) { if (now - lastTick >= OPM_TICK_MS) { lastTick = now; opmTick(); } requestAnimationFrame(tick); }
-    else { opmChing(); finish(); }
+    else { opmChing(); finish(); if (onLand) onLand(); }
   };
   requestAnimationFrame(tick);
+}
+// Joe t532u: 8-bit fireworks when the count lands: a few rockets climb and burst into square pixels in the operation's colors (all four on
+// the grand finale), with a quiet pop + crackle (noise(), so mute is honored). Their own layer never takes taps, so Continue always works.
+// Reduced motion never gets here (no count-up), so it shows the total with no fireworks.
+const OPM_FW = { add: ["#4fd675", "#b8ffc4", "#ffffff"], sub: ["#4f8cff", "#b8d6ff", "#ffffff"], mul: ["#a46bff", "#e0c8ff", "#ffffff"], div: ["#2fc9b9", "#b8fff6", "#ffffff"] };
+const OPM_FW_ALL = ["#4fd675", "#4f8cff", "#a46bff", "#2fc9b9", "#ffffff"];
+function opmFwPop(t0) { noise(t0, 0.09, 0.05, 900); for (let i = 0; i < 6; i++) noise(t0 + 0.08 + Math.random() * 0.35, 0.025, 0.018, 4500 + Math.random() * 2500); }
+function opmFireworks(wrap, colors, count) {
+  if (!wrap || !wrap.isConnected) return;
+  let layer = wrap.querySelector(".opmfw"); if (!layer) { layer = document.createElement("div"); layer.className = "opmfw"; layer.setAttribute("aria-hidden", "true"); wrap.appendChild(layer); }
+  const W = layer.clientWidth || innerWidth, H = layer.clientHeight || innerHeight, px = Math.max(5, Math.round(Math.min(W, H) / 80));
+  for (let r = 0; r < count; r++) setTimeout(() => {
+    if (!layer.isConnected) return;
+    const x = Math.round(W * (0.12 + Math.random() * 0.76)), y = Math.round(H * (0.12 + Math.random() * 0.3)), c = colors[r % colors.length];
+    const rk = document.createElement("i"); rk.className = "opmfwr"; rk.style.cssText = "left:" + x + "px;top:" + y + "px;width:" + px + "px;height:" + px + "px;--rise:" + Math.round(H - y) + "px;--c:" + c;
+    layer.appendChild(rk);
+    setTimeout(() => {
+      rk.remove(); if (!layer.isConnected) return;
+      opmFwPop(0);
+      const n = 20, R = Math.round(Math.min(W, H) * (0.13 + Math.random() * 0.07));
+      for (let k = 0; k < n; k++) {
+        const a = k / n * Math.PI * 2, d = document.createElement("i"), cc = k % 3 === 0 ? colors[(r + 1) % colors.length] : c;
+        d.className = "opmfwp"; d.style.cssText = "left:" + x + "px;top:" + y + "px;width:" + px + "px;height:" + px + "px;--c:" + cc + ";--dx:" + Math.round(Math.cos(a) * R) + "px;--dy:" + Math.round(Math.sin(a) * R + R * 0.25) + "px";
+        layer.appendChild(d); setTimeout(() => d.remove(), 1300);
+      }
+    }, 520);
+  }, r * 380);
 }
 function opmFx(op, layer) {
   if (!layer) return;
@@ -2213,9 +2263,9 @@ function teacherPanel() {
     '<div class="btnrow"><button class="big secondary" data-act="tp-explode">Explode all facts at this landmark (test review)</button></div>' +
     '<p style="font-size:.82rem;margin-top:10px">Preview the first-way celebration (+20,000 / 25,000 / 30,000 by operation, form A only; does not award points):</p>' +
     '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm1" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · first way</button>").join("") + "</div>" +
-    '<p style="font-size:.82rem;margin-top:10px">Preview the fact-family-complete celebration (all three ways, +35,000 / 40,000 / 45,000 by operation; does not award points):</p>' +
-    '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · family</button>").join("") + "</div>" +
-    '<p style="font-size:.82rem;margin-top:10px">Preview the grand finale (every fact, all four operations, all three ways: replaces the last family screen, that family bonus + ' + fmtPts(E.OP_ALL_BONUS) + ' once; does not award points):</p>' +
+    '<p style="font-size:.82rem;margin-top:10px">Preview the Advanced Facts Mastered celebration (all three ways, +35,000 / 40,000 / 45,000 by operation; does not award points):</p>' +
+    '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · advanced</button>").join("") + "</div>" +
+    '<p style="font-size:.82rem;margin-top:10px">Preview the grand finale (every fact, all four operations, all three ways: replaces the last Advanced screen, that Advanced bonus + ' + fmtPts(E.OP_ALL_BONUS) + ' once; does not award points):</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-opmall">★ All facts mastered · grand finale</button></div>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-msn">🏴‍☠️ Mission Accomplished screen</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
