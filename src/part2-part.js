@@ -50,7 +50,7 @@ const P2_CASTLE = [
 const P2_BIKE = { key: "bike", name: "Bike Hill", SPIN_SECS: 1.2, STRIKE_SECS: 2.2, CLASH_SECS: 3.4, FLIP_SECS: 5.5, FWD_WIN: 8, ANIM: 0.8, water: false, intro: "" };
 
 // ---- the Part 2 journey (rec.p2) ----
-function p2Unlocked(r) { r = r || Progress.cur; return !!r && (!!(r.journey && r.journey.best && r.journey.best.done) || !!r.p2); }
+function p2Unlocked(r) { r = r || Progress.cur; return !!(r && r.p2 && r.p2.bike); }   // Joe 2026-12-14: the West map (slide arrow, [ ] keys) opens when Bike Hill is won
 function p2J(r) {
   r = r || Progress.cur; if (!r) return null;
   if (!r.p2 || r.p2.v !== 3) { const keep = r.p2 || {}; r.p2 = Object.assign(E.newJourney(), { bike: !!keep.bike, seen: keep.seen || {} }); }
@@ -78,7 +78,7 @@ Object.defineProperty(Progress, "noPoints", { configurable: true, get() { return
   Progress.loginCloud = function () { return pick(lc0.apply(this, arguments)); };
 }
 function p2Enter() { if (!Progress.cur) Progress.loginGuest(); p2J(); G.part = 2; document.body.classList.add("p2"); }
-function p2Leave() { G.part = 1; document.body.classList.remove("p2"); }
+function p2Leave() { G.part = 1; G.p2Peek = false; document.body.classList.remove("p2"); }
 
 // ---- Part 2 math: unmastered facts first; Form A unlocks B and C together (formReady); a mastered operation lets the others sub in;
 //      everything mastered -> three-term problems (E.triItem) with a ~3 s quick window ----
@@ -179,58 +179,17 @@ Object.keys(ARCADE_LAYOUTS).filter(k => /^p2/.test(k)).forEach(eng => Object.key
 }
 
 // ================= the West map (Part 2): west of Port Town, a left/right slide arrow switches maps =================
-const P2_MAP = { w: 400, h: 225,
-  // route from the east edge (Bike Hill and Grandpa's cabin, near Port Town) westward to the Cinder Spire and the castle
-  stops: [[.80, .74], [.66, .80], [.60, .52], [.70, .30], [.56, .18], [.42, .30], [.40, .58], [.26, .70], [.15, .50], [.12, .26], [.24, .12]],
-  bike: [.93, .62], cabin: [.95, .40] };
-const P2_MAP_ART = {};
-function p2MapArt() {
-  if (P2_MAP_ART.url) return P2_MAP_ART.url;
-  const L = P2_MAP, w = L.w, h = L.h, cv = document.createElement("canvas"); cv.width = w; cv.height = h; const c = cv.getContext("2d"), R = (x, y, ww, hh, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(ww), Math.round(hh)); };
-  const rnd = ArcadeKit.seeded(4507);
-  // sea
-  R(0, 0, w, h, "#1d4f7a"); for (let i = 0; i < 260; i++) R(rnd() * w, rnd() * h, 3, 1, i % 3 ? "#2a6290" : "#3f7aa8");
-  // the frozen north: ice and snow across the top
-  c.fillStyle = "#dceefa"; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w * 0.86, 30); for (let x = w * 0.86; x > 0; x -= 10) c.lineTo(x, 34 + Math.sin(x / 13) * 6 + rnd() * 4); c.lineTo(0, 40); c.fill();
-  for (let i = 0; i < 40; i++) { const x = rnd() * w * 0.86, y = 46 + rnd() * 40; R(x, y, 6 + rnd() * 8, 3, "#e8f4ff"); }   // drifting floes in the strait
-  // the mainland: one big landmass across the middle and south, the east coast is the edge of Port Town's island chain
-  const land = [[w * 0.98, h * 0.50], [w * 0.88, h * 0.58], [w * 0.84, h * 0.66], [w * 0.74, h * 0.62], [w * 0.68, h * 0.66], [w * 0.62, h * 0.60], [w * 0.62, h * 0.42], [w * 0.66, h * 0.36], [w * 0.72, h * 0.22], [w * 0.62, h * 0.16], [w * 0.50, h * 0.14],
-    [w * 0.46, h * 0.22], [w * 0.36, h * 0.24], [w * 0.30, h * 0.38], [w * 0.34, h * 0.50], [w * 0.30, h * 0.62], [w * 0.18, h * 0.80], [w * 0.06, h * 0.86], [0, h * 0.86], [0, h * 0.04], [w * 0.30, h * 0.04], [w * 0.20, h * 0.20]];
-  c.fillStyle = "#3f8a3a"; c.beginPath(); land.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();
-  c.strokeStyle = "#e8d8a0"; c.lineWidth = 2; c.stroke();
-  // snow on the ridge and the vaults
-  c.fillStyle = "#f4faff"; c.beginPath(); c.moveTo(w * 0.62, h * 0.16); c.lineTo(w * 0.72, h * 0.22); c.lineTo(w * 0.66, h * 0.36); c.lineTo(w * 0.52, h * 0.30); c.lineTo(w * 0.46, h * 0.22); c.lineTo(w * 0.50, h * 0.14); c.closePath(); c.fill();
-  for (let i = 0; i < 6; i++) { const x = w * (0.52 + i * 0.03), y = h * 0.22; c.fillStyle = "#c8dcec"; c.beginPath(); c.moveTo(x - 9, y + 10); c.lineTo(x, y - 6 - (i % 2) * 5); c.lineTo(x + 9, y + 10); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.moveTo(x - 3, y - 1); c.lineTo(x, y - 6 - (i % 2) * 5); c.lineTo(x + 3, y - 1); c.fill(); }
-  // the dark south-west: obsidian canyon, the marsh, the volcano keep
-  c.fillStyle = "#4a6a3a"; c.beginPath(); c.ellipse(w * 0.40, h * 0.60, 26, 14, 0, 0, 7); c.fill(); for (let i = 0; i < 30; i++) R(w * 0.40 - 22 + rnd() * 44, h * 0.60 - 10 + rnd() * 20, 2, 2, i % 2 ? "#2a4a3a" : "#7aa04a");
-  c.fillStyle = "#3a2a2e"; c.beginPath(); c.ellipse(w * 0.24, h * 0.68, 34, 12, 0, 0, 7); c.fill(); for (let i = 0; i < 12; i++) R(w * 0.24 - 30 + rnd() * 60, h * 0.68 - 6 + rnd() * 12, 3, 1, "#ff7a1a");
-  c.fillStyle = "#2a2028"; c.beginPath(); c.moveTo(w * 0.04, h * 0.62); c.lineTo(w * 0.15, h * 0.34); c.lineTo(w * 0.26, h * 0.62); c.fill(); R(w * 0.14, h * 0.32, 4, 4, "#ff9a2a");
-  // the castle (Cinder Spire and the keep) up in the north-west
-  R(w * 0.18, h * 0.16, 30, 18, "#5a5060"); for (let k = 0; k < 6; k++) R(w * 0.18 + k * 5, h * 0.16 - 3, 3, 3, "#5a5060"); R(w * 0.18 + 24, h * 0.04, 8, 28, "#6a6070"); R(w * 0.18 + 23, h * 0.04 - 3, 10, 3, "#8a2a2a");
-  // the lighthouse on its point, the marsh lantern glow, the barge at sea, the docks smoke
-  R(w * 0.43, h * 0.22, 4, 14, "#f4f0e8"); R(w * 0.43, h * 0.26, 4, 3, "#c0392b"); R(w * 0.425, h * 0.20, 5, 3, "#ffd23f");
-  R(w * 0.65, h * 0.78, 14, 4, "#5a3a1a"); R(w * 0.66, h * 0.72, 1, 6, "#3a2a1a"); R(w * 0.67, h * 0.72, 6, 4, "#e8e0c8");
-  for (let i = 0; i < 5; i++) R(w * 0.78 + i * 3, h * 0.66 - i * 4, 4, 3, "rgba(90,90,100,.7)");
-  // Bike Hill and Grandpa's cabin (the bridge from Part 1): a green hill in the far east
-  c.fillStyle = "#5aae48"; c.beginPath(); c.moveTo(w * 0.86, h * 0.70); c.quadraticCurveTo(w * 0.94, h * 0.30, w * 1.02, h * 0.36); c.lineTo(w * 1.02, h * 0.74); c.fill();
-  R(w * 0.93, h * 0.36, 16, 10, "#7a4a2a"); c.fillStyle = "#a8432f"; c.beginPath(); c.moveTo(w * 0.93 - 3, h * 0.36); c.lineTo(w * 0.93 + 8, h * 0.36 - 9); c.lineTo(w * 0.93 + 19, h * 0.36); c.fill(); R(w * 0.93 + 6, h * 0.36 + 4, 4, 6, "#3a2a1a"); R(w * 0.93 + 12, h * 0.36 + 3, 3, 3, "#ffe08a");
-  // a compass in the sea, bottom right
-  R(w * 0.90, h * 0.86, 1, 18, "#f8ecc8"); R(w * 0.90 - 8, h * 0.86 + 8, 17, 1, "#f8ecc8"); R(w * 0.90 - 1, h * 0.86 - 2, 3, 3, "#f8c83a");
-  P2_MAP_ART.url = cv.toDataURL(); return P2_MAP_ART.url;
-}
+// Joe t529u: the art is painted in part2-map-part.js (p2WestArt). Joe 2026-12-14: Bike Hill moved to the East map ("Road to the next adventure..."),
+// so the West route starts at the east edge (the road from Port Town) with Smoldering Docks first, and the marker is Grandpa Reginald.
+const P2_MAP = { w: 400, h: 225 };
 function p2MapSvg(stopNow, rexFrom, best) {
-  const U = 4, W = P2_MAP.w * U, H = P2_MAP.h * U, P = P2_MAP.stops.map(p => [Math.round(p[0] * P2_MAP.w) * U, Math.round(p[1] * P2_MAP.h) * U]), J = p2J(), bikeDone = !!J.bike;
-  const bk = [Math.round(P2_MAP.bike[0] * P2_MAP.w) * U, Math.round(P2_MAP.bike[1] * P2_MAP.h) * U];
+  const U = 4, W = P2_MAP.w * U, H = P2_MAP.h * U, P = p2mPx().map(p => [p[0] * U, p[1] * U]), J = p2J(), open = !!J.bike;
   let s = '<svg class="mapsvg p2map" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" aria-label="West map">' +
-    '<image href="' + p2MapArt() + '" width="' + W + '" height="' + H + '" style="image-rendering:pixelated"/>';
-  const pts = [bk].concat(P), bestStop = bikeDone ? Math.max(stopNow, best.done ? E.END_STOP : best.stop) : 0;
-  for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 40));
-    for (let k = 1; k < n; k++) { const x = Math.round((a[0] + (b[0] - a[0]) * k / n) / 4) * 4, y = Math.round((a[1] + (b[1] - a[1]) * k / n) / 4) * 4, done = i < bestStop; s += '<rect x="' + (x - 8) + '" y="' + (y - 8) + '" width="16" height="16" fill="' + MC.ink + '"/><rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" fill="' + (done ? MC.gold : "#fcfcfc") + '"/>'; } }
-  // Bike Hill marker
-  s += '<g class="stop p2bike ' + (bikeDone ? "done passed" : "front") + '" data-p2bike="1" role="button" tabindex="0" aria-label="Level ' + P2_BIKE_NO + ': Bike Hill" transform="translate(' + bk[0] + " " + bk[1] + ')"><path class="hit" d="' + mpDisc(15) + '" fill="#000" fill-opacity="0"/>' +
-    '<g class="scirc"><path d="' + mpDisc(13) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(12) + '" fill="' + (bikeDone ? "#3fb04c" : MC.gold) + '"/><text y="6" text-anchor="middle" class="snum" style="font-size:16px" fill="' + MC.ink + '">' + P2_BIKE_NO + "</text></g></g>";
+    '<image href="' + p2WestArt() + '" width="' + W + '" height="' + H + '" style="image-rendering:pixelated"/>' + p2WestAmbSvg();
+  const pts = [[P2M.enter[0] * U, P2M.enter[1] * U]].concat(P), bestStop = open ? Math.max(stopNow, best.done ? E.END_STOP : best.stop) : 0;
+  mpTrail(pts).forEach(([x, y, leg]) => { if (x > W - 24) return; const done = leg <= bestStop; s += '<rect x="' + (x - 8) + '" y="' + (y - 8) + '" width="16" height="16" fill="' + MC.ink + '"/><rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" fill="' + (done ? MC.gold : "#fcfcfc") + '"/>'; });
   P.forEach((p, i) => {
-    const n = i + 1, ls = [1, 2, 3, 4].map(l => !bikeDone ? "locked" : mapLvState(n, l, best)), st = ls.every(x => x === "done") ? "done" : ls.every(x => x === "locked") ? "locked" : "front", cur = bikeDone && n === stopNow;
+    const n = i + 1, ls = [1, 2, 3, 4].map(l => !open ? "locked" : mapLvState(n, l, best)), st = ls.every(x => x === "done") ? "done" : ls.every(x => x === "locked") ? "locked" : "front", cur = open && n === stopNow;
     const fill = st === "done" ? "#3fb04c" : st === "locked" ? "#9a9cb4" : MC.gold, a = p2LevelNo(n, 1);
     s += '<g class="stop ' + st + (st === "done" ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" role="button" ' + (st === "locked" ? 'aria-disabled="true" tabindex="-1"' : 'tabindex="0"') + ' aria-label="' + (st === "locked" ? "Locked: levels " : "Levels ") + a + "-" + (a + 3) + '" transform="translate(' + p[0] + " " + p[1] + ')">' +
       '<path class="hit" d="' + mpDisc(15) + '" fill="#000" fill-opacity="0"/>' + (st === "front" && !cur ? '<path class="ring" d="' + mpDisc(15) + '" fill="' + MC.gold + '" opacity=".4"/>' : "") +
@@ -239,18 +198,35 @@ function p2MapSvg(stopNow, rexFrom, best) {
         (st === "locked" ? '<g transform="translate(0 10)" fill="#4a4a62"><rect x="-8" y="-4" width="4" height="12"/><rect x="4" y="-4" width="4" height="12"/><rect x="-8" y="-8" width="16" height="4"/><rect x="-12" y="4" width="24" height="16"/></g>'
           : [1, 2, 3, 4].map(l => { const x = (l - 2.5) * 20 - 6, on = ls[l - 1] === "done"; return '<rect x="' + x + '" y="9" width="12" height="12" fill="' + MC.ink + '"/><rect x="' + (x + 2) + '" y="11" width="8" height="8" fill="' + (on ? "#3fb04c" : "#f8ecc8") + '"/>'; }).join(""))) + "</g></g>";
   });
-  // Reginald's marker: Rex (on his bike) before Bike Hill is beaten, then young Reginald
-  const at = bikeDone ? P[Math.min(stopNow, E.END_STOP) - 1] : bk, from = rexFrom && bikeDone ? P[rexFrom - 1] : at, rs = p2MarkerSprite(bikeDone);
-  s += '<g id="rexm" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.w / 2) + " " + (-32 - rs.h - 24) + ')"><image href="' + rs.url + '" width="' + rs.w + '" height="' + rs.h + '" style="image-rendering:pixelated"/></g>' +
+  // the player's marker on the West map: Grandpa Reginald (the East map keeps Rex)
+  const at = P[Math.max(1, Math.min(stopNow || 1, E.END_STOP)) - 1], from = rexFrom && open && P[rexFrom - 1] ? P[rexFrom - 1] : at, rs = p2MarkerSprite();
+  s += '<g id="rexm" class="p2gpa" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.w / 2) + " " + (-32 - rs.h - 24) + ')"><image href="' + rs.url + '" width="' + rs.w + '" height="' + rs.h + '" style="image-rendering:pixelated"/></g>' +
     '<g transform="translate(0 -52)" fill="' + MC.gold + '" stroke="' + MC.ink + '" stroke-width="4" paint-order="stroke"><rect x="-12" y="-4" width="24" height="4"/><rect x="-8" y="0" width="16" height="4"/><rect x="-4" y="4" width="8" height="4"/></g></g>';
   return s + "</svg>";
 }
 const P2_MARK = {};
-function p2MarkerSprite(hero) {
-  const k = hero ? "h" : "r"; if (P2_MARK[k]) return P2_MARK[k];
-  const cv = document.createElement("canvas"); cv.width = 16; cv.height = 20; const c = cv.getContext("2d");
-  if (hero) P2Art.hero(c, "stand", 3, 3, false); else { ArcadeKit.spr(c, ArcadeKit.SPR.stand, 3, 4, false, REX_KID_PAL); ArcadeKit.spr(c, INTRO_SPR.hat, 1, 2, false, INTRO_PAL); }
-  return (P2_MARK[k] = { url: cv.toDataURL(), w: 16 * 4, h: 20 * 4 });
+function p2MarkerSprite() {   // Grandpa Reginald, 4x, cropped to his pixels
+  if (P2_MARK.g) return P2_MARK.g;
+  const cv = document.createElement("canvas"); cv.width = 12; cv.height = 20; const c = cv.getContext("2d"); P2Art.grandpa(c, 6, 20, false);
+  const big = document.createElement("canvas"); big.width = 48; big.height = 80; const b = big.getContext("2d"); b.imageSmoothingEnabled = false; b.drawImage(cv, 0, 0, 48, 80);
+  return (P2_MARK.g = { url: big.toDataURL(), w: 48, h: 80 });
+}
+// Joe 2026-12-14: Bike Hill sits on the East (Part 1) map once Pete is beaten and the ending with Mom has played: no number, the label
+// "Road to the next adventure...". Winning it plays Grandpa's cabin scenes, then the map slides over to the West map.
+const P2_ROAD_LABEL = "Road to the next adventure...", P2_ROAD_AT = [18, 126];   // art px on the East map, at Port Town's west edge
+function p2RoadReady(r) { r = r || Progress.cur; const J1 = r && r.journey; return !!(J1 && (J1.done || (J1.best && J1.best.done))); }
+function p2RoadSvg() {
+  const u = MAP_U, x = P2_ROAD_AT[0] * u, y = P2_ROAD_AT[1] * u, done = !!(Progress.cur && Progress.cur.p2 && Progress.cur.p2.bike), fill = done ? "#3fb04c" : MC.gold, ink = MC.ink;
+  const wheel = (cx) => '<path transform="translate(' + cx + ' 8)" d="' + mpDisc(4) + '" fill="' + ink + '"/><path transform="translate(' + cx + ' 8)" d="' + mpDisc(3) + '" fill="' + fill + '"/><rect x="' + (cx - 4) + '" y="4" width="8" height="8" fill="' + ink + '"/>';
+  const bike = wheel(-16) + wheel(16) + '<path d="M-16 4h12v-4h4v-8h-8v-4h12v4h-4v8h12v4h-4v4h-4v-4h-16z" fill="' + ink + '"/><rect x="8" y="-16" width="4" height="12" fill="' + ink + '"/><rect x="4" y="-20" width="12" height="4" fill="' + ink + '"/><rect x="-12" y="-16" width="12" height="4" fill="' + ink + '"/>';
+  const lx = 28 * u, ly = 104 * u, lw = 62 * u, lh = 15 * u;
+  return '<g class="stop p2road ' + (done ? "done passed" : "front") + '" data-p2bike="1" role="button" tabindex="0" aria-label="' + P2_ROAD_LABEL + '">' +
+    '<rect class="hit" x="' + (x - 64) + '" y="' + (ly - 8) + '" width="' + (lx + lw - x + 72) + '" height="' + (y + 64 - ly + 8) + '" fill="#000" fill-opacity="0"/>' +
+    '<g transform="translate(' + x + " " + y + ')">' + (done ? "" : '<path class="ring" d="' + mpDisc(15) + '" fill="' + MC.gold + '" opacity=".4"/>') +
+    '<g class="scirc"><path d="' + mpDisc(13) + '" fill="' + ink + '"/><path d="' + mpDisc(12) + '" fill="' + fill + '"/>' + bike + "</g></g>" +
+    '<g class="p2roadlbl"><rect x="' + (lx - 4) + '" y="' + (ly - 4) + '" width="' + (lw + 8) + '" height="' + (lh + 8) + '" fill="' + ink + '"/><rect x="' + lx + '" y="' + ly + '" width="' + lw + '" height="' + lh + '" fill="' + MC.gold + '"/>' +
+    '<text x="' + (lx + lw / 2) + '" y="' + (ly + 26) + '" text-anchor="middle" class="snum" fill="' + ink + '" style="font-size:13px">Road to the next</text>' +
+    '<text x="' + (lx + lw / 2) + '" y="' + (ly + 50) + '" text-anchor="middle" class="snum" fill="' + ink + '" style="font-size:13px">adventure...</text></g></g>';
 }
 { const svg0 = mapSvg, story0 = storyFor, map0 = mapScreen, pick0 = mapPickerOpen;
   mapSvg = function (opIdx, stopNow, rexFrom, bestStop, bestAt) { return G.part === 2 ? p2MapSvg(stopNow, rexFrom, bestAt) : svg0(opIdx, stopNow, rexFrom, bestStop, bestAt); };
@@ -264,21 +240,26 @@ function p2MarkerSprite(hero) {
   };
   mapPickerOpen = function (n, byKey) { if (G.part === 2 && !p2J().bike) return; return pick0(n, byKey); };
   mapScreen = function (rexFrom) {
-    if (G.p2Proceed) { G.p2Proceed = false; p2Enter(); }
-    if (G.part === 2 && !p2Unlocked()) p2Leave();
+    G.p2Proceed = false;
+    if (G.part === 2 && !p2Unlocked() && !G.p2Peek) p2Leave();
     document.body.classList.toggle("p2", G.part === 2);
     const out = map0(rexFrom);
     const scr = document.querySelector(".cscreen.map"); if (!scr || !Progress.cur) return out;
     if (G.part === 2) {
       scr.classList.add("p2");
       const J = p2J(), bar = scr.querySelector(".mbar");
-      if (!J.bike && bar) { bar.className = "mbar storied"; bar.innerHTML = '<div class="mstory" data-act="p2-bike" role="button" aria-label="Start Bike Hill"><div class="msk"><span>Level ' + P2_BIKE_NO + ': Bike Hill</span></div><p class="mst" id="mstext"></p></div><button class="big primary" data-act="p2-bike">Ride up Bike Hill ▶</button>';
-        typeStory(document.getElementById("mstext"), "Rex is riding his bike to Grandpa's house! Answer fast to pedal up the hill. Slow or wrong answers roll you back.", 400); }
+      if (!J.bike && bar) { bar.className = "mbar"; bar.innerHTML = '<div class="minfo"><b>West map preview</b> (teacher). Players open it by winning Bike Hill, the "' + P2_ROAD_LABEL + '" on the East map.</div><button class="big primary" data-act="p2-east">East map ▶</button>'; }
       else if (J.done && bar) { const i = bar.querySelector(".minfo"); if (i) i.innerHTML = "<b>Part 2 complete!</b> Reginald rescued Princess Rosabella."; const b = bar.querySelector("[data-act=ending-replay]"); if (b) { b.dataset.act = "p2-ending"; b.textContent = "Watch the ending ▶"; } }
       const mh = scr.querySelector(".mtop .mtitle"); if (mh) mh.textContent = "WEST";
       scr.querySelectorAll(".mshop, .mtrophy").forEach(el => el.remove && el.remove());
     }
-    if (p2Unlocked()) {   // the slide arrow: on the East map it points left (west), on the West map right (east)
+    if (G.part !== 2 && p2RoadReady()) {   // the East map: Bike Hill, "Road to the next adventure...", at Port Town's west edge
+      const svg = scr.querySelector(".mapsvg"), rm = svg && svg.querySelector("#rexm");
+      if (svg) { if (rm) rm.insertAdjacentHTML("beforebegin", p2RoadSvg()); else svg.insertAdjacentHTML("beforeend", p2RoadSvg()); }
+      const bar = scr.querySelector(".mbar");
+      if (bar && !(Progress.cur.p2 && Progress.cur.p2.bike)) { bar.className = "mbar"; bar.innerHTML = '<div class="minfo"><b>Quest complete!</b> A new road leads west out of Port Town...</div><button class="big primary" data-act="p2-bike">' + P2_ROAD_LABEL + ' ▶</button>'; }
+    }
+    if (p2Unlocked() || (G.part === 2 && G.p2Peek)) {   // the slide arrow: on the East map it points left (west), on the West map right (east)
       const west = G.part !== 2, a = document.createElement("button");
       a.className = "p2arrow " + (west ? "toWest" : "toEast"); a.dataset.act = west ? "p2-west" : "p2-east"; a.setAttribute("aria-label", west ? "Slide to the West map (Part 2)" : "Slide to the East map (Part 1)");
       a.innerHTML = west ? '<span class="ar">◀</span><span class="tx">WEST</span>' : '<span class="tx">EAST</span><span class="ar">▶</span>';
@@ -363,7 +344,7 @@ function p2BikeStart(test) {
     G.D.p2 = true; duelHeader(); duelHint();
   };
   duelStop = function (keepTest) { stop0(keepTest); p2RestoreDuel(); };
-  duelHeader = function () { head0(); const D = G.D; if (D && D.bike) { $("#h-level").textContent = ""; $("#h-lvname").textContent = "Level " + P2_BIKE_NO + ": Bike Hill"; } };
+  duelHeader = function () { head0(); const D = G.D; if (D && D.bike) { $("#h-level").textContent = ""; $("#h-lvname").textContent = "Bike Hill"; } };
   duelHint = function () { const D = G.D; if (D && D.bike) return setMsg("Answer fast to pedal up the hill! Slow or wrong answers roll Rex back.", "good"); return hint0(); };
   duelLose = function () {
     const D = G.D; if (!(D && D.bike)) return lose0();
@@ -380,7 +361,7 @@ function p2BikeStart(test) {
         const test = !!DUELT, J = p2J();
         if (!test) { const first = !J.bike; J.bike = true; if (first) Progress.earn(E.levelPoints(4), "lv2:bike", false); Progress.save(); Progress.sync(); }
         duelStop(test);
-        p2Cine(P2_SCENES.cabin.concat(P2_SCENES.raid), () => { if (test) { duelTestRestore(); return arcTestMenu(); } mapScreen(); });
+        p2Cine(P2_SCENES.cabin.concat(P2_SCENES.raid), () => { if (test) { duelTestRestore(); return arcTestMenu(); } p2Leave(); mapScreen(); setTimeout(() => { if (G.screen === "map" && G.part !== 2 && p2Unlocked()) p2SlideTo(2); }, ANIM ? 650 : 0); });
       });
     }
     D.phase = "win"; setMsg("Splash! Bart tumbled into the moat! Rosabella is free!", "quick");
@@ -486,7 +467,7 @@ function p2BikeDraw() {
   let x = xOf(p);
   if (a && a.kind === "p2roll") { const u = a.t / a.dur; x = xOf(-DUEL.BACK_LOSE) - u * 22; spin = -1; label = a.t < 70 ? "WHOA!" : "TRY AGAIN!"; col = "#ff8a6a"; }
   if (a && a.kind === "restart") { x = xOf(0) * Math.min(1, a.t / 40) + xOf(-DUEL.BACK_LOSE) * (1 - Math.min(1, a.t / 40)); label = "PEDAL UP!"; col = "#ffd23f"; }
-  if (a && a.kind === "enter") { x = -14 + (xOf(0) + 14) * Math.min(1, a.t / 70); if (a.t > 40) label = "LEVEL " + P2_BIKE_NO + ": BIKE HILL"; col = "#ffd23f"; }
+  if (a && a.kind === "enter") { x = -14 + (xOf(0) + 14) * Math.min(1, a.t / 70); if (a.t > 40) label = "BIKE HILL"; col = "#ffd23f"; }
   if (D.phase === "win" || D.phase === "done") { const t = a && a.kind === "p2top" ? a.t : 170; x = xOf(C.FWD_WIN) + t * 0.5; label = t > 30 ? "GRANDPA'S HOUSE!" : null; col = "#ffd23f"; }
   const y = yOf(Math.max(0, Math.min(x, 200))), ang = -0.29 + wobble;
   // the bike and Rex (10-year-old Rex: big hat, no beard)
@@ -500,7 +481,7 @@ function p2BikeDraw() {
   duelBoard(!!(G.cur && D.phase === "fight"), x > 108 ? 0 : DUEL_W, 0);   // the board sits on the side away from the rider
   if (label && (!a || a.t / a.dur < 0.9 || a.kind === "enter")) duelLabel(b, label, 88, col);
   // HUD: the level, and the hill track (the yellow dot is Rex)
-  b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(0, 0, DUEL_W, 10); b.font = K.fontS; b.fillStyle = "#ffd23f"; b.fillText("LV " + P2_BIKE_NO + " BIKE HILL", 4, 8);
+  b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(0, 0, DUEL_W, 10); b.font = K.fontS; b.fillStyle = "#ffd23f"; b.fillText("BIKE HILL", 4, 8);
   const n = N + 1, sw = 9, x0 = DUEL_W - 4 - n * sw;
   for (let s = -DUEL.BACK_LOSE; s <= C.FWD_WIN; s++) { const xx = x0 + (s + DUEL.BACK_LOSE) * sw; b.fillStyle = s === D.p ? "#ffd23f" : s < 0 ? "#ff8a6a" : s > 0 ? "#9ff07a" : "#ffffff"; b.fillRect(xx, 3, s === D.p ? 6 : 4, s === D.p ? 5 : 4); }
   if (D.phase === "done" || (a && a.kind === "p2top" && a.t > 140)) { b.fillStyle = "rgba(11,24,48," + Math.min(1, ((a ? a.t : 170) - 140) / 30).toFixed(2) + ")"; b.fillRect(0, 0, DUEL_W, DUEL_H); }
@@ -661,9 +642,9 @@ function p2TransScene(stop) {
     sec.innerHTML = '<h2 style="margin-top:16px">Part 2 · West map</h2><div class="seg">' +
       Array.from({ length: 12 }, (_, s) => '<button data-act="p2-tpstop" data-stop="' + s + '" class="' + (T.stop === s ? "sel" : "") + '">' + (s === 0 ? "Bike" : s === E.END_STOP ? "Duel" : s) + "</button>").join("") + "</div>" +
       (T.stop ? '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-act="p2-tplevel" data-level="' + l + '" class="' + (T.level === l ? "sel" : "") + '">' + (T.stop === E.END_STOP ? "Stage " : "Level ") + l + "</button>").join("") + "</div>" : "") +
-      '<p style="font-size:.85rem;margin:6px 0 0">Level ' + lvNo + ": " + esc(nm(T.stop)) + (T.stop === 0 ? " · the duel-style hill climb after level 44" : T.stop === E.END_STOP ? " · 4-stage sword duel (Great Hall, Grand Staircase, Castle Wall, Drawbridge)" : " · " + P2_ENGINE_INFO[P2_ENGINE_AT[T.stop - 1]].name + " level " + T.level) + "</p>" +
+      '<p style="font-size:.85rem;margin:6px 0 0">' + (T.stop === 0 ? "Bike Hill" : "Level " + lvNo + ": " + esc(nm(T.stop))) + (T.stop === 0 ? " · the hill climb on the East map (\u201c" + P2_ROAD_LABEL + "\u201d) after the Part 1 ending; winning it opens the West map" : T.stop === E.END_STOP ? " · 4-stage sword duel (Great Hall, Grand Staircase, Castle Wall, Drawbridge)" : " · " + P2_ENGINE_INFO[P2_ENGINE_AT[T.stop - 1]].name + " level " + T.level) + "</p>" +
       '<div class="btnrow"><button class="big primary" data-act="p2-tp-jump">Jump (Part 2)</button><button class="big secondary" data-act="p2-tp-play">Play this (test, nothing saved)</button><button class="big secondary" data-act="p2-tp-west">Open West map</button><button class="big secondary" data-act="p2-tp-ending">🎬 Part 2 ending</button></div>' +
-      '<p style="font-size:.82rem;margin-top:6px">Jump unlocks Part 2 on this device (Bike Hill counts as done unless you jump to Bike) and turns points off, the same as Part 1 jumps.</p>';
+      '<p style="font-size:.82rem;margin-top:6px">Jump unlocks Part 2 on this device (Bike Hill counts as done; jumping to Bike puts you on the East map with the road showing) and turns points off, the same as Part 1 jumps.</p>';
     const last = card.querySelector(".btnrow:last-of-type"); card.insertBefore(sec, last || null);
   };
 }
@@ -672,7 +653,7 @@ function p2TransScene(stop) {
     const part = G.part; G.part = 1; try { atm0(); } finally { G.part = part; document.body.classList.toggle("p2", part === 2); }
     const tb = document.getElementById("arctable"); if (!tb) return;
     G.part = 2; const rows = [];
-    rows.push('<div class="arcrow p2row"><div class="aln"><b>Level ' + P2_BIKE_NO + '</b><small>Part 2 · Bike Hill</small></div><div class="arclevels"><button class="arclev" data-act="p2-arctest" data-stop="0" data-level="1">' + P2_BIKE_NO + "</button></div></div>");
+    rows.push('<div class="arcrow p2row"><div class="aln"><b>Bike Hill</b><small>Part 2 · ' + P2_ROAD_LABEL + '</small></div><div class="arclevels"><button class="arclev" data-act="p2-arctest" data-stop="0" data-level="1" aria-label="Bike Hill">Bike</button></div></div>');
     for (let s = 1; s <= E.END_STOP; s++) rows.push('<div class="arcrow p2row"><div class="aln"><b>Levels ' + mapRangeLabel(s) + '</b><small>' + esc(s === E.END_STOP ? P2_END_NAME : P2_NAMES[s - 1]) + '</small></div><div class="arclevels">' +
       [1, 2, 3, 4].map(lv => '<button class="arclev" data-act="p2-arctest" data-stop="' + s + '" data-level="' + lv + '" aria-label="' + esc(questLevelLabel(s, lv)) + '">' + questLevelNo(s, lv) + "</button>").join("") + "</div></div>");
     G.part = part;
@@ -707,7 +688,7 @@ document.addEventListener("click", e => {
   const t = e.target.closest && e.target.closest("[data-act]"); if (!t) return;
   const a = t.dataset.act;
   if (a === "arctest-play" && G.overlay === "arctest" && G.part === 2) p2Leave();   // a Part 1 row of the Arcade Test menu
-  if (a === "ending-proceed" && INTRO && INTRO.kind === "ending") { G.p2Proceed = !G.p2EndTest && p2Unlocked(); return; }   // Part 1's ending -> "Proceed": straight to the West map
+  if (a === "ending-proceed" && INTRO && INTRO.kind === "ending") { G.p2Proceed = false; return; }   // Part 1's ending -> "Proceed": the East map, where the road west (Bike Hill) now shows
   if (a === "ending-replay" && G.part === 2) { e.stopImmediatePropagation(); overlay(null); return p2Cine(P2_SCENES.ending, () => mapScreen(), { end: true }); }
   if (a === "title" || a === "intro-replay") { if (G.part === 2 && a === "title") p2Leave(); return; }
   if (!/^p2-/.test(a)) return;
@@ -723,17 +704,18 @@ document.addEventListener("click", e => {
   if (a === "p2-tplevel") { T.level = +t.dataset.level; return teacherPanel(); }
   if (a === "p2-tp-play") { G.tp = null; return p2PlayTest(T.stop, T.level); }
   if (a === "p2-tp-ending") { G.tp = null; overlay(null); p2Enter(); return p2Cine(P2_SCENES.ending, () => mapScreen(), { end: true }); }
-  if (a === "p2-tp-west") { G.tp = null; overlay(null); arcCleanup(); duelStop(); p2Enter(); return mapScreen(); }
+  if (a === "p2-tp-west") { G.tp = null; overlay(null); arcCleanup(); duelStop(); p2Enter(); G.p2Peek = !p2Unlocked(); return mapScreen(); }
   if (a === "p2-tp-jump") {
     G.tp = null; overlay(null); arcCleanup(); duelStop(); p2Enter();
     const J = p2J(); J.bike = T.stop !== 0;
+    if (T.stop === 0) { const J1 = Progress.cur.journey; Object.assign(J1, { done: true, stop: E.END_STOP, level: 4, tp: 1 }); J1.best = { stop: E.END_STOP, level: 4, done: true }; J.tp = 1; p2Leave(); Progress.save(); return mapScreen(); }
     Object.assign(J, { op: 0, stop: Math.max(1, T.stop), level: T.stop === E.END_STOP ? 1 : T.level, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false, tp: 1 });
     Progress.save(); return mapScreen();
   }
 }, true);
 document.addEventListener("keydown", e => {   // the map arrow keys: [ and ] (or Shift+arrow) slide between the East and West maps
   if (G.screen !== "map" || G.overlay || !p2Unlocked() || e.repeat) return;
-  if ((e.key === "[" || (e.shiftKey && e.key === "ArrowLeft")) && G.part !== 2) { e.preventDefault(); p2SlideTo(2); }
+  if ((e.key === "[" || (e.shiftKey && e.key === "ArrowLeft")) && G.part !== 2 && p2Unlocked()) { e.preventDefault(); p2SlideTo(2); }
   else if ((e.key === "]" || (e.shiftKey && e.key === "ArrowRight")) && G.part === 2) { e.preventDefault(); p2SlideTo(1); }
 });
 { const st = document.createElement("style"); st.textContent =
