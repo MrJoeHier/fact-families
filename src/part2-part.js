@@ -642,13 +642,16 @@ function p2TransScene(stop) {
     const T = G.p2tp = G.p2tp || { stop: 0, level: 1 }, nm = s => s === 0 ? "Bike Hill" : s === E.END_STOP ? P2_END_NAME : P2_NAMES[s - 1];
     const lvNo = T.stop === 0 ? P2_BIKE_NO : p2LevelNo(T.stop, T.level);
     const sec = document.createElement("div"); sec.className = "p2tp";
-    sec.innerHTML = '<h2 style="margin-top:16px">Part 2 · West map</h2><div class="seg">' +
+    sec.innerHTML = '<h2 style="margin-top:10px">Part 2 · West map</h2><div class="seg">' +
       Array.from({ length: 12 }, (_, s) => '<button data-act="p2-tpstop" data-stop="' + s + '" class="' + (T.stop === s ? "sel" : "") + '">' + (s === 0 ? "Bike" : s === E.END_STOP ? "Duel" : s) + "</button>").join("") + "</div>" +
       (T.stop ? '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-act="p2-tplevel" data-level="' + l + '" class="' + (T.level === l ? "sel" : "") + '">' + (T.stop === E.END_STOP ? "Stage " : "Level ") + l + "</button>").join("") + "</div>" : "") +
       '<p style="font-size:.85rem;margin:6px 0 0">' + (T.stop === 0 ? "Bike Hill" : "Level " + lvNo + ": " + esc(nm(T.stop))) + (T.stop === 0 ? " · the hill climb on the East map (\u201c" + P2_ROAD_LABEL + "\u201d) after the Part 1 ending; winning it opens the West map" : T.stop === E.END_STOP ? " · 4-stage sword duel (Great Hall, Grand Staircase, Castle Wall, Drawbridge)" : " · " + P2_ENGINE_INFO[P2_ENGINE_AT[T.stop - 1]].name + " level " + T.level) + "</p>" +
       '<div class="btnrow"><button class="big primary" data-act="p2-tp-jump">Jump (Part 2)</button><button class="big secondary" data-act="p2-tp-play">Play this (test, nothing saved)</button><button class="big secondary" data-act="p2-tp-west">Open West map</button><button class="big secondary" data-act="p2-tp-ending">🎬 Part 2 ending</button></div>' +
       '<p style="font-size:.82rem;margin-top:6px">Jump unlocks Part 2 on this device (Bike Hill counts as done; jumping to Bike puts you on the East map with the road showing) and turns points off, the same as Part 1 jumps.</p>';
-    const last = card.querySelector(".btnrow:last-of-type"); card.insertBefore(sec, last || null);
+    // Joe t543u-t545u: right under the Part 1 stop/level picker (it sat at the very bottom of a long inner-scrolling card, easy to miss)
+    sec.style.cssText = "border:3px solid #ffd23f;border-radius:10px;padding:2px 12px 12px;margin:12px 0";
+    const h1 = card.querySelector("h2"); if (h1) h1.textContent = "Part 1 · East map: jump to a stop";
+    const b1 = card.querySelector(".btnrow"); card.insertBefore(sec, b1 ? b1.nextSibling : null);   // after Part 1's own Jump row
   };
 }
 { const atm0 = arcTestMenu;

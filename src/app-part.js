@@ -3960,6 +3960,24 @@ const devOpen = () => {
     if (buf === W) { arm = 0; buf = ""; devOpen(); }
   }, true);
 }
+/* ================= new-version check (Joe t543u-t545u: the installed Chrome web app kept an old copy) =================
+   build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
+   index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
+   screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
+{ const FF_BUILD = "__FF_BUILD__"; let busy = 0, lastAt = 0;
+  const check = () => {
+    if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
+    busy = 1; lastAt = Date.now();
+    fetch(location.href.split("#")[0], { cache: "reload" }).then(r => r.ok ? r.text() : "").then(txt => {
+      const m = /const FF_BUILD = "([0-9a-f]{8,})"/.exec(txt || ""); if (!m || m[1] === FF_BUILD) return;
+      if (sessionStorage.getItem("ff.vc.tried") === m[1]) return;
+      if ((G.screen === "title" || G.screen === "map") && !G.overlay && !document.querySelector(".lvpick")) { sessionStorage.setItem("ff.vc.tried", m[1]); location.reload(); }
+      else lastAt = 0;   // mid-game: try again the next time it comes to the front
+    }).catch(() => {}).finally(() => { busy = 0; });
+  };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+  window.addEventListener("focus", check); setInterval(check, 600000); setTimeout(check, 5000);
+}
 /*PART2-INCLUDE*/
 titleScreen();
 { const m = DEBUG && /[?&]mission=1/.exec(location.search); if (m) { if (!Progress.cur) Progress.loginGuest(); window.__FF.previewMission(); } }   // QA preview, shown at once so the title 'Tap to start' never flashes first (Joe 2026-12-02)   // QA preview: ?debug=1&mission=1 shows the Mission Accomplished screen (no points)
