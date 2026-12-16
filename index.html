@@ -951,9 +951,9 @@ header.hud .icon-btn { width:34px; height:34px; font-size:.9rem; border-radius:0
   </main>
   <section id="input">
     <div class="pad">
-      <button class="key" data-key="1">1</button><button class="key" data-key="2">2</button><button class="key" data-key="3">3</button>
-      <button class="key" data-key="4">4</button><button class="key" data-key="5">5</button><button class="key" data-key="6">6</button>
       <button class="key" data-key="7">7</button><button class="key" data-key="8">8</button><button class="key" data-key="9">9</button>
+      <button class="key" data-key="4">4</button><button class="key" data-key="5">5</button><button class="key" data-key="6">6</button>
+      <button class="key" data-key="1">1</button><button class="key" data-key="2">2</button><button class="key" data-key="3">3</button>
       <button class="key wide" data-key="0">0</button><button class="key fn" data-key="back" aria-label="Erase">⌫</button>
     </div>
   </section>
@@ -10602,6 +10602,23 @@ function arcBindControls(C) {
     on(btn, "pointerdown", e => { e.preventDefault(); audio(); cap(btn, e); btn.classList.add("on"); if (isJump) setJump("p" + e.pointerId, true); if (ARC && !ARC.S.paused) fire(); });
     ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(btn, ev, e => { if (isJump) setJump("p" + (e.pointerId != null ? e.pointerId : ""), false); if (![...jumpSrc].some(k => k[0] === "p")) btn.classList.remove("on"); }));
   });
+  // Joe t597u: Crossy Road touch controls on the crossing levels (Part 1 and the harbor). A tap anywhere steps forward; a swipe (30 px) steps once in
+  // that direction (left, right, down = back, up = forward). A swipe fires the moment the finger passes the threshold; a tap fires on lift. Real buttons
+  // and the arrow pad are left alone. Touch / pen only: a desktop mouse keeps the keyboard.
+  const gscr = document.getElementById("climbscr"), gst = new Map(), SWIPE = 30;
+  const gStep = d => { if (!ARC || !/crossing$/.test(ARC.engine) || ARC.S.paused || G.overlay) return; const m = ARC.S.mode; if (m !== "play" && m !== "ready") return; audio(); ARC.input.tap = d; };
+  on(gscr, "pointerdown", e => {
+    if (e.pointerType === "mouse" || !ARC || !/crossing$/.test(ARC.engine)) return;
+    if (e.target.closest && e.target.closest("button, .tc, .arcmenu, #arcmenu")) return;
+    gst.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), done: false }); e.preventDefault();
+  });
+  on(gscr, "pointermove", e => {
+    const g = gst.get(e.pointerId); if (!g || g.done) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y; if (Math.hypot(dx, dy) < SWIPE) return;
+    g.done = true; gStep(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down"));
+  });
+  on(gscr, "pointerup", e => { const g = gst.get(e.pointerId); gst.delete(e.pointerId); if (g && !g.done && performance.now() - g.t < 700) gStep("up"); });
+  on(gscr, "pointercancel", e => { gst.delete(e.pointerId); });
   on(document.getElementById("arcpause"), "click", () => arcPause(true));
   const scr = document.getElementById("climbscr");
   on(scr, "pointerdown", e => { if (e.pointerType === "touch" && !scr.classList.contains("touch")) { scr.classList.add("touch"); arcFit(); } });
@@ -11544,7 +11561,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "8d74f609e5bd"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "39ce01c4f326"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();

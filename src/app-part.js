@@ -3195,6 +3195,23 @@ function arcBindControls(C) {
     on(btn, "pointerdown", e => { e.preventDefault(); audio(); cap(btn, e); btn.classList.add("on"); if (isJump) setJump("p" + e.pointerId, true); if (ARC && !ARC.S.paused) fire(); });
     ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => on(btn, ev, e => { if (isJump) setJump("p" + (e.pointerId != null ? e.pointerId : ""), false); if (![...jumpSrc].some(k => k[0] === "p")) btn.classList.remove("on"); }));
   });
+  // Joe t597u: Crossy Road touch controls on the crossing levels (Part 1 and the harbor). A tap anywhere steps forward; a swipe (30 px) steps once in
+  // that direction (left, right, down = back, up = forward). A swipe fires the moment the finger passes the threshold; a tap fires on lift. Real buttons
+  // and the arrow pad are left alone. Touch / pen only: a desktop mouse keeps the keyboard.
+  const gscr = document.getElementById("climbscr"), gst = new Map(), SWIPE = 30;
+  const gStep = d => { if (!ARC || !/crossing$/.test(ARC.engine) || ARC.S.paused || G.overlay) return; const m = ARC.S.mode; if (m !== "play" && m !== "ready") return; audio(); ARC.input.tap = d; };
+  on(gscr, "pointerdown", e => {
+    if (e.pointerType === "mouse" || !ARC || !/crossing$/.test(ARC.engine)) return;
+    if (e.target.closest && e.target.closest("button, .tc, .arcmenu, #arcmenu")) return;
+    gst.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), done: false }); e.preventDefault();
+  });
+  on(gscr, "pointermove", e => {
+    const g = gst.get(e.pointerId); if (!g || g.done) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y; if (Math.hypot(dx, dy) < SWIPE) return;
+    g.done = true; gStep(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down"));
+  });
+  on(gscr, "pointerup", e => { const g = gst.get(e.pointerId); gst.delete(e.pointerId); if (g && !g.done && performance.now() - g.t < 700) gStep("up"); });
+  on(gscr, "pointercancel", e => { gst.delete(e.pointerId); });
   on(document.getElementById("arcpause"), "click", () => arcPause(true));
   const scr = document.getElementById("climbscr");
   on(scr, "pointerdown", e => { if (e.pointerType === "touch" && !scr.classList.contains("touch")) { scr.classList.add("touch"); arcFit(); } });
