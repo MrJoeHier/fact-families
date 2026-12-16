@@ -1,8 +1,8 @@
-# Bike Hill, four screens with hill physics (Joe t548u, t553u): python3 qa/bike4.test.py [base_url]   (guest only; no account, no cloud writes)
-# iPad landscape 1024x768, iPhone landscape 844x390, desktop 1280x800: smooth pushes (no step jumps), rolling back while waiting (hill 2+),
-# each hill steeper than the last (hill 4 near-wall), rolling off the left edge = back onto the PREVIOUS hill from its right side
-# (just below the flat top, still rolling back) and he must win it again; on hill 1 it starts over, each hill won at the flat -> he pedals off -> next hill,
-# hill 4 top = Grandpa's house + "You made it! Click to start Part 2!" -> p2GoTitle (cabin + raid until the Part 2 title exists),
+# Bike Hill, four hills with hill physics (Joe t548u, t553u, t554u): python3 qa/bike4.test.py [base_url]   (guest only; no account, no cloud writes)
+# iPad landscape 1024x768, iPhone landscape 844x390, desktop 1280x800. The climb goes RIGHT TO LEFT (west): start bottom right, flat top at the left,
+# he pedals off the left edge; each hill steeper and rolling back faster (hill 1 slowly); the scene is taller; no seconds on screen; the problem board never
+# covers Rex; rolling back past the line = runaway (speeding up, pedals backward) off the RIGHT edge, then back onto the PREVIOUS hill from its LEFT side,
+# just below the flat top, still rolling back (hill 1 starts over); hill 4 top = Grandpa's house + "You made it! Click to start Part 2!" -> p2GoTitle,
 # Bike Hill saved (p2Unlocked), teacher panel Hill 1-4 and the Arcade Test Bike button, zero console errors.
 import sys, os, time, functools
 print = functools.partial(print, flush=True)
@@ -40,6 +40,12 @@ with sync_playwright() as p:
             if SHOTS and name == "ipad-land": page.screenshot(path=SHOTS + fn)
         D = "__FF.p2.D"
         READY = "(() => { const D = __FF.G.D; return !!(D && D.bk && D.phase === 'fight' && !__FF.G.busy && __FF.cur()); })()"
+        def overlap():
+            return ev("""(() => { const D = __FF.G.D, k = D && D.bk, pl = document.getElementById('plaque'), cv = document.getElementById('duelcv'); if (!k || !pl || !cv || pl.classList.contains('noq') || (pl.style.opacity !== '' && +pl.style.opacity < 0.5)) return false;
+              const c = cv.getBoundingClientRect(), p = pl.getBoundingClientRect(), s = c.width / 224, T = __FF.p2.p2BkPath(k.scr), y = __FF.p2.p2BkY(T, k.x);
+              const rx = c.left + (224 - k.x) * s, ry = c.top + y * s, r = { l: rx - 12 * s, r: rx + 12 * s, t: ry - 26 * s, b: ry + 2 * s };
+              const m = 3 * s; return !(r.r < p.left + m || r.l > p.right - m || r.b < p.top + m || r.t > p.bottom - m); })()   // (a few px of graze for a frame or two at the steepest middle is fine)""")
+        bad_overlap = []
         def bk(): return ev("(() => { const k = __FF.G.D && __FF.G.D.bk; return k && { scr: k.scr, x: k.x, v: k.v, phase: __FF.G.D.phase }; })()")
         def climb(n, ms=900, stop="false"):
             for _ in range(n):
@@ -47,77 +53,94 @@ with sync_playwright() as p:
                 if until(READY + " || (" + stop + ")", 9000):
                     if ev(stop): return True
                     ev("__FF.solve(%d)" % ms)
+                    if overlap(): bad_overlap.append(bk())
+                    page.wait_for_timeout(150)
+                    if overlap(): bad_overlap.append(bk())
                 page.wait_for_timeout(40)
             return ev(stop)
         ev(UNLOCK)
 
-        print("-- steepness")
-        sl = ev("__FF.p2.P2_BK_SCR.map((S, i) => { const T = S.tab || null; return T ? T.k : null; })")
-        if None in sl:
-            ev("__FF.p2.p2BikeStart(true, 1)"); until("!!__FF.G.D && !!__FF.G.D.bk"); ev("__FF.duelStop()")
-        sl = ev("__FF.p2.P2_BK_SCR.map((S, i) => S.rise / Array.from({ length: 353 }, (_, j) => { const x = j - 64, sm = u => u * u * (3 - 2 * u); return x < S.x0 ? 0 : x < S.x0 + S.ramp ? sm((x - S.x0) / S.ramp) : x < S.flat - S.out ? 1 : x < S.flat ? sm((S.flat - x) / S.out) : 0; }).reduce((a, b) => a + b, 0))")
-        check(all(sl[i] < sl[i + 1] for i in range(3)) and sl[3] > 0.9, "each hill steeper than the last; hill 4 near-wall (steepest slopes %s)" % [round(v, 2) for v in sl])
+        print("-- shape: taller scene, full-width slopes, steeper each hill, rolls back faster each hill")
+        shp = ev("""(() => { const out = []; for (let i = 0; i < 4; i++) { const S = __FF.p2.P2_BK_SCR[i], T = __FF.p2.p2BkPath(i + 1); let lo = 999, hi = -1;
+          for (let x = 0; x < 224; x++) { const sf = T.sf[x + 64]; if (sf > 0.3) { lo = Math.min(lo, x); hi = Math.max(hi, x); } } out.push({ k: T.k, span: hi - lo, g: S.g, push: S.push, flat: S.flat, rise: S.rise }); } return out; })()""")
+        check(all(shp[i]["k"] < shp[i + 1]["k"] for i in range(3)) and shp[3]["k"] > 0.6, "each hill steeper than the last; hill 4 steep (slopes %s)" % [round(v["k"], 2) for v in shp])
+        check(all(shp[i]["g"] < shp[i + 1]["g"] for i in range(3)) and shp[0]["g"] > 0, "hill 1 rolls back slowly, each later hill clearly faster (g %s)" % [v["g"] for v in shp])
+        check(all(v["span"] >= 100 for v in shp), "every slope runs most of the screen width (steep spans %s px of 224)" % [v["span"] for v in shp])
+        check(ev("__FF.p2.P2_BIKE_H") >= 140, "the bike scene is taller than the duel scene")
+        ev("__FF.p2.p2BikeStart(true, 1)"); until("!!__FF.G.D && !!__FF.G.D.bk")
+        cvr = ev("(() => { const c = document.getElementById('duelcv'); return [c.width, c.height, c.getBoundingClientRect().width, c.getBoundingClientRect().height, innerWidth, innerHeight]; })()")
+        check(cvr[1] >= 140 and cvr[3] / cvr[2] > 0.6, "canvas is tall (%s)" % cvr); ev("__FF.duelStop()")
 
-        print("-- hill 1: pushes are smooth, no roll back")
+        print("-- hill 1: pushes are smooth, only a slow roll back")
         ev("__FF.p2.p2BikeStart(true, 1)")
         check(until("!!__FF.G.D && !!__FF.G.D.bike && !!__FF.G.D.bk"), "Bike Hill starts (test run)")
         check(until(READY, 9000), "hill 1: first problem")
-        b0 = bk(); check(b0["scr"] == 1 and abs(b0["x"] - 40) < 0.01, "starts on hill 1 at the bottom-left (%s)" % b0)
-        page.wait_for_timeout(1200); check(abs(bk()["x"] - b0["x"]) < 0.5, "hill 1: hardly rolls back while waiting (%.2f -> %.2f)" % (b0["x"], bk()["x"]))
+        b0 = bk(); check(b0["scr"] == 1 and abs(b0["x"] - 44) < 0.01, "starts on hill 1 at the bottom right (%s)" % b0)
+        page.wait_for_timeout(1200); h1b = b0["x"] - bk()["x"]; check(0 < h1b < 5, "hill 1: rolls back, but only slowly while waiting (%.2f px in 1.2 s)" % h1b)
+        check(not __import__("re").search(r"\d\s?s\b", ev("document.getElementById('msg').textContent")), "no seconds shown in the message (%s)" % ev("document.getElementById('msg').textContent"))
         x0 = bk()["x"]; ev("__FF.solve(900)"); page.wait_for_timeout(90); x1 = bk()["x"]; page.wait_for_timeout(700); x2 = bk()["x"]
         check(x0 < x1 < x2 and x1 - x0 < (x2 - x0) * 0.6, "a right answer is a push that eases in (%.1f -> %.1f -> %.1f)" % (x0, x1, x2))
         print("-- hill 1: rolling off the left edge starts hill 1 over")
-        until(READY, 4000); ev("(() => { const k = __FF.G.D.bk; k.x = 2; k.v = -0.8; k.q = []; })()")
-        check(until("__FF.G.D.phase === 'lose'", 6000), "hill 1: rolled off the left edge")
-        check(until(READY, 12000) and bk()["scr"] == 1 and abs(bk()["x"] - 40) < 3, "hill 1 starts over from the bottom (%s)" % bk())
-        climb(3); page.wait_for_timeout(300); shot("bike5-s1.png")
+        until(READY, 4000); ev("(() => { const k = __FF.G.D.bk; k.x = 22; k.v = -0.8; k.q = []; })()")
+        check(until("__FF.G.D.phase === 'lose'", 6000), "hill 1: rolled back past the line (runaway)")
+        check(until("__FF.G.D.bk.x < -20", 4000), "hill 1: he rolls off the RIGHT edge"); ev("__FF.hold('pause', false)")
+        check(until(READY, 12000) and bk()["scr"] == 1 and abs(bk()["x"] - 44) < 3, "hill 1 starts over from the bottom (%s)" % bk())
+        climb(3); page.wait_for_timeout(300); shot("bike6-s1.png")
         check(climb(30, stop="__FF.G.D && __FF.G.D.phase === 'scrwin'"), "hill 1 won at the flat")
         check(until("__FF.G.D.bk.x > 200", 5000), "he pedals off to the right by himself")
         check(until("__FF.G.D.bk.scr === 2 && __FF.G.D.phase === 'enter'", 6000), "hill 2 opens")
-        check(until(READY, 9000) and abs(bk()["x"] - 40) < 3, "hill 2 starts at the bottom-left")
+        check(until(READY, 9000) and abs(bk()["x"] - 44) < 3, "hill 2 starts at the bottom-left")
 
-        print("-- hill 2: rolls back while waiting")
-        a = bk()["x"]; page.wait_for_timeout(1500); bb = bk()
-        check(bb["x"] < a - 1 and bb["v"] < 0, "hill 2: the bike rolls back while you think (%.1f -> %.1f, v %.3f)" % (a, bb["x"], bb["v"]))
-        climb(4); page.wait_for_timeout(250); shot("bike5-s2.png")
+        print("-- hill 2: rolls back faster than hill 1 while waiting")
+        a = bk()["x"]; page.wait_for_timeout(1200); bb = bk()
+        check(bb["x"] < a - 1 and bb["v"] < 0 and (a - bb["x"]) > h1b, "hill 2: the bike rolls back while you think, faster than hill 1 (%.1f -> %.1f px vs %.1f, v %.3f)" % (a, bb["x"], h1b, bb["v"]))
+        climb(4); page.wait_for_timeout(250); shot("bike6-s2.png")
         print("-- hill 3")
         ev("__FF.duelStop(); __FF.p2.p2BikeStart(true, 3)"); check(until(READY, 9000) and bk()["scr"] == 3, "teacher/test start on hill 3")
         a = bk()["x"]; page.wait_for_timeout(1000); r3 = a - bk()["x"]
-        climb(5); page.wait_for_timeout(250); shot("bike5-s3.png")
+        climb(5); page.wait_for_timeout(250); shot("bike6-s3.png")
         print("-- hill 4: roll off the left edge -> back onto hill 3 from its right side")
         ev("__FF.duelStop(); __FF.p2.p2BikeStart(true, 4)"); check(until(READY, 9000) and bk()["scr"] == 4, "hill 4")
         a = bk()["x"]; page.wait_for_timeout(1000); r4 = a - bk()["x"]
         check(r4 > r3 > 0, "hill 4 rolls back faster than hill 3 (%.1f vs %.1f px in 1 s)" % (r4, r3))
         if until(READY, 4000): ev("__FF.wrong(500)")
-        check(until("__FF.G.D.phase === 'lose'", 12000), "waiting / wrong answers: he rolls back past the left edge")
-        page.wait_for_timeout(500); shot("bike5-lose.png")
-        check(bk()["x"] < -10, "he rolls back off the back of the screen (x %.1f)" % bk()["x"])
-        check(until("__FF.G.D.phase === 'reenter'", 6000), "the previous hill appears")
-        b3 = bk(); check(b3["scr"] == 3 and b3["x"] > 150 and b3["v"] < 0, "back on hill 3, coming in from the right, rolling backward (%s)" % b3)
-        until("__FF.G.D.bk.x < 200", 3000); shot("bike5-rollback.png")
+        check(until("__FF.G.D.phase === 'lose'", 14000), "waiting / wrong answers: past the line he lets go (runaway)")
+        fx = []; t0 = time.time(); shot_done = False
+        while time.time() - t0 < 4 and ev("__FF.G.D.phase") == "lose":
+            kk = bk(); fx.append((kk["x"], kk["v"]))
+            if kk["x"] < 6 and not shot_done:
+                ev("__FF.hold('pause', true)"); shot("bike6-falling.png"); ev("__FF.hold('pause', false)"); shot_done = True
+            page.wait_for_timeout(30)
+        sp = [abs(v) for _, v in fx if v is not None]
+        check(len(sp) > 3 and sp[-1] > sp[0] * 2 and max(sp) > 2.5, "the roll back speeds up fast (|v| %.2f -> %.2f)" % (sp[0], sp[-1]))
+        check(ev("__FF.G.D.bk.ped") is not None and ev("(() => { const k = __FF.G.D.bk; return k.v < 0; })()"), "pedals spin backward (rolling backward)")
+        check(until("__FF.G.D.phase === 'reenter'", 8000), "the previous hill appears")
+        until("__FF.G.D.bk.scr === 3 && __FF.G.D.bk.x < 215", 3000); ev("__FF.hold('pause', true)"); shot("bike6-rollback.png"); b3 = bk(); ev("__FF.hold('pause', false)")
+        check(b3["scr"] == 3 and b3["x"] > 150 and b3["v"] < 0, "back on hill 3, coming in from the LEFT side with momentum, rolling backward (%s)" % b3)
         flat3 = ev("__FF.p2.P2_BK_SCR[2].flat")
         check(until(READY, 6000), "hill 3: problems again")
         b3 = bk(); check(b3["scr"] == 3 and flat3 - 30 < b3["x"] < flat3 and b3["v"] < 0, "just below hill 3's flat top, still rolling back (%s, flat %s)" % (b3, flat3))
         check(ev("document.getElementById('h-lvname').textContent").startswith("Bike Hill"), "header still Bike Hill")
-        check(climb(30, ms=700, stop="__FF.G.D && __FF.G.D.phase === 'scrwin'"), "climbs back up to hill 3's flat and wins it again")
-        check(until("__FF.G.D.bk.scr === 4", 8000) and until(READY, 9000) and abs(bk()["x"] - 40) < 3, "then on to hill 4 from the bottom")
-        climb(6, ms=700); page.wait_for_timeout(200); shot("bike5-s4-mid.png")
+        check(climb(40, ms=700, stop="__FF.G.D && __FF.G.D.phase === 'scrwin'"), "climbs back up to hill 3's flat and wins it again")
+        check(until("__FF.G.D.bk.scr === 4", 8000) and until(READY, 9000) and abs(bk()["x"] - 44) < 3, "then on to hill 4 from the bottom right")
+        climb(6, ms=700); page.wait_for_timeout(200); shot("bike6-s4-mid.png")
         check(climb(60, ms=700, stop="__FF.G.D && (__FF.G.D.phase === 'win' || __FF.G.D.phase === 'done')"), "hill 4: reached the top")
         check(until("__FF.G.D && __FF.G.D.phase === 'done' && !!document.querySelector('[data-act=p2-bike-go]')", 8000), "top: the end card")
         page.wait_for_timeout(400)
         if name == "ipad-land" and SHOTS:
-            ev("document.querySelector('#overlay-root').style.visibility = 'hidden'"); page.screenshot(path=SHOTS + "bike5-s4.png"); ev("document.querySelector('#overlay-root').style.visibility = ''")
+            ev("document.querySelector('#overlay-root').style.visibility = 'hidden'"); page.screenshot(path=SHOTS + "bike6-s4.png"); ev("document.querySelector('#overlay-root').style.visibility = ''")
         else:
-            ev("document.querySelector('#overlay-root').style.visibility = 'hidden'"); shot("bike5-s4.png"); ev("document.querySelector('#overlay-root').style.visibility = ''")
+            ev("document.querySelector('#overlay-root').style.visibility = 'hidden'"); shot("bike6-s4.png"); ev("document.querySelector('#overlay-root').style.visibility = ''")
         card = ev("document.querySelector('#overlay-root .card').innerText")
         check("You made it!" in card and "Click to start Part 2!" in card, "says 'You made it! Click to start Part 2!' (%s)" % card.replace("\n", " | "))
-        shot("bike5-win.png")
+        shot("bike6-win.png")
         o = ev("[document.documentElement.scrollWidth, document.documentElement.scrollHeight, innerWidth, innerHeight]"); check(o[0] <= o[2] and o[1] <= o[3], "no overflow (%s)" % o)
         page.click("[data-act=p2-bike-go]")
         check(until("!!document.getElementById('p2title')", 6000), "the click goes to the Part 2 title (Reginald)")
         ev("(() => { const s = document.querySelector('[data-act=p2-title-skip]'); if (s) s.click(); })()"); page.wait_for_timeout(600); ev("(() => { for (let i = 0; i < 20 && __FF.p2.cine; i++) __FF.p2.p2CineFinish(); })()"); page.wait_for_timeout(500)
         check(ev("!__FF.p2.p2J().bike"), "a test run saves nothing")
 
+        check(not bad_overlap, "the problem board never covered Rex (%s hits: %s)" % (len(bad_overlap), bad_overlap[:6]))
         print("-- real climb saves Bike Hill")
         ev(UNLOCK); ev("__FF.p2.mapScreen && __FF.p2.mapScreen()"); page.wait_for_timeout(300)
         ev("__FF.p2.p2BikeStart(false, 4)")

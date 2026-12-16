@@ -3353,7 +3353,7 @@ function duelFit() {
   const cs = getComputedStyle(st), pw = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const other = [$("#msg"), $("#conq")].reduce((n, el) => n + (el ? el.offsetHeight : 0), 0) + 3 * (parseFloat(cs.rowGap) || 10);
   const ph = st.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - other;
-  const w = Math.max(200, Math.min(pw, ph * DUEL_W / DUEL_H)), h = w * DUEL_H / DUEL_W;
+  const dh = G.D && G.D.bike ? P2_BIKE_H : DUEL_H, w = Math.max(200, Math.min(pw, ph * DUEL_W / dh)), h = w * dh / DUEL_W;   // (the Bike Hill scene is taller, Joe t554u)
   wrap.style.width = Math.round(w) + "px"; wrap.style.height = Math.round(h) + "px"; fitEq();
 }
 // the board follows the middle of the fight (eased by CSS) and hides when there's no problem to answer
