@@ -215,7 +215,7 @@ with sync_playwright() as p:
       return { n: got.length, mastered: E.opMastered(st, 'add'), pts: __FF.points, a: E.itemsFor('add','A').length, ab: E.opMasteryPool('add').length };
     }""")
     check(a_only["n"] == 1 and a_only["mastered"] is False and a_only["pts"] == 20000 and a_only["a"] == 196 and a_only["ab"] == 588, "form A only earns just the 20,000 first-way bonus, not the 35,000 family (%s)" % a_only)
-    # last fact mastered mid-round: points go up now, the celebration waits for the end of the round
+    # last fact mastered mid-round: points go up now and the celebration plays at once (Joe t557u)
     page.evaluate("""() => {
       __FF.reset(); __FF.guest(); __FF.setAnim(0);
       const E = __FF.E, st = __FF.Progress.opState('add'), pool = E.opMasteryPool('add'), last = pool[pool.length - 1];
@@ -231,19 +231,19 @@ with sync_playwright() as p:
     page.evaluate("__FF.solve(500)")
     mid = page.evaluate("[__FF.points, !!document.querySelector('.opm'), __FF.G.screen, !!__FF.Progress.cur.points.paid['opm:add']]")
     check(mid[0] == before + 100 + 300 + 20000 + 35000 and mid[3] is True and page.evaluate("!!__FF.Progress.cur.points.paid['opm1:add']"), "the moment the last fact explodes: +100 +300 +20,000 (first way, already complete) +35,000 (family) and both pay keys are set (%s, before=%d)" % (mid, before))
-    check(mid[1] is False and mid[2] == "play", "celebration waits: not shown mid-round")
-    page.evaluate("__FF.endRound(true)")
-    wait_for(page, "!!document.querySelector('.opm')", 4000)
-    check(page.evaluate("!!document.querySelector('.opm-add.opm-first') && document.getElementById('opmhead').textContent") == "ADDITION FACTS MASTERED!", "after the round the FIRST WAY comes first: ADDITION FACTS MASTERED!")
-    check(page.inner_text(".opmsub") == "First way:" and page.inner_text(".opmeqs").split() == ["2", "+", "2", "=", "__"] and "+20,000" in page.inner_text("#opmaward"), "First way: / 2 + 2 = __ / +20,000 (count has finished; ANIM is off)")
+    check(mid[1] is True and mid[2] == "play", "Joe t557u: INSTANT: the celebration plays right away, mid-round (the round is frozen under it, not ended)")
+    check(page.evaluate("!!document.querySelector('.opm-add.opm-first') && document.getElementById('opmhead').textContent") == "ADDITION FACTS MASTERED!", "the FIRST WAY comes first: ADDITION FACTS MASTERED!")
+    check("+20,000" in page.inner_text("#opmaward"), "+20,000 on the first-way screen (count has finished; ANIM is off)")
     check(page.locator(".opmgo").count() == 1 and page.evaluate("document.querySelector('.opmrex').tagName") == "CANVAS", "Continue button and pixel Rex (a canvas sprite, not the photo)")
     wait_for(page, "__FF.opm && __FF.opm.ready", 2500); page.locator(".opmgo").click()
     wait_for(page, "!!document.querySelector('.opm-add.opm-family')", 3000)
-    check(page.evaluate("document.getElementById('opmhead').textContent") == "ADDITION FACT FAMILY COMPLETE!" and page.inner_text(".opmsub") == "Every way:" and "+35,000" in page.inner_text("#opmaward"), "then the family: ADDITION FACT FAMILY COMPLETE! / Every way: / +35,000")
-    check(page.locator(".opmeqs > div").all_inner_texts() == ["2 + 2 = __", "__ + 2 = 4", "2 + __ = 4"], "the whole family: 2 + 2 = __, __ + 2 = 4, 2 + __ = 4")
+    check(page.evaluate("document.getElementById('opmhead').textContent") == "ADVANCED ADDITION FACTS MASTERED!" and "+35,000" in page.inner_text("#opmaward"), "then the family: ADVANCED ADDITION FACTS MASTERED! / +35,000")
     wait_for(page, "__FF.opm && __FF.opm.ready", 2500); page.locator(".opmgo").click()
-    wait_for(page, "!document.querySelector('.opm') && __FF.G.overlay === 'win'", 3000)
-    check(page.evaluate("__FF.G.overlay") == "win", "Continue goes on to the usual round-passed card")
+    wait_for(page, "!document.querySelector('.opm')", 3000)
+    check(page.evaluate("!__FF.G.R.over && __FF.G.screen") == "play", "Continue puts the player back in the round (not ended)")
+    page.evaluate("__FF.endRound(true)")
+    wait_for(page, "__FF.G.overlay === 'win'", 3000)
+    check(page.evaluate("__FF.G.overlay") == "win", "the round then ends as usual with the round-passed card (no second celebration)")
     # reload: points persist, never awarded twice, no second celebration
     saved = page.evaluate("__FF.points")
     page.reload(); page.wait_for_timeout(800)

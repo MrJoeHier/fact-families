@@ -829,6 +829,36 @@ function flushOpMastery(then) {
   return true;
 }
 function afterSafe(then) { noteOpMastery(); if (!flushOpMastery(then)) then(); }
+/* Joe t557u: mastery celebrations are INSTANT. The moment the last fact of an operation is mastered (a math minute, the duel, anywhere a fact is
+   answered) the game freezes right there, plays the celebration (several back to back if more than one is due), then puts the player back exactly
+   where they were. Freezing = the same "pause" hold the pause menu uses: the question clock (gnow), the math-minute clock (cnow), the duel frames
+   and timer, the arcade engine and its music all stop, so lives, position, strength and the current problem come back untouched. Timers that were
+   already counting down when it started (the explode burst, the beat before the next problem) are held with afterInstantOpm and run on return.
+   Only when nothing is being played (no round, no duel, no arcade running, or another card is up) does it fall back to the old queue, which plays at
+   the end of the round / duel or when the map opens. Teacher-jump and test runs never queue anything (noteOpMastery), so they never celebrate. */
+let INSTM = null, instLater = [];
+function afterInstantOpm(fn) { if (INSTM) instLater.push(fn); else fn(); }
+function instantOpm() {
+  if (INSTM || opmOn || !pendingOpMastery.length) return false;
+  const arcLive = !!(ARC && ARC.S && !ARC.S.ended && ARC.S.mode !== "win" && !ARC.S.paused);   // (an arcade run keeps the "menu" hold on all the way through; a paused one has its own menu up)
+  const playing = (G.R && !G.R.over) || G.D || arcLive;
+  if (!playing || G.overlay || (holds.has("menu") && !arcLive) || document.querySelector(".opm")) return false;   // fallback: the queue plays at the next break
+  const s = INSTM = { held: false, arc: false };
+  if (!holds.has("pause")) { hold("pause", true); s.held = true; }
+  if (ARC && ARC.S && !ARC.S.ended && ARC.S.mode !== "win" && !ARC.S.paused) { ARC.pause(); try { BGM.pause(); } catch (e) {} s.arc = true; }
+  if (G.R) renderTimer(); if (G.D) duelTimer();
+  showOpMastery(pendingOpMastery.shift(), instantOpmDone, false);   // closeOpMastery plays any others due right after this one, then calls instantOpmDone
+  return true;
+}
+function instantOpmDone() {
+  const s = INSTM; if (!s) return; INSTM = null;
+  if (s.held) hold("pause", false);
+  if (s.arc && ARC && ARC.S && ARC.S.paused) { ARC.resume(); try { BGM.resume(); } catch (e) {} }
+  if (G.R) renderTimer(); if (G.D) duelTimer();
+  renderMast();   // the HUD goal meter re-reads the current problem's operation (hudGoal) now that the celebration is over
+  const q = instLater; instLater = []; q.forEach(fn => { try { fn(); } catch (e) { console.warn(e); } });
+  if (settings.sound) audioWake("celebration");
+}
 function closeOpMastery() {
   const el = document.querySelector(".opm"); if (el) el.remove();
   opmStopShow();
@@ -842,7 +872,7 @@ function showOpMastery(item, then, preview) {
   const meta = opmMeta(op, kind), still = reducedMotion();
   opmAfter = then || opmAfter; opmStopShow(); opmOn = { op, n, kind, preview: !!preview, ready: false };
   const old = document.querySelector(".opm"); if (old) old.remove();
-  if (typeof BGM !== "undefined" && BGM.stop) BGM.stop(80);
+  if (!INSTM && typeof BGM !== "undefined" && BGM.stop) BGM.stop(80);   // (an instant interruption paused the arcade music instead; it resumes afterwards)
   const wrap = document.createElement("div");
   wrap.className = "opm " + (kind === "grand" ? "" : "opm-" + op + " ") + "opm-" + kind + (still ? " still" : "");   // the grand finale wears its own colors, not the last operation's
   wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-labelledby", "opmhead");
@@ -2575,7 +2605,7 @@ function nextProblem() {
   renderEq(); renderPips(); renderHeader();
 }
 function typeDigit(d) {
-  const c = G.cur; if (!c || G.busy || (!G.R && !G.D) || (G.R && G.R.over) || G.overlay) return;
+  const c = G.cur; if (opmOn || !c || G.busy || (!G.R && !G.D) || (G.R && G.R.over) || G.overlay) return;
   if (c.entry.length >= 3) return;
   c.entry = c.entry + d; SFX.key(); renderEq();
   // auto-check: right the moment it matches; full-length but wrong = a mistake (entry cleared)
@@ -2603,7 +2633,7 @@ function submit() {
   const lastPerfect = R.solved >= E.PROBLEMS_PER_ROUND && R.mistakes === 0;   // Joe t400u: the last answer of a perfect minute adds its points quietly (no "+50"), so the one announcement stands alone
   R.pts.answers += Progress.earn(E.answerPoints(true, firstTry, secs), null, lastPerfect ? false : "#plaque");
   if (g.exploded) R.pts.explode += Progress.earn(E.PTS.EXPLODE, null, lastPerfect ? false : "#plaque", "explode");
-  if (g.exploded) noteOpMastery();   // points now; the celebration waits for the end of the round
+  if (g.exploded) noteOpMastery();   // points now; the celebration plays at once (instantOpm below), or at the end of the round if it can't
   if (g.kind === "quick") R.quick++;
   // show the new mastery color on THIS problem so the kid sees it level up (white → yellow-orange → red-orange)
   if (!g.review && (g.kind === "quick" || g.kind === "slow")) c.step = Math.min(2, g.step);
@@ -2612,8 +2642,9 @@ function submit() {
   if (g.exploded) {
     R.conquered++; SFX.boom(); haptic([20, 30, 60]); setMsg("💥 Conquered!", "quick"); renderConq();
     G.busy = true; hold("fx", true);
-    const go = () => explode(() => { G.busy = false; hold("fx", false); nextProblem(); });
-    if (ANIM) setTimeout(go, 280); else go();   // a beat of red-orange, then the burst
+    instantOpm();   // Joe t557u: the celebration plays right now; the burst and the next problem wait for it (afterInstantOpm)
+    const go = () => explode(() => afterInstantOpm(() => { G.busy = false; hold("fx", false); nextProblem(); }));
+    if (ANIM) setTimeout(() => afterInstantOpm(go), 280); else go();   // a beat of red-orange, then the burst
     return;
   }
   const msgs = { quick: g.review ? "⚡ Still got it!" : g.step === 1 ? "⚡ On your way." : "⚡⚡ Almost mastered!", ok: g.review ? "✓ Still got it" : "✓ Correct",
@@ -2624,7 +2655,7 @@ function submit() {
   haptic(12);
   G.busy = true; hold("fx", true);
   const holdMs = ANIM ? (R.solved >= E.PROBLEMS_PER_ROUND ? 300 : g.kind === "quick" && !g.review ? 750 : 400) : 0;   // the last answer: a short beat of green, then straight to the result
-  setTimeout(() => { G.busy = false; hold("fx", false); nextProblem(); }, holdMs);
+  setTimeout(() => afterInstantOpm(() => { G.busy = false; hold("fx", false); nextProblem(); }), holdMs);
 }
 function endRound(win, reason) {
   const R = G.R; if (!R || R.over) return;
@@ -3423,6 +3454,7 @@ function duelSubmit() {
   if (g.exploded) { D.stats.conquered++; SFX.boom(); renderConq(); explode(() => {}); Progress.earn(E.PTS.EXPLODE, null, "#plaque", "explode"); noteOpMastery(); }
   const mp = Progress.best.done ? 0 : E.duelPoints(move); if (mp) Progress.earn(mp, null, "#duelcv", DUEL_LABEL[move].replace("!", "").toLowerCase());
   duelMove(move);
+  instantOpm();   // Joe t557u: a mastery celebration due from this answer plays right now, mid-fight; the duel is frozen under it and carries on after
 }
 function duelTimeout() {   // no answer in time: Pete strikes; the fact keeps its color and goes back into the bag
   const c = G.cur, D = G.D; if (!c || !D) return;
@@ -3895,6 +3927,7 @@ document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (msnOn && (e.key === "Enter" || e.key === "Escape" || e.key === " ")) { e.preventDefault(); if (msnOn.ready) closeMission(); return; }
   if (opmOn && (e.key === "Enter" || e.key === "Escape" || e.key === " ")) { e.preventDefault(); if (opmOn.ready) closeOpMastery(); return; }
+  if (opmOn) return;   // Joe t557u: nothing is typed (or jumped) under a mastery celebration
   audio();
   if ((G.screen === "climb" || G.screen === "intro") && !G.overlay) return;   // the arcade and the intro have their own keys
   if (G.overlay || G.screen !== "play") {
@@ -3925,7 +3958,7 @@ window.__FF = {
   FFCloud, showBoard, afterSignIn, signOut, accountScreen, boardRows, get SB() { return SB; },
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
   showMission, previewMission, closeMission, msnSong, get msn() { return msnOn; }, msnDraw: msnDrawScene, MSN_REX_SAYS, MSN_PETE_SAYS, MSN_PETE_GO, arcTestEnd, ARC_TEST_NEXT_MS, duelFit,
-  noteOpMastery, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopNorm, shopOpenRows, shopBuy, shopWear, shopHasNew, shopAffordableRows,
+  noteOpMastery, instantOpm, get instantNow() { return !!INSTM; }, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopNorm, shopOpenRows, shopBuy, shopWear, shopHasNew, shopAffordableRows,
   // QA: render an operation's mastery song offline through the same tone()/noise() synth and master gain (for the .wav previews)
   msnRender(sr) { sr = sr || 44100; const keep = [AC, master, settings.sound], len = Math.ceil((msnSong().len + 0.6) * sr);   // QA: the Mission Accomplished song, offline
     AC = new OfflineAudioContext(2, len, sr); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); settings.sound = true;
