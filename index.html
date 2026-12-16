@@ -4885,7 +4885,7 @@ const P2Art = (() => {
     "....BBgBBB....", "..RRRRRRRRRR..", ".RRgYRRRRYRRR.", ".RRRRRRRgRRRR.", "SRRRRRRRRRRRRS", ".RgRRYRRYRRgR.", "..RRRRRRRRRR..",
     "..LLLLYYLLLL..", "...NNN..NNN...", "...NNN..NNN...", "...NgN..NNN...", "..OOOO..OOOO.."];
   const BART_RUN = BART.slice(0, 15).concat(["..NNN....NNN..", ".NNN......NNN.", "NgN........NN.", "OOO........OOO"]);
-  const BART_PAL = Object.assign({}, K.PAL, { R: "#2e7d6b", g: "#d6d8cc", B: "#6b4422", N: "#3a3040", L: "#1c1a22" });
+  const BART_PAL = Object.assign({}, K.PAL, { R: "#2e7d6b", g: "#d6d8cc", B: "#b5542a", N: "#3a3040", L: "#1c1a22" });
   function bart(c, run, x, y, flip) { K.spr(c, run ? BART_RUN : BART, Math.round(x) - 7, Math.round(y) - 19, flip, BART_PAL); }   // (x, y) = feet centre
   // Princess Rosabella: auburn hair, a little gold crown, a rose-pink gown
   const PRIN = ["...y.y.y....", "...yyyyy....", "..AAAAAAA...", ".AASSSSSAA..", ".ASSESSESA..", ".ASSSSSSSA..", ".AASSmSSAA..", ".AA.SSS.AA..",
@@ -5984,7 +5984,7 @@ const P2K = (() => {
   const BART_BIG = ["......TTTTTT......", "....TTTTTTTTTT....", "...TTTTTWWTTTTT...", ".TTTTTTTWWTTTTTTT.", "TTTYYYYYYYYYYYYTTT", "......SSSSSS......", ".....SDDSSDDS.....", ".....SSESSESS.....",
     ".....SSSnnSSS.....", "....BBBSSSSBBB....", "....BBBmWWmBBB....", ".....BBBBBBBB.....", "......BBBBBB......", "..RRRRRRccRRRRRR..", ".RRgRRRRccRRRRgRR.", ".RRRRYRRccRRYRRRR.", ".RRRRRRRRRRRRRRRR.",
     ".RgRRRRRRRRRRRRgR.", ".LLLLLLLQQLLLLLLL.", ".RRRRRRRRRRRRRRRR.", ".RgRRRRRRRRRRRRgR.", "..rrrrrrrrrrrrrr..", "...NNNNN..NNNNN...", "...NNNNN..NNNNN...", "...NNNNN..NNNNN...", "..OOOOOO..OOOOOO.."];
-  const BART_PAL = { T: "#1d1d24", Y: "#f3c65a", W: "#f4f0e8", S: "#e0a870", E: "#101010", D: "#2a1a0e", n: "#c08050", B: "#6b4422", m: "#6a1a14", R: "#2e7d6b", r: "#1f5a4c", g: "#d6d8cc", c: "#efe8d0", L: "#1c1a22", Q: "#f3c65a", N: "#3a3040", O: "#1c1a22" };
+  const BART_PAL = { T: "#1d1d24", Y: "#f3c65a", W: "#f4f0e8", S: "#e0a870", E: "#101010", D: "#2a1a0e", n: "#c08050", B: "#b5542a", m: "#6a1a14", R: "#2e7d6b", r: "#1f5a4c", g: "#d6d8cc", c: "#efe8d0", L: "#1c1a22", Q: "#f3c65a", N: "#3a3040", O: "#1c1a22" };
   function bart(b, x, y, flip, arm, t) {
     const X = Math.round(x) - 9, Y = Math.round(y) - 26; K.spr(b, BART_BIG, X, Y, flip, BART_PAL);
     const P = (lx, ly, ww, hh, col) => R(b, flip ? X + 18 - lx - ww : X + lx, Y + ly, ww, hh, col);
@@ -11232,7 +11232,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "6a8063767458"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "31e3845b4820"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
@@ -11899,7 +11899,7 @@ function p2CineFinish() { const C = P2C; if (!C) return; p2CineStop(); cine(null
 // ================= the Part 2 title (Joe t548u): Reginald's own title page, then Rex comes in to Grandpa's =================
 // P2_GAME_NAME is the one place to change the game name as Reginald says it; P2_TITLE_SUB is the two-line sub-title on the picture (change it too if the name changes).
 const P2_GAME_NAME = "Man vs. Math: Conquering Fact Families, Part 2", P2_TITLE_SUB = "Conquering Fact Families<br>Part 2";
-const P2_TITLE_ART = "assets/p2-title-tower-ship.jpg";   // painted like the Part 1 title: young Reginald Ranger, Princess Rosabella in the tower, Barnacle Bart on his ship
+const P2_TITLE_ART = "assets/p2-title-grandpa.jpg";   // painted like the Part 1 title (Joe t555u v2): Grandpa Reginald Ranger (white beard, red bandana, blue shirt), a worried Princess Rosabella in the tower, and Barnacle Bart (plumed black captain's hat, sea-green barnacle coat, braided rust beard, hook, parrot) on his ship
 const P2_TITLE_SAY = "Hi, I'm Reginald Ranger, and this is " + P2_GAME_NAME + ".~~\nOne day, my grandson, Rex, came to see me...";
 let P2T = null;
 function p2TitleStop() { if (!P2T) return; clearTimeout(P2T.timer); P2T.dead = true; P2T = null; }
@@ -11911,7 +11911,7 @@ function p2GoTitle(opts) {
   const then = opts.then || (() => { if (test) { duelTestRestore(); return arcTestMenu(); } p2Leave(); mapScreen(); setTimeout(() => { if (G.screen === "map" && G.part !== 2 && p2Unlocked()) p2SlideTo(2); }, ANIM ? 650 : 0); });
   p2TitleStop(); if (P2C) p2CineStop(); introStop();
   arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
-  cine('<div class="cscreen title p2title" id="p2title"><div class="tbgblur" style="background-image:url(' + P2_TITLE_ART + ')"></div><img class="hero" src="' + P2_TITLE_ART + '" alt="Reginald Ranger, young and bearded in a red bandana, with Princess Rosabella waving from a castle tower and Barnacle Bart on his pirate ship"><div class="tgrad"></div>' +
+  cine('<div class="cscreen title p2title" id="p2title"><div class="tbgblur" style="background-image:url(' + P2_TITLE_ART + ')"></div><img class="hero" src="' + P2_TITLE_ART + '" alt="Grandpa Reginald Ranger, white-bearded in a red bandana, with a worried Princess Rosabella in a castle tower and Barnacle Bart, hook raised, on his pirate ship"><div class="tgrad"></div>' +
     '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<button class="iskip" data-act="p2-title-skip">Skip ▶▶</button>' +
     '<div class="tsay" id="p2tsay" hidden data-act="p2-title-tap"><div class="iname">REGINALD RANGER</div><div class="itext" id="p2tsaytext"></div><div class="inext" id="p2tsaynext">▼</div></div>' +

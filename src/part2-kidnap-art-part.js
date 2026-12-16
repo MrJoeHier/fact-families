@@ -130,7 +130,7 @@ const P2K = (() => {
   const BART_BIG = ["......TTTTTT......", "....TTTTTTTTTT....", "...TTTTTWWTTTTT...", ".TTTTTTTWWTTTTTTT.", "TTTYYYYYYYYYYYYTTT", "......SSSSSS......", ".....SDDSSDDS.....", ".....SSESSESS.....",
     ".....SSSnnSSS.....", "....BBBSSSSBBB....", "....BBBmWWmBBB....", ".....BBBBBBBB.....", "......BBBBBB......", "..RRRRRRccRRRRRR..", ".RRgRRRRccRRRRgRR.", ".RRRRYRRccRRYRRRR.", ".RRRRRRRRRRRRRRRR.",
     ".RgRRRRRRRRRRRRgR.", ".LLLLLLLQQLLLLLLL.", ".RRRRRRRRRRRRRRRR.", ".RgRRRRRRRRRRRRgR.", "..rrrrrrrrrrrrrr..", "...NNNNN..NNNNN...", "...NNNNN..NNNNN...", "...NNNNN..NNNNN...", "..OOOOOO..OOOOOO.."];
-  const BART_PAL = { T: "#1d1d24", Y: "#f3c65a", W: "#f4f0e8", S: "#e0a870", E: "#101010", D: "#2a1a0e", n: "#c08050", B: "#6b4422", m: "#6a1a14", R: "#2e7d6b", r: "#1f5a4c", g: "#d6d8cc", c: "#efe8d0", L: "#1c1a22", Q: "#f3c65a", N: "#3a3040", O: "#1c1a22" };
+  const BART_PAL = { T: "#1d1d24", Y: "#f3c65a", W: "#f4f0e8", S: "#e0a870", E: "#101010", D: "#2a1a0e", n: "#c08050", B: "#b5542a", m: "#6a1a14", R: "#2e7d6b", r: "#1f5a4c", g: "#d6d8cc", c: "#efe8d0", L: "#1c1a22", Q: "#f3c65a", N: "#3a3040", O: "#1c1a22" };
   function bart(b, x, y, flip, arm, t) {
     const X = Math.round(x) - 9, Y = Math.round(y) - 26; K.spr(b, BART_BIG, X, Y, flip, BART_PAL);
     const P = (lx, ly, ww, hh, col) => R(b, flip ? X + 18 - lx - ww : X + lx, Y + ly, ww, hh, col);

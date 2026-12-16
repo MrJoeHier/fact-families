@@ -26,7 +26,7 @@ const P2Art = (() => {
     "....BBgBBB....", "..RRRRRRRRRR..", ".RRgYRRRRYRRR.", ".RRRRRRRgRRRR.", "SRRRRRRRRRRRRS", ".RgRRYRRYRRgR.", "..RRRRRRRRRR..",
     "..LLLLYYLLLL..", "...NNN..NNN...", "...NNN..NNN...", "...NgN..NNN...", "..OOOO..OOOO.."];
   const BART_RUN = BART.slice(0, 15).concat(["..NNN....NNN..", ".NNN......NNN.", "NgN........NN.", "OOO........OOO"]);
-  const BART_PAL = Object.assign({}, K.PAL, { R: "#2e7d6b", g: "#d6d8cc", B: "#6b4422", N: "#3a3040", L: "#1c1a22" });
+  const BART_PAL = Object.assign({}, K.PAL, { R: "#2e7d6b", g: "#d6d8cc", B: "#b5542a", N: "#3a3040", L: "#1c1a22" });
   function bart(c, run, x, y, flip) { K.spr(c, run ? BART_RUN : BART, Math.round(x) - 7, Math.round(y) - 19, flip, BART_PAL); }   // (x, y) = feet centre
   // Princess Rosabella: auburn hair, a little gold crown, a rose-pink gown
   const PRIN = ["...y.y.y....", "...yyyyy....", "..AAAAAAA...", ".AASSSSSAA..", ".ASSESSESA..", ".ASSSSSSSA..", ".AASSmSSAA..", ".AA.SSS.AA..",

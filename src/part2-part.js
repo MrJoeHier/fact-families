@@ -651,7 +651,7 @@ function p2CineFinish() { const C = P2C; if (!C) return; p2CineStop(); cine(null
 // ================= the Part 2 title (Joe t548u): Reginald's own title page, then Rex comes in to Grandpa's =================
 // P2_GAME_NAME is the one place to change the game name as Reginald says it; P2_TITLE_SUB is the two-line sub-title on the picture (change it too if the name changes).
 const P2_GAME_NAME = "Man vs. Math: Conquering Fact Families, Part 2", P2_TITLE_SUB = "Conquering Fact Families<br>Part 2";
-const P2_TITLE_ART = "assets/p2-title-tower-ship.jpg";   // painted like the Part 1 title: young Reginald Ranger, Princess Rosabella in the tower, Barnacle Bart on his ship
+const P2_TITLE_ART = "assets/p2-title-grandpa.jpg";   // painted like the Part 1 title (Joe t555u v2): Grandpa Reginald Ranger (white beard, red bandana, blue shirt), a worried Princess Rosabella in the tower, and Barnacle Bart (plumed black captain's hat, sea-green barnacle coat, braided rust beard, hook, parrot) on his ship
 const P2_TITLE_SAY = "Hi, I'm Reginald Ranger, and this is " + P2_GAME_NAME + ".~~\nOne day, my grandson, Rex, came to see me...";
 let P2T = null;
 function p2TitleStop() { if (!P2T) return; clearTimeout(P2T.timer); P2T.dead = true; P2T = null; }
@@ -663,7 +663,7 @@ function p2GoTitle(opts) {
   const then = opts.then || (() => { if (test) { duelTestRestore(); return arcTestMenu(); } p2Leave(); mapScreen(); setTimeout(() => { if (G.screen === "map" && G.part !== 2 && p2Unlocked()) p2SlideTo(2); }, ANIM ? 650 : 0); });
   p2TitleStop(); if (P2C) p2CineStop(); introStop();
   arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
-  cine('<div class="cscreen title p2title" id="p2title"><div class="tbgblur" style="background-image:url(' + P2_TITLE_ART + ')"></div><img class="hero" src="' + P2_TITLE_ART + '" alt="Reginald Ranger, young and bearded in a red bandana, with Princess Rosabella waving from a castle tower and Barnacle Bart on his pirate ship"><div class="tgrad"></div>' +
+  cine('<div class="cscreen title p2title" id="p2title"><div class="tbgblur" style="background-image:url(' + P2_TITLE_ART + ')"></div><img class="hero" src="' + P2_TITLE_ART + '" alt="Grandpa Reginald Ranger, white-bearded in a red bandana, with a worried Princess Rosabella in a castle tower and Barnacle Bart, hook raised, on his pirate ship"><div class="tgrad"></div>' +
     '<button class="tmute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
     '<button class="iskip" data-act="p2-title-skip">Skip ▶▶</button>' +
     '<div class="tsay" id="p2tsay" hidden data-act="p2-title-tap"><div class="iname">REGINALD RANGER</div><div class="itext" id="p2tsaytext"></div><div class="inext" id="p2tsaynext">▼</div></div>' +
