@@ -6142,7 +6142,13 @@ const P2K_RAID = (() => {
   const A = P2K, R = A.R, cl = A.clamp, lerp = A.lerp, ease = A.ease, PW = A.PIRATES;
   const tracker = which => { const s = { t0: [], last: 0 }; return (t, L) => { const li = Math.max(0, SC[which].lines.indexOf(L)); if (t < s.last) s.t0 = []; s.last = t; if (s.t0[li] == null) s.t0[li] = t; return [li, t - s.t0[li]]; }; };
   const frame = (x, dir) => Math.floor((dir > 0 ? x : -x) / 5.5) & 3;
+  // cartoon flames: a flickering orange / gold / yellow tongue sitting on (x, y); sz = height in px
+  const flame = (b, x, y, sz, t, sd) => { const f = ((t >> 2) + sd) % 4, h = sz + [0, 2, 1, 3][f], w = Math.max(3, Math.round(sz * 0.7));
+    R(b, x - (w >> 1), y - h, w, h, "#e8501a"); R(b, x - (w >> 1) + 1, y - h + 2, w - 2, h - 2, "#ff8a1a"); R(b, x - (w >> 2), y - Math.round(h * 0.6), Math.max(1, w >> 1), Math.round(h * 0.6), "#ffd23f");
+    R(b, x - 1 + (f & 1), y - h - 2, 2, 2, "#ff8a1a"); R(b, x - (w >> 1) + (f >> 1), y - h + 1, 1, 2, "#ffb22a"); R(b, x - 1, y - 2, 2, 2, "#fff2a8"); };
+  const FIRES = [[18, 62, 7, 0], [34, 53, 9, 2], [47, 63, 6, 5], [190, 58, 7, 1], [207, 50, 9, 3], [222, 60, 6, 6], [100, 66, 5, 4]], WFIRES = [[19, 86, 5, 1], [42, 86, 4, 3], [188, 86, 5, 2], [217, 86, 4, 0]];   // + flames in the windows   // roofs (left cottage, right cottage) and the market stall awning
   const clouds = (b, t) => { A.cloud(b, ((t * 0.12 + 20) % 330) - 40, 14, 1.2); A.cloud(b, ((t * 0.08 + 170) % 330) - 40, 30, 1); A.cloud(b, ((t * 0.1 + 260) % 330) - 40, 8, 0.9); };
+  const beat = (n, was) => ({ who: "narr", name: "", text: "", beat: n, was });   // a silent beat (Joe 12/15): the picture plays, no text box; 'was' = the old line
   const bub = (b, x, y, txt, t, W) => { if (((t >> 3) & 3) !== 3) P2Art.bubble(b, x, y, txt, W || 256); };
 
   /* ---- scene 1: the village. line 0: the pirates swarm in; line 1: they lift her; line 2: they carry her off to the docks ---- */
@@ -6150,7 +6156,14 @@ const P2K_RAID = (() => {
   function village(b, t, W, H, L) {
     const [li, dt] = trk1(t, L), XP = 125, GY = 119;
     b.drawImage(A.villageBG(), 0, 0); clouds(b, t);
-    for (let k = 0; k < 4; k++) { const s = ((t >> 2) + k * 5) % 14; R(b, 46 + (s >> 1), 34 - s, 5 - (s >> 3), 5 - (s >> 3), "rgba(240,240,240,.7)"); R(b, 224 + (s >> 1), 40 - s, 5 - (s >> 3), 5 - (s >> 3), "rgba(240,240,240,.7)"); }   // chimney smoke
+    // Joe 12/15: the village is BURNING after the raid - an orange glow over the sky and houses, flickering roof and window fires, dark smoke drifting up and out to sea
+    const glow = 0.16 + 0.05 * Math.sin(t / 7) + 0.03 * Math.sin(t / 3.1);
+    b.fillStyle = "rgba(255,110,30," + glow.toFixed(3) + ")"; b.fillRect(0, 0, 256, 104);
+    b.fillStyle = "rgba(255,150,40," + (glow * 0.6).toFixed(3) + ")"; b.fillRect(0, 44, 70, 60); b.fillRect(170, 42, 66, 62);
+    FIRES.forEach(([fx, fy, sz, sd]) => {   // smoke first (behind the flames): puffs rise and drift right with the sea wind
+      for (let k = 0; k < 14; k++) { const s = (t * 0.45 + k * 4.5 + sd * 13) % 63, r = 3 + s / 6, a = Math.max(0, 0.6 - s / 105);
+        b.fillStyle = "rgba(52,50,56," + a.toFixed(2) + ")"; b.fillRect(Math.round(fx + s * 0.55 + Math.sin((s + sd * 5) / 6) * 2 - r / 2), Math.round(fy - sz - 2 - s * 0.85 - r / 2), Math.round(r), Math.round(r)); } });
+    FIRES.concat(WFIRES).forEach(([fx, fy, sz, sd]) => flame(b, fx, fy, sz, t, sd));
     const walk = li === 0 ? 0 : li === 1 ? cl(dt - 34, 0, 60) : 60 + dt * 1.0, xg = XP + walk, moving = li >= 1 && dt > 34 || li >= 2;
     // Princess: at first she waters flowers by the well; then she is lifted and carried
     if (li >= 1 && dt > 8) { R(b, 118, GY - 4, 9, 4, "#8a5a2b"); R(b, 118, GY - 5, 9, 1, "#c8a870"); R(b, 123, GY - 2, 3, 3, "#e8503a"); R(b, 113, GY, 3, 3, "#e8503a"); R(b, 129, GY - 1, 3, 3, "#e8503a"); }   // her dropped basket and apples
@@ -6233,16 +6246,16 @@ const P2K_RAID = (() => {
   }
   const SC = [
     { draw: village, delay: 22, lines: [
-      { who: "narr", name: "", text: "One sunny morning, Barnacle Bart's pirates swarmed into the village, waving their cutlasses!" },
-      { who: "prin", name: "PRINCESS ROSABELLA", text: "Help! Let go of me!" },
-      { who: "narr", name: "", text: "They carried her away toward the docks, where Bart's ship was waiting." }] },
+      beat(170, "One sunny morning, Barnacle Bart's pirates swarmed into the village, waving their cutlasses!"),
+      beat(100, "PRINCESS ROSABELLA: Help! Let go of me!"),   // the HELP! bubble in the picture says it
+      beat(120, "They carried her away toward the docks, where Bart's ship was waiting.")] },
     { draw: harbor, delay: 22, lines: [
-      { who: "narr", name: "", text: "Up the gangplank they marched, and onto Barnacle Bart's ship." },
+      beat(290, "Up the gangplank they marched, and onto Barnacle Bart's ship."),
       { who: "bart", name: "BARNACLE BART", text: "HAR HAR! Welcome aboard, me beauty! Haul up the plank, ye scurvy dogs!" },
-      { who: "prin", name: "PRINCESS ROSABELLA", text: "Help! Somebody help me!" },
-      { who: "reg", name: "YOUNG REGINALD", text: "Stop! Bring back Princess Rosabella, Barnacle Bart!" },
+      beat(130, "PRINCESS ROSABELLA: Help! Somebody help me!"),   // the HELP! bubble says it
+      beat(150, "YOUNG REGINALD: Stop! Bring back Princess Rosabella, Barnacle Bart!"),   // the STOP! bubble says it
       { who: "bart", name: "BARNACLE BART", text: "Har har! Catch me if ye can, landlubber! Yer legs be quick, but me sails be quicker!" },
-      { who: "narr", name: "", text: "Bart's ship sailed west, past Port Town, toward the far lands. Reginald set out after it..." }] }];
+      beat(300, "Bart's ship sailed west, past Port Town, toward the far lands. Reginald set out after it...")] }];
   return SC;
 })();
 /* ================= math-minute backdrops: one pixel-art scene per landmark (1-10) + the Rowboat Duel (11) =================
@@ -11430,7 +11443,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "8e47ada663e9"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "b9ec5e396cea"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
@@ -12087,6 +12100,11 @@ function p2BikeDraw() {
 
 // ================= Part 2 cutscenes: the cabin, the raid, the landmark transitions and the ending =================
 // a scene = { draw(b, t, W, H), lines: [{ who: "rex"|"mom"|"narr"|"pete", name, text }] } ; Space / tap types out the line or goes on
+// Joe t584u: no key press needed between speakers - once a line is all typed, it waits P2_LINE_GAP frames (about 1.5 s) and goes on by itself (a tap still skips ahead)
+const P2_LINE_GAP = 90;
+// Joe 12/15: lines that only described the picture (or repeated an in-picture speech bubble) are now BEATS: { beat: frames, was: the old text } -
+// no text box, the picture plays for that many frames and goes on (a tap skips). To bring a line back, swap the beat for { who, name, text: was }.
+const p2Beat = (n, was) => ({ who: "narr", name: "", text: "", beat: n, was });
 let P2C = null;
 const P2_WHO = { rex: "rex", gpa: "pete", narr: "narr", reg: "rex", bart: "pete", prin: "mom", gma: "mom", pilot: "narr", hermit: "pete" };
 function p2Cine(scenes, then, opts) {
@@ -12096,20 +12114,20 @@ function p2Cine(scenes, then, opts) {
   cine('<div class="cscreen intro p2cine" id="p2cine"><div class="iwrap"><canvas id="p2cv" width="256" height="144" aria-label="Story scene"></canvas>' +
     '<div class="ibox" id="p2box" hidden><div class="iname" id="p2name"></div><div class="itext" id="p2text"></div><div class="inext" id="p2next">▼</div></div></div>' +
     '<button class="iskip" data-act="p2-cine-skip">Skip ▶▶</button><button class="tmute imute" data-act="tmute" aria-label="Sound on or off">' + (settings.sound ? "🔊" : "🔇") + "</button>" +
-    '<div class="ihint">Tap or press Space to go on</div></div>', "intro");
+    '<div class="ihint">Tap or press Space to skip ahead</div></div>', "intro");
   audio();
   const cv = document.getElementById("p2cv"), b = cv.getContext("2d");
-  const C = P2C = { scenes, then, si: 0, li: -1, n: 0, t: 0, lt: 0, bc: { n: 0 }, raf: 0, last: performance.now(), acc: 0, wait: 0, end: !!opts.end, L: [] };
+  const C = P2C = { scenes, then, si: 0, li: -1, n: 0, t: 0, lt: 0, bc: { n: 0 }, raf: 0, last: performance.now(), acc: 0, wait: 0, gap: 0, end: !!opts.end, L: [] };
   const on = (t, ev, fn, cap) => { t.addEventListener(ev, fn, cap); C.L.push([t, ev, fn, cap]); };
   const next = () => {
     const sc = C.scenes[C.si]; if (!sc) return;
     const L = sc.lines[C.li];
     if (L && C.n < L.text.length) { C.n = L.text.length; return; }   // first tap: show the whole line
-    C.li++; C.n = 0; C.wait = 0;
+    C.li++; C.n = 0; C.wait = 0; C.gap = 0;
     if (C.li >= sc.lines.length) { C.si++; C.li = 0; C.t = 0; if (C.si >= C.scenes.length) return p2CineFinish(); }
     C.lt = 0; showLine();
   };
-  const showLine = () => { const sc = C.scenes[C.si], L = sc && sc.lines[C.li], box = document.getElementById("p2box"); if (!box) return; if (!L) { box.hidden = true; return; } box.hidden = false; document.getElementById("p2name").textContent = L.name || ""; document.getElementById("p2text").textContent = ""; document.getElementById("p2next").style.visibility = "hidden"; };
+  const showLine = () => { const sc = C.scenes[C.si], L = sc && sc.lines[C.li], box = document.getElementById("p2box"); if (!box) return; if (!L || L.beat != null) { box.hidden = true; return; } box.hidden = false; document.getElementById("p2name").textContent = L.name || ""; document.getElementById("p2text").textContent = ""; document.getElementById("p2next").style.visibility = "hidden"; };
   C.next = next;
   on(document.getElementById("p2cine"), "click", e => { if (e.target.closest("button")) return; next(); });
   on(document, "keydown", e => { if (!P2C || e.repeat) return; if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); e.stopImmediatePropagation(); next(); } else if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); p2CineFinish(); } }, true);
@@ -12121,6 +12139,7 @@ function p2Cine(scenes, then, opts) {
       C.acc -= 1000 / 60; C.t++; C.lt++;
       const sc = C.scenes[C.si], L = sc && sc.lines[C.li];
       if (L && C.n < L.text.length) { if (C.wait > 0) C.wait--; else if (C.lt > (L.delay != null ? L.delay : sc.delay || 20)) { const a = C.n; C.n++; const ch = L.text[a]; C.wait = ch === "," ? 14 : ".!?".indexOf(ch) >= 0 && L.text[a + 1] === " " ? 30 : 1; typedBlips(L.text, a, C.n, C.bc, P2_WHO[L.who] || "narr"); } }
+      else if (L && ++C.gap >= (L.beat != null ? L.beat : P2_LINE_GAP)) { next(); if (P2C !== C) return; }   // all typed: a 1.5 s pause, then the next speaker (or the next scene / whatever follows the last line)
     }
     const sc = C.scenes[C.si]; if (!sc) return;
     const L = sc.lines[C.li], tx = document.getElementById("p2text");
@@ -12189,7 +12208,7 @@ document.addEventListener("keydown", e => {
 // --- scene painters ---
 const p2R = (b, x, y, w, h, c) => { b.fillStyle = c; b.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 function p2Kid(b, x, y, flip, t, walk) { const K = ArcadeKit, st = walk && ((t >> 3) & 1) ? K.SPR.walk : K.SPR.stand; K.spr(b, st, Math.round(x) - 5, Math.round(y) - 16, flip, REX_KID_PAL); K.spr(b, INTRO_SPR.hat, Math.round(x) - 7, Math.round(y) - 18, flip, INTRO_PAL); }
-const P2_ARR = { gx: 92, door: 234, stop: 148, speed: 1.15 };   // Grandpa's chair, where Rex comes in, where Rex stops (he never goes past it), his pace (px per frame)
+const P2_ARR = { gx: 96, door: 234, stop: 148, speed: 1.15 };   // Grandpa's chair, where Rex comes in, where Rex stops (he never goes past it), his pace (px per frame)
 const p2ArriveX = t => Math.max(P2_ARR.stop, P2_ARR.door - t * P2_ARR.speed);
 function p2Big(b, x, y, fn) { b.save(); b.translate(Math.round(x), y); b.scale(2, 2); b.translate(-Math.round(x), -y); fn(); b.restore(); }   // draw something 2x, growing from its feet
 function p2Sky(b, cols) { cols.forEach((c, i) => p2R(b, 0, i * 15, 256, 16, c)); }
@@ -12204,7 +12223,29 @@ function p2Cabin(b, t, opts) {   // Grandpa's cabin: log walls, a fire, a rockin
   const dx = 222, open = opts.door || 0; p2R(b, dx - 2, 62, 24, 42, "#3a2210"); p2R(b, dx, 64, 20, 40, open ? "#ffd98a" : "#8a5a2b"); if (!open) p2R(b, dx + 15, 84, 2, 2, "#f3c65a");
   p2R(b, 60, 102, 120, 3, "#a44a3a");   // rug
 }
-function p2Chair(b, x, t) { const r = Math.round(Math.sin(t / 20) * 1.5); p2R(b, x - 9, 70 + r, 3, 32, "#5a3418"); p2R(b, x - 9, 88 + r, 18, 3, "#5a3418"); p2R(b, x + 6, 91 + r, 3, 11, "#5a3418"); p2R(b, x - 12, 102, 24, 2, "#3a2210"); }
+// Grandpa Reginald IN his rocking chair (Joe t584u: redrawn) - one 36x38 pixel unit: tall spindle back with a crest rail, seat, armrest, legs on two
+// curved rockers; he sits back against it, arm on the armrest, knees bent, feet near the floor. It rocks as ONE piece, rolling on the rocker curve
+// (radius 45 px): it tilts by th and the contact point rolls R*th along the floor, so it never slides or bobs. ~2.5 s per rock, +-3.4 degrees.
+const P2_ROCK = ["...DDDDDDDDDD.......................", ".DLHHHHHHHHHHLD.....................", ".DLLLLLLLLLLLLD.....................", "...DDDDDDDDDD.......................", "...DL.W.W.Www.......................", "....DLW.W.WwwSSSS...................", "....DLW.W.WwaSSSSa..................", "....DLW.W.WaSSSSSSa.................", "....DLW.W.WaSESSESa.................", "....DL.W.W.aSSSSSSa.................", "....DL.W.W.aaaSSaaa.................", ".....DLW.W.Waaaaaa..................", ".....DLW.W.Waaaaaa..................", ".....DLW.W.Wwaaaa...................", ".....DLW.W.kKaaaaKK.................", ".....DLW.WkKKaaaaKK.................", ".....DLW.WkKKaaaaKKKSS..............", ".....LLLLLLLLLLLLLLLLLHH............", ".....DDDDDDDDDDDDDDDDDDD............", "......DLW.kKKKKKKKK...WD............", "......DLW.kKKKPPPPPPPPWDPP..........", "......DLW.kKKKPPPPPPPPWDPP..........", "......DLW.kKKKppppppppWDPP..........", ".......DL.DDDDDDDDDDDDWDPPD.........", ".......DLLLLLLLLLLLLLLLpPPL.........", ".......DWWWWWWWWWWWWWWWpPPW.........", "........DDDDDDDDDDDDDDDpPPD.........", ".........WD.w.......WD.pPP..........", ".........WD.w.......WD.pPP..........", ".........WD.w.......WD.pPP..........", ".........WD.w.......WD.pPP..........", "D........WD.w.......WD.pPP..........", "L........WD.w.......WD.pPP........ww", "D.....w..WD.w.......WD.OOOOOOOwwLL..", ".LLLL..wwWDw........WD..OOOOOOOLDD..", ".DDDDLLLLL..wwwwwwwwWDwLLLLLDDDD....", ".....DDDDDLLLLLLLLLLLLLDDDDD........", "..........DDDDDDDDDDDDD............."];
+const P2_ROCK_PAL = Object.assign({}, ArcadeKit.PAL, { D: "#3a2210", W: "#8a5a2b", L: "#b07a3e", H: "#d6a466", w: "#5a3418", a: "#f2f2f2", S: "#f0c090", E: "#1a1a1a", K: "#7a4a2a", k: "#5a3218", P: "#4a4a58", p: "#34343f", O: "#2a1a0e" });
+const P2_ROCK_R = 45, P2_ROCK_CX = 16.5, P2_ROCK_A = 0.06, P2_ROCK_PERIOD = 150;
+const P2_ROCK_FR = {};   // the tilted unit, rotated at its own 1x pixel size (crisp pixels, no smearing), cached per angle step
+const p2RockAngle = t => P2_ROCK_A * Math.sin(t * 2 * Math.PI / P2_ROCK_PERIOD);
+function p2RockFrame(q) {
+  if (P2_ROCK_FR[q]) return P2_ROCK_FR[q];
+  const th = q * P2_ROCK_A / 6, W = 46, H = 42, ox = 21, oy = 41, cv = document.createElement("canvas"); cv.width = W; cv.height = H;   // (ox, oy) = the rocker contact point
+  const c = cv.getContext("2d"), co = Math.cos(th), si = Math.sin(th);
+  for (let dy = 0; dy < H; dy++) for (let dx = 0; dx < W; dx++) {
+    const u = dx + 0.5 - ox, v = dy + 0.5 - oy, su = u * co + v * si, sv = -u * si + v * co, sx = Math.floor(su + P2_ROCK_CX), sy = Math.floor(sv + 38);
+    const ch = sy >= 0 && sy < 38 && sx >= 0 && sx < 36 ? P2_ROCK[sy][sx] : ".";
+    if (ch !== ".") { c.fillStyle = P2_ROCK_PAL[ch]; c.fillRect(dx, dy, 1, 1); }
+  }
+  return (P2_ROCK_FR[q] = { cv, ox, oy, th });
+}
+function p2Rocker(b, x, floor, t) {   // x = where the rockers touch the floor at rest, floor = the floor line
+  const F = p2RockFrame(Math.round(p2RockAngle(t) / (P2_ROCK_A / 6)));
+  const sm = b.imageSmoothingEnabled; b.imageSmoothingEnabled = false; b.drawImage(F.cv, Math.round(x + P2_ROCK_R * F.th) - F.ox, floor - F.oy); b.imageSmoothingEnabled = sm;   // it rolls: the contact point moves R*angle along the floor
+}
 function p2Village(b, t, fire) {
   p2Sky(b, fire ? ["#e88a5a", "#d87850", "#c86a5a", "#9a5a6a", "#7a4a6a", "#5a3a5a"] : ["#7cc4f2", "#93d0f3", "#acdcf2", "#c8e6ee", "#e2f0e8", "#f2e3c0"]);
   p2R(b, 0, 90, 256, 54, "#5aae48"); p2R(b, 0, 112, 256, 32, "#c8b48a");
@@ -12223,12 +12264,12 @@ const P2_SCENES = {
     { draw: (b, t, w, h, L, typing) => {
         const GX = P2_ARR.gx, RX = P2_ARR.stop, rx = p2ArriveX(t), arrived = rx <= RX, hop = (who) => (typing && L && L.who === who && ((t >> 3) & 1)) ? -1 : 0;
         p2Cabin(b, t, { door: t < 95 ? 1 : 0 });
-        p2Big(b, GX, 104, () => { p2Chair(b, GX, t); P2Art.grandpa(b, GX, 102 + hop("gpa"), false); });
+        p2Big(b, GX, 104, () => p2Rocker(b, GX, 104, t));
         p2Big(b, rx, 104, () => p2Kid(b, rx, 104 + hop("rex"), true, t, !arrived)); },
       lines: [{ who: "rex", name: "REX", text: "Hi Grandpa Reginald!", delay: 100 },
         { who: "gpa", name: "GRANDPA REGINALD", text: "Hiya Rex, what's new?" },
         { who: "rex", name: "REX", text: "I just defeated Pirate Pete and recovered the ruby treasure!" },
-        { who: "gpa", name: "GRANDPA REGINALD", text: "Well done, my boy. That reminds me of an adventure when I was a young lad..." },
+        { who: "gpa", name: "GRANDPA REGINALD", text: "Well done, my boy. That reminds me of an adventure I had when I was a young lad..." },
         { who: "rex", name: "REX", text: "Tell me, Grandpa, tell me!" },
         { who: "gpa", name: "GRANDPA REGINALD", text: "It all began when Barnacle Bart raided my village and kidnapped Princess Rosabella..." }] }],
   raid: P2K_RAID,
@@ -12237,11 +12278,13 @@ const P2_SCENES = {
         P2Art.hero(b, "stand", 110, 80, false); P2Art.princess(b, 138, 96, true, true); for (let i = 0; i < 5; i++) { const k = (t + i * 23) % 90; p2R(b, 124 + Math.sin(i + t / 9) * 8, 70 - k * 0.4, 2, 2, "#ff6a8a"); } },
       lines: [{ who: "prin", name: "PRINCESS ROSABELLA", text: "My hero! Thank you, Reginald!" },
         { who: "narr", name: "", text: "Barnacle Bart climbed out of the moat, dripping wet, and sailed far, far away. He never came back." }] },
-    { draw: (b, t) => { p2Cabin(b, t, { night: true, door: t > 40 && t < 120 ? 1 : 0 }); p2Chair(b, 100, t); P2Art.grandpa(b, 100, 102, false); p2Kid(b, 140, 104, true, t, false); if (t > 60) P2Art.grandma(b, Math.max(190, 232 - (t - 60) * 0.6), 104, true); },
+    (() => { let g0 = null; const sc = { draw: (b, t, w, h, L) => {   // Grandma walks in on the beat after Rex's question (the door opens, she comes in)
+        const li = sc.lines.indexOf(L); if (li < 2) g0 = null; else if (g0 == null || t < g0) g0 = t; const g = g0 == null ? -1 : t - g0;
+        p2Cabin(b, t, { night: true, door: g >= 0 && g < 90 ? 1 : 0 }); p2Rocker(b, 100, 104, t); p2Kid(b, 140, 104, true, t, false); if (g > 20) P2Art.grandma(b, Math.max(190, 232 - (g - 20) * 0.6), 104, true); },
       lines: [{ who: "gpa", name: "GRANDPA REGINALD", text: "And that, Rex, is how I rescued the princess." },
         { who: "rex", name: "REX", text: "Wow, Grandpa! What happened to Princess Rosabella?" },
-        { who: "narr", name: "", text: "Just then, the cabin door opened and Grandma walked in." },
-        { who: "rex", name: "REX", text: "Hi, Grandma Rose!" }] },
+        p2Beat(110, "Just then, the cabin door opened and Grandma walked in."),
+        { who: "rex", name: "REX", text: "Hi, Grandma Rose!" }] }; return sc; })(),
     { draw: (b, t) => { p2R(b, 0, 0, 256, 144, "#0b1830"); for (let i = 0; i < 30; i++) p2R(b, (i * 53) % 256, (i * 29) % 100, 1, 1, "#fff"); b.font = ArcadeKit.font; b.fillStyle = "#ffd23f"; b.textAlign = "center"; b.fillText("THE END", 128, 70); b.font = ArcadeKit.fontS; b.fillStyle = "#f8ecc8"; b.fillText("MAN VS. MATH: FACT FAMILIES", 128, 88); b.textAlign = "left"; },
       lines: [{ who: "narr", name: "", text: "You conquered Fact Families! Great job!" }] }]
 };
@@ -12262,16 +12305,18 @@ function p2TransScene(stop) {
     9: (b, t) => { p2R(b, 0, 0, 256, 144, "#1e1010"); for (let y = 0; y < 144; y += 10) for (let x = (y / 10 % 2) * 10; x < 256; x += 20) p2R(b, x, y, 19, 9, "#2a1414"); p2R(b, 100, 104, 50, 4, "#000"); const y = t < 40 ? 88 : Math.max(10, 88 - (t - 40) * 1.2); P2Art.hero(b, "climb", 120, y, false); },
     10: (b, t) => { p2Sky(b, skies.fire); p2R(b, 100, 0, 60, 144, "#4a4050"); p2R(b, 118, 30, 24, 28, "#2a2430"); P2Art.princess(b, 130, 58, ((t >> 4) & 1) === 1, false); if ((t >> 5) & 1) P2Art.bubble(b, 150, 20, "HELP! HELP!\nSAVE ME!", 80); P2Art.hero(b, "stand", 40, 120, false); }
   };
-  const lines = [{ who: "narr", name: "", text: card }];
+  // Joe 12/15: the caption lines became silent beats (the picture shows it); the beat lengths let each picture finish its move
+  const BEAT = { 1: 240, 2: 120, 3: 200, 4: 190, 5: 100, 6: 170, 7: 220, 8: 110, 9: 120, 10: 70 };
+  const lines = [p2Beat(BEAT[stop], card)];
   if (stop === 2) lines.unshift({ who: "prin", name: "PRINCESS ROSABELLA", text: "Help! Help! Save me!" });
   if (stop === 10) lines.push({ who: "reg", name: "YOUNG REGINALD", text: "Hold on, Rosabella! I'm coming!" });
+  if (stop === 6) lines[0] = p2Beat(BEAT[6], card + " / The beam lit up Bart's ship, hiding out in Lantern Marsh!");
   const out = [{ draw: D[stop], lines }];
   if (stop === 5) {   // the Frozen Vaults near-rescue (placeholder lines: P2_VAULT_HOOK)
     out.unshift({ draw: (b, t) => { p2Sky(b, skies.night); p2R(b, 0, 104, 256, 40, "#3a4a5a"); p2R(b, 170, 20, 18, 84, "#f4f0e8"); p2R(b, 168, 12, 22, 10, "#3a3a3a"); P2Art.hero(b, "stand", 60, 88, false); P2Art.princess(b, 130, 104, true, true); P2Art.bart(b, (t >> 3) & 1, 156, 104, true); },
-      lines: [{ who: "narr", name: "", text: P2_VAULT_HOOK.rescue }, { who: "bart", name: "BARNACLE BART", text: P2_VAULT_HOOK.bart }, { who: "narr", name: "", text: P2_VAULT_HOOK.after }] });
-    out.pop(); out.push({ draw: D[5], lines: [{ who: "narr", name: "", text: "Reginald climbed out of the top hatch, right at the foot of the lighthouse." }] });
+      lines: [p2Beat(120, P2_VAULT_HOOK.rescue), { who: "bart", name: "BARNACLE BART", text: P2_VAULT_HOOK.bart }, { who: "narr", name: "", text: P2_VAULT_HOOK.after }] });
+    out.pop(); out.push({ draw: D[5], lines: [p2Beat(BEAT[5], "Reginald climbed out of the top hatch, right at the foot of the lighthouse.")] });
   }
-  if (stop === 6) lines.push({ who: "narr", name: "", text: "The beam lit up Bart's ship, hiding out in Lantern Marsh!" });
   return out;
 }
 { const ab0 = afterBeat;
@@ -12400,7 +12445,7 @@ document.addEventListener("keydown", e => {   // the map arrow keys: [ and ] (or
   ".p2cine .ibox .iname{min-height:1em}#p2cv{width:100%;aspect-ratio:16 / 9;image-rendering:pixelated;image-rendering:crisp-edges;border:4px solid #1b2346;border-radius:6px;background:#000}";
   document.head.appendChild(st); }
 window.__FF = window.__FF || {};
-window.__FF.p2 = { p2BkY, p2BkPath, P2_BIKE_H, P2_BIKE_TOP, p2BkE, get bkL() { return G.D && G.D.bkL; }, p2ArriveX, P2_ARR, p2GoTitle, p2TitleFinish, P2_BK, P2_BK_SCR, P2_GAME_NAME, P2_TITLE_SAY, P2Art, p2J, p2Enter, p2Leave, p2Unlocked, p2BikeStart, p2PlayTest, p2DuelTestStart, p2Cine, p2CineFinish, P2_SCENES, p2TransScene, p2SlideTo, mapScreen: (...a) => mapScreen(...a), arcScreen: (...a) => arcScreen(...a), duelScreen: (...a) => duelScreen(...a), teacherPanel: (...a) => teacherPanel(...a), arcTestMenu: (...a) => arcTestMenu(...a), P2_VAULT_HOOK, P2_NAMES, afterBeat: f => afterBeat(f), syncScene: () => syncScene(), get D() { return G.D; }, get cine() { return P2C; }, G };
+window.__FF.p2 = { P2_LINE_GAP, p2RockAngle, P2_ROCK_R, P2_ROCK_PERIOD, P2_ROCK_A, P2_ROCK, p2BkY, p2BkPath, P2_BIKE_H, P2_BIKE_TOP, p2BkE, get bkL() { return G.D && G.D.bkL; }, p2ArriveX, P2_ARR, p2GoTitle, p2TitleFinish, P2_BK, P2_BK_SCR, P2_GAME_NAME, P2_TITLE_SAY, P2Art, p2J, p2Enter, p2Leave, p2Unlocked, p2BikeStart, p2PlayTest, p2DuelTestStart, p2Cine, p2CineFinish, P2_SCENES, p2TransScene, p2SlideTo, mapScreen: (...a) => mapScreen(...a), arcScreen: (...a) => arcScreen(...a), duelScreen: (...a) => duelScreen(...a), teacherPanel: (...a) => teacherPanel(...a), arcTestMenu: (...a) => arcTestMenu(...a), P2_VAULT_HOOK, P2_NAMES, afterBeat: f => afterBeat(f), syncScene: () => syncScene(), get D() { return G.D; }, get cine() { return P2C; }, G };
 // a returning player who was on the West map last time lands there again
 if (Progress.cur && Progress.cur.p2 && Progress.cur.p2.here === 2 && p2Unlocked()) G.part = 2;
 

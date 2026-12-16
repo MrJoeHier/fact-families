@@ -56,7 +56,7 @@ with sync_playwright() as p:
         check(min(xs) >= 100 and max(xs) <= 244, "Rex's x stays in frame the whole time (%.0f..%.0f of 256) and stops beside Grandpa" % (min(xs), max(xs)))
         check(ev(page, "window.__FF.p2.p2ArriveX(100000)") == ev(page, "window.__FF.p2.P2_ARR.stop") and ev(page, "window.__FF.p2.P2_ARR.stop - window.__FF.p2.P2_ARR.gx") >= 40, "he stops 40+ px from Grandpa's chair (no more walking off the screen)")
         check(wait_for(page, "document.getElementById('p2text').textContent === 'Hi Grandpa Reginald!'", 6000) and page.inner_text("#p2name") == "REX", "Rex: Hi Grandpa Reginald!")
-        want_lines = ["Hiya Rex, what's new?", "I just defeated Pirate Pete and recovered the ruby treasure!", "Well done, my boy. That reminds me of an adventure when I was a young lad...", "Tell me, Grandpa, tell me!", "It all began when Barnacle Bart raided my village and kidnapped Princess Rosabella..."]
+        want_lines = ["Hiya Rex, what's new?", "I just defeated Pirate Pete and recovered the ruby treasure!", "Well done, my boy. That reminds me of an adventure I had when I was a young lad...", "Tell me, Grandpa, tell me!", "It all began when Barnacle Bart raided my village and kidnapped Princess Rosabella..."]
         who = ["GRANDPA REGINALD", "REX", "GRANDPA REGINALD", "REX", "GRANDPA REGINALD"]
         for i, t in enumerate(want_lines):
             page.keyboard.press("Space")   # next line
@@ -65,7 +65,7 @@ with sync_playwright() as p:
         check(onscreen(page, "#p2cv") and onscreen(page, "#p2box") and onscreen(page, ".iskip"), "scene, text box and Skip all on screen")
         # --- then the existing raid scene, then the hook's 'then'
         page.keyboard.press("Space")
-        check(wait_for(page, "document.getElementById('p2text').textContent.length > 0 && document.getElementById('p2name').textContent === ''", 4000), "the village raid scene follows")
+        check(wait_for(page, "__FF.p2.cine && __FF.p2.cine.si === 1 && document.getElementById('p2box').hidden", 4000), "the village raid scene follows (pictures only, no caption box)")
         (page.locator(".iskip").tap(force=True) if touch else page.locator(".iskip").click(force=True))
         check(wait_for(page, "window.__done === 1", 3000), "Skip in the cutscene still finishes and calls the next step (West map flow)")
         # --- Skip on the title itself

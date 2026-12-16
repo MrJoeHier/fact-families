@@ -3,7 +3,13 @@ const P2K_RAID = (() => {
   const A = P2K, R = A.R, cl = A.clamp, lerp = A.lerp, ease = A.ease, PW = A.PIRATES;
   const tracker = which => { const s = { t0: [], last: 0 }; return (t, L) => { const li = Math.max(0, SC[which].lines.indexOf(L)); if (t < s.last) s.t0 = []; s.last = t; if (s.t0[li] == null) s.t0[li] = t; return [li, t - s.t0[li]]; }; };
   const frame = (x, dir) => Math.floor((dir > 0 ? x : -x) / 5.5) & 3;
+  // cartoon flames: a flickering orange / gold / yellow tongue sitting on (x, y); sz = height in px
+  const flame = (b, x, y, sz, t, sd) => { const f = ((t >> 2) + sd) % 4, h = sz + [0, 2, 1, 3][f], w = Math.max(3, Math.round(sz * 0.7));
+    R(b, x - (w >> 1), y - h, w, h, "#e8501a"); R(b, x - (w >> 1) + 1, y - h + 2, w - 2, h - 2, "#ff8a1a"); R(b, x - (w >> 2), y - Math.round(h * 0.6), Math.max(1, w >> 1), Math.round(h * 0.6), "#ffd23f");
+    R(b, x - 1 + (f & 1), y - h - 2, 2, 2, "#ff8a1a"); R(b, x - (w >> 1) + (f >> 1), y - h + 1, 1, 2, "#ffb22a"); R(b, x - 1, y - 2, 2, 2, "#fff2a8"); };
+  const FIRES = [[18, 62, 7, 0], [34, 53, 9, 2], [47, 63, 6, 5], [190, 58, 7, 1], [207, 50, 9, 3], [222, 60, 6, 6], [100, 66, 5, 4]], WFIRES = [[19, 86, 5, 1], [42, 86, 4, 3], [188, 86, 5, 2], [217, 86, 4, 0]];   // + flames in the windows   // roofs (left cottage, right cottage) and the market stall awning
   const clouds = (b, t) => { A.cloud(b, ((t * 0.12 + 20) % 330) - 40, 14, 1.2); A.cloud(b, ((t * 0.08 + 170) % 330) - 40, 30, 1); A.cloud(b, ((t * 0.1 + 260) % 330) - 40, 8, 0.9); };
+  const beat = (n, was) => ({ who: "narr", name: "", text: "", beat: n, was });   // a silent beat (Joe 12/15): the picture plays, no text box; 'was' = the old line
   const bub = (b, x, y, txt, t, W) => { if (((t >> 3) & 3) !== 3) P2Art.bubble(b, x, y, txt, W || 256); };
 
   /* ---- scene 1: the village. line 0: the pirates swarm in; line 1: they lift her; line 2: they carry her off to the docks ---- */
@@ -11,7 +17,14 @@ const P2K_RAID = (() => {
   function village(b, t, W, H, L) {
     const [li, dt] = trk1(t, L), XP = 125, GY = 119;
     b.drawImage(A.villageBG(), 0, 0); clouds(b, t);
-    for (let k = 0; k < 4; k++) { const s = ((t >> 2) + k * 5) % 14; R(b, 46 + (s >> 1), 34 - s, 5 - (s >> 3), 5 - (s >> 3), "rgba(240,240,240,.7)"); R(b, 224 + (s >> 1), 40 - s, 5 - (s >> 3), 5 - (s >> 3), "rgba(240,240,240,.7)"); }   // chimney smoke
+    // Joe 12/15: the village is BURNING after the raid - an orange glow over the sky and houses, flickering roof and window fires, dark smoke drifting up and out to sea
+    const glow = 0.16 + 0.05 * Math.sin(t / 7) + 0.03 * Math.sin(t / 3.1);
+    b.fillStyle = "rgba(255,110,30," + glow.toFixed(3) + ")"; b.fillRect(0, 0, 256, 104);
+    b.fillStyle = "rgba(255,150,40," + (glow * 0.6).toFixed(3) + ")"; b.fillRect(0, 44, 70, 60); b.fillRect(170, 42, 66, 62);
+    FIRES.forEach(([fx, fy, sz, sd]) => {   // smoke first (behind the flames): puffs rise and drift right with the sea wind
+      for (let k = 0; k < 14; k++) { const s = (t * 0.45 + k * 4.5 + sd * 13) % 63, r = 3 + s / 6, a = Math.max(0, 0.6 - s / 105);
+        b.fillStyle = "rgba(52,50,56," + a.toFixed(2) + ")"; b.fillRect(Math.round(fx + s * 0.55 + Math.sin((s + sd * 5) / 6) * 2 - r / 2), Math.round(fy - sz - 2 - s * 0.85 - r / 2), Math.round(r), Math.round(r)); } });
+    FIRES.concat(WFIRES).forEach(([fx, fy, sz, sd]) => flame(b, fx, fy, sz, t, sd));
     const walk = li === 0 ? 0 : li === 1 ? cl(dt - 34, 0, 60) : 60 + dt * 1.0, xg = XP + walk, moving = li >= 1 && dt > 34 || li >= 2;
     // Princess: at first she waters flowers by the well; then she is lifted and carried
     if (li >= 1 && dt > 8) { R(b, 118, GY - 4, 9, 4, "#8a5a2b"); R(b, 118, GY - 5, 9, 1, "#c8a870"); R(b, 123, GY - 2, 3, 3, "#e8503a"); R(b, 113, GY, 3, 3, "#e8503a"); R(b, 129, GY - 1, 3, 3, "#e8503a"); }   // her dropped basket and apples
@@ -94,15 +107,15 @@ const P2K_RAID = (() => {
   }
   const SC = [
     { draw: village, delay: 22, lines: [
-      { who: "narr", name: "", text: "One sunny morning, Barnacle Bart's pirates swarmed into the village, waving their cutlasses!" },
-      { who: "prin", name: "PRINCESS ROSABELLA", text: "Help! Let go of me!" },
-      { who: "narr", name: "", text: "They carried her away toward the docks, where Bart's ship was waiting." }] },
+      beat(170, "One sunny morning, Barnacle Bart's pirates swarmed into the village, waving their cutlasses!"),
+      beat(100, "PRINCESS ROSABELLA: Help! Let go of me!"),   // the HELP! bubble in the picture says it
+      beat(120, "They carried her away toward the docks, where Bart's ship was waiting.")] },
     { draw: harbor, delay: 22, lines: [
-      { who: "narr", name: "", text: "Up the gangplank they marched, and onto Barnacle Bart's ship." },
+      beat(290, "Up the gangplank they marched, and onto Barnacle Bart's ship."),
       { who: "bart", name: "BARNACLE BART", text: "HAR HAR! Welcome aboard, me beauty! Haul up the plank, ye scurvy dogs!" },
-      { who: "prin", name: "PRINCESS ROSABELLA", text: "Help! Somebody help me!" },
-      { who: "reg", name: "YOUNG REGINALD", text: "Stop! Bring back Princess Rosabella, Barnacle Bart!" },
+      beat(130, "PRINCESS ROSABELLA: Help! Somebody help me!"),   // the HELP! bubble says it
+      beat(150, "YOUNG REGINALD: Stop! Bring back Princess Rosabella, Barnacle Bart!"),   // the STOP! bubble says it
       { who: "bart", name: "BARNACLE BART", text: "Har har! Catch me if ye can, landlubber! Yer legs be quick, but me sails be quicker!" },
-      { who: "narr", name: "", text: "Bart's ship sailed west, past Port Town, toward the far lands. Reginald set out after it..." }] }];
+      beat(300, "Bart's ship sailed west, past Port Town, toward the far lands. Reginald set out after it...")] }];
   return SC;
 })();

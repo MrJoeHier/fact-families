@@ -131,7 +131,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(1800); shot("cabin.png")
         tx = cine_through()
         alltx = " | ".join(tx)
-        check("Barnacle Bart" in alltx and ("Help! Let go of me!" in alltx or "Help! Somebody help me!" in alltx), "cabin + raid scenes: Grandpa starts the Barnacle Bart story; Rosabella calls for help")   # the new kidnap scene's lines (e9371ca)
+        check("Barnacle Bart" in alltx and "HAR HAR!" in alltx, "cabin + raid scenes: Grandpa starts the Barnacle Bart story; Bart speaks (Rosabella's HELP! is an in-picture bubble now)")   # the new kidnap scene's lines (e9371ca)
         check(until("__FF.G.screen === 'map' && !!document.querySelector('.p2map') && __FF.p2.G.part === 2", 6000), "after the story: the map slides over to the West map")
         page.wait_for_timeout(900)
         check(ev("document.querySelectorAll('.p2map .stop[data-stop]').length") == 11, "West map: 10 landmarks + the castle")
@@ -195,7 +195,7 @@ with sync_playwright() as p:
             ev("(s) => { const J = __FF.p2.p2J(); Object.assign(J, { stop: s + 1, level: 1, phase: 'math', done: false }); delete J.seen['t' + s]; __FF.p2.afterBeat(s); }", s)
             check(until("!!__FF.p2.cine", 3000), "after landmark %d: a transition scene" % s)
             tx = " | ".join(cine_through())
-            if s == 5: check(ev("__FF.p2.P2_VAULT_HOOK.rescue") in tx, "Frozen Vaults: the near-rescue (placeholder lines) plays")
+            if s == 5: check(ev("__FF.p2.P2_VAULT_HOOK.bart") in tx, "Frozen Vaults: the near-rescue (placeholder lines) plays")
             if s == 10: check("Help! Help! Save me!" in tx or "Rosabella" in tx, "Cinder Spire: Rosabella at the window")
             page.wait_for_timeout(300)
 
