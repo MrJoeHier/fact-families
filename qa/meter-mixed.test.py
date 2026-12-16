@@ -20,8 +20,8 @@ METER = "() => { const m = document.querySelector('#h-mast'), c = __FF.cur(); re
 SEED = """(seed) => { const r = __FF.Progress.cur; Object.keys(seed).forEach(op => { const st = __FF.Progress.opState(op); st.done = st.done || {}; __FF.E.firstWayPool(op).slice(0, seed[op]).forEach(f => { st.done[f.id] = true; }); }); __FF.Progress.save(); }"""
 def label_ok(m, op, kind="first"):
     nm = NAMES[op]
-    long = (nm if kind == "first" else "Advanced " + nm) + " Facts Mastered"; short = nm if kind == "first" else "Adv. " + nm
-    return m["goal"] == op + "-" + kind and m["label"] in (long, short) and m["aria"].startswith(long) and not m["hidden"] and m["vis"]
+    long = (nm if kind == "first" else "Advanced " + nm) + " Facts Mastered"
+    return m["goal"] == op + "-" + kind and m["label"].replace("\n", " ") == long and m["aria"].startswith(long) and not m["hidden"] and m["vis"]
 with sync_playwright() as p:
     br = p.chromium.launch(channel="chrome", args=["--no-sandbox"])
     for name, w, h, touch in SIZES:

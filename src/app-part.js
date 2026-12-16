@@ -656,7 +656,7 @@ function opGoal(op) {
   const pend = k => q.some(p => p.op === op && (p.kind === k || (k === "family" && p.kind === "grand")));   // the grand finale stands in for the last family screen
   const fw = E.firstWayPool(op), fg = count(fw);
   if (fg < fw.length || pend("first")) return { op, kind: "first", got: fg, tot: fw.length };
-  const am = E.opMasteryPool(op), ag = count(am);
+  const am = E.opMasteryPool(op).filter(f => f.form !== "A"), ag = count(am);   // Joe 12/15: the Advanced meter counts ONLY the 2nd and 3rd ways (add 392, sub 392, mul 364, div 338; 1,486 together), so it starts at 0 once the first way is done
   if (ag < am.length || pend("family")) return { op, kind: "family", got: ag, tot: am.length };
   return null;
 }
@@ -693,7 +693,7 @@ function mixedGoal(ops) {
   mixedOpLast = { op, pool: G.poolKey };
   const g = opGoal(op);
   if (g) return Object.assign(g, { mixed: true });
-  const n = E.opMasteryPool(op).length;   // every way of this operation is mastered (and celebrated): its Advanced meter, full
+  const n = E.opMasteryPool(op).filter(f => f.form !== "A").length;   // every way of this operation is mastered (and celebrated): its Advanced meter, full
   return { op, kind: "family", got: n, tot: n, mixed: true };
 }
 // Joe t507u: meter sounds, by facts LEFT in the current goal (first way, Advanced, All Facts), once per fact mastered, 100 ms behind the
@@ -701,8 +701,17 @@ function mixedGoal(ops) {
 //   20..11 left: a bright 8-bit bell ding;  10..1 left: the bell plus a quick high shimmer (Joe t522u: start the build-up earlier);  full: a short power-up sweep (the FACTS MASTERED!
 //   fanfare comes later, at the end of the round, so they never overlap). All one-shots: nothing loops, so nothing outlives the round.
 const MAST_BELL = mtof(88);   // E6
-function mastDing() { const D = 0.1, f = MAST_BELL; tone(f, D, 0.3, "square", 0.03); tone(f * 2, D, 0.22, "sine", 0.03); tone(f * 3, D, 0.12, "sine", 0.012); }
-function mastChime() { mastDing(); const D = 0.1, f = MAST_BELL; tone(f, D, 0.5, "triangle", 0.03); [1.5, 2, 3, 2, 3, 4].forEach((m, i) => tone(f * m, D + 0.06 + i * 0.035, 0.07, "triangle", 0.018)); }
+function mastDing() { const D = 0.1, f = MAST_BELL; tone(f, D, 0.4, "square", 0.085); tone(f * 2, D, 0.34, "sine", 0.09); tone(f * 3, D, 0.2, "sine", 0.04); tone(f * 4, D + 0.03, 0.12, "sine", 0.02); }   // Joe 12/15: the 20..11 ding is ~3x louder and rings a bit longer, so it grabs the eye and ear
+// Joe 12/15: the last 10 sizzle like a lit fuse / sparkler. k = 0.1 (10 left) .. 1 (1 left): more crackle pops, more high shimmer notes, brighter and louder, a little longer,
+// all inside ~0.7 s and all one-shots (they end before the next problem's sounds; nothing loops).
+function mastSizzle(k) {
+  const D = 0.1, f = MAST_BELL, pops = 3 + Math.round(k * 8), span = 0.22 + 0.4 * k;
+  noiseSweep(D, 0.2 + 0.3 * k, 0.02 + 0.08 * k, 2200 + 1500 * k, 7000 + 3500 * k, 2.2);   // a rising hiss, the fuse
+  for (let i = 0; i < pops; i++) noise(D + 0.02 + (i + Math.random() * 0.7) * span / pops, 0.022 + Math.random() * 0.03, 0.04 + 0.16 * k, 4200 + Math.random() * 3800 + 2000 * k);   // sparkler crackle pops
+  const mult = [2, 3, 4, 3, 4, 6, 4, 6], n = 2 + Math.round(k * 6);
+  for (let i = 0; i < n; i++) tone(f * mult[i], D + 0.05 + i * (0.05 - 0.02 * k), 0.09 + 0.04 * k, "triangle", 0.014 + 0.05 * k);   // quick high shimmer notes, climbing as it gets closer
+}
+function mastChime(k) { k = k == null ? 0.5 : k; mastDing(); const D = 0.1, f = MAST_BELL; tone(f, D, 0.5, "triangle", 0.06); [1.5, 2, 3, 2, 3, 4].forEach((m, i) => tone(f * m, D + 0.06 + i * 0.035, 0.07, "triangle", 0.03)); mastSizzle(k); }
 function mastCharge() { noiseSweep(0.1, 0.38, 0.06, 300, 6500, 1.4); tone(110, 0.1, 0.38, "square", 0.025, 880); }
 let mastPrev = null;
 const MAST_NAME = { add: "Addition", sub: "Subtraction", mul: "Multiplication", div: "Division" };
@@ -711,9 +720,8 @@ function renderMast() {
   const g = hudGoal(); el.hidden = !g; if (!g) return;
   const pct = g.tot ? Math.max(0, Math.min(100, g.got / g.tot * 100)) : 0, nm = MAST_NAME[g.op] || "";
   // Joe t507u: "Addition Facts Mastered 12/45", then "Advanced Addition Facts Mastered 60/135". Mixed rounds / the duel show the current problem's operation (mixedGoal).
-  // Short forms ("Addition", "Adv. Addition", "All Facts") take over when the long one would not fit on the top row.
+  // The full label always shows; on a narrow top row it shrinks a little, then splits onto two lines (see the end of this function).
   const long = g.kind === "first" ? nm + " Facts Mastered" : g.kind === "family" ? "Advanced " + nm + " Facts Mastered" : g.kind === "alladv" ? "All Advanced Facts Mastered" : "All Facts Mastered";
-  const short = g.kind === "first" ? nm : g.kind === "family" ? "Adv. " + nm : g.kind === "alladv" ? "All Adv. Facts" : "All Facts";
   el.querySelector(".hmi").textContent = g.op ? E.OPS[g.op] : "💥";
   el.querySelector(".hgl").textContent = long; el.querySelector("b").textContent = g.got + "/" + g.tot;
   // mixed levels: a switch to another operation's meter jumps straight to its fill (no slide that looks like progress) and never bursts
@@ -723,15 +731,27 @@ function renderMast() {
   if (swap) { void fill.offsetWidth; fill.style.transition = ""; }
   el.classList.toggle("full", g.got >= g.tot); el.dataset.goal = g.op ? g.op + "-" + g.kind : g.kind === "alladv" ? "alladv" : "all";
   const togo = g.tot - g.got, key = el.dataset.goal;
-  if (mastPrev && mastPrev.key === key && mastPrev.uid === Progress.cur && g.got > mastPrev.got && g.got - mastPrev.got <= 3) { if (togo <= 0) mastCharge(); else if (togo <= 10) mastChime(); else if (togo <= 20) mastDing(); }
+  if (mastPrev && mastPrev.key === key && mastPrev.uid === Progress.cur && g.got > mastPrev.got && g.got - mastPrev.got <= 3) { if (togo <= 0) mastCharge(); else if (togo <= 10) mastChime((11 - togo) / 10); else if (togo <= 20) mastDing(); }
   const quiet = togo <= 0 && (swap || (g.mixed && el.dataset.near === "fullq"));   // a full meter switched back into view: steady glow, no burst
-  mastPrev = { key, got: g.got, uid: Progress.cur, op: g.op }; el.dataset.near = togo <= 0 ? (quiet ? "fullq" : "full") : togo <= 3 ? "hot" : togo <= 10 ? "pulse" : togo <= 20 ? "glow" : "";   // by facts left, like the sounds
+  mastPrev = { key, got: g.got, uid: Progress.cur, op: g.op }; el.dataset.near = togo <= 0 ? (quiet ? "fullq" : "full") : togo <= 3 ? "hot" : togo <= 10 ? "pulse" : togo <= 20 ? "glow" : "";   // Joe 12/15: --k builds from 0.1 (10 left) to 1 (1 left): the swell, glow and speed in the CSS grow with every fact
+  el.style.setProperty("--k", togo >= 1 && togo <= 10 ? ((11 - togo) / 10).toFixed(2) : "0");   // by facts left, like the sounds
   el.querySelector(".mastfill").style.setProperty("--mw", (el.querySelector(".mastbar").clientWidth || 80) + "px");   // the All Facts strip spans the whole bar, so its colors don't squash as it fills
   el.setAttribute("aria-valuemax", String(g.tot)); el.setAttribute("aria-valuenow", String(g.got)); el.setAttribute("aria-label", long + ": " + g.got + " of " + g.tot);
   const hd = el.closest("header"), chips = hd && hd.querySelector(".chips"), left = hd && hd.querySelector(".hleft");
-  if (hd && chips && left && hd.offsetParent !== null) {   // visible: fall back to the short label if the top row would wrap
+  // Joe 12/15: the full label always shows ("ADVANCED ADDITION FACTS MASTERED"), never "Adv. Addition". If the top row would wrap, shrink the label a little first,
+  // then split it onto two short lines ("ADVANCED MULTIPLICATION" / "FACTS MASTERED"); the two lines fit inside the row's height, so nothing shifts.
+  const gl = el.querySelector(".hgl"); el.style.removeProperty("--gs"); el.classList.remove("two");
+  if (hd && chips && left && hd.offsetParent !== null) {
     const wraps = () => chips.offsetTop > left.offsetTop + 6 || hd.scrollWidth > hd.clientWidth + 1;
-    if (wraps()) el.querySelector(".hgl").textContent = short;
+    // the same style for every Advanced meter at a given screen size (so mixed levels never flip between one line and two): fit-test the longest one
+    const probe = g.kind === "first" ? long : "Advanced Multiplication Facts Mastered";
+    gl.textContent = probe;
+    let mode = 0;
+    if (wraps()) { el.style.setProperty("--gs", ".88"); mode = 1; }
+    if (wraps()) { el.style.removeProperty("--gs"); mode = 2; }
+    el.style.removeProperty("--gs"); gl.textContent = long;
+    if (mode === 1) el.style.setProperty("--gs", ".88");
+    if (mode === 2) { el.classList.add("two"); gl.textContent = long.replace(/ Facts Mastered$/, "\nFacts Mastered"); }
   }
 }
 addEventListener("resize", () => { try { renderMast(); } catch (e) {} });
