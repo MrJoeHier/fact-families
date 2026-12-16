@@ -11544,7 +11544,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "39f9bdc824eb"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "d377fd67c5bf"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
@@ -12324,28 +12324,18 @@ function p2Cabin(b, t, opts) {   // Grandpa's cabin: log walls, a fire, a rockin
   const dx = 222, open = opts.door || 0; p2R(b, dx - 2, 62, 24, 42, "#3a2210"); p2R(b, dx, 64, 20, 40, open ? "#ffd98a" : "#8a5a2b"); if (!open) p2R(b, dx + 15, 84, 2, 2, "#f3c65a");
   p2R(b, 60, 102, 120, 3, "#a44a3a");   // rug
 }
-// Grandpa Reginald IN his rocking chair (Joe t584u: redrawn) - one 36x38 pixel unit: tall spindle back with a crest rail, seat, armrest, legs on two
-// curved rockers; he sits back against it, arm on the armrest, knees bent, feet near the floor. It rocks as ONE piece, rolling on the rocker curve
-// (radius 45 px): it tilts by th and the contact point rolls R*th along the floor, so it never slides or bobs. ~2.5 s per rock, +-3.4 degrees.
-const P2_ROCK = ["...DDDDDDDDDD.......................", ".DLHHHHHHHHHHLD.....................", ".DLLLLLLLLLLLLD.....................", "...DDDDDDDDDD.......................", "...DL.W.W.Www.......................", "....DLW.W.WwwSSSS...................", "....DLW.W.WwaSSSSa..................", "....DLW.W.WaSSSSSSa.................", "....DLW.W.WaSESSESa.................", "....DL.W.W.aSSSSSSa.................", "....DL.W.W.aaaSSaaa.................", ".....DLW.W.Waaaaaa..................", ".....DLW.W.Waaaaaa..................", ".....DLW.W.Wwaaaa...................", ".....DLW.W.kKaaaaKK.................", ".....DLW.WkKKaaaaKK.................", ".....DLW.WkKKaaaaKKKSS..............", ".....LLLLLLLLLLLLLLLLLHH............", ".....DDDDDDDDDDDDDDDDDDD............", "......DLW.kKKKKKKKK...WD............", "......DLW.kKKKPPPPPPPPWDPP..........", "......DLW.kKKKPPPPPPPPWDPP..........", "......DLW.kKKKppppppppWDPP..........", ".......DL.DDDDDDDDDDDDWDPPD.........", ".......DLLLLLLLLLLLLLLLpPPL.........", ".......DWWWWWWWWWWWWWWWpPPW.........", "........DDDDDDDDDDDDDDDpPPD.........", ".........WD.w.......WD.pPP..........", ".........WD.w.......WD.pPP..........", ".........WD.w.......WD.pPP..........", ".........WD.w.......WD.pPP..........", "D........WD.w.......WD.pPP..........", "L........WD.w.......WD.pPP........ww", "D.....w..WD.w.......WD.OOOOOOOwwLL..", ".LLLL..wwWDw........WD..OOOOOOOLDD..", ".DDDDLLLLL..wwwwwwwwWDwLLLLLDDDD....", ".....DDDDDLLLLLLLLLLLLLDDDDD........", "..........DDDDDDDDDDDDD............."];
-const P2_ROCK_PAL = Object.assign({}, ArcadeKit.PAL, { D: "#3a2210", W: "#8a5a2b", L: "#b07a3e", H: "#d6a466", w: "#5a3418", a: "#f2f2f2", S: "#f0c090", E: "#1a1a1a", K: "#7a4a2a", k: "#5a3218", P: "#4a4a58", p: "#34343f", O: "#2a1a0e" });
-const P2_ROCK_R = 45, P2_ROCK_CX = 16.5, P2_ROCK_A = 0.06, P2_ROCK_PERIOD = 150;
-const P2_ROCK_FR = {};   // the tilted unit, rotated at its own 1x pixel size (crisp pixels, no smearing), cached per angle step
-const p2RockAngle = t => P2_ROCK_A * Math.sin(t * 2 * Math.PI / P2_ROCK_PERIOD);
-function p2RockFrame(q) {
-  if (P2_ROCK_FR[q]) return P2_ROCK_FR[q];
-  const th = q * P2_ROCK_A / 6, W = 46, H = 42, ox = 21, oy = 41, cv = document.createElement("canvas"); cv.width = W; cv.height = H;   // (ox, oy) = the rocker contact point
-  const c = cv.getContext("2d"), co = Math.cos(th), si = Math.sin(th);
-  for (let dy = 0; dy < H; dy++) for (let dx = 0; dx < W; dx++) {
-    const u = dx + 0.5 - ox, v = dy + 0.5 - oy, su = u * co + v * si, sv = -u * si + v * co, sx = Math.floor(su + P2_ROCK_CX), sy = Math.floor(sv + 38);
-    const ch = sy >= 0 && sy < 38 && sx >= 0 && sx < 36 ? P2_ROCK[sy][sx] : ".";
-    if (ch !== ".") { c.fillStyle = P2_ROCK_PAL[ch]; c.fillRect(dx, dy, 1, 1); }
-  }
-  return (P2_ROCK_FR[q] = { cv, ox, oy, th });
-}
-function p2Rocker(b, x, floor, t) {   // x = where the rockers touch the floor at rest, floor = the floor line
-  const F = p2RockFrame(Math.round(p2RockAngle(t) / (P2_ROCK_A / 6)));
-  const sm = b.imageSmoothingEnabled; b.imageSmoothingEnabled = false; b.drawImage(F.cv, Math.round(x + P2_ROCK_R * F.th) - F.ox, floor - F.oy); b.imageSmoothingEnabled = sm;   // it rolls: the contact point moves R*angle along the floor
+// Grandpa Reginald IN his rocking chair (Joe t584u, t595u: facing us, at a seated height) - a 22x17 front view: crest rail and spindle back behind him,
+// armrests on both sides with his hands on them, his lap, shins and shoes, and the two rockers. Seated, his head top is 13 px off the floor
+// (his standing sprite is 18 px, so about 72%). Rocking from the front = a gentle lean: frame -1 rocked back (head and chair back up a px, rocker tips
+// lift), 0 level, +1 rocked forward (they dip a px toward us); about 2.5 s per rock. Drawn as whole pixels, so it stays crisp.
+const P2_ROCK_FRAMES = { "-1": ["...DDDDDDDDDDDDDDDD...", "..DLHHHHHHHHHHHHHHLD..", "..DDDDDDDDDDDDDDDDDD..", "..DL.W.W.SSSS.W.W.LD..", "..DL.W.WaSSSSaW.W.LD..", "..DL.W.aSSSSSSa.W.LD..", "..DL.W.aSESSESa.W.LD..", "..DL.W.aSSSSSSa.W.LD..", "..DL.kKaaaSSaaaKk.LD..", "..DLKKKKaaaaaaKKKKLD..", "..DLKKKKKaaaaKKKKKLD..", "..DLSSKKKKKKKKKKSSLD..", ".HLLLLPPPPPPPPPPLLLLH.", ".DDDDDppppppppppDDDDD.", "L.WDDLDPPDDDDPPDLDDW.L", "..WD..OOO....OOO..DW..", "DLLLLD..........DLLLLD"], "0": ["......................", "...DDDDDDDDDDDDDDDD...", "..DLHHHHHHHHHHHHHHLD..", "..DDDDDDDDDDDDDDDDDD..", "..DL.W.W.SSSS.W.W.LD..", "..DL.W.WaSSSSaW.W.LD..", "..DL.W.aSSSSSSa.W.LD..", "..DL.W.aSESSESa.W.LD..", "..DL.W.aSSSSSSa.W.LD..", "..DL.kKaaaSSaaaKk.LD..", "..DLKKKKaaaaaaKKKKLD..", "..DLSSKKKaaaaKKKSSLD..", ".HLLLLPPPPPPPPPPLLLLH.", ".DDDDDppppppppppDDDDD.", "..WDDDDPPDDDDPPDDDDW..", "L.WD.LOOO....OOOL.DW.L", "DLLLLD..........DLLLLD"], "1": ["......................", "......................", "...DDDDDDDDDDDDDDDD...", "..DLHHHHHHHHHHHHHHLD..", "..DDDDDDDDDDDDDDDDDD..", "..DL.W.W.SSSS.W.W.LD..", "..DL.W.WaSSSSaW.W.LD..", "..DL.W.aSSSSSSa.W.LD..", "..DL.W.aSESSESa.W.LD..", "..DL.W.aSSSSSSa.W.LD..", "..DL.kKaaaSSaaaKk.LD..", "..DLSSKKaaaaaaKKSSLD..", ".HLLLLPPPPPPPPPPLLLLH.", ".DDDDDppppppppppDDDDD.", "..WDDDDPPDDDDPPDDDDW..", "L.WD.LOOO....OOOL.DW.L", "DLLLLD..........DLLLLD"] };
+const P2_ROCK_PAL = Object.assign({}, ArcadeKit.PAL, { D: "#3a2210", W: "#8a5a2b", L: "#b07a3e", H: "#d6a466", a: "#f2f2f2", S: "#f0c090", E: "#1a1a1a", K: "#7a4a2a", k: "#5a3218", P: "#4a4a58", p: "#34343f", O: "#2a1a0e" });
+const P2_ROCK_PERIOD = 150, P2_ROCK_W = 22, P2_ROCK_H = 17, P2_ROCK_CV = {};
+const p2RockFrameAt = t => { const s = Math.sin(t * 2 * Math.PI / P2_ROCK_PERIOD); return s < -0.45 ? -1 : s > 0.45 ? 1 : 0; };
+function p2Rocker(b, x, floor, t) {   // x = the middle of the chair, floor = the floor line (the rockers sit on it)
+  const f = p2RockFrameAt(t);
+  if (!P2_ROCK_CV[f]) { const cv = P2_ROCK_CV[f] = document.createElement("canvas"); cv.width = P2_ROCK_W; cv.height = P2_ROCK_H; ArcadeKit.spr(cv.getContext("2d"), P2_ROCK_FRAMES[f], 0, 0, false, P2_ROCK_PAL); }
+  const sm = b.imageSmoothingEnabled; b.imageSmoothingEnabled = false; b.drawImage(P2_ROCK_CV[f], Math.round(x) - P2_ROCK_W / 2, floor - P2_ROCK_H); b.imageSmoothingEnabled = sm;
 }
 function p2Village(b, t, fire) {
   p2Sky(b, fire ? ["#e88a5a", "#d87850", "#c86a5a", "#9a5a6a", "#7a4a6a", "#5a3a5a"] : ["#7cc4f2", "#93d0f3", "#acdcf2", "#c8e6ee", "#e2f0e8", "#f2e3c0"]);
@@ -12546,7 +12536,7 @@ document.addEventListener("keydown", e => {   // the map arrow keys: [ and ] (or
   ".p2cine .ibox .iname{min-height:1em}#p2cv{width:100%;aspect-ratio:16 / 9;image-rendering:pixelated;image-rendering:crisp-edges;border:4px solid #1b2346;border-radius:6px;background:#000}";
   document.head.appendChild(st); }
 window.__FF = window.__FF || {};
-window.__FF.p2 = { P2_LINE_GAP, p2RockAngle, P2_ROCK_R, P2_ROCK_PERIOD, P2_ROCK_A, P2_ROCK, p2BkY, p2BkPath, P2_BIKE_H, P2_BIKE_TOP, p2BkE, get bkL() { return G.D && G.D.bkL; }, p2ArriveX, P2_ARR, p2GoTitle, p2TitleFinish, P2_BK, P2_BK_SCR, P2_GAME_NAME, P2_TITLE_SAY, P2Art, p2J, p2Enter, p2Leave, p2Unlocked, p2BikeStart, p2PlayTest, p2DuelTestStart, p2Cine, p2CineFinish, P2_SCENES, p2TransScene, p2SlideTo, mapScreen: (...a) => mapScreen(...a), arcScreen: (...a) => arcScreen(...a), duelScreen: (...a) => duelScreen(...a), teacherPanel: (...a) => teacherPanel(...a), arcTestMenu: (...a) => arcTestMenu(...a), P2_VAULT_HOOK, P2_NAMES, afterBeat: f => afterBeat(f), syncScene: () => syncScene(), get D() { return G.D; }, get cine() { return P2C; }, G };
+window.__FF.p2 = { P2_LINE_GAP, p2RockFrameAt, P2_ROCK_PERIOD, P2_ROCK_FRAMES, p2BkY, p2BkPath, P2_BIKE_H, P2_BIKE_TOP, p2BkE, get bkL() { return G.D && G.D.bkL; }, p2ArriveX, P2_ARR, p2GoTitle, p2TitleFinish, P2_BK, P2_BK_SCR, P2_GAME_NAME, P2_TITLE_SAY, P2Art, p2J, p2Enter, p2Leave, p2Unlocked, p2BikeStart, p2PlayTest, p2DuelTestStart, p2Cine, p2CineFinish, P2_SCENES, p2TransScene, p2SlideTo, mapScreen: (...a) => mapScreen(...a), arcScreen: (...a) => arcScreen(...a), duelScreen: (...a) => duelScreen(...a), teacherPanel: (...a) => teacherPanel(...a), arcTestMenu: (...a) => arcTestMenu(...a), P2_VAULT_HOOK, P2_NAMES, afterBeat: f => afterBeat(f), syncScene: () => syncScene(), get D() { return G.D; }, get cine() { return P2C; }, G };
 // a returning player who was on the West map last time lands there again
 if (Progress.cur && Progress.cur.p2 && Progress.cur.p2.here === 2 && p2Unlocked()) G.part = 2;
 
