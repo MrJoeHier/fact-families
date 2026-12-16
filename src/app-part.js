@@ -2648,7 +2648,7 @@ function submit() {
     return;
   }
   const msgs = { quick: g.review ? "⚡ Still got it!" : g.step === 1 ? "⚡ On your way." : "⚡⚡ Almost mastered!", ok: g.review ? "✓ Still got it" : "✓ Correct",
-    slow: g.review ? "✓ Still got it (a bit slow)" : "✓ Correct — but over 5 s, it'll come back more", retry: "✓ Got it! This one will come back." };
+    slow: g.review ? "✓ Still got it (a bit slow)" : "✓ Correct — but a bit slow, it'll come back more", retry: "✓ Got it! This one will come back." };
   setMsg(msgs[g.kind], g.kind === "quick" ? "quick" : "good"); renderConq();
   if (g.kind === "quick") SFX.quick(R.streak); else SFX.tick(R.streak);
   if (!(g.kind === "quick" && !g.review)) flashPlaque("ok");
@@ -3376,7 +3376,7 @@ function duelBoard(show, mid, lift) {
 function duelAria() { const D = G.D; if (D) D.cv.setAttribute("aria-label", "Face off level " + duelLevelNo(D.lv) + ": Rex and Pirate Pete sword-fight on " + DUEL_LEVELS[D.lv - 1].name.toLowerCase()); }
 function duelHint() {
   const C = duelCfg();
-  setMsg(questLevelLabel(E.END_STOP, C.lv) + ": under " + C.STRIKE_SECS + " s pushes Pete back. He strikes at " + C.CLASH_SECS + " s!", "good");
+  setMsg(questLevelLabel(E.END_STOP, C.lv) + ": answer fast to push Pete back. Too slow and he strikes!", "good");   // Joe: kids never see back-end timings (was "under 2 s ... strikes at 3 s")
 }
 // QA / teacher preview: jump the running duel to level n (1-4), Pete and Rex run in and it's swords up
 function duelGoLevel(n) {
@@ -3447,9 +3447,9 @@ function duelSubmit() {
   c.fixed = ok ? c.entry : String(E.answerOf(c.f, c.pos)); c.entry = "";
   if (!g.review && (g.kind === "quick" || g.kind === "slow" || g.kind === "wrong")) c.step = Math.min(2, g.step);
   renderEq(); flashPlaque(!ok ? "no" : g.kind === "quick" && !g.review ? (g.exploded || g.step >= 2 ? "up2" : "up1") : "ok");
-  const t = secs.toFixed(1) + " s";
-  setMsg(!ok ? "✗ The answer is " + E.answerOf(c.f, c.pos) + ". Pete strikes!" : move === "flip" ? "🤸 Flip! 3 in a row, fast! Pete steps back. (" + t + ")" : move === "spin" ? "🌀 Spin move! " + t + " · Pete steps back." :
-    move === "rex" ? "⚔️ Strike! " + t + " · Pete steps back." : move === "clash" ? "🛡️ Clash! " + t + " · under " + C.STRIKE_SECS + " s pushes Pete back." : "Too slow (" + t + ") · Pete strikes!", ok && move !== "pete" && move !== "clash" ? "quick" : ok ? "good" : "bad");
+  // Joe: kids never see back-end timings, so no seconds in these (the move itself shows how fast it was)
+  setMsg(!ok ? "✗ The answer is " + E.answerOf(c.f, c.pos) + ". Pete strikes!" : move === "flip" ? "🤸 Flip! 3 in a row, fast! Pete steps back." : move === "spin" ? "🌀 Spin move! Pete steps back." :
+    move === "rex" ? "⚔️ Strike! Pete steps back." : move === "clash" ? "🛡️ Clash! Answer faster to push Pete back." : "Too slow! Pete strikes!", ok && move !== "pete" && move !== "clash" ? "quick" : ok ? "good" : "bad");
   if (!ok) haptic([30, 40, 30]);   // the duel has its own move sounds (played as each move starts); no math streak tones or buzzer here
   if (g.exploded) { D.stats.conquered++; SFX.boom(); renderConq(); explode(() => {}); Progress.earn(E.PTS.EXPLODE, null, "#plaque", "explode"); noteOpMastery(); }
   const mp = Progress.best.done ? 0 : E.duelPoints(move); if (mp) Progress.earn(mp, null, "#duelcv", DUEL_LABEL[move].replace("!", "").toLowerCase());
