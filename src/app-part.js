@@ -678,10 +678,23 @@ function allGoal() {
 function hudGoal() {
   if (!Progress.cur || !G.pool) return null;
   if (G.pool.p2tri) return allGoal();   // Part 2 three-number step-up: stage 2 (full once every way is mastered)
-  // mixed rounds and the sword duel draw from several operations: one steady overall meter instead of flipping per problem
   const ops = E.OP_ORDER.filter(op => G.pool.some(f => (f.op || f.id.slice(0, f.id.indexOf(":"))) === op));
-  if (ops.length !== 1 || G.op === "mixed" || document.body.classList.contains("duel")) return allGoal();
+  if (ops.length !== 1 || G.op === "mixed" || document.body.classList.contains("duel")) return mixedGoal(ops);
   return opGoal(ops[0]) || allGoal();
+}
+// Joe (voice call, 12/15): mixed rounds, the sword duel and Part 2's mixed levels show the meter of the CURRENT problem's operation
+// ("Addition Facts Mastered 12/196", or its Advanced meter once that first way is done), switching as each new problem appears.
+// Between problems (no current problem) it keeps the last operation shown, so it never flickers to another meter.
+let mixedOpLast = null;
+function mixedGoal(ops) {
+  const f = G.cur && G.cur.f, fop = f && !f.tri ? (f.op || (f.id ? f.id.slice(0, f.id.indexOf(":")) : "")) : "";
+  let op = E.OP_ORDER.indexOf(fop) >= 0 ? fop : mixedOpLast && mixedOpLast.pool === G.poolKey ? mixedOpLast.op : ops[0];
+  if (!op) return allGoal();
+  mixedOpLast = { op, pool: G.poolKey };
+  const g = opGoal(op);
+  if (g) return Object.assign(g, { mixed: true });
+  const n = E.opMasteryPool(op).length;   // every way of this operation is mastered (and celebrated): its Advanced meter, full
+  return { op, kind: "family", got: n, tot: n, mixed: true };
 }
 // Joe t507u: meter sounds, by facts LEFT in the current goal (first way, Advanced, All Facts), once per fact mastered, 100 ms behind the
 // explode boom. Same synth, so the sound setting mutes them. Fixed pitch every time, so they never sound like the answers' rising notes:
@@ -697,17 +710,22 @@ function renderMast() {
   const el = $("#h-mast"); if (!el) return;
   const g = hudGoal(); el.hidden = !g; if (!g) return;
   const pct = g.tot ? Math.max(0, Math.min(100, g.got / g.tot * 100)) : 0, nm = MAST_NAME[g.op] || "";
-  // Joe t507u: "Addition Facts Mastered 12/45", then "Advanced Addition Facts Mastered 60/135"; "All Facts Mastered N/M" on mixed rounds / the duel.
+  // Joe t507u: "Addition Facts Mastered 12/45", then "Advanced Addition Facts Mastered 60/135". Mixed rounds / the duel show the current problem's operation (mixedGoal).
   // Short forms ("Addition", "Adv. Addition", "All Facts") take over when the long one would not fit on the top row.
   const long = g.kind === "first" ? nm + " Facts Mastered" : g.kind === "family" ? "Advanced " + nm + " Facts Mastered" : g.kind === "alladv" ? "All Advanced Facts Mastered" : "All Facts Mastered";
   const short = g.kind === "first" ? nm : g.kind === "family" ? "Adv. " + nm : g.kind === "alladv" ? "All Adv. Facts" : "All Facts";
   el.querySelector(".hmi").textContent = g.op ? E.OPS[g.op] : "💥";
   el.querySelector(".hgl").textContent = long; el.querySelector("b").textContent = g.got + "/" + g.tot;
-  el.querySelector(".mastfill").style.width = pct.toFixed(2) + "%";
+  // mixed levels: a switch to another operation's meter jumps straight to its fill (no slide that looks like progress) and never bursts
+  const swap = !!(g.mixed && mastPrev && mastPrev.uid === Progress.cur && mastPrev.op !== g.op), fill = el.querySelector(".mastfill");
+  if (swap) fill.style.transition = "none";
+  fill.style.width = pct.toFixed(2) + "%";
+  if (swap) { void fill.offsetWidth; fill.style.transition = ""; }
   el.classList.toggle("full", g.got >= g.tot); el.dataset.goal = g.op ? g.op + "-" + g.kind : g.kind === "alladv" ? "alladv" : "all";
   const togo = g.tot - g.got, key = el.dataset.goal;
   if (mastPrev && mastPrev.key === key && mastPrev.uid === Progress.cur && g.got > mastPrev.got && g.got - mastPrev.got <= 3) { if (togo <= 0) mastCharge(); else if (togo <= 10) mastChime(); else if (togo <= 20) mastDing(); }
-  mastPrev = { key, got: g.got, uid: Progress.cur }; el.dataset.near = togo <= 0 ? "full" : togo <= 3 ? "hot" : togo <= 10 ? "pulse" : togo <= 20 ? "glow" : "";   // by facts left, like the sounds
+  const quiet = togo <= 0 && (swap || (g.mixed && el.dataset.near === "fullq"));   // a full meter switched back into view: steady glow, no burst
+  mastPrev = { key, got: g.got, uid: Progress.cur, op: g.op }; el.dataset.near = togo <= 0 ? (quiet ? "fullq" : "full") : togo <= 3 ? "hot" : togo <= 10 ? "pulse" : togo <= 20 ? "glow" : "";   // by facts left, like the sounds
   el.querySelector(".mastfill").style.setProperty("--mw", (el.querySelector(".mastbar").clientWidth || 80) + "px");   // the All Facts strip spans the whole bar, so its colors don't squash as it fills
   el.setAttribute("aria-valuemax", String(g.tot)); el.setAttribute("aria-valuenow", String(g.got)); el.setAttribute("aria-label", long + ": " + g.got + " of " + g.tot);
   const hd = el.closest("header"), chips = hd && hd.querySelector(".chips"), left = hd && hd.querySelector(".hleft");
@@ -3434,7 +3452,7 @@ function duelNext() {   // the next fact (unmastered ones first; a mixed review 
   const D = G.D; if (!D) return;
   const f = E.pick(G.st, G.pool, G.rng, G.poolKey);
   G.cur = { f, pos: f.pos, t0: gnow(), entry: "", graded: false, wrongs: 0, step: f.review ? 0 : (G.st.m[f.id] || 0), fixed: null, review: !!f.review };
-  G.busy = false; renderEq(); duelTimer();
+  G.busy = false; renderEq(); renderMast(); duelTimer();   // renderMast: mixed duels switch the meter to this problem's operation
 }
 function duelSubmit() {
   const c = G.cur, D = G.D; if (!c || !D || D.phase !== "fight" || G.busy || G.overlay || c.entry === "") return;

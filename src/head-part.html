@@ -861,6 +861,7 @@ header.hud .hmast[data-near="pulse"] .mastfill::after, header.hud .hmast[data-ne
   box-shadow:-5px 3px 0 #fff, -10px 0 0 rgba(255,255,255,.8), -3px 5px 0 rgba(255,255,255,.7), -14px 4px 0 #fff; animation:mastSpark .45s steps(2, end) infinite; }
 header.hud .hmast[data-near="pulse"] .mastfill::after { animation-duration:.9s; }
 header.hud .hmast[data-near="full"] .mastbar { box-shadow:2px 2px 0 #000, 0 0 10px 3px var(--gc); animation:mastBurst .9s ease-out 1; }
+header.hud .hmast[data-near="fullq"] .mastbar { box-shadow:2px 2px 0 #000, 0 0 10px 3px var(--gc); }   /* mixed levels: a full meter switched back into view, no second burst */
 @keyframes mastSwell { 0%, 100% { transform:scale(1); box-shadow:2px 2px 0 #000, 0 0 5px 1px var(--gc); } 50% { transform:scale(1.03); box-shadow:2px 2px 0 #000, 0 0 9px 2px var(--gc); } }
 @keyframes mastThrob { 0%, 100% { transform:scale(1); } 50% { transform:scale(1.06); } }
 @keyframes mastSpark { 0% { opacity:1; } 50% { opacity:.25; } 100% { opacity:1; } }
