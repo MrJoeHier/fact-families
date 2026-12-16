@@ -11232,7 +11232,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "764fc56b023c"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "6a8063767458"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
@@ -11698,21 +11698,23 @@ Object.assign(DUEL_BG, { hall: p2BgHall, stairs: p2BgStairs, wall: p2BgWall, bri
 // EASE frames (faster answers push harder; 3 fast in a row = a wheelie, the biggest push). A wrong answer is a small nudge back,
 // and 6 s with no answer just brings the next problem (no push). The road curves up from the bottom-left and rounds out to a flat
 // near the right: reaching the flat wins the screen, Rex pedals off to the right by himself and the next, steeper screen opens.
-// Rolling back past the left edge = he rolls off the screen and tries that screen again (no lives lost). The top of screen 4 is
+// Rolling back past the left edge = he rolls off the back of the screen onto the previous hill (hill 1: starts over; no lives lost). The top of screen 4 is
 // Grandpa's house: "You made it! Click to start Part 2!" -> p2GoTitle({ test }) (the Part 2 title, then Rex arrives at Grandpa's).
-// Tuning (simulated, answers 2-3 s apart, 1 in 10 wrong): hill 1 ~6-7 right answers and no roll back; hill 2 ~9-10 (rolls back up to
-// ~3.6 px/s, about 1/60 of the screen a second); hill 3 ~10-13 (~6.6 px/s); hill 4 ~10-18 (~9.6 px/s; a 3.5 s average usually rolls off).
+// Tuning (Joe t553u; simulated, answers 2-3 s apart, 1 in 10 wrong): hill 1 ~6-7 right answers, no roll back; hill 2 ~7-11 (rolls back
+// up to ~4 px/s); hill 3 ~7-17 (~8 px/s); hill 4 ~6-18 (~11 px/s; a 3.5 s average usually rolls back to hill 3). Rolling off the left edge
+// drops him back onto the previous hill (just below its flat top, still rolling backward); hill 1 starts over.
 const P2_BK_SCR = [
-  { rise: 10, g: 0, push: 0.50, flat: 186, sign: ["TO GRANDPA'S", "HOUSE"], sx: 66 },
-  { rise: 24, g: 0.0012, push: 0.62, flat: 186, sign: ["KEEP", "GOING!"], sx: 66 },
-  { rise: 38, g: 0.0022, push: 0.76, flat: 184, sign: ["HALF WAY", "THERE!"], sx: 66 },
-  { rise: 50, g: 0.0032, push: 0.90, flat: 172, sign: ["HOME OF", "REGINALD RANGER"], sx: 124, top: true }];
-const P2_BK = { DRAG: 0.02, START: 40, LOSE: -6, EASE: 16, BASE: 90, X0: -10, RAMP: 60, OUT: 46, BACK: 0.2, STOP: 192,
+  // Joe t553u: much steeper, each hill steeper than the last (steepest part ~11, 17, 26 and 45 degrees); x0/ramp = where the road curves up, out = the round-off into the flat top
+  { rise: 30, x0: -10, ramp: 50, out: 40, g: 0, push: 0.52, flat: 186, sign: ["TO GRANDPA'S", "HOUSE"], sx: 66 },
+  { rise: 44, x0: 0, ramp: 40, out: 36, g: 0.0014, push: 0.66, flat: 180, sign: ["KEEP", "GOING!"], sx: 66 },
+  { rise: 56, x0: 20, ramp: 34, out: 32, g: 0.0026, push: 0.80, flat: 170, sign: ["HALF WAY", "THERE!"], sx: 70 },
+  { rise: 60, x0: 66, ramp: 16, out: 18, g: 0.0038, push: 0.96, flat: 144, sign: ["HOME OF", "REGINALD RANGER"], sx: 124, post: 158, top: true }];
+const P2_BK = { DRAG: 0.02, START: 40, LOSE: -6, EASE: 16, BASE: 90, BACK: 0.2, STOP: 188, BACKIN: 14, BACKV: 0.6,
   MULT: { flip: 1.45, spin: 1.2, rex: 1, clash: 0.8 } };
 function p2BkPath(scr) {   // the road on a screen: height and slope (0-1 of the steepest part) for x = -64 .. 288
   const S = P2_BK_SCR[scr - 1]; if (S.tab) return S.tab;
   const n = 353, sf = new Float32Array(n), y = new Float32Array(n), sm = u => u * u * (3 - 2 * u); let h = 0;
-  for (let i = 0; i < n; i++) { const x = i - 64; sf[i] = x < P2_BK.X0 ? 0 : x < P2_BK.X0 + P2_BK.RAMP ? sm((x - P2_BK.X0) / P2_BK.RAMP) : x < S.flat - P2_BK.OUT ? 1 : x < S.flat ? sm((S.flat - x) / P2_BK.OUT) : 0; h += sf[i]; y[i] = h; }
+  for (let i = 0; i < n; i++) { const x = i - 64; sf[i] = x < S.x0 ? 0 : x < S.x0 + S.ramp ? sm((x - S.x0) / S.ramp) : x < S.flat - S.out ? 1 : x < S.flat ? sm((S.flat - x) / S.out) : 0; h += sf[i]; y[i] = h; }
   for (let i = 0; i < n; i++) y[i] = P2_BK.BASE - y[i] / h * S.rise;
   return (S.tab = { sf, y, k: S.rise / h });
 }
@@ -11740,17 +11742,21 @@ function p2BikePhys() {   // one 60 fps frame of Bike Hill
   if (D.phase === "enter") { if (a && a.kind === "enter") { const u = Math.min(1, a.t / 80); k.x = -18 + (P2_BK.START + 18) * (1 - (1 - u) * (1 - u)); } }
   else if (D.phase === "fight") {
     let add = 0; k.q = k.q.filter(p => { add += p[1]; return --p[0] > 0; });
-    const sf = p2BkSf(T, k.x), grav = k.x < P2_BK.X0 + P2_BK.RAMP ? Math.max(0.5, sf) : sf;   // (a floor on the low curve, so a stall there still rolls back)
-    k.v = Math.max(-3, Math.min(3, (k.v + add - S.g * grav) * (1 - P2_BK.DRAG))); k.x += k.v;
+    const sf = p2BkSf(T, k.x), grav = k.x < S.x0 + S.ramp ? Math.max(0.5, sf) : sf, sl = sf * T.k;   // (a floor on the low curve, so a stall there still rolls back)
+    k.v = Math.max(-3, Math.min(3, (k.v + add - S.g * grav) * (1 - P2_BK.DRAG))); k.x += k.v / Math.sqrt(1 + sl * sl);   // v is speed ALONG the road (slower across, on the steep parts)
     if (k.wait > 0 && --k.wait === 0 && G.busy && D.phase === "fight") duelNext();
     if (k.x >= S.flat) ev = k.scr >= 4 ? "top" : "screen"; else if (k.x < P2_BK.LOSE) ev = "lose";
   }
   else if (D.phase === "scrwin") { k.v += (1.4 - k.v) * 0.05; k.x += k.v; if (k.x > DUEL_W + 20) ev = "next"; }
+  else if (D.phase === "reenter") {   // Joe t553u: back on the previous hill, coming in from its right side, still rolling backward
+    const x1 = S.flat - P2_BK.BACKIN, x2 = DUEL_W + 14; k.x -= P2_BK.BACKV + 1.0 * Math.max(0, (k.x - x1) / (x2 - x1));
+    if (k.x <= x1) { k.x = x1; ev = "rolled"; }
+  }
   else if (D.phase === "lose") { k.v = Math.min(k.v, -0.5) - 0.05; k.x += k.v; }
   else if (D.phase === "win" || D.phase === "done") { const want = k.x < P2_BK.STOP - 14 ? 0.9 : Math.max(0, (P2_BK.STOP - k.x) * 0.06); k.v += (want - k.v) * 0.12; k.x += k.v; }
-  if (D.phase === "fight" || D.phase === "lose") k.v = k.v; else k.v = k.x - x0;
+  if (D.phase !== "fight" && D.phase !== "lose") k.v = k.x - x0;
   k.dist += k.x - x0; if (k.x > x0) k.ped = (k.ped || 0) + (k.x - x0) / 3;   // the pedals only turn going forward (rolling back, his feet stay still)
-  if (ev === "top") duelWin(); else if (ev === "screen") p2BikeScreenWon(); else if (ev === "lose") p2BikeLose(); else if (ev === "next") p2BikeNextScreen();
+  if (ev === "top") duelWin(); else if (ev === "screen") p2BikeScreenWon(); else if (ev === "lose") p2BikeLose(); else if (ev === "next") p2BikeNextScreen(); else if (ev === "rolled") { D.phase = "fight"; k.v = -P2_BK.BACKV; k.q = []; k.wait = 0; D.run = []; duelNext(); }
 }
 function p2BikeScreenWon() {
   const D = G.D, k = D.bk; D.phase = "scrwin"; G.cur = null; G.busy = true; k.q = []; k.wait = 0; renderEq(); SFX.level(); if (D.stats) D.stats.levels++;
@@ -11758,11 +11764,17 @@ function p2BikeScreenWon() {
   setMsg(k.scr === 3 ? "Over the top! One more hill, the steepest one!" : "Over the top! " + (4 - k.scr) + " more hills to Grandpa's.", "quick");
 }
 function p2BikeNextScreen() { const D = G.D, k = D.bk; k.scr++; k.x = -18; k.v = 0; k.dist = 0; D.phase = "enter"; duelHeader(); duelHint(); duelAnim("enter", 110, p2BikeGo); }
-function p2BikeLose() {   // rolled back past the left edge: he rolls off the screen, then tries the same hill again
-  const D = G.D, k = D && D.bk; if (!k) return;
+function p2BikeLose() {   // Joe t553u: rolled back past the left edge: he rolls off the back of the screen and lands on the PREVIOUS hill
+  const D = G.D, k = D && D.bk; if (!k) return;   // (just below its flat top, still rolling back: climb back up to win it again). Hill 1 starts over at the bottom. No lives lost.
   D.phase = "lose"; G.cur = null; G.busy = true; k.q = []; k.wait = 0; renderEq(); SFX.bump(); if (D.stats) D.stats.restarts++;
-  k.lab = { text: "WHOA!", col: "#ff8a6a", t: 70 }; setMsg("Whoa! Rex rolled back down. Try this hill again, and keep the answers coming!", "bad");
-  duelAnim("p2roll", 80, () => { k.lab = { text: "TRY AGAIN!", col: "#ffd23f", t: 80 }; k.x = -18; k.v = 0; k.dist = 0; D.phase = "enter"; duelAnim("enter", 110, p2BikeGo); });
+  const back = k.scr > 1;
+  k.lab = { text: "WHOA!", col: "#ff8a6a", t: 70 };
+  setMsg(back ? "Whoa! Rex rolled all the way back to hill " + (k.scr - 1) + ". Pedal back up!" : "Whoa! Rex rolled back down. Try this hill again, and keep the answers coming!", "bad");
+  duelAnim("p2roll", 80, () => {
+    k.dist = 0;
+    if (back) { k.scr--; k.x = DUEL_W + 14; k.v = -(P2_BK.BACKV + 1); D.phase = "reenter"; D.anim = null; k.lab = { text: "BACK TO HILL " + k.scr + "!", col: "#ff8a6a", t: 110 }; duelHeader(); return; }
+    k.lab = { text: "TRY AGAIN!", col: "#ffd23f", t: 80 }; k.x = -18; k.v = 0; D.phase = "enter"; duelAnim("enter", 110, p2BikeGo);
+  });
 }
 function p2BikeTop() {   // the top of screen 4: Rex rolls up to Grandpa's house
   const D = G.D, k = D.bk; D.phase = "win"; G.busy = true; k.q = []; k.wait = 0; k.lab = null;
@@ -11792,9 +11804,9 @@ function p2BikeDraw() {
   for (let x = 3; x < W; x += 7) { const y = Y(x); R(x, y + 7 + (x * 13) % 9, 2, 1, "#2f7a2a"); if (x % 11 === 0) R(x + 1, y + 1, 1, 1, "#a8936a"); if (x % 5 === 0) R(x, y - 2, 1, 1, "#3f8a36"); }
   for (let x = 20; x < W; x += 47) { const y = Y(x); R(x, y + 6, 1, 1, "#ffe08a"); R(x + 9, y + 9, 1, 1, "#ff9ad0"); R(x + 4, y + 11, 6, 2, "#2f7a2a"); R(x + 5, y + 10, 4, 1, "#3f8a36"); }
   // the sign (screens 1-3: at the start of the road; screen 4: at the top, by Grandpa's house)
-  { const sx = S.sx, sy = Y(sx), L = S.sign; b.font = K.fontS;
-    const w = Math.ceil(Math.max(...L.map(l => b.measureText(l).width))) + 8, bh = 3 + 7 * L.length, bx = Math.round(sx - w / 2), by = sy - (S.top ? 10 : 14) - bh;
-    R(sx - 1, by + bh, 3, sy - by - bh + 1, "#6b4a2a"); R(sx - 1, by + bh, 1, sy - by - bh + 1, "#4a3018");
+  { const sx = S.sx, px = S.post || sx, sy = Y(px), L = S.sign; b.font = K.fontS;
+    const w = Math.ceil(Math.max(...L.map(l => b.measureText(l).width))) + 8, bh = 3 + 7 * L.length, bx = Math.round(sx - w / 2), by = sy - (S.top ? 3 : 14) - bh;
+    R(px - 1, by + bh, 3, sy - by - bh + 1, "#6b4a2a"); R(px - 1, by + bh, 1, sy - by - bh + 1, "#4a3018");
     R(bx - 1, by - 1, w + 2, bh + 2, "#3a2a1a"); R(bx, by, w, bh, "#c8a06a"); R(bx, by, w, 1, "#e8c890"); R(bx, by + bh - 1, w, 1, "#a07a48");
     b.fillStyle = "#3a2a1a"; L.forEach((l, i) => b.fillText(l, Math.round(sx - b.measureText(l).width / 2), by + 7 + 7 * i)); }
   // screen 4: the edge of Grandpa's log house at the top of the hill (8-bit), smoke from the chimney
@@ -11819,10 +11831,11 @@ function p2BikeDraw() {
   K.spr(b, K.SPR.stand.slice(0, 11), -5, -22, false, REX_KID_PAL); K.spr(b, INTRO_SPR.hat, -7, -24, false, INTRO_PAL);
   b.strokeStyle = "#3b4a6b"; b.beginPath(); b.moveTo(0, -11); b.lineTo(p1[0], p1[1]); b.stroke(); b.fillStyle = "#1a1a1a"; b.fillRect(Math.round(p1[0]) - 1, Math.round(p1[1]), 2, 1);
   b.restore();
-  if (D.phase === "fight" && k.v < -0.15 && f % 6 < 3) { R(Math.round(x) + 12, Math.round(y) - 6, 3, 1, "#ffffff"); R(Math.round(x) + 14, Math.round(y) - 10, 2, 1, "#ffffff"); }   // little "rolling back" streaks
+  if ((D.phase === "fight" || D.phase === "reenter") && k.v < -0.15 && f % 6 < 3) { R(Math.round(x) + 12, Math.round(y) - 6, 3, 1, "#ffffff"); R(Math.round(x) + 14, Math.round(y) - 10, 2, 1, "#ffffff"); }   // little "rolling back" streaks
   if (k.q.length && f % 4 < 2) { R(Math.round(x) - 13, Math.round(y) - 3, 2, 2, "#e8dcc0"); R(Math.round(x) - 16, Math.round(y) - 1, 2, 2, "#e8dcc0"); }   // dust kicked up by a push
   if (a && a.kind === "p2roll" && a.t < 60) duelDust(b, Math.max(4, x), y, a.t + 20);
-  duelBoard(!!(G.cur && D.phase === "fight"), x > 108 ? 0 : W, 0);   // the board sits on the side away from the rider
+  // the board sits on the side away from the rider, and rises out of the way when he is high up a steep hill (Joe t553u)
+  { const lift = Math.max(0, Math.min(1, (46 - (y - 26)) / 18)); k.lift = (k.lift || 0) + (lift - (k.lift || 0)) * 0.15; duelBoard(!!(G.cur && D.phase === "fight"), x > 108 ? 0 : W, k.lift > 0.02 ? k.lift : 0); }
   // words in the scene
   let lab = k.lab;
   if (D.phase === "enter" && a && a.t > 10) lab = lab || { text: k.scr === 1 ? "BIKE HILL" : "HILL " + k.scr + " OF 4", col: "#ffd23f" };

@@ -131,7 +131,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(1800); shot("cabin.png")
         tx = cine_through()
         alltx = " | ".join(tx)
-        check("Barnacle Bart" in alltx and "Help! Help! Save me!" in alltx, "cabin + raid scenes: Grandpa starts the Barnacle Bart story; Rosabella calls for help")
+        check("Barnacle Bart" in alltx and ("Help! Let go of me!" in alltx or "Help! Somebody help me!" in alltx), "cabin + raid scenes: Grandpa starts the Barnacle Bart story; Rosabella calls for help")   # the new kidnap scene's lines (e9371ca)
         check(until("__FF.G.screen === 'map' && !!document.querySelector('.p2map') && __FF.p2.G.part === 2", 6000), "after the story: the map slides over to the West map")
         page.wait_for_timeout(900)
         check(ev("document.querySelectorAll('.p2map .stop[data-stop]').length") == 11, "West map: 10 landmarks + the castle")
