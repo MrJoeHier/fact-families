@@ -110,6 +110,10 @@ body.duel #duelwrap #plaque.up1 { box-shadow:inset 0 0 18px rgba(255,182,39,.28)
 body.duel #duelwrap #plaque.up2 { box-shadow:inset 0 0 18px rgba(255,90,31,.28), 0 0 0 2px #1f140b, 0 0 0 5px #ff5a1f, 0 0 0 6px #1f140b, 0 0 18px rgba(255,90,31,.75); }
 /* Joe t554u: Bike Hill's board is smaller and sits high in the sky, on the side away from Rex */
 body.bikeduel #duelwrap #plaque { top:12.5%; height:18%; width:40%; transition:left .12s ease, opacity .15s; }
+body.bikeduel #stage { justify-content:flex-end; }   /* Joe t576u: the bike scene fills the play panel edge to edge; message + progress bar sit on its grass */
+body.bikeduel #duelwrap { position:absolute; inset:0; width:auto; height:auto; max-width:none; z-index:0; }
+body.bikeduel #duelwrap #duelcv { width:100%; height:100%; border-radius:0; box-shadow:none; }
+body.bikeduel #stage > #msg, body.bikeduel #stage > #conq { position:relative; z-index:1; }
 body.duel #duelwrap #plaque.noq { opacity:0; visibility:hidden; }
 body.duel #duelwrap #tag { display:none; }
 @keyframes duelshake { 0%,100% { transform:translateX(-50%); } 20% { transform:translateX(calc(-50% - 8px)); } 40% { transform:translateX(calc(-50% + 7px)); } 60% { transform:translateX(calc(-50% - 5px)); } 80% { transform:translateX(calc(-50% + 3px)); } }
@@ -10668,7 +10672,8 @@ function duelFit() {
   const cs = getComputedStyle(st), pw = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const other = [$("#msg"), $("#conq")].reduce((n, el) => n + (el ? el.offsetHeight : 0), 0) + 3 * (parseFloat(cs.rowGap) || 10);
   const ph = st.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - other;
-  const dh = G.D && G.D.bike ? P2_BIKE_H : DUEL_H, w = Math.max(200, Math.min(pw, ph * DUEL_W / dh)), h = w * dh / DUEL_W;   // (the Bike Hill scene is taller, Joe t554u)
+  if (G.D && G.D.bike) { p2BikeFit(); fitEq(); return; }   // Joe t576u: Bike Hill fills the whole play panel (part2-part.js)
+  const dh = DUEL_H, w = Math.max(200, Math.min(pw, ph * DUEL_W / dh)), h = w * dh / DUEL_W;   // (the Bike Hill scene is taller, Joe t554u)
   wrap.style.width = Math.round(w) + "px"; wrap.style.height = Math.round(h) + "px"; fitEq();
 }
 // the board follows the middle of the fight (eased by CSS) and hides when there's no problem to answer
@@ -10704,7 +10709,7 @@ function duelStop(keepTest) {   // keepTest: the Arcade Test duel is won and goe
   if (!keepTest) duelTestRestore();
   cancelAnimationFrame(duelScreen.raf); G.D = null; G.busy = false; document.body.classList.remove("duel");
   const cv = document.getElementById("duelcv"); if (cv) cv.remove();
-  const pl = $("#plaque"), wrap = document.getElementById("duelwrap");
+  const pl = $("#plaque"), wrap = document.getElementById("duelwrap"); if (pl) { pl.style.top = ""; pl.style.width = ""; pl.style.height = ""; pl.style.opacity = ""; }
   if (wrap) { $("#stage").insertBefore(pl, wrap); wrap.remove(); }
   pl.classList.remove("noq"); pl.style.left = ""; pl.style.transform = ""; pl.style.transformOrigin = ""; fitEq();
 }
@@ -11341,7 +11346,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "905abc58f793"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "2dd7de9bf94c"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
@@ -11832,6 +11837,21 @@ function p2BkPath(scr) {   // the road on a screen: height and slope (0-1 of the
   for (let i = 0; i < n; i++) y[i] = P2_BK.BASE - y[i] / h * S.rise;
   return (S.tab = { sf, y, k: S.rise / h });
 }
+// Joe t576u: the bike scene fills the whole play panel edge to edge. The canvas is sized to the panel: on a wide panel it is wider than the
+// 224-wide hill (E extra columns each side: the flat top runs on off the left edge, the bottom road on off the right), on a tall panel the extra
+// is sky above. OY = where the hill's top row sits in the canvas (below the header strip), so the hill sits just above the message and progress bar.
+function p2BkE() { const L = G.D && G.D.bkL; return L ? L.E : 0; }
+function p2BikeFit() {
+  const D = G.D, wrap = document.getElementById("duelwrap"), cv = document.getElementById("duelcv"), st = $("#stage"), pl = $("#plaque"); if (!D || !wrap || !cv || !st) return;
+  document.body.classList.add("bikeduel"); wrap.style.width = ""; wrap.style.height = "";
+  const sr = st.getBoundingClientRect(), tops = [$("#msg"), $("#conq")].filter(e => e && e.offsetHeight).map(e => e.getBoundingClientRect().top);
+  const bo = tops.length ? Math.max(0, sr.bottom - Math.min(...tops) + 4) : 0, stW = Math.max(200, sr.width), stH = Math.max(150, sr.height);
+  const sc = Math.min(stW / DUEL_W, (stH - bo) / P2_BIKE_H), E = Math.max(0, Math.round((stW / sc - DUEL_W) / 2)), CW = DUEL_W + 2 * E, CH = Math.max(P2_BIKE_H, Math.round(stH / sc));
+  const OY = Math.max(P2_BIKE_TOP, Math.round(CH - bo / sc - (P2_BIKE_H - P2_BIKE_TOP)));
+  if (cv.width !== CW) cv.width = CW; if (cv.height !== CH) cv.height = CH; if (D.b) D.b.imageSmoothingEnabled = false;
+  const s = stW / CW; D.bkL = { E, CW, CH, OY, s };
+  if (pl) { pl.style.width = Math.round(92 * s) + "px"; pl.style.height = Math.round(30 * s) + "px"; pl.style.top = Math.round((P2_BIKE_TOP + 3) * s) + "px"; }
+}
 function p2BkY(T, x) { const u = Math.max(-64, Math.min(287.999, x)) + 64, i = Math.floor(u), f = u - i; return T.y[i] * (1 - f) + T.y[i + 1] * f; }
 function p2BkSf(T, x) { return T.sf[Math.max(0, Math.min(352, Math.round(x) + 64))]; }
 function p2BikeGo() { const D = G.D, k = D && D.bk; if (!k) return; k.x = P2_BK.START; k.v = 0; k.q = []; k.wait = 0; D.phase = "fight"; D.run = []; duelHeader(); duelNext(); }
@@ -11853,7 +11873,7 @@ function p2BikePhys() {   // one 60 fps frame of Bike Hill
   const S = P2_BK_SCR[k.scr - 1], T = p2BkPath(k.scr), a = D.anim, x0 = k.x;
   if (k.lab && --k.lab.t <= 0) k.lab = null; if (k.tilt > 0) k.tilt--;
   let ev = null;
-  if (D.phase === "enter") { if (a && a.kind === "enter") { const u = Math.min(1, a.t / 80); k.x = -18 + (P2_BK.START + 18) * (1 - (1 - u) * (1 - u)); } }
+  if (D.phase === "enter") { if (a && a.kind === "enter") { const u = Math.min(1, a.t / 80); const xs = -18 - p2BkE(); k.x = xs + (P2_BK.START - xs) * (1 - (1 - u) * (1 - u)); } }
   else if (D.phase === "fight") {
     let add = 0; k.q = k.q.filter(p => { add += p[1]; return --p[0] > 0; });
     const sf = p2BkSf(T, k.x), sl = sf * T.k;
@@ -11861,12 +11881,12 @@ function p2BikePhys() {   // one 60 fps frame of Bike Hill
     if (k.wait > 0 && --k.wait === 0 && G.busy && D.phase === "fight") duelNext();
     if (k.x >= S.flat) ev = k.scr >= 4 ? "top" : "screen"; else if (k.x < P2_BK.LOSEX && k.v < 0) ev = "lose";
   }
-  else if (D.phase === "scrwin") { k.v += (1.4 - k.v) * 0.05; k.x += k.v; if (k.x > DUEL_W + 20) ev = "next"; }
+  else if (D.phase === "scrwin") { k.v += (1.4 - k.v) * 0.05; k.x += k.v; if (k.x > DUEL_W + p2BkE() + 20) ev = "next"; }
   else if (D.phase === "reenter") {   // back on the previous hill, coming in from the left edge with his momentum, still rolling backward
     const x1 = S.flat - P2_BK.BACKIN; k.v = Math.min(k.v * 0.965, -P2_BK.BACKV); k.x += k.v;
     if (k.x <= x1) { k.x = x1; ev = "rolled"; }
   }
-  else if (D.phase === "lose") { k.v = Math.max(-P2_BK.RUNMAX, Math.min(k.v, -0.8) - P2_BK.RUNACC); k.x += k.v; if (k.x < P2_BK.GONE) ev = "gone"; }   // runaway: no drag, speeding up
+  else if (D.phase === "lose") { k.v = Math.max(-P2_BK.RUNMAX, Math.min(k.v, -0.8) - P2_BK.RUNACC); k.x += k.v; if (k.x < P2_BK.GONE - p2BkE()) ev = "gone"; }   // runaway: no drag, speeding up
   else if (D.phase === "win" || D.phase === "done") { const want = k.x < P2_BK.STOP - 14 ? 0.9 : Math.max(0, (P2_BK.STOP - k.x) * 0.06); k.v += (want - k.v) * 0.12; k.x += k.v; }
   if (D.phase !== "fight" && D.phase !== "lose" && D.phase !== "reenter") k.v = k.x - x0;
   k.dist += k.x - x0; k.ped = (k.ped || 0) + (k.x - x0) / 3 * (D.phase === "lose" ? 1.6 : 1);   // the pedals turn forward going up and spin BACKWARD rolling down
@@ -11887,7 +11907,7 @@ function p2BikeLose() {   // Joe t554u: he let go of the pedals: runaway down th
 }
 function p2BikeGone() {   // he is off the right edge: the previous hill appears (he comes in from its LEFT side, below the flat top); hill 1 starts over
   const D = G.D, k = D.bk; k.dist = 0;
-  if (k.scr > 1) { k.scr--; k.x = DUEL_W + 16; D.phase = "reenter"; D.anim = null; k.lab = { text: "BACK TO HILL " + k.scr + "!", col: "#ff8a6a", t: 110 }; duelHeader(); return; }
+  if (k.scr > 1) { k.scr--; k.x = DUEL_W + p2BkE() + 16; D.phase = "reenter"; D.anim = null; k.lab = { text: "BACK TO HILL " + k.scr + "!", col: "#ff8a6a", t: 110 }; duelHeader(); return; }
   k.lab = { text: "TRY AGAIN!", col: "#ffd23f", t: 80 }; k.x = -18; k.v = 0; D.phase = "enter"; duelAnim("enter", 110, p2BikeGo);
 }
 function p2BikeTop() {   // the top of screen 4: Rex rolls up to Grandpa's house
@@ -11907,19 +11927,20 @@ function p2BikeTop() {   // the top of screen 4: Rex rolls up to Grandpa's house
 function p2BikeDraw() {
   const D = G.D, b = D.b, f = D.f, a = D.anim, K = ArcadeKit, k = D.bk, W = DUEL_W, H = P2_BIKE_H, R = (x, y, w, h, c) => duelRect(b, c, x, y, w, h);
   if (!k) return;
-  if (D.cv.height !== H) { D.cv.height = H; duelFit(); }
+  if (!D.bkL) duelFit(); const Lb = D.bkL || { E: 0, CW: W, CH: H, OY: P2_BIKE_TOP, s: 1 }, E = Lb.E, CW = Lb.CW, OY = Lb.OY, HB = Lb.CH - OY;   // HB = scene rows down to the canvas bottom
   const S = P2_BK_SCR[k.scr - 1], T = p2BkPath(k.scr), Y = x => Math.round(p2BkY(T, x));
   // Joe t554u: everything in the picture is drawn mirrored (x = 0 is the bottom of the hill at the RIGHT edge); words come after the mirror
-  R(0, 0, W, P2_BIKE_TOP + 1, "#7cc4f2");
-  b.save(); b.translate(W, P2_BIKE_TOP); b.scale(-1, 1);
-  duelSkyBand(b, ["#7cc4f2", "#8dcdf3", "#9fd6f3", "#b3dff2", "#c8e6ee", "#e2f0e8"], 26); duelClouds(b, f, 16);
-  for (let x = 0; x < W; x += 4) { const hy = Math.round(70 + k.scr * 6 + 7 * Math.sin(x / 31 + k.scr) + 4 * Math.sin(x / 11 + k.scr * 2)); R(x, hy, 4, H - hy, "#9cc8c0"); R(x, hy, 4, 1, "#b8dcd2"); }
-  for (let x = 0; x < W; x += 4) { const hy = Math.round(92 + k.scr * 5 + 5 * Math.sin(x / 19 + k.scr * 3) + 3 * Math.sin(x / 7 + k.scr)); R(x, hy, 4, H - hy, "#6fae7a"); }
+  R(0, 0, CW, OY + 1, "#7cc4f2");
+  b.save(); b.translate(W + E, OY); b.scale(-1, 1);
+  const X0 = -E - 4 - ((-E - 4) % 4 + 4) % 4, X1 = W + E + 4;
+  ["#7cc4f2", "#8dcdf3", "#9fd6f3", "#b3dff2", "#c8e6ee", "#e2f0e8"].forEach((c, i) => R(-E, i * 26, W + 2 * E, 26, c)); duelClouds(b, f, 16);
+  for (let x = X0; x < X1; x += 4) { const hy = Math.round(70 + k.scr * 6 + 7 * Math.sin(x / 31 + k.scr) + 4 * Math.sin(x / 11 + k.scr * 2)); R(x, hy, 4, HB - hy, "#9cc8c0"); R(x, hy, 4, 1, "#b8dcd2"); }
+  for (let x = X0; x < X1; x += 4) { const hy = Math.round(92 + k.scr * 5 + 5 * Math.sin(x / 19 + k.scr * 3) + 3 * Math.sin(x / 7 + k.scr)); R(x, hy, 4, HB - hy, "#6fae7a"); }
   for (let i = 0; i < 7; i++) { const tx = (i * 37 + k.scr * 13) % W, ty = Math.round(92 + k.scr * 5 + 5 * Math.sin(tx / 19 + k.scr * 3) + 3 * Math.sin(tx / 7 + k.scr)); R(tx + 2, ty - 2, 1, 3, "#5a3a22"); R(tx, ty - 6, 5, 2, "#2f6e3a"); R(tx + 1, ty - 9, 3, 3, "#2f6e3a"); R(tx + 2, ty - 10, 1, 1, "#2f6e3a"); }
   // the road and the grass under it, one pixel column at a time
-  for (let x = 0; x < W; x++) { const y = Y(x); R(x, y - 1, 1, 1, "#3f8a36"); R(x, y, 1, 3, "#c8b48a"); R(x, y + 3, 1, 1, "#a8936a"); R(x, y + 4, 1, H - y - 4, "#4a9a40"); }
-  for (let x = 3; x < W; x += 7) { const y = Y(x); R(x, y + 7 + (x * 13) % 9, 2, 1, "#2f7a2a"); if (x % 11 === 0) R(x + 1, y + 1, 1, 1, "#a8936a"); if (x % 5 === 0) R(x, y - 2, 1, 1, "#3f8a36"); }
-  for (let x = 20; x < W; x += 47) { const y = Y(x); R(x, y + 6, 1, 1, "#ffe08a"); R(x + 9, y + 9, 1, 1, "#ff9ad0"); R(x + 4, y + 11, 6, 2, "#2f7a2a"); R(x + 5, y + 10, 4, 1, "#3f8a36"); }
+  for (let x = X0; x < X1; x++) { const y = Y(x); R(x, y - 1, 1, 1, "#3f8a36"); R(x, y, 1, 3, "#c8b48a"); R(x, y + 3, 1, 1, "#a8936a"); R(x, y + 4, 1, HB - y - 4, "#4a9a40"); }
+  for (let x = X0 + 3; x < X1; x += 7) { const y = Y(x); R(x, y + 7 + (x * 13) % 9, 2, 1, "#2f7a2a"); if (x % 11 === 0) R(x + 1, y + 1, 1, 1, "#a8936a"); if (x % 5 === 0) R(x, y - 2, 1, 1, "#3f8a36"); }
+  for (let x = X0 + 20; x < X1; x += 47) { const y = Y(x); R(x, y + 6, 1, 1, "#ffe08a"); R(x + 9, y + 9, 1, 1, "#ff9ad0"); R(x + 4, y + 11, 6, 2, "#2f7a2a"); R(x + 5, y + 10, 4, 1, "#3f8a36"); }
   // the sign board and post (the words are drawn later, unmirrored): screens 1-3 near the start of the road, screen 4 up by Grandpa's house
   const L = S.sign, sx = S.sx, sy = Y(sx); b.font = K.fontS;
   const sw = Math.ceil(Math.max(...L.map(l => l.length * 6))) + 8, sh = 3 + 7 * L.length, sby = sy - (S.top ? 5 : 14) - sh;
@@ -11953,23 +11974,24 @@ function p2BikeDraw() {
     for (let i = 0; i < n; i++) { const o = (f * 2 + i * 11) % 16, len = Math.round(3 + spd * 3); R(Math.round(x) + 10 + o, Math.round(y) - 4 - i * 4, len, 1, i % 2 ? "#ffffff" : "#dff3ff"); }
   }
   if (k.q.length && f % 4 < 2) { R(Math.round(x) + 13, Math.round(y) - 3, 2, 2, "#e8dcc0"); R(Math.round(x) + 16, Math.round(y) - 1, 2, 2, "#e8dcc0"); }   // dust kicked up behind a push
-  if (D.phase === "lose" && f % 3 === 0) duelDust(b, Math.max(4, Math.min(W - 4, x + 6)), y, 30 + (f % 30));
+  if (D.phase === "lose" && f % 3 === 0) duelDust(b, Math.max(4 - E, Math.min(W + E - 4, x + 6)), y, 30 + (f % 30));
   b.restore();
   // the problem board sits in the sky on the side away from Rex (he starts bottom right, so the board starts top left and moves over when he passes the middle)
   { const sxs = W - (x + Math.max(0, k.v) * 30); if (k.side === undefined || (k.side === 0 && sxs < 100) || (k.side === 1 && sxs > 122)) k.side = sxs < 112 ? 1 : 0; duelBoard(!!(G.cur && D.phase === "fight"), k.side ? W : 0, 0);
+    { const pl = $("#plaque"), lf = ((k.side ? CW - 5 - 46 : 5 + 46) / CW * 100).toFixed(1) + "%"; if (pl && pl.style.left !== lf) pl.style.left = lf; }   // (the full-panel canvas: hug the sides)
     // if the board is ever in Rex's way (the steep middle of hill 4), it goes see-through until he is past
     { const pl = $("#plaque"), cvr = D.cv.getBoundingClientRect(); let hit = false;
-      if (pl && cvr.width) { const p = pl.getBoundingClientRect(), sc = cvr.width / W, rx = cvr.left + (W - x) * sc, ry = cvr.top + (y + P2_BIKE_TOP) * sc; hit = !(rx + 12 * sc < p.left || rx - 12 * sc > p.right || ry + 2 * sc < p.top || ry - 26 * sc > p.bottom); }
+      if (pl && cvr.width) { const p = pl.getBoundingClientRect(), sc = cvr.width / CW, rx = cvr.left + (W + E - x) * sc, ry = cvr.top + (y + OY) * sc; hit = !(rx + 12 * sc < p.left || rx - 12 * sc > p.right || ry + 2 * sc < p.top || ry - 26 * sc > p.bottom); }
       if (pl) pl.style.opacity = hit ? "0.3" : ""; } }
   // words in the scene (not mirrored)
-  b.font = K.fontS; b.fillStyle = "#3a2a1a"; L.forEach((l, i) => b.fillText(l, Math.round(W - sx - l.length * 3), P2_BIKE_TOP + sby + 7 + 7 * i));
+  b.font = K.fontS; b.fillStyle = "#3a2a1a"; L.forEach((l, i) => b.fillText(l, Math.round(W + E - sx - l.length * 3), OY + sby + 7 + 7 * i));
   let lab = k.lab;
   if (D.phase === "enter" && a && a.t > 10) lab = lab || { text: k.scr === 1 ? "BIKE HILL" : "HILL " + k.scr + " OF 4", col: "#ffd23f" };
   if (D.phase === "win" || D.phase === "done") lab = { text: "YOU MADE IT!", col: "#ffd23f" };
-  if (lab && lab.text) duelLabel(b, lab.text, H - 8, lab.col);
+  if (lab && lab.text) { b.save(); b.translate(E, 0); duelLabel(b, lab.text, OY + 142, lab.col); b.restore(); }
   // HUD: which hill, and how far up each of the four
-  b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(0, 0, W, 10); b.font = K.fontS; b.fillStyle = "#ffd23f"; b.fillText("BIKE HILL " + k.scr + "/4", 4, 8);
-  for (let i = 0; i < 4; i++) { const bx = 4 + 70 + i * 0, bw = 20, bx2 = W - 4 - (4 - i) * 22, done = i < k.scr - 1 || D.phase === "win" || D.phase === "done" || D.phase === "scrwin" && i === k.scr - 1 ? 1 : i === k.scr - 1 ? Math.max(0, Math.min(1, (k.x - P2_BK.START) / (S.flat - P2_BK.START))) : 0;
+  b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(0, 0, CW, 10); b.font = K.fontS; b.fillStyle = "#ffd23f"; b.fillText("BIKE HILL " + k.scr + "/4", 4, 8);
+  for (let i = 0; i < 4; i++) { const bx = 4 + 70 + i * 0, bw = 20, bx2 = CW - 4 - (4 - i) * 22, done = i < k.scr - 1 || D.phase === "win" || D.phase === "done" || D.phase === "scrwin" && i === k.scr - 1 ? 1 : i === k.scr - 1 ? Math.max(0, Math.min(1, (k.x - P2_BK.START) / (S.flat - P2_BK.START))) : 0;
     R(bx2, 3, bw, 4, "#2a2a2a"); R(bx2 + bw - Math.round(bw * done), 3, Math.round(bw * done), 4, done >= 1 ? "#9ff07a" : "#ffd23f"); }   // (the bars fill from the right: the climb goes west)
 }
 
@@ -12288,7 +12310,7 @@ document.addEventListener("keydown", e => {   // the map arrow keys: [ and ] (or
   ".p2cine .ibox .iname{min-height:1em}#p2cv{width:100%;aspect-ratio:16 / 9;image-rendering:pixelated;image-rendering:crisp-edges;border:4px solid #1b2346;border-radius:6px;background:#000}";
   document.head.appendChild(st); }
 window.__FF = window.__FF || {};
-window.__FF.p2 = { p2BkY, p2BkPath, P2_BIKE_H, P2_BIKE_TOP, p2ArriveX, P2_ARR, p2GoTitle, p2TitleFinish, P2_BK, P2_BK_SCR, P2_GAME_NAME, P2_TITLE_SAY, P2Art, p2J, p2Enter, p2Leave, p2Unlocked, p2BikeStart, p2PlayTest, p2DuelTestStart, p2Cine, p2CineFinish, P2_SCENES, p2TransScene, p2SlideTo, mapScreen: (...a) => mapScreen(...a), arcScreen: (...a) => arcScreen(...a), duelScreen: (...a) => duelScreen(...a), teacherPanel: (...a) => teacherPanel(...a), arcTestMenu: (...a) => arcTestMenu(...a), P2_VAULT_HOOK, P2_NAMES, afterBeat: f => afterBeat(f), syncScene: () => syncScene(), get D() { return G.D; }, get cine() { return P2C; }, G };
+window.__FF.p2 = { p2BkY, p2BkPath, P2_BIKE_H, P2_BIKE_TOP, p2BkE, get bkL() { return G.D && G.D.bkL; }, p2ArriveX, P2_ARR, p2GoTitle, p2TitleFinish, P2_BK, P2_BK_SCR, P2_GAME_NAME, P2_TITLE_SAY, P2Art, p2J, p2Enter, p2Leave, p2Unlocked, p2BikeStart, p2PlayTest, p2DuelTestStart, p2Cine, p2CineFinish, P2_SCENES, p2TransScene, p2SlideTo, mapScreen: (...a) => mapScreen(...a), arcScreen: (...a) => arcScreen(...a), duelScreen: (...a) => duelScreen(...a), teacherPanel: (...a) => teacherPanel(...a), arcTestMenu: (...a) => arcTestMenu(...a), P2_VAULT_HOOK, P2_NAMES, afterBeat: f => afterBeat(f), syncScene: () => syncScene(), get D() { return G.D; }, get cine() { return P2C; }, G };
 // a returning player who was on the West map last time lands there again
 if (Progress.cur && Progress.cur.p2 && Progress.cur.p2.here === 2 && p2Unlocked()) G.part = 2;
 

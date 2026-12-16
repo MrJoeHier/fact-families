@@ -3391,7 +3391,8 @@ function duelFit() {
   const cs = getComputedStyle(st), pw = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const other = [$("#msg"), $("#conq")].reduce((n, el) => n + (el ? el.offsetHeight : 0), 0) + 3 * (parseFloat(cs.rowGap) || 10);
   const ph = st.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - other;
-  const dh = G.D && G.D.bike ? P2_BIKE_H : DUEL_H, w = Math.max(200, Math.min(pw, ph * DUEL_W / dh)), h = w * dh / DUEL_W;   // (the Bike Hill scene is taller, Joe t554u)
+  if (G.D && G.D.bike) { p2BikeFit(); fitEq(); return; }   // Joe t576u: Bike Hill fills the whole play panel (part2-part.js)
+  const dh = DUEL_H, w = Math.max(200, Math.min(pw, ph * DUEL_W / dh)), h = w * dh / DUEL_W;   // (the Bike Hill scene is taller, Joe t554u)
   wrap.style.width = Math.round(w) + "px"; wrap.style.height = Math.round(h) + "px"; fitEq();
 }
 // the board follows the middle of the fight (eased by CSS) and hides when there's no problem to answer
@@ -3427,7 +3428,7 @@ function duelStop(keepTest) {   // keepTest: the Arcade Test duel is won and goe
   if (!keepTest) duelTestRestore();
   cancelAnimationFrame(duelScreen.raf); G.D = null; G.busy = false; document.body.classList.remove("duel");
   const cv = document.getElementById("duelcv"); if (cv) cv.remove();
-  const pl = $("#plaque"), wrap = document.getElementById("duelwrap");
+  const pl = $("#plaque"), wrap = document.getElementById("duelwrap"); if (pl) { pl.style.top = ""; pl.style.width = ""; pl.style.height = ""; pl.style.opacity = ""; }
   if (wrap) { $("#stage").insertBefore(pl, wrap); wrap.remove(); }
   pl.classList.remove("noq"); pl.style.left = ""; pl.style.transform = ""; pl.style.transformOrigin = ""; fitEq();
 }

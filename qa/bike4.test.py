@@ -42,12 +42,20 @@ with sync_playwright() as p:
         READY = "(() => { const D = __FF.G.D; return !!(D && D.bk && D.phase === 'fight' && !__FF.G.busy && __FF.cur()); })()"
         def overlap():
             return ev("""(() => { const D = __FF.G.D, k = D && D.bk, pl = document.getElementById('plaque'), cv = document.getElementById('duelcv'); if (!k || !pl || !cv || pl.classList.contains('noq') || (pl.style.opacity !== '' && +pl.style.opacity < 0.5)) return false;
-              const c = cv.getBoundingClientRect(), p = pl.getBoundingClientRect(), s = c.width / 224, T = __FF.p2.p2BkPath(k.scr), y = __FF.p2.p2BkY(T, k.x);
-              const rx = c.left + (224 - k.x) * s, ry = c.top + (y + __FF.p2.P2_BIKE_TOP) * s, r = { l: rx - 12 * s, r: rx + 12 * s, t: ry - 26 * s, b: ry + 2 * s };
+              const c = cv.getBoundingClientRect(), p = pl.getBoundingClientRect(), L = __FF.p2.bkL, s = c.width / L.CW, T = __FF.p2.p2BkPath(k.scr), y = __FF.p2.p2BkY(T, k.x);
+              const rx = c.left + (224 + L.E - k.x) * s, ry = c.top + (y + L.OY) * s, r = { l: rx - 12 * s, r: rx + 12 * s, t: ry - 26 * s, b: ry + 2 * s };
               const m = 3 * s; return !(r.r < p.left + m || r.l > p.right - m || r.b < p.top + m || r.t > p.bottom - m); })()   // (a few px of graze for a frame or two at the steepest middle is fine)""")
         bad_overlap = []; bad_hud = []
+        def fill_check(when):   # Joe t576u: the bike scene fills the whole play panel edge to edge (no inset box), the message + progress bar sit on its grass
+            f = ev("""(() => { const c = document.getElementById('duelcv').getBoundingClientRect(), w = document.getElementById('work').getBoundingClientRect(), L = __FF.p2.bkL,
+              m = document.getElementById('msg').getBoundingClientRect(), q = document.getElementById('conq').getBoundingClientRect(), T = __FF.p2.p2BkPath(1);
+              const roadBottom = c.top + (__FF.p2.p2BkY(T, 0) + L.OY) * c.width / L.CW;
+              return { d: [c.left - w.left, c.top - w.top, w.right - c.right, w.bottom - c.bottom].map(v => Math.round(v)), L, q: [q.top, q.bottom, w.bottom], roadBottom, msgTop: Math.min(m.height ? m.top : 1e9, q.top) }; })()""")
+            check(all(abs(v) <= 2 for v in f["d"]), "%s: the bike scene fills the play panel edge to edge (gaps %s, layout %s)" % (when, f["d"], f["L"]))
+            check(f["q"][1] <= f["q"][2] + 1, "%s: the progress bar is on screen (%s)" % (when, f["q"]))
+            check(f["roadBottom"] <= f["msgTop"] + 2, "%s: the road at the bottom right is above the message and progress bar (%s / %s)" % (when, round(f["roadBottom"]), round(f["msgTop"])))
         def hud_overlap():   # the problem board must sit fully below the header strip (BIKE HILL n/4 + the hill meter)
-            return ev("(() => { const pl = document.getElementById('plaque'), cv = document.getElementById('duelcv'); if (!pl || !cv || pl.classList.contains('noq')) return false; const c = cv.getBoundingClientRect(), p = pl.getBoundingClientRect(); return p.top < c.top + 10 * c.width / 224 + 1; })()")
+            return ev("(() => { const pl = document.getElementById('plaque'), cv = document.getElementById('duelcv'); if (!pl || !cv || pl.classList.contains('noq')) return false; const c = cv.getBoundingClientRect(), p = pl.getBoundingClientRect(); return p.top < c.top + 10 * c.width / __FF.p2.bkL.CW + 1; })()")
         def bk(): return ev("(() => { const k = __FF.G.D && __FF.G.D.bk; return k && { scr: k.scr, x: k.x, v: k.v, phase: __FF.G.D.phase }; })()")
         def climb(n, ms=900, stop="false"):
             for _ in range(n):
@@ -72,7 +80,8 @@ with sync_playwright() as p:
         check(ev("__FF.p2.P2_BIKE_H") >= 140, "the bike scene is taller than the duel scene")
         ev("__FF.p2.p2BikeStart(true, 1)"); until("!!__FF.G.D && !!__FF.G.D.bk")
         cvr = ev("(() => { const c = document.getElementById('duelcv'); return [c.width, c.height, c.getBoundingClientRect().width, c.getBoundingClientRect().height, innerWidth, innerHeight]; })()")
-        check(cvr[1] >= 160 and cvr[3] / cvr[2] > 0.6, "canvas is tall (%s)" % cvr); ev("__FF.duelStop()")
+        fill_check("hill 1 start")
+        ev("__FF.duelStop()")
 
         print("-- hill 1: pushes are smooth, only a slow roll back")
         ev("__FF.p2.p2BikeStart(true, 1)")
@@ -88,8 +97,9 @@ with sync_playwright() as p:
         check(until("__FF.G.D.phase === 'lose'", 6000), "hill 1: rolled back past the line (runaway)")
         check(until("__FF.G.D.bk.x < -20", 4000), "hill 1: he rolls off the RIGHT edge"); ev("__FF.hold('pause', false)")
         check(until(READY, 12000) and bk()["scr"] == 1 and abs(bk()["x"] - 44) < 3, "hill 1 starts over from the bottom (%s)" % bk())
-        climb(3); page.wait_for_timeout(300); shot("bike6-s1.png")
+        climb(3); page.wait_for_timeout(300); shot("bike7-s1.png")
         check(climb(30, stop="__FF.G.D && __FF.G.D.phase === 'scrwin'"), "hill 1 won at the flat")
+        until("__FF.G.D.bk.x > __FF.p2.P2_BK_SCR[0].flat + 14", 3000); ev("__FF.hold('pause', true)"); shot("bike7-s1-top.png"); fill_check("hill 1 flat top"); ev("__FF.hold('pause', false)")
         check(until("__FF.G.D.bk.x > 200", 5000), "he pedals off to the right by himself")
         check(until("__FF.G.D.bk.scr === 2 && __FF.G.D.phase === 'enter'", 6000), "hill 2 opens")
         check(until(READY, 9000) and abs(bk()["x"] - 44) < 3, "hill 2 starts at the bottom-left")
@@ -97,11 +107,11 @@ with sync_playwright() as p:
         print("-- hill 2: rolls back faster than hill 1 while waiting")
         a = bk()["x"]; page.wait_for_timeout(1200); bb = bk()
         check(bb["x"] < a - 1 and bb["v"] < 0 and (a - bb["x"]) > h1b, "hill 2: the bike rolls back while you think, faster than hill 1 (%.1f -> %.1f px vs %.1f, v %.3f)" % (a, bb["x"], h1b, bb["v"]))
-        climb(4); page.wait_for_timeout(250); shot("bike6-s2.png")
+        climb(4); page.wait_for_timeout(250); shot("bike7-s2.png")
         print("-- hill 3")
         ev("__FF.duelStop(); __FF.p2.p2BikeStart(true, 3)"); check(until(READY, 9000) and bk()["scr"] == 3, "teacher/test start on hill 3")
         a = bk()["x"]; page.wait_for_timeout(1000); r3 = a - bk()["x"]
-        climb(5); page.wait_for_timeout(250); shot("bike6-s3.png")
+        climb(5); page.wait_for_timeout(250); shot("bike7-s3.png")
         print("-- hill 4: roll off the left edge -> back onto hill 3 from its right side")
         ev("__FF.duelStop(); __FF.p2.p2BikeStart(true, 4)"); check(until(READY, 9000) and bk()["scr"] == 4, "hill 4")
         a = bk()["x"]; page.wait_for_timeout(1000); r4 = a - bk()["x"]
@@ -113,13 +123,13 @@ with sync_playwright() as p:
         while time.time() - t0 < 4 and ev("__FF.G.D.phase") == "lose":
             kk = bk(); fx.append((kk["x"], kk["v"]))
             if kk["x"] < 6 and not shot_done:
-                ev("__FF.hold('pause', true)"); shot("bike6-falling.png"); ev("__FF.hold('pause', false)"); shot_done = True
+                ev("__FF.hold('pause', true)"); shot("bike7-falling.png"); ev("__FF.hold('pause', false)"); shot_done = True
             page.wait_for_timeout(30)
         sp = [abs(v) for _, v in fx if v is not None]
         check(len(sp) > 3 and sp[-1] > sp[0] * 2 and max(sp) > 2.5, "the roll back speeds up fast (|v| %.2f -> %.2f)" % (sp[0], sp[-1]))
         check(ev("__FF.G.D.bk.ped") is not None and ev("(() => { const k = __FF.G.D.bk; return k.v < 0; })()"), "pedals spin backward (rolling backward)")
         check(until("__FF.G.D.phase === 'reenter'", 8000), "the previous hill appears")
-        until("__FF.G.D.bk.scr === 3 && __FF.G.D.bk.x < 215", 3000); ev("__FF.hold('pause', true)"); shot("bike6-rollback.png"); b3 = bk(); ev("__FF.hold('pause', false)")
+        until("__FF.G.D.bk.scr === 3 && __FF.G.D.bk.x < 215", 3000); ev("__FF.hold('pause', true)"); shot("bike7-rollback.png"); fill_check("roll-back"); b3 = bk(); ev("__FF.hold('pause', false)")
         check(b3["scr"] == 3 and b3["x"] > 150 and b3["v"] < 0, "back on hill 3, coming in from the LEFT side with momentum, rolling backward (%s)" % b3)
         flat3 = ev("__FF.p2.P2_BK_SCR[2].flat")
         check(until(READY, 6000), "hill 3: problems again")
@@ -127,17 +137,17 @@ with sync_playwright() as p:
         check(ev("document.getElementById('h-lvname').textContent").startswith("Bike Hill"), "header still Bike Hill")
         check(climb(40, ms=700, stop="__FF.G.D && __FF.G.D.phase === 'scrwin'"), "climbs back up to hill 3's flat and wins it again")
         check(until("__FF.G.D.bk.scr === 4", 8000) and until(READY, 9000) and abs(bk()["x"] - 44) < 3, "then on to hill 4 from the bottom right")
-        climb(6, ms=700); page.wait_for_timeout(200); shot("bike6-s4-mid.png")
+        climb(6, ms=700); page.wait_for_timeout(200); shot("bike7-s4-mid.png"); fill_check("hill 4 mid-climb")
         check(climb(60, ms=700, stop="__FF.G.D && (__FF.G.D.phase === 'win' || __FF.G.D.phase === 'done')"), "hill 4: reached the top")
         check(until("__FF.G.D && __FF.G.D.phase === 'done' && !!document.querySelector('[data-act=p2-bike-go]')", 8000), "top: the end card")
         page.wait_for_timeout(400)
         if name == "ipad-land" and SHOTS:
-            ev("document.querySelector('#overlay-root').style.visibility = 'hidden'"); page.screenshot(path=SHOTS + "bike6-s4.png"); ev("document.querySelector('#overlay-root').style.visibility = ''")
+            ev("document.querySelector('#overlay-root').style.visibility = 'hidden'"); page.screenshot(path=SHOTS + "bike7-s4.png"); ev("document.querySelector('#overlay-root').style.visibility = ''")
         else:
-            ev("document.querySelector('#overlay-root').style.visibility = 'hidden'"); shot("bike6-s4.png"); ev("document.querySelector('#overlay-root').style.visibility = ''")
+            ev("document.querySelector('#overlay-root').style.visibility = 'hidden'"); shot("bike7-s4.png"); ev("document.querySelector('#overlay-root').style.visibility = ''")
         card = ev("document.querySelector('#overlay-root .card').innerText")
         check("You made it!" in card and "Click to start Part 2!" in card, "says 'You made it! Click to start Part 2!' (%s)" % card.replace("\n", " | "))
-        shot("bike6-win.png")
+        shot("bike7-win.png")
         o = ev("[document.documentElement.scrollWidth, document.documentElement.scrollHeight, innerWidth, innerHeight]"); check(o[0] <= o[2] and o[1] <= o[3], "no overflow (%s)" % o)
         page.click("[data-act=p2-bike-go]")
         check(until("!!document.getElementById('p2title')", 6000), "the click goes to the Part 2 title (Reginald)")

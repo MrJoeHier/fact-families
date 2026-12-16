@@ -110,6 +110,10 @@ body.duel #duelwrap #plaque.up1 { box-shadow:inset 0 0 18px rgba(255,182,39,.28)
 body.duel #duelwrap #plaque.up2 { box-shadow:inset 0 0 18px rgba(255,90,31,.28), 0 0 0 2px #1f140b, 0 0 0 5px #ff5a1f, 0 0 0 6px #1f140b, 0 0 18px rgba(255,90,31,.75); }
 /* Joe t554u: Bike Hill's board is smaller and sits high in the sky, on the side away from Rex */
 body.bikeduel #duelwrap #plaque { top:12.5%; height:18%; width:40%; transition:left .12s ease, opacity .15s; }
+body.bikeduel #stage { justify-content:flex-end; }   /* Joe t576u: the bike scene fills the play panel edge to edge; message + progress bar sit on its grass */
+body.bikeduel #duelwrap { position:absolute; inset:0; width:auto; height:auto; max-width:none; z-index:0; }
+body.bikeduel #duelwrap #duelcv { width:100%; height:100%; border-radius:0; box-shadow:none; }
+body.bikeduel #stage > #msg, body.bikeduel #stage > #conq { position:relative; z-index:1; }
 body.duel #duelwrap #plaque.noq { opacity:0; visibility:hidden; }
 body.duel #duelwrap #tag { display:none; }
 @keyframes duelshake { 0%,100% { transform:translateX(-50%); } 20% { transform:translateX(calc(-50% - 8px)); } 40% { transform:translateX(calc(-50% + 7px)); } 60% { transform:translateX(calc(-50% - 5px)); } 80% { transform:translateX(calc(-50% + 3px)); } }
