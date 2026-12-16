@@ -458,7 +458,8 @@ Object.assign(DUEL_BG, { hall: p2BgHall, stairs: p2BgStairs, wall: p2BgWall, bri
 // comes in on the LEFT of the PREVIOUS hill just below its flat top, still rolling back (hill 1: starts over). No lives lost.
 // Grandpa's house: "You made it! Click to start Part 2!" -> p2GoTitle({ test }) (the Part 2 title, then Rex arrives at Grandpa's).
 // Tuning (Joe t554u, simulated, 1 in 10 wrong): comfortable answer pace per hill ~3 s, 2.5 s, 2 s, 1.75 s; each hill rolls back faster.
-const P2_BIKE_H = 150;   // the bike scene is taller than the duel scenes (224 x 150) so hill 4 can run the full width
+const P2_BIKE_TOP = 18, P2_BIKE_H = 150 + P2_BIKE_TOP;   // the bike scene is taller than the duel scenes so hill 4 can run the full width; Joe: an extra sky strip on top
+// (P2_BIKE_TOP px) holds the BIKE HILL header and the hill meter, so the problem board sits below them and never covers them
 const P2_BK_SCR = [
   // rise = how high the road climbs; x0/ramp = where it curves up from the bottom, out = the round-off into the flat top; g = pull back; push = one answer's push
   { rise: 30, x0: -30, ramp: 70, out: 44, g: 0.0008, push: 0.52, flat: 168, sign: ["TO GRANDPA'S", "HOUSE"], sx: 70 },
@@ -525,7 +526,7 @@ function p2BikeLose() {   // Joe t554u: he let go of the pedals: runaway down th
   const D = G.D, k = D && D.bk; if (!k) return;
   D.phase = "lose"; D.anim = null; G.cur = null; G.busy = true; k.q = []; k.wait = 0; renderEq(); SFX.bump(); if (D.stats) D.stats.restarts++;
   k.lab = { text: "WHOA!", col: "#ff8a6a", t: 90 };
-  setMsg(k.scr > 1 ? "Whoa! Rex let go and is rolling all the way back to hill " + (k.scr - 1) + "!" : "Whoa! Rex let go and rolled back down. Try this hill again!", "bad");
+  setMsg("", "");   // Joe t571u: no explanation; the picture (and the big WHOA!) says it
 }
 function p2BikeGone() {   // he is off the right edge: the previous hill appears (he comes in from its LEFT side, below the flat top); hill 1 starts over
   const D = G.D, k = D.bk; k.dist = 0;
@@ -552,7 +553,8 @@ function p2BikeDraw() {
   if (D.cv.height !== H) { D.cv.height = H; duelFit(); }
   const S = P2_BK_SCR[k.scr - 1], T = p2BkPath(k.scr), Y = x => Math.round(p2BkY(T, x));
   // Joe t554u: everything in the picture is drawn mirrored (x = 0 is the bottom of the hill at the RIGHT edge); words come after the mirror
-  b.save(); b.translate(W, 0); b.scale(-1, 1);
+  R(0, 0, W, P2_BIKE_TOP + 1, "#7cc4f2");
+  b.save(); b.translate(W, P2_BIKE_TOP); b.scale(-1, 1);
   duelSkyBand(b, ["#7cc4f2", "#8dcdf3", "#9fd6f3", "#b3dff2", "#c8e6ee", "#e2f0e8"], 26); duelClouds(b, f, 16);
   for (let x = 0; x < W; x += 4) { const hy = Math.round(70 + k.scr * 6 + 7 * Math.sin(x / 31 + k.scr) + 4 * Math.sin(x / 11 + k.scr * 2)); R(x, hy, 4, H - hy, "#9cc8c0"); R(x, hy, 4, 1, "#b8dcd2"); }
   for (let x = 0; x < W; x += 4) { const hy = Math.round(92 + k.scr * 5 + 5 * Math.sin(x / 19 + k.scr * 3) + 3 * Math.sin(x / 7 + k.scr)); R(x, hy, 4, H - hy, "#6fae7a"); }
@@ -600,10 +602,10 @@ function p2BikeDraw() {
   { const sxs = W - (x + Math.max(0, k.v) * 30); if (k.side === undefined || (k.side === 0 && sxs < 100) || (k.side === 1 && sxs > 122)) k.side = sxs < 112 ? 1 : 0; duelBoard(!!(G.cur && D.phase === "fight"), k.side ? W : 0, 0);
     // if the board is ever in Rex's way (the steep middle of hill 4), it goes see-through until he is past
     { const pl = $("#plaque"), cvr = D.cv.getBoundingClientRect(); let hit = false;
-      if (pl && cvr.width) { const p = pl.getBoundingClientRect(), sc = cvr.width / W, rx = cvr.left + (W - x) * sc, ry = cvr.top + y * sc; hit = !(rx + 12 * sc < p.left || rx - 12 * sc > p.right || ry + 2 * sc < p.top || ry - 26 * sc > p.bottom); }
+      if (pl && cvr.width) { const p = pl.getBoundingClientRect(), sc = cvr.width / W, rx = cvr.left + (W - x) * sc, ry = cvr.top + (y + P2_BIKE_TOP) * sc; hit = !(rx + 12 * sc < p.left || rx - 12 * sc > p.right || ry + 2 * sc < p.top || ry - 26 * sc > p.bottom); }
       if (pl) pl.style.opacity = hit ? "0.3" : ""; } }
   // words in the scene (not mirrored)
-  b.font = K.fontS; b.fillStyle = "#3a2a1a"; L.forEach((l, i) => b.fillText(l, Math.round(W - sx - l.length * 3), sby + 7 + 7 * i));
+  b.font = K.fontS; b.fillStyle = "#3a2a1a"; L.forEach((l, i) => b.fillText(l, Math.round(W - sx - l.length * 3), P2_BIKE_TOP + sby + 7 + 7 * i));
   let lab = k.lab;
   if (D.phase === "enter" && a && a.t > 10) lab = lab || { text: k.scr === 1 ? "BIKE HILL" : "HILL " + k.scr + " OF 4", col: "#ffd23f" };
   if (D.phase === "win" || D.phase === "done") lab = { text: "YOU MADE IT!", col: "#ffd23f" };
@@ -929,7 +931,7 @@ document.addEventListener("keydown", e => {   // the map arrow keys: [ and ] (or
   ".p2cine .ibox .iname{min-height:1em}#p2cv{width:100%;aspect-ratio:16 / 9;image-rendering:pixelated;image-rendering:crisp-edges;border:4px solid #1b2346;border-radius:6px;background:#000}";
   document.head.appendChild(st); }
 window.__FF = window.__FF || {};
-window.__FF.p2 = { p2BkY, p2BkPath, P2_BIKE_H, p2ArriveX, P2_ARR, p2GoTitle, p2TitleFinish, P2_BK, P2_BK_SCR, P2_GAME_NAME, P2_TITLE_SAY, P2Art, p2J, p2Enter, p2Leave, p2Unlocked, p2BikeStart, p2PlayTest, p2DuelTestStart, p2Cine, p2CineFinish, P2_SCENES, p2TransScene, p2SlideTo, mapScreen: (...a) => mapScreen(...a), arcScreen: (...a) => arcScreen(...a), duelScreen: (...a) => duelScreen(...a), teacherPanel: (...a) => teacherPanel(...a), arcTestMenu: (...a) => arcTestMenu(...a), P2_VAULT_HOOK, P2_NAMES, afterBeat: f => afterBeat(f), syncScene: () => syncScene(), get D() { return G.D; }, get cine() { return P2C; }, G };
+window.__FF.p2 = { p2BkY, p2BkPath, P2_BIKE_H, P2_BIKE_TOP, p2ArriveX, P2_ARR, p2GoTitle, p2TitleFinish, P2_BK, P2_BK_SCR, P2_GAME_NAME, P2_TITLE_SAY, P2Art, p2J, p2Enter, p2Leave, p2Unlocked, p2BikeStart, p2PlayTest, p2DuelTestStart, p2Cine, p2CineFinish, P2_SCENES, p2TransScene, p2SlideTo, mapScreen: (...a) => mapScreen(...a), arcScreen: (...a) => arcScreen(...a), duelScreen: (...a) => duelScreen(...a), teacherPanel: (...a) => teacherPanel(...a), arcTestMenu: (...a) => arcTestMenu(...a), P2_VAULT_HOOK, P2_NAMES, afterBeat: f => afterBeat(f), syncScene: () => syncScene(), get D() { return G.D; }, get cine() { return P2C; }, G };
 // a returning player who was on the West map last time lands there again
 if (Progress.cur && Progress.cur.p2 && Progress.cur.p2.here === 2 && p2Unlocked()) G.part = 2;
 

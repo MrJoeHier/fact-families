@@ -43,9 +43,11 @@ with sync_playwright() as p:
         def overlap():
             return ev("""(() => { const D = __FF.G.D, k = D && D.bk, pl = document.getElementById('plaque'), cv = document.getElementById('duelcv'); if (!k || !pl || !cv || pl.classList.contains('noq') || (pl.style.opacity !== '' && +pl.style.opacity < 0.5)) return false;
               const c = cv.getBoundingClientRect(), p = pl.getBoundingClientRect(), s = c.width / 224, T = __FF.p2.p2BkPath(k.scr), y = __FF.p2.p2BkY(T, k.x);
-              const rx = c.left + (224 - k.x) * s, ry = c.top + y * s, r = { l: rx - 12 * s, r: rx + 12 * s, t: ry - 26 * s, b: ry + 2 * s };
+              const rx = c.left + (224 - k.x) * s, ry = c.top + (y + __FF.p2.P2_BIKE_TOP) * s, r = { l: rx - 12 * s, r: rx + 12 * s, t: ry - 26 * s, b: ry + 2 * s };
               const m = 3 * s; return !(r.r < p.left + m || r.l > p.right - m || r.b < p.top + m || r.t > p.bottom - m); })()   // (a few px of graze for a frame or two at the steepest middle is fine)""")
-        bad_overlap = []
+        bad_overlap = []; bad_hud = []
+        def hud_overlap():   # the problem board must sit fully below the header strip (BIKE HILL n/4 + the hill meter)
+            return ev("(() => { const pl = document.getElementById('plaque'), cv = document.getElementById('duelcv'); if (!pl || !cv || pl.classList.contains('noq')) return false; const c = cv.getBoundingClientRect(), p = pl.getBoundingClientRect(); return p.top < c.top + 10 * c.width / 224 + 1; })()")
         def bk(): return ev("(() => { const k = __FF.G.D && __FF.G.D.bk; return k && { scr: k.scr, x: k.x, v: k.v, phase: __FF.G.D.phase }; })()")
         def climb(n, ms=900, stop="false"):
             for _ in range(n):
@@ -54,6 +56,7 @@ with sync_playwright() as p:
                     if ev(stop): return True
                     ev("__FF.solve(%d)" % ms)
                     if overlap(): bad_overlap.append(bk())
+                    if hud_overlap(): bad_hud.append(bk())
                     page.wait_for_timeout(150)
                     if overlap(): bad_overlap.append(bk())
                 page.wait_for_timeout(40)
@@ -69,7 +72,7 @@ with sync_playwright() as p:
         check(ev("__FF.p2.P2_BIKE_H") >= 140, "the bike scene is taller than the duel scene")
         ev("__FF.p2.p2BikeStart(true, 1)"); until("!!__FF.G.D && !!__FF.G.D.bk")
         cvr = ev("(() => { const c = document.getElementById('duelcv'); return [c.width, c.height, c.getBoundingClientRect().width, c.getBoundingClientRect().height, innerWidth, innerHeight]; })()")
-        check(cvr[1] >= 140 and cvr[3] / cvr[2] > 0.6, "canvas is tall (%s)" % cvr); ev("__FF.duelStop()")
+        check(cvr[1] >= 160 and cvr[3] / cvr[2] > 0.6, "canvas is tall (%s)" % cvr); ev("__FF.duelStop()")
 
         print("-- hill 1: pushes are smooth, only a slow roll back")
         ev("__FF.p2.p2BikeStart(true, 1)")
@@ -105,6 +108,7 @@ with sync_playwright() as p:
         check(r4 > r3 > 0, "hill 4 rolls back faster than hill 3 (%.1f vs %.1f px in 1 s)" % (r4, r3))
         if until(READY, 4000): ev("__FF.wrong(500)")
         check(until("__FF.G.D.phase === 'lose'", 14000), "waiting / wrong answers: past the line he lets go (runaway)")
+        check(ev("document.getElementById('msg').textContent.trim()") == "", "no roll-back explanation in the message box (Joe t571u): '%s'" % ev("document.getElementById('msg').textContent"))
         fx = []; t0 = time.time(); shot_done = False
         while time.time() - t0 < 4 and ev("__FF.G.D.phase") == "lose":
             kk = bk(); fx.append((kk["x"], kk["v"]))
@@ -141,6 +145,7 @@ with sync_playwright() as p:
         check(ev("!__FF.p2.p2J().bike"), "a test run saves nothing")
 
         check(not bad_overlap, "the problem board never covered Rex (%s hits: %s)" % (len(bad_overlap), bad_overlap[:6]))
+        check(not bad_hud, "the problem board never covers the header or the hill meter (%s)" % bad_hud[:3])
         print("-- real climb saves Bike Hill")
         ev(UNLOCK); ev("__FF.p2.mapScreen && __FF.p2.mapScreen()"); page.wait_for_timeout(300)
         ev("__FF.p2.p2BikeStart(false, 4)")
