@@ -321,4 +321,24 @@ t("journey.best: furthest reached never decreases; moving back is allowed only u
   assert.equal(E.bestPos({ stop: 6, level: 2 }), 62); assert.equal(E.bestPos({ done: true }), 1000);
 });
 
+t("once an operation's first way is mastered it serves only its 2nd/3rd ways, even from a form-A-only pool (Joe t567u)", () => {
+  let seed = 7; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const st = E.newState("add"), pool = E.poolFor("add", 1);   // landmark 1: form A only
+  assert.ok(pool.every(f => f.form === "A"));
+  E.firstWayPool("add").forEach((f, i) => { if (i) st.done[f.id] = 1; });   // all but one first-way fact mastered
+  assert.equal(E.livePool(st, pool), pool, "first way not finished: the pool is unchanged");
+  for (let i = 0; i < 50; i++) assert.equal(E.pick(st, pool, rng, "k").form, "A");
+  const last = E.firstWayPool("add")[0]; st.m[last.id] = 2;
+  assert.equal(E.grade(st, last.id, true, 1, rng).exploded, true);
+  const seen = {}; for (let i = 0; i < 400; i++) { const f = E.pick(st, pool, rng, "k"); seen[f.form + (f.review ? "r" : "")] = 1; }
+  assert.deepEqual(Object.keys(seen), ["B"], "only 2nd/3rd-way facts, never a first-way fact or a first-way review");
+  // mixed pools (all four operations, form A only): the finished operation moves on, the others keep their first way
+  const mst = E.mixedState(E.newState("mixed"), op => (mst.__o = mst.__o || {})[op] || (mst.__o[op] = E.newState(op)));
+  const mpool = E.poolFor("mixed", 5); E.firstWayPool("add").forEach(f => { mst.done[f.id] = 1; });
+  const ops = {}; for (let i = 0; i < 600; i++) { const f = E.pick(mst, mpool, rng, "m"); ops[f.op + f.form] = (ops[f.op + f.form] || 0) + 1; }
+  assert.ok(!ops.addA && ops.addB > 50 && ops.subA && ops.mulA && ops.divA, JSON.stringify(ops));
+  // a fully mastered operation keeps the old design: a light review of its facts
+  E.opMasteryPool("add").forEach(f => { st.done[f.id] = 1; }); assert.equal(E.pick(st, pool, rng, "k").review, true);
+});
+
 console.log(n + " tests passed");

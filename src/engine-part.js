@@ -99,10 +99,42 @@ const FFEngine = (() => {
     if (!(op in m)) m[op] = opFirstMastered(st, op);
     return m[op];
   }
+  // LIVE POOL (Joe t567u): "once an operation's first way is mastered it should ONLY serve the two remaining ways". Landmarks 1-5 list form A only,
+  // so when an operation's first way finished there (mid-minute, or on a replay) the pool ran dry and the game kept REVIEWING first-way facts
+  // ("2 + 2 = __") instead of moving on. livePool() adds an operation's form B items (B0 and B1) to any pool that has that operation's form A
+  // the moment its first way is mastered, so the very next problem is a 2nd/3rd-way one; it is re-read on every pick, no reload or new level needed.
+  // Pools that already list both forms (landmarks 6-10, the duel, Part 2) come back unchanged. Extended lists are cached per pool.
+  const liveCache = new WeakMap();
+  function livePool(st, pool) {
+    if (!pool || !pool.length || pool.p2tri) return pool;
+    let info = liveCache.get(pool);
+    if (!info) {
+      const aOps = [], hasB = {}; pool.forEach(f => { const op = f.op || f.id.slice(0, f.id.indexOf(":")); if (f.form === "B") hasB[op] = 1; else if (f.form === "A" && aOps.indexOf(op) < 0) aOps.push(op); });
+      info = { need: aOps.filter(op => !hasB[op]), ext: {} }; liveCache.set(pool, info);
+    }
+    if (!info.need.length) return pool;
+    const add = info.need.filter(op => opFirstMastered(st, op)); if (!add.length) return pool;
+    const k = add.join(",");
+    return info.ext[k] || (info.ext[k] = pool.concat(...add.map(op => itemsFor(op, "B"))));
+  }
   function eligible(st, pool) { const memo = {}; return remaining(st, pool).filter(f => formReady(st, f, memo)); }
+  // Joe t567u: the moment an operation's 2nd/3rd ways open up (its first way is mastered) its form B facts are shuffled into the cycle that is
+  // already running, so they start showing up at once instead of after the rest of a long mixed / duel cycle has been played through. Once per
+  // operation per save (st.binj); an empty bag refills with everything anyway.
+  function injectNewForms(st, rem, rng) {
+    const seen = st.binj || (st.binj = {}), per = {};
+    rem.forEach(f => { if (f.form === "B") { const op = f.op || f.id.slice(0, f.id.indexOf(":")); if (!seen[op]) (per[op] = per[op] || []).push(f.id); } });
+    Object.keys(per).forEach(op => {
+      seen[op] = 1;
+      if (!st.bag.length) return;
+      const have = new Set(st.bag), ids = per[op].filter(id => !have.has(id));
+      ids.forEach(id => { st.bag.splice(st.bag.length - Math.floor(rng() * (Math.min(st.bag.length, ids.length * 3) + 1)), 0, id); });
+    });
+  }
   // Returns the next item. When every item in this pool has exploded, it keeps drilling with a light REVIEW:
   // a random exploded item (item.review = true in the result). See grade() for how review answers count.
   function pick(st, pool, rng, key) {
+    pool = livePool(st, pool);   // an operation whose first way is mastered now also serves its 2nd and 3rd ways (landmarks 1-5 list form A only)
     if (key && st.bagKey !== key) { st.bag = []; st.bagKey = key; }   // pool changed (stop 5 -> 6): start a fresh cycle
     const rem = eligible(st, pool);
     if (!rem.length) {
@@ -114,6 +146,7 @@ const FFEngine = (() => {
     }
     const byId = {}; rem.forEach(f => { byId[f.id] = f; });
     st.bag = st.bag.filter(id => byId[id]);
+    injectNewForms(st, rem, rng);
     for (let tries = 0; tries < 3; tries++) {
       if (!st.bag.length) refill(st, rem, rng);
       for (let i = st.bag.length - 1; i >= 0; i--) {
@@ -351,6 +384,6 @@ const FFEngine = (() => {
   return { TRI_QUICK_SECS, TRI_SLOW_SECS, p2Plan, p2Pool, triItem, triValue, RESCALE_KEY, OLD_PTS, rescale10x, rescale10xParts, QUICK_SECS, SLOW_SECS, MISS_WEIGHT, STEPS_TO_EXPLODE, ROUND_SECS, PROBLEMS_PER_ROUND, STRENGTH_START, STRENGTH_PER_MISTAKE, STRENGTH_LOSE_AT,
     SECS_PER_LIFE, BASE_LIVES, PERFECT_LIVES, strengthLives, OPS, OP_NAMES, OP_ORDER, STOPS, END_STOP, FORM_B_FROM, STOP_OPS, LEVELS, opAtStop, mixedState, upgradeJourney, factsFor, itemsFor, poolKey, poolFor, holds, check, answerOf, solutions, newState, pick, grade,
     autoCheck, newJourney, bestPos, touchBest, canMoveTo, moveTo, mathPassed, arcadeLoseLife, arcadeBeat, nextJourney,
-    OP_FIRST_BONUS, firstWayPool, opFirstMastered, awardFirstWay, remaining, eligible, formAId, formReady, conquered, livesFor, PTS, OP_MASTERY_BONUS, OP_ALL_BONUS, allOpsMastered, opMasteryPool, opMastered, awardOpMastery, awardDueOpMastery, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };
+    livePool, OP_FIRST_BONUS, firstWayPool, opFirstMastered, awardFirstWay, remaining, eligible, formAId, formReady, conquered, livesFor, PTS, OP_MASTERY_BONUS, OP_ALL_BONUS, allOpsMastered, opMasteryPool, opMastered, awardOpMastery, awardDueOpMastery, answerPoints, timeBonus, roundBonus, levelPoints, duelPoints, addPoints };
 })();
 /*ENGINE-END*/
