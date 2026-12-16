@@ -877,6 +877,18 @@ header.hud .hmast[data-near="fullq"] .mastbar { box-shadow:2px 2px 0 #000, 0 0 1
 @keyframes mastSpark { 0% { opacity:1; } 50% { opacity:.25; } 100% { opacity:1; } }
 @keyframes mastBurst { 0% { transform:scale(1); box-shadow:2px 2px 0 #000, 0 0 0 0 #fff; } 25% { transform:scale(1.3); box-shadow:2px 2px 0 #000, 0 0 22px 10px #fff; filter:brightness(1.8); } 100% { transform:scale(1); box-shadow:2px 2px 0 #000, 0 0 10px 3px var(--gc); filter:none; } }
 @media (prefers-reduced-motion: reduce) { header.hud .hmast .mastbar { animation:none !important; transform:none !important; } header.hud .hmast .mastfill::after { display:none; } header.hud .hmast .hmi { transform:none !important; } }
+/* Joe 12/15 (t578u): "5 left!" pops under the meter (it may briefly sit over the level name, never over the problem or keypad) */
+header.hud .hmast { position:relative; }
+header.hud .hmast .mastpop { position:absolute; top:100%; left:50%; z-index:40; pointer-events:none; white-space:nowrap; font-family:"Arcade MVM", monospace; font-size:clamp(10px, 1.35vw, 15px); line-height:1;
+  color:#14101c; background:var(--gc); border:2px solid #fff; padding:4px 7px 3px; box-shadow:2px 2px 0 #000, 0 0 12px 2px var(--gc); text-transform:uppercase; animation:mastPop 1.7s ease-out forwards; }
+@keyframes mastPop { 0% { opacity:0; transform:translate(-50%, -8px) scale(.3); } 12% { opacity:1; transform:translate(-50%, 2px) scale(1.3); } 22% { transform:translate(-50%, 0) scale(1); } 40% { transform:translate(-50%, 0) scale(1.08); } 55% { transform:translate(-50%, 0) scale(1); } 78% { opacity:1; } 100% { opacity:0; transform:translate(-50%, 6px) scale(.95); } }
+/* the last 3 facts: a quick glow around the screen edges in the meter's color (pointer-events none) */
+#mastedge { position:fixed; inset:0; z-index:9000; pointer-events:none; opacity:0;
+  box-shadow:inset 0 0 0 calc(3px + 3px * var(--ek, .5)) var(--ec, #fff), inset 0 0 calc(36px + 34px * var(--ek, .5)) calc(10px + 14px * var(--ek, .5)) var(--ec, #fff); }
+#mastedge.on { animation:mastEdge .8s ease-out 1; }
+@keyframes mastEdge { 0% { opacity:0; } 14% { opacity:1; } 100% { opacity:0; } }
+@media (prefers-reduced-motion: reduce) { header.hud .hmast .mastpop { animation:mastPopStill 1.7s linear forwards; } #mastedge.on { animation-duration:1s; } }
+@keyframes mastPopStill { 0%, 75% { opacity:1; transform:translate(-50%, 0); } 100% { opacity:0; transform:translate(-50%, 0); } }
 header.hud .hmast[data-goal="alladv"] { --gc:#7d5cf0; --gt:#c9b8ff; }
 header.hud .hmast[data-goal="alladv"] .mastfill { background-color:transparent; background-image:repeating-linear-gradient(90deg, transparent 0 6px, rgba(0,0,0,.35) 6px 8px), linear-gradient(90deg, #1fae48 0 25%, #2c6cf0 25% 50%, #8a3ae6 50% 75%, #0f9e90 75% 100%); background-size:auto, var(--mw, 100%) 100%; }
 header.hud .hmast[data-goal="all"] .mastfill { background-color:transparent; background-image:repeating-linear-gradient(90deg, transparent 0 6px, rgba(0,0,0,.35) 6px 8px), linear-gradient(90deg, #4fd675 0 25%, #4f8cff 25% 50%, #a46bff 50% 75%, #2fc9b9 75% 100%); background-size:auto, var(--mw, 100%) 100%; }
@@ -7290,6 +7302,7 @@ const settings = Object.assign({ sound: true, haptics: true }, lget(LK.settings,
 const ASSETS = { rex: "assets/rex-young-avatar.jpg", title: "assets/title-pirate-ship.jpg", lose: "assets/lose-math-v3.jpg", loseArcade: "assets/lose-arcade-pirate-ship.jpg" }; // single place so the one-file build inlines each image once
 document.documentElement.style.setProperty("--rex", 'url("' + ASSETS.rex + '")');
 const DEBUG = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]debug=1/.test(location.search);   // test helpers only on a local test server, never on the live site
+let MSIM = null;   // Joe 12/15: a teacher "Meter buildup test" run: { snap: the real save as JSON, op, adv, save0, sync0 }; nothing is saved while it runs, the save comes back when it ends
 let DUELT = null;   // an Arcade Test duel (LM11): { snap: the real save as JSON, lv }; nothing is saved while it runs and the save is put back when it ends
 let ANIM = 1; // 0 in tests to skip animations
 
@@ -7993,6 +8006,24 @@ function mastSizzle(k) {
   for (let i = 0; i < n; i++) tone(f * mult[i], D + 0.05 + i * (0.05 - 0.02 * k), 0.09 + 0.04 * k, "triangle", 0.014 + 0.05 * k);   // quick high shimmer notes, climbing as it gets closer
 }
 function mastChime(k) { k = k == null ? 0.5 : k; mastDing(); const D = 0.1, f = MAST_BELL; tone(f, D, 0.5, "triangle", 0.06); [1.5, 2, 3, 2, 3, 4].forEach((m, i) => tone(f * m, D + 0.06 + i * 0.035, 0.07, "triangle", 0.03)); mastSizzle(k); }
+// Joe 12/15 (t578u): the last 3 facts add a quick chime arpeggio that climbs a step higher each time (3 left, 2 left, 1 left), on top of the last-10 chime and sizzle.
+const MAST_RISE = [0, 4, 7];   // semitones above the bell: 3 left, 2 left, 1 left
+function mastRise(togo) { const n = Math.max(0, Math.min(2, 3 - togo)), f = MAST_BELL * Math.pow(2, MAST_RISE[n] / 12), D = 0.16;
+  [1, 1.26, 1.5, 2].forEach((m, i) => { tone(f * m, D + i * 0.055, 0.2, "triangle", 0.055 + 0.012 * n); tone(f * m * 2, D + i * 0.055, 0.12, "sine", 0.018); }); }
+// "5 left!" pops out under the meter bar, then fades (aria-hidden, pointer-events none: it never blocks a tap)
+function mastPop(el, txt) {
+  el.querySelectorAll(".mastpop").forEach(p => p.remove());
+  const p = document.createElement("span"), bar = el.querySelector(".mastbar"); p.className = "mastpop"; p.setAttribute("aria-hidden", "true"); p.textContent = txt; el.appendChild(p);
+  const er = el.getBoundingClientRect(), br = bar.getBoundingClientRect(); p.style.left = Math.round(br.left - er.left + br.width / 2) + "px";
+  setTimeout(() => p.remove(), 1800);
+}
+// a quick flash around the screen edges in the meter's own color (--gc), a little stronger at 2 and 1 left
+function mastEdge(el, togo) {
+  let v = document.getElementById("mastedge");
+  if (!v) { v = document.createElement("div"); v.id = "mastedge"; v.setAttribute("aria-hidden", "true"); document.body.appendChild(v); }
+  v.style.setProperty("--ec", getComputedStyle(el).getPropertyValue("--gc").trim() || "#ffffff"); v.style.setProperty("--ek", ((4 - togo) / 3).toFixed(2));
+  v.classList.remove("on"); void v.offsetWidth; v.classList.add("on");
+}
 function mastCharge() { noiseSweep(0.1, 0.38, 0.06, 300, 6500, 1.4); tone(110, 0.1, 0.38, "square", 0.025, 880); }
 let mastPrev = null;
 const MAST_NAME = { add: "Addition", sub: "Subtraction", mul: "Multiplication", div: "Division" };
@@ -8012,7 +8043,11 @@ function renderMast() {
   if (swap) { void fill.offsetWidth; fill.style.transition = ""; }
   el.classList.toggle("full", g.got >= g.tot); el.dataset.goal = g.op ? g.op + "-" + g.kind : g.kind === "alladv" ? "alladv" : "all";
   const togo = g.tot - g.got, key = el.dataset.goal;
-  if (mastPrev && mastPrev.key === key && mastPrev.uid === Progress.cur && g.got > mastPrev.got && g.got - mastPrev.got <= 3) { if (togo <= 0) mastCharge(); else if (togo <= 10) mastChime((11 - togo) / 10); else if (togo <= 20) mastDing(); }
+  if (mastPrev && mastPrev.key === key && mastPrev.uid === Progress.cur && g.got > mastPrev.got && g.got - mastPrev.got <= 3) {
+    if (togo <= 0) mastCharge(); else if (togo <= 10) { mastChime((11 - togo) / 10); if (togo <= 3) mastRise(togo); } else if (togo <= 20) mastDing();
+    if (togo === 5) mastPop(el, "5 left!");   // Joe 12/15 (t578u): the countdown extras, on every meter (first way, Advanced, All Facts, mixed levels and the duel)
+    if (togo >= 1 && togo <= 3) mastEdge(el, togo);
+  }
   const quiet = togo <= 0 && (swap || (g.mixed && el.dataset.near === "fullq"));   // a full meter switched back into view: steady glow, no burst
   mastPrev = { key, got: g.got, uid: Progress.cur, op: g.op }; el.dataset.near = togo <= 0 ? (quiet ? "fullq" : "full") : togo <= 3 ? "hot" : togo <= 10 ? "pulse" : togo <= 20 ? "glow" : "";   // Joe 12/15: --k builds from 0.1 (10 left) to 1 (1 left): the swell, glow and speed in the CSS grow with every fact
   el.style.setProperty("--k", togo >= 1 && togo <= 10 ? ((11 - togo) / 10).toFixed(2) : "0");   // by facts left, like the sounds
@@ -8136,6 +8171,11 @@ function opmMeta(op, kind) {
 let pendingOpMastery = [], opmOn = null, opmAfter = null;
 function reducedMotion() { try { return !ANIM || matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return !ANIM; } }
 function noteOpMastery() {
+  if (MSIM && Progress.cur) {   // the meter buildup test: when its meter fills, the celebration plays as a preview (no points; the real save is untouched)
+    if (!MSIM.celebrated) { const g = opGoal(MSIM.op), full = MSIM.adv ? !g || g.kind !== "family" : !g || g.kind !== "first";
+      if (full) { MSIM.celebrated = true; pendingOpMastery.push({ op: MSIM.op, kind: MSIM.adv ? "family" : "first", preview: true }); renderMast(); return [pendingOpMastery[pendingOpMastery.length - 1]]; } }
+    return [];
+  }
   if (Progress.noPoints || !Progress.cur) return [];
   const got = E.awardDueOpMastery(Progress.cur);
   if (got.length) { pendingOpMastery = pendingOpMastery.concat(got); Progress.save(); renderPts(true); renderMast(); }
@@ -8186,6 +8226,7 @@ function closeOpMastery() {
   if (after) after();
 }
 function showOpMastery(item, then, preview) {
+  preview = preview || !!(item && item.preview);   // (the meter buildup test's celebration)
   const op = typeof item === "string" ? item : item.op, kind = (item && item.kind) === "first" ? "first" : (item && item.kind) === "grand" ? "grand" : "family";
   const n = (item && item.n) || (kind === "first" ? E.OP_FIRST_BONUS[op] : kind === "grand" ? (E.OP_MASTERY_BONUS[op] || 0) + E.OP_ALL_BONUS : E.OP_MASTERY_BONUS[op]) || 10000;
   const meta = opmMeta(op, kind), still = reducedMotion();
@@ -8905,6 +8946,7 @@ function titlePlayLabel() {   // saved progress on this device -> "Continue · L
   return "Continue · " + questLevelLabel(j.stop, j.level || 1);
 }
 function titleScreen(opts) {
+  if (MSIM) msimRestore();
   opts = opts || {};
   playerPicked = false;   // Joe t433u: back on the title = the next Start asks who is playing again
   arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null;
@@ -9750,6 +9792,7 @@ function mapHudSpr(k) {
 }
 function mapScreen(rexFrom) {
   if (pendingOpMastery.length && !opmOn) return flushOpMastery(() => mapScreen(rexFrom));
+  if (MSIM) msimRestore();
   duelStop(); arcCleanup(); hold("menu", true); overlay(null); G.R = null; G.cur = null; clearTimeout(loseScreen.t);
   const J = Progress.J; syncFromJourney();
   // a landmark (the duel too) with no lives starts at its math minute; leftover lives stay in carry until that minute is won
@@ -9785,6 +9828,14 @@ function mapScreen(rexFrom) {
   const m = document.getElementById("rexm");
   if (m && rexFrom) { const [x, y] = m.dataset.to.split(","); requestAnimationFrame(() => requestAnimationFrame(() => { m.style.transition = "transform " + (1.4 * ANIM) + "s cubic-bezier(.45,.05,.3,1)"; m.style.transform = "translate(" + x + "px," + y + "px)"; mapWalkSteps(m); })); }
 }
+function msimPanel() {
+  const S = G.msim = G.msim || { op: "add", adv: false };
+  return '<div class="msimtp" style="border:3px solid #8ff0a0;border-radius:10px;padding:2px 12px 12px;margin:12px 0"><h2 style="margin-top:10px">Meter buildup test</h2>' +
+    '<p style="font-size:.82rem;margin:4px 0 6px">Plays a math minute with the Facts Mastered meter set just before a stage, so your next quick answers set it off. Test run: no points, nothing saved.</p>' +
+    '<div class="seg">' + E.OP_ORDER.map(op => '<button data-act="tp-msimop" data-op="' + op + '" class="' + (S.op === op ? "sel" : "") + '">' + E.OPS[op] + "<small> " + E.OP_NAMES[op] + "</small></button>").join("") + "</div>" +
+    '<div class="seg" style="margin-top:8px"><button data-act="tp-msimkind" data-adv="0" class="' + (S.adv ? "" : "sel") + '">First way</button><button data-act="tp-msimkind" data-adv="1" class="' + (S.adv ? "sel" : "") + '">Advanced</button></div>' +
+    '<div class="btnrow">' + MSIM_STAGES.map((st, i) => '<button class="big secondary" data-act="tp-msim" data-left="' + st.left + '">' + (i + 1) + ". " + st.label + "</button>").join("") + "</div></div>";
+}
 function teacherPanel() {
   const J = Progress.J; G.tp = G.tp || { op: 0, stop: Math.min(J.stop, 10), level: J.level || 1 }; G.tp.level = G.tp.level || 1;
   overlay('<div class="kick">Teacher / test tools</div><h2>Jump to a stop</h2>' +
@@ -9801,6 +9852,7 @@ function teacherPanel() {
     '<div class="btnrow">' + E.OP_ORDER.map(op => '<button class="big secondary" data-act="tp-opm" data-op="' + op + '">' + E.OPS[op] + " " + E.OP_NAMES[op] + " · advanced</button>").join("") + "</div>" +
     '<p style="font-size:.82rem;margin-top:10px">Preview the grand finale (every fact, all four operations, all three ways: replaces the last Advanced screen, that Advanced bonus + ' + fmtPts(E.OP_ALL_BONUS) + ' once; does not award points):</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="tp-opmall">★ All facts mastered · grand finale</button></div>' +
+    msimPanel() +
     '<div class="btnrow"><button class="big secondary" data-act="tp-msn">🏴‍☠️ Mission Accomplished screen</button></div>' +
     '<div class="btnrow"><button class="big secondary danger" data-act="tp-reset">' + (G.tpConfirm ? "Tap again to erase ALL progress" : "Reset all progress on this device") + "</button></div>", "teacher");
 }
@@ -10277,6 +10329,34 @@ function arcTestNext(layout) {
   return s < E.END_STOP ? { stop: s + 1, level: 1 } : null;   // LM10.4 -> the duel (LM11 level 1); the duel plays its own levels 1 -> 4 and then stops
 }
 // Arcade Test duel (Joe 2026-12-02): the Rowboat Duel's 4 levels from the Arcade Test menu, 3 lives, 0 points, nothing saved (the real save is put back)
+/* Joe 12/15: teacher tools "Meter buildup test". Pick an operation, first way or Advanced, and a stage; it opens that operation's math minute
+   with its Facts Mastered meter preset a fact or two before the stage, so the next quick answers set it off. Every fact still to go is one quick
+   answer from exploding. A test run: points off, nothing saved or synced (save/sync are switched off and the real save is put back on the map). */
+const MSIM_STAGES = [{ left: 60, label: "Normal · 60 left" }, { left: 21, label: "Last 20 · 21 left" }, { left: 11, label: "Last 10 · 11 left" },
+  { left: 6, label: "“5 left!” pop · 6 left" }, { left: 4, label: "Last 3 (edge flash) · 4 left" }, { left: 1, label: "Mastery · 1 left" }];
+function msimStart(op, adv, left) {
+  if (!Progress.cur) Progress.loginGuest();
+  if (!MSIM) MSIM = { snap: JSON.stringify(Progress.cur), save0: Progress.save, sync0: Progress.sync, pend0: pendingOpMastery.slice() };
+  Progress.save = function () {}; Progress.sync = function () { return Promise.resolve(false); };
+  Object.assign(MSIM, { op, adv: !!adv, left, celebrated: false });
+  const st = Progress.opState(op), stop = adv ? [6, 7, 8, 9].find(s => E.opAtStop(s) === op) : [1, 2, 3, 4].find(s => E.opAtStop(s) === op);
+  st.done = {}; st.m = {}; st.w = st.w || {};
+  const fw = E.firstWayPool(op), adp = E.opMasteryPool(op).filter(f => f.form !== "A");
+  const target = adv ? adp : fw, inPool = new Set(E.poolFor(op, stop).map(f => f.id));
+  const keep = target.filter(f => inPool.has(f.id)).slice(-left).map(f => f.id), keepSet = new Set(keep);   // the facts still to go all come up in this round
+  if (adv) fw.forEach(f => { st.done[f.id] = true; });
+  target.forEach(f => { if (keepSet.has(f.id)) { st.m[f.id] = 2; delete st.w[f.id]; } else st.done[f.id] = true; });
+  pendingOpMastery = [];
+  const J = Progress.J; Object.assign(J, { op: 0, stop, level: 1, phase: "math", lives: 0, carry: 0, lastCarry: 0, done: false, tp: 1 });
+  G.tp = null; mastPrev = null; overlay(null); syncFromJourney(); goStop();
+}
+function msimRestore() {
+  if (!MSIM) return; const m = MSIM; MSIM = null;
+  Progress.save = m.save0; Progress.sync = m.sync0;
+  const snap = JSON.parse(m.snap), cur = Progress.cur;
+  if (cur) { Object.keys(cur).forEach(k => { delete cur[k]; }); Object.assign(cur, snap); syncFromJourney(); }
+  pendingOpMastery = m.pend0 || []; mastPrev = null;
+}
 function duelTestStart(lv) {
   if (!Progress.cur) Progress.loginGuest();
   arcCleanup(); ARCT = null; clearTimeout(arcTestEnd.t); arcTestEnd.tok = (arcTestEnd.tok || 0) + 1;
@@ -11236,6 +11316,9 @@ document.addEventListener("click", e => {
   if (a === "tp-opm") { overlay(null); previewOpMastery(t.dataset.op, () => teacherPanel()); return; }
   if (a === "tp-opm1") { overlay(null); previewOpMastery(t.dataset.op, () => teacherPanel(), "first"); return; }
   if (a === "msn-go") { if (msnOn && !msnOn.ready) return; closeMission(); return; }
+  if (a === "tp-msimop") { (G.msim = G.msim || { op: "add", adv: false }).op = t.dataset.op; return teacherPanel(); }
+  if (a === "tp-msimkind") { (G.msim = G.msim || { op: "add", adv: false }).adv = t.dataset.adv === "1"; return teacherPanel(); }
+  if (a === "tp-msim") { const S = G.msim = G.msim || { op: "add", adv: false }; return msimStart(S.op, S.adv, +t.dataset.left); }
   if (a === "tp-msn") { overlay(null); previewMission(() => teacherPanel()); return; }
   if (a === "opm-go") { if (opmOn && !opmOn.ready) return; closeOpMastery(); return; }
   if (a === "tp-clearall") { if (!(FFCloud.teacher && FFCloud.user)) return; G.tp = null; return clearAllScreen(); }
@@ -11278,6 +11361,7 @@ window.__FF = {
   FFCloud, showBoard, afterSignIn, signOut, accountScreen, boardRows, get SB() { return SB; },
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
   showMission, previewMission, closeMission, msnSong, get msn() { return msnOn; }, msnDraw: msnDrawScene, MSN_REX_SAYS, MSN_PETE_SAYS, MSN_PETE_GO, arcTestEnd, ARC_TEST_NEXT_MS, duelFit,
+  msimStart, msimRestore, get msim() { return MSIM && { op: MSIM.op, adv: MSIM.adv, left: MSIM.left, celebrated: MSIM.celebrated }; }, MSIM_STAGES,
   noteOpMastery, instantOpm, get instantNow() { return !!INSTM; }, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopNorm, shopOpenRows, shopBuy, shopWear, shopHasNew, shopAffordableRows,
   // QA: render an operation's mastery song offline through the same tone()/noise() synth and master gain (for the .wav previews)
   msnRender(sr) { sr = sr || 44100; const keep = [AC, master, settings.sound], len = Math.ceil((msnSong().len + 0.6) * sr);   // QA: the Mission Accomplished song, offline
@@ -11346,7 +11430,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "d64f198e9e8b"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "8e47ada663e9"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
