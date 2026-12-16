@@ -651,7 +651,7 @@ function p2CineFinish() { const C = P2C; if (!C) return; p2CineStop(); cine(null
 // ================= the Part 2 title (Joe t548u): Reginald's own title page, then Rex comes in to Grandpa's =================
 // P2_GAME_NAME is the one place to change the game name as Reginald says it; P2_TITLE_SUB is the two-line sub-title on the picture (change it too if the name changes).
 const P2_GAME_NAME = "Man vs. Math: Conquering Fact Families, Part 2", P2_TITLE_SUB = "Conquering Fact Families<br>Part 2";
-const P2_TITLE_ART = "assets/p2-title-v3.jpg";   // painted like the Part 1 title (Joe t555u, t557u): Grandpa Reginald Ranger (white beard, red bandana, blue shirt), a worried Princess Rosabella in the tower, and Barnacle Bart (tall, skinny and mean: long black coat with silver trim, black plumed captain's hat, thin moustache and pointed goatee, silver hook, no parrot) on his ship
+const P2_TITLE_ART = "assets/p2-title-v4.jpg";   // painted like the Part 1 title (Joe t555u, t557u): Grandpa Reginald Ranger (white beard, red bandana, blue shirt), a worried Princess Rosabella in the tower, and Barnacle Bart (tall, skinny and mean: long black coat with silver trim, black plumed captain's hat, thin moustache and pointed goatee, silver hook, no parrot) on his ship
 const P2_TITLE_SAY = "Hi, I'm Reginald Ranger, and this is " + P2_GAME_NAME + ".~~\nOne day, my grandson, Rex, came to see me...";
 let P2T = null;
 function p2TitleStop() { if (!P2T) return; clearTimeout(P2T.timer); P2T.dead = true; P2T = null; }

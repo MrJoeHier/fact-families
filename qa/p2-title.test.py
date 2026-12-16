@@ -35,7 +35,7 @@ with sync_playwright() as p:
         page.goto(BASE); page.wait_for_timeout(900)
         ev(page, "window.__FF.p2.p2GoTitle({ test: false, then: () => { window.__done = 1; } })")
         check(wait_for(page, "!!document.querySelector('#p2title img.hero') && document.querySelector('#p2title img.hero').naturalWidth > 0", 4000), "Part 2 title picture loads (high-res, 1280x720)")
-        check(ev(page, "document.querySelector('#p2title img.hero').currentSrc").endswith("p2-title-v3.jpg"), "it is the Part 2 art, not Rex's")
+        check(ev(page, "document.querySelector('#p2title img.hero').currentSrc").endswith("p2-title-v4.jpg"), "it is the Part 2 art, not Rex's")
         check(onscreen(page, ".tlogo") and onscreen(page, ".tsub") and onscreen(page, ".tmute") and onscreen(page, ".iskip"), "logo, sub-title, sound and Skip on screen")
         check(not overlap(page, ".iskip", ".tmute"), "Skip does not cover the sound button")
         check(ev(page, "document.querySelector('.tsub').innerText.replace(/\\s+/g, ' ').toLowerCase()") == "conquering fact families part 2", "sub-title: Conquering Fact Families, Part 2")
