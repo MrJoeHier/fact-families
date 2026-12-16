@@ -1,9 +1,10 @@
-/* ===== PART 2 Crossing (Frogger style), Part 2 only. New: rowboat mode (Reginald rows a rowboat between drifting hazards instead of
+/* ===== PART 2 Crossing (Frogger style), Part 2 only. Harbor levels 46-49 (Joe t592u): DOCK rows (a pier across the lane with gaps; rowing into planks just stops the boat),
+   SHIP lanes (moving ships: you can't row into a hull and the gaps between ships open and close), cannonballs, and the rope ladder only on the last level (boarding). New: rowboat mode (Reginald rows a rowboat between drifting hazards instead of
    hopping on foot), sideways currents that push him, slippery ice floes that slide him on landing, a lever tile that has to be hit
    before the far dock opens, and a sweeping lighthouse beam that lights only a band of lanes at a time. Field 224 x 256. ===== */
 const P2Crossing = (() => {
   const W = 224, H = 256, T = 16, TOP = 24;
-  const DEF = { hopFrames: 8, holdRepeat: 13, timeLimit: 80, speedMul: 1, pad: 3, readyInput: true };
+  const DEF = { hopFrames: 8, holdRepeat: 13, timeLimit: 80, speedMul: 1, pad: 3, readyInput: true, shipMargin: 8 };
   function create(canvas, layout, opts) {
     const L = layout, sk = L.skin || {}, rows = L.rows || 14, boat = !!L.rowboat;
     const rowY = r => TOP + r * T, feet = r => rowY(r) + T - 3;
@@ -23,19 +24,36 @@ const P2Crossing = (() => {
     function startHop(dc, dr) {
       const nr = rex.row + dr, nx = rex.x + dc * T;
       if (nr < 0 || nr >= rows || nx < 4 || nx > W - 4) { G.sfx("bump"); return; }
+      const tcol = Math.round((nx - 8) / T);
       if (nr === 0) {   // the far side: only the open dock slots (and only once the lever is pulled)
-        const col = Math.round((nx - 8) / T);
         if (!switchOn) { msg = L.switchMsg || "PULL THE LEVER FIRST!"; msgT = 90; G.sfx("bump"); return; }
-        if (L.goal.cols.indexOf(col) < 0) { G.sfx("bump"); return; }
+        if (L.goal.cols.indexOf(tcol) < 0) { bonk(dc, dr, L.goal.ladders ? "" : "BONK!"); return; }
+      } else if (boat) {   // a dock plank or a moving ship's hull in the way: the boat just stops (no life lost)
+        const why = hopBlocked(nr, nx, clock + G.K.hopFrames);
+        if (why) { bonk(dc, dr, "BONK!"); return; }
       }
       if (dc) rex.lastDx = dc;
-      rex.from = { x: rex.x, row: rex.row }; rex.to = { x: dc ? Math.round((nx - 8) / T) * T + 8 : nx, row: nr }; rex.hop = 1; rex.face = dc || (dr < 0 ? 0 : 2); G.sfx("hop"); rex.slide = 0;
+      const snap = dc || nr === 0 || (lane(nr) && lane(nr).dock);   // docks and the goal berths are on the grid
+      rex.from = { x: rex.x, row: rex.row }; rex.to = { x: snap ? tcol * T + 8 : nx, row: nr }; rex.hop = 1; rex.face = dc || (dr < 0 ? 0 : 2); G.sfx("hop"); rex.slide = 0;
     }
-    function respawn() { Object.assign(rex, { x: L.start.col * T + 8, row: L.start.row, y: feet(L.start.row), hop: 0, slide: 0, holdT: 0 }); clock = 0; }
+    // ---- docks and ships: where a hop can't go ----
+    function hopBlocked(nr, tx, clk) {
+      const l = lane(nr); if (!l) return null;
+      if (l.dock) return l.dock.gaps.indexOf(Math.round((tx - 8) / T)) < 0 ? "dock" : null;
+      if (l.items && l.items.some(i => i.type === "ship")) { const m = G.K.shipMargin; for (const it of itemsOf(l, clk)) if (it.type === "ship" && tx + 8 + m > it.x && tx - 8 - m < it.x + it.len) return "ship"; }
+      return null;
+    }
+    function bonk(dc, dr, text) {
+      rex.bump = { dx: dc * 3, dy: dr * 3, t: 8 }; G.sfx("bump");
+      if (text && !(rex.bumpText > 0)) { G.fx("text", rex.x, rex.y - 18, text); rex.bumpText = 24; }
+    }
+    function respawn() { Object.assign(rex, { x: L.start.col * T + 8, row: L.start.row, y: feet(L.start.row), hop: 0, slide: 0, holdT: 0, bump: null, bumpText: 0 }); clock = 0; }
     function die(kind, text) { G.die(kind, rex.x, text); }
     function update() {
       const K = G.K, inp = G.input; clock++;
       if (msgT > 0) msgT--;
+      if (rex.bump) { rex.bump.t--; if (rex.bump.t <= 0) rex.bump = null; }
+      if (rex.bumpText > 0) rex.bumpText--;
       if (clock / 60 >= K.timeLimit) return die("time");
       if (rex.hop) {
         rex.hop++; const u = Math.min(1, rex.hop / K.hopFrames);
@@ -63,7 +81,8 @@ const P2Crossing = (() => {
         rex.x += on.vx;
         if (on.type === "lily" && on.it.sink && ((clock + (on.it.offset | 0)) % on.it.sink) > on.it.sink - 60) return die("splash", "GLUB!");
       } else if (l && l.items) {   // the rowboat (all water) or a land lane: everything moving is a hazard
-        if (items.some(it => rex.x + 5 > it.x + pad && rex.x - 5 < it.x + it.len - pad)) return die("hit", boat ? "CRASH!" : "BONK!");
+        const hit = items.find(it => rex.x + 5 > it.x + pad && rex.x - 5 < it.x + it.len - pad);
+        if (hit) return die("hit", boat ? (hit.type === "cannonball" ? "BOINK!" : "CRASH!") : "BONK!");
       }
       if (rex.x < 3 || rex.x > W - 3) { if (boat) rex.x = Math.max(4, Math.min(W - 4, rex.x)); else return die("splash", "SPLASH!"); }
       coinList.forEach(c => { if (!got.has(c.i) && c.row === rex.row && Math.abs(rex.x - (c.col * T + 8)) < 9) { got.add(c.i); G.coin(c.col * T + 8, feet(c.row) - 6, c.i); } });
@@ -84,7 +103,17 @@ const P2Crossing = (() => {
       } else if (sk.scene === "frost") { b.fillStyle = "#fff"; for (let k = 0; k < 20; k++) b.fillRect((k * 53 + f * 0.3) % W, (k * 29 + f * 0.6) % 24, 1, 1); }
       else { b.fillStyle = "#e8f0ff"; for (let k = 0; k < 14; k++) b.fillRect((k * 61) % W, (k * 17) % 20 + 2, 1, 1); R(b, 190, 3, 8, 8, "#e8e8c8"); }
     }
-    function drawLaneBg(b, r, l, f) {
+    function drawLaneBg(b, r, l, f) { drawLaneBg0(b, r, l, f); if (l && l.dock) drawDock(b, rowY(r), l.dock.gaps, f); }
+    // a pier across the lane: scorched planks with posts at every gap (the gaps are open water you row through)
+    function drawDock(b, y, gaps, f) {
+      const gap = c => gaps.indexOf(c) >= 0, N = Math.ceil(W / T);
+      for (let c = 0; c < N; c++) { if (gap(c)) continue; const x = c * T;
+        R(b, x, y + 1, T, 13, "#7a4f2a"); R(b, x, y + 1, T, 2, "#a8703a"); R(b, x, y + 7, T, 1, "#4a2e18"); R(b, x, y + 12, T, 1, "#4a2e18"); R(b, x + ((c * 5) & 7) + 3, y + 4, 1, 1, "#2a1a0e"); R(b, x + ((c * 3) & 7) + 6, y + 9, 1, 1, "#2a1a0e");
+        if ((c * 7 + (y >> 4) * 3) % 5 === 0) { R(b, x + 3, y + 3, 9, 4, "#2e1e14"); if (((f >> 3) + c) & 1) R(b, x + 6, y + 4, 1, 1, "#ff9a2a"); }
+        R(b, x, y + 14, T, 2, "rgba(0,0,0,.35)"); }
+      for (let c = 0; c < N; c++) if (!gap(c) && (gap(c - 1) || gap(c + 1))) { const x = gap(c - 1) ? c * T : c * T + T - 4; R(b, x, y - 1, 4, 16, "#3a2412"); R(b, x, y - 1, 4, 2, "#6a4a2a"); R(b, x + 1, y + 5, 2, 1, "#c8a46a"); R(b, x + 1, y + 7, 2, 1, "#c8a46a"); }
+    }
+    function drawLaneBg0(b, r, l, f) {
       const y = rowY(r), water = isWater(l) || (l && l.kind === "water");
       if (r === 0) return drawGoal(b, y, f);
       if (water && !(l && l.kind === "safe" && !boat)) { R(b, 0, y, W, T, r & 1 ? P.water : P.water2); b.fillStyle = P.hi; for (let x = ((f >> 2) + r * 13) % 24 - 24; x < W; x += 24) b.fillRect(x + (l && l.current ? (f * l.current) % 24 : 0), y + 5 + (r & 1) * 4, 5, 1);
@@ -94,9 +123,17 @@ const P2Crossing = (() => {
     }
     function drawGoal(b, y, f) {
       const open = switchOn;
-      if (sk.scene === "harbor") {   // the hull of Bart's ship, with rope ladders where the rowboat can tie up
-        R(b, 0, y - 8, W, T + 8, "#4f321b"); for (let yy = y - 8; yy < y + T; yy += 5) R(b, 0, yy, W, 1, "#2a1a0e"); for (let x = 6; x < W; x += 22) R(b, x, y - 4, 2, 2, "#c8c8bc");
-        L.goal.cols.forEach(c => { const x = c * T + 8; R(b, x - 5, y - 8, 1, T + 6, "#d8b27a"); R(b, x + 4, y - 8, 1, T + 6, "#d8b27a"); for (let yy = y - 6; yy < y + T; yy += 4) R(b, x - 5, yy, 10, 1, "#d8b27a"); });
+      if (sk.scene === "harbor" && L.goal.ladders) {   // Bart's ship (last harbor level only): the hull with rope ladders where the rowboat ties up; Reginald climbs aboard when he wins
+        const top = y - 48;
+        R(b, 0, top - 60, W, 60, P.sky[0]); R(b, 0, top, W, y + T - top, "#4f321b"); for (let yy = top; yy < y + T; yy += 5) R(b, 0, yy, W, 1, "#2a1a0e"); for (let x = 6; x < W; x += 22) { R(b, x, y - 4, 2, 2, "#c8c8bc"); R(b, x + 9, top + 14, 5, 5, "#14141c"); R(b, x + 9, top + 14, 5, 1, "#8a8a98"); }
+        R(b, 0, top - 3, W, 4, "#8a5a2a"); R(b, 0, top - 3, W, 1, "#b88a4a");
+        L.goal.cols.forEach(c => { const x = c * T + 8; R(b, x - 5, top, 1, y + T - 2 - top, "#d8b27a"); R(b, x + 4, top, 1, y + T - 2 - top, "#d8b27a"); for (let yy = top + 2; yy < y + T - 1; yy += 4) R(b, x - 5, yy, 10, 1, "#d8b27a"); });
+      } else if (sk.scene === "harbor") {   // the far pier: scorched planks with open berths (gaps) to row into, no ladders
+        const gap = c => L.goal.cols.indexOf(c) >= 0, N = Math.ceil(W / T);
+        R(b, 0, y - 8, W, 6, "#3a3a44"); R(b, 0, y - 8, W, 1, "#5a5a66"); for (let x = 5; x < W; x += 26) R(b, x, y - 6, 8, 2, "#2a2a32");
+        for (let c = 0; c < N; c++) { if (gap(c)) continue; const x = c * T; R(b, x, y - 2, T, T + 2, "#7a4f2a"); R(b, x, y - 2, T, 2, "#a8703a"); R(b, x, y + 5, T, 1, "#4a2e18"); R(b, x, y + 11, T, 1, "#4a2e18"); R(b, x + ((c * 5) & 7) + 3, y + 2, 1, 1, "#2a1a0e"); if ((c * 7) % 5 === 0) { R(b, x + 3, y + 1, 9, 4, "#2e1e14"); if (((f >> 3) + c) & 1) R(b, x + 6, y + 2, 1, 1, "#ff9a2a"); } }
+        L.goal.cols.forEach(c => { const x = c * T; R(b, x, y - 8, T, T + 8, P.water); R(b, x, y - 8, T, 6, "#2a2a32"); R(b, x + 2, y + 6, 6, 1, P.hi);
+          R(b, x - 1, y - 4, 4, T + 4, "#3a2412"); R(b, x - 1, y - 4, 4, 2, "#6a4a2a"); R(b, x + T - 3, y - 4, 4, T + 4, "#3a2412"); R(b, x + T - 3, y - 4, 4, 2, "#6a4a2a"); R(b, x, y + 2, 2, 1, "#c8a46a"); R(b, x + T - 2, y + 2, 2, 1, "#c8a46a"); });
       } else if (sk.scene === "frost") {
         R(b, 0, y, W, T, "#f4faff"); R(b, 0, y + T - 2, W, 2, "#bcd4e8"); L.goal.cols.forEach(c => { R(b, c * T + 2, y + 2, 12, 12, "#d8ecff"); }); P2Art.helper(b, (L.goal.cols[0] * T + 8) + 22, y + 15, true, "#3a6a9a");
       } else {   // the marsh dock behind a sluice gate (open once the lever is pulled), the hermit waiting by his skiff
@@ -116,9 +153,22 @@ const P2Crossing = (() => {
       else if (t === "lily") { const sinking = it.it.sink && ((clock + (it.it.offset | 0)) % it.it.sink) > it.it.sink - 60; for (let k = 0; k < w; k += 16) { R(b, x + k + 2, y + 4, 12, 9, sinking && (f >> 2) & 1 ? "#2a5a3a" : "#4aae48"); R(b, x + k + 7, y + 4, 2, 4, "#24402e"); } }
       else if (t === "gator") { R(b, x + 1, y + 6, w - 2, 7, "#3a6a2a"); for (let k = 3; k < w - 6; k += 5) R(b, x + k, y + 5, 2, 1, "#5a8a3a"); const hx = it.vx > 0 ? x + w - 8 : x; R(b, hx, y + 7, 8, 5, "#4a7a3a"); R(b, hx + (it.vx > 0 ? 5 : 2), y + 6, 1, 1, "#ffd23f"); }
       else if (t === "wisp") { const k = (f >> 3) & 1; R(b, x + w / 2 - 3, y + 4 - k, 6, 6, "#b8ffd8"); R(b, x + w / 2 - 2, y + 5 - k, 4, 4, "#ffffff"); b.fillStyle = "rgba(184,255,216,.25)"; b.fillRect(x + w / 2 - 7, y, 14, 14); }
+      else if (t === "ship") {   // one of Bart's ships sliding by: the bow points the way it sails
+        const fwd = it.vx > 0; R(b, x + 1, y + 4, w - 2, 9, "#23232e"); R(b, x + 1, y + 4, w - 2, 2, "#c8c8bc"); R(b, x + 3, y + 13, w - 6, 1, "#101018");
+        R(b, fwd ? x + w - 4 : x, y + 5, 4, 7, "#23232e"); R(b, fwd ? x + w - 3 : x + 1, y + 5, 2, 2, "#c8c8bc");
+        for (let k = 8; k < w - 8; k += 9) { R(b, x + k, y + 8, 3, 3, "#0a0a10"); R(b, x + k, y + 8, 3, 1, "#8a8a98"); }
+        const mx = x + (w >> 1) - 1; R(b, mx, y - 2, 2, 7, "#5a3a1e"); R(b, mx + 2, y - 2, 6, 4, "#141418"); R(b, mx + 4, y - 1, 2, 2, "#f2ecdc"); }
+      else if (t === "cannonball") {
+        const fwd = it.vx > 0, cx = x + (w >> 1); for (let k = 1; k <= 3; k++) R(b, fwd ? cx - 4 - k * 4 : cx + 3 + (k - 1) * 4, y + 6 + (k & 1), 4 - (k >> 1), 3, "rgba(210,210,215," + (0.6 - k * 0.15).toFixed(2) + ")");
+        R(b, cx - 3, y + 4, 7, 7, "#16161e"); R(b, cx - 2, y + 3, 5, 9, "#16161e"); R(b, cx - 2, y + 5, 2, 2, "#8a8a9a"); }
       else R(b, x, y + 3, w, 10, "#888");
     }
-    function drawWorld(b) {
+    // boarding (last harbor level): when he wins, the view scrolls down so Reginald can climb the rope ladder up Bart's hull
+    const board = !!(L.goal && L.goal.ladders && boat);
+    const winOff = () => board && G.S.mode === "win" ? Math.min(64, Math.round(G.S.t * 2)) : 0;
+    const deckY = () => rowY(0) - 48;
+    function drawWorld(b) { const o = winOff(); if (!o) return drawWorld0(b); b.save(); b.translate(0, o); drawWorld0(b); b.restore(); }
+    function drawWorld0(b) {
       const f = G.S.frame; drawBack(b, f);
       for (let r = 0; r < rows; r++) drawLaneBg(b, r, lane(r), f);
       if (L.switch) { const x = L.switch.col * T, y = rowY(L.switch.row); R(b, x + 2, y + 10, 12, 4, "#5a5a62"); R(b, x + 7, y + 2, 2, 9, switchOn ? "#8a8a8a" : "#c8c8c8"); R(b, x + (switchOn ? 10 : 3), y + 1, 4, 4, switchOn ? "#3fb04c" : "#e74c3c"); }
@@ -132,23 +182,32 @@ const P2Crossing = (() => {
       }
       if (msgT > 0 && msg) P2Art.bubble(b, rex.x, rex.y - 20, msg);
     }
-    function drawRex(b) {
+    function drawRex(b) { const o = winOff(); if (!o) return drawRex0(b); b.save(); b.translate(0, o); drawRex0(b); b.restore(); }
+    function drawFront(b) {   // the ship's rail, in front of Reginald once he is up on the deck
+      if (!board || !winOff()) return; const o = winOff(), top = deckY(); b.save(); b.translate(0, o);
+      R(b, 0, top - 14, W, 2, "#8a5a2a"); R(b, 0, top - 9, W, 1, "#c8a46a"); for (let x = 3; x < W; x += 14) R(b, x, top - 14, 2, 12, "#6b4422"); b.restore();
+    }
+    function drawRex0(b) {
       if (boat) {   // the rowboat with Reginald's top half; the oars dip with each stroke
-        const x = Math.round(rex.x), y = Math.round(rex.y), st = rex.hop ? Math.sin(Math.PI * rex.hop / G.K.hopFrames) : 0;
+        const bp = rex.bump ? rex.bump.t / 8 : 0, x = Math.round(rex.x + (rex.bump ? rex.bump.dx * bp : 0)), y = Math.round(rex.y + (rex.bump ? rex.bump.dy * bp : 0)), st = rex.hop ? Math.sin(Math.PI * rex.hop / G.K.hopFrames) : 0;
+        const wt = board && G.S.mode === "win" ? G.S.t : 0, cu = Math.max(0, Math.min(1, (wt - 36) / 84));   // boarding progress 0..1
         R(b, x - 8, y - 6, 16, 6, "#8a5426"); R(b, x - 9, y - 7, 18, 2, "#a8703a"); R(b, x - 6, y, 12, 1, "#4a2a10");
         R(b, x - 13, y - 5 - Math.round(st * 2), 5, 1, "#d9b27a"); R(b, x + 8, y - 5 - Math.round(st * 2), 5, 1, "#d9b27a");
+        if (wt && cu > 0) { const top = deckY(), hy = cu >= 1 ? top : y - 6 + (top - (y - 6)) * cu; P2Art.heroAt(b, cu >= 1 ? "stand" : "climb", x, hy, false, wt >> 2); return; }
         b.save(); b.beginPath(); b.rect(x - 8, y - 22, 16, 15); b.clip(); P2Art.hero(b, "stand", x - 5, y - 21, rex.lastDx < 0); b.restore();
         return;
       }
       P2Art.heroAt(b, rex.hop ? "jump" : "stand", rex.x, rex.y, rex.lastDx < 0, rex.anim);
     }
     G = ArcadeKit.makeGame(canvas, layout, opts, {
-      knobs: Object.assign({}, DEF), rex, respawn, update, drawWorld, drawRex,
+      knobs: Object.assign({}, DEF), rex, respawn, update, drawWorld, drawRex, drawFront,
       hud: b => P2Art.hudClock(b, G.K.timeLimit - clock / 60),
-      drawWin: (b, t) => { if (L.winBubble && t < 200) P2Art.bubble(b, 112, 80, L.winBubble); },
+      drawWin: (b, t) => { if (L.winBubble && t < 200) P2Art.bubble(b, 112, L.goal.ladders ? 150 : 80, L.winBubble); },
       coinTotal: () => coinList.length,
       api: GG => (P2Art.useHero(GG), { applyCollected(list) { (list || []).forEach(i => got.add(i)); GG.S.coins = got.size; }, get switchOn() { return switchOn; }, get clock() { return clock; }, get rexRow() { return rex.row; },
-        place(col, row) { rex.x = col * T + 8; rex.row = row; rex.y = feet(row); rex.hop = 0; }, laneItems(r) { return itemsOf(lane(r), clock); }, hopTo(dc, dr) { startHop(dc, dr); } })
+        place(col, row) { rex.x = col * T + 8; rex.row = row; rex.y = feet(row); rex.hop = 0; }, laneItems(r) { return itemsOf(lane(r), clock); }, hopTo(dc, dr) { startHop(dc, dr); },
+        laneItemsAt(r, clk) { return itemsOf(lane(r), clk); }, hopBlockedAt(r, x, clk) { return r === 0 ? (L.goal.cols.indexOf(Math.round((x - 8) / T)) < 0 ? "goal" : null) : hopBlocked(r, x, clk); },
+        stepOnly(n) { for (let i = 0; i < n; i++) GG.stepOnly(); }, now() { return clock; }, bumping() { return !!rex.bump; } })
     });
     return G.api;
   }
@@ -160,9 +219,12 @@ const P2_CROSSING_LAYOUTS = {};
   const it = (type, len, count, gap, speed, dir, offset, extra) => Object.assign({ type, len, count, gap, speed, dir, offset: offset || 0 }, extra || {});
   const add = (stop, level, lay) => { P2_CROSSING_LAYOUTS["p2s" + stop + "l" + level] = Object.assign({ rows: 14, start: { col: 7, row: 13 }, stop, level, p2: true }, lay); };
   const sk = { harbor: { scene: "harbor" }, frost: { scene: "frost" }, marsh: { scene: "marsh", clear: "#0a0f18" } };
-  // Smoldering Docks: Reginald ROWS through the burning harbor's floating debris, barrels and Bart's skiffs to the side of the Barnacle Barge
-  const docks = (lv, title, sp, cur, extraLanes) => add(1, lv, { title, skin: sk.harbor, rowboat: true, goal: { cols: lv >= 3 ? [3, 10] : [2, 7, 11] },
-    lanes: [
+  // Smoldering Docks (Joe t592u, 2026-12-15): Reginald ROWS through the burning harbor to Bart's ship. Levels 46-48 end at a far pier with open berths (no ladders);
+  // only the last level (49) ends at the ship's hull with rope ladders, and Reginald climbs aboard. Rows of DOCK (a pier across the lane, gaps you row through; rowing
+  // into planks just stops the boat) from 47 up; level 48 swaps them for SHIPS sliding across the lanes (the gaps between them open and close), plus cannonballs and rough water.
+  const dockRow = (row, gaps) => ({ row, dock: { gaps }, items: [] });
+  // the original 12 lanes (level 46 as it always was; level 49's old speed with currents is the base of 47)
+  const docksLanes = (lv, sp, cur) => [
       { row: 12, items: [it("barrel", 1, 3, 90, 0.45 * sp, 1, 10)] },
       { row: 11, items: [it("debris", 2, 2, 140, 0.55 * sp, -1, 40)], current: cur ? -0.12 : 0 },
       { row: 10, items: [it("skiff", 2, 2, 150, 0.7 * sp, 1, 0)] },
@@ -175,10 +237,49 @@ const P2_CROSSING_LAYOUTS = {};
       { row: 3, items: [it("barrel", 1, 4, 70, 0.8 * sp, -1, 20)] },
       { row: 2, items: [it("skiff", 3, 2, 160, 0.6 * sp, 1, 60)], current: cur ? 0.15 : 0 },
       { row: 1, items: lv >= 2 ? [it("debris", 2, 2, 150, 0.9 * sp, -1, 100)] : [] }
-    ].concat(extraLanes || []), coins: [{ row: 9, col: 2 }, { row: 5, col: 11 }, { row: 1, col: 5 }].slice(0, 2 + (lv > 1 ? 1 : 0)),
-    hint: lv === 1 ? "ROW BETWEEN THE DRIFTING JUNK!" : lv === 2 ? "CURRENTS PUSH YOUR BOAT!" : "", knobs: { timeLimit: 75 - lv * 3 }, winBubble: lv === 4 ? "BART'S SHIP! TIME TO CLIMB ABOARD!" : "" });
-  docks(1, "Burning Harbor", 0.9, false); docks(2, "Harbor Currents", 1.0, true); docks(3, "Skiff Patrol", 1.12, true); docks(4, "The Barnacle Barge", 1.25, true);
-  // Frostbite Strait: hop drifting ice floes (slippery), fight sideways arctic currents, dodge sliding seals on the snow banks
+    ];
+  // 46: unchanged lanes, speed and time; the far side is now a pier with 3 open berths instead of rope ladders
+  add(1, 1, { title: "Burning Harbor", skin: sk.harbor, rowboat: true, goal: { cols: [2, 7, 11] }, lanes: docksLanes(1, 0.9, false),
+    coins: [{ row: 9, col: 2 }, { row: 5, col: 11 }], hint: "ROW BETWEEN THE DRIFTING JUNK!", knobs: { timeLimit: 72 }, winBubble: "" });
+  // 47: level 49's old currents and time, hazards 12% slower (the dock rows add lining-up work, so the measured difficulty - lives lost, wins - stays what old 49 was), with two DOCK rows
+  // in place of the two open rest rows (gaps staggered right / left)
+  add(1, 2, { title: "Dock Gaps", skin: sk.harbor, rowboat: true, goal: { cols: [3, 10] },
+    lanes: docksLanes(4, 1.1, true).map(l => l.row === 9 ? dockRow(9, [7, 8, 9, 10]) : l.row === 5 ? dockRow(5, [3, 4, 5, 6]) : l),
+    coins: [{ row: 9, col: 9 }, { row: 5, col: 4 }, { row: 1, col: 5 }], hint: "ROW THROUGH THE GAPS IN THE DOCKS!", knobs: { timeLimit: 63 }, winBubble: "" });
+  // 48: no more resting rows. Four lanes of SHIPS slide across (two pairs sailing opposite ways, so the gaps between them open and close), a cannonball lane,
+  // rough water (stronger currents) and faster junk
+  add(1, 3, { title: "Between the Ships", skin: sk.harbor, rowboat: true, goal: { cols: [3, 10] },
+    lanes: [
+      { row: 12, items: [it("barrel", 1, 3, 90, 0.65, 1, 10)] },
+      { row: 11, items: [it("debris", 2, 2, 140, 0.7, -1, 40)], current: -0.14 },
+      { row: 10, items: [it("ship", 4, 3, 125, 0.55, 1, 0)] },
+      { row: 9, items: [it("ship", 5, 3, 150, 0.5, -1, 40)] },
+      { row: 8, items: [it("barrel", 2, 3, 100, 0.8, -1, 30)], current: 0.2 },
+      { row: 7, items: [it("cannonball", 1, 1, 300, 1.7, 1, 60)] },
+      { row: 6, items: [it("ship", 4, 3, 120, 0.6, -1, 20)] },
+      { row: 5, items: [it("ship", 5, 3, 140, 0.55, 1, 0)] },
+      { row: 4, items: [it("debris", 2, 3, 110, 0.85, 1, 0)], current: -0.22 },
+      { row: 3, items: [it("barrel", 1, 4, 70, 0.95, -1, 20)] },
+      { row: 2, items: [it("skiff", 3, 2, 160, 0.8, 1, 60)], current: 0.2 },
+      { row: 1, items: [it("cannonball", 1, 1, 280, 1.9, -1, 30)] }
+    ], coins: [{ row: 8, col: 6 }, { row: 4, col: 11 }, { row: 1, col: 5 }], hint: "SLIP BETWEEN THE MOVING SHIPS!", knobs: { timeLimit: 66 }, winBubble: "" });
+  // 49: the hardest. Everything from 47 and 48 at once (two dock rows AND ships), more cannonballs, rougher water; the only level that ends at the ship with the rope ladder
+  add(1, 4, { title: "The Barnacle Barge", skin: sk.harbor, rowboat: true, goal: { cols: [3, 10], ladders: true },
+    lanes: [
+      { row: 12, items: [it("barrel", 1, 4, 70, 0.75, 1, 10)] },
+      { row: 11, items: [it("debris", 2, 2, 140, 0.75, -1, 40)], current: -0.16 },
+      { row: 10, items: [it("ship", 4, 3, 125, 0.65, 1, 0)] },
+      dockRow(9, [4, 5]),
+      { row: 8, items: [it("barrel", 2, 3, 100, 0.85, -1, 30), it("cannonball", 1, 1, 300, 1.8, -1, 100)], current: 0.22 },
+      { row: 7, items: [it("ship", 5, 3, 145, 0.75, -1, 0)] },
+      { row: 6, items: [it("ship", 4, 3, 120, 0.72, 1, 30)] },
+      dockRow(5, [9, 10]),
+      { row: 4, items: [it("debris", 2, 3, 110, 0.9, 1, 0), it("cannonball", 1, 1, 300, 1.9, 1, 150)], current: -0.24 },
+      { row: 3, items: [it("barrel", 1, 4, 70, 1.0, -1, 20), it("cannonball", 1, 1, 300, 1.7, -1, 90)] },
+      { row: 2, items: [it("skiff", 3, 2, 160, 0.85, 1, 60)], current: 0.22 },
+      { row: 1, items: [it("ship", 4, 3, 125, 0.8, -1, 50)] }
+    ], coins: [{ row: 9, col: 5 }, { row: 5, col: 10 }, { row: 1, col: 4 }], hint: "DODGE THE CANNONBALLS! CLIMB THE LADDER!", knobs: { timeLimit: 63 }, winBubble: "BART'S SHIP! TIME TO CLIMB ABOARD!" });
+    // Frostbite Strait: hop drifting ice floes (slippery), fight sideways arctic currents, dodge sliding seals on the snow banks
   const frost = (lv, title, sp) => add(3, lv, { title, skin: sk.frost, goal: { cols: [4, 9] },
     lanes: [
       { row: 13, kind: "safe" }, { row: 12, kind: "land", items: [it("seal", 2, 2, 140, 0.55 * sp, 1, 0)] },
