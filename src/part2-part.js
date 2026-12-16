@@ -462,10 +462,11 @@ const P2_BIKE_TOP = 18, P2_BIKE_H = 150 + P2_BIKE_TOP;   // the bike scene is ta
 // (P2_BIKE_TOP px) holds the BIKE HILL header and the hill meter, so the problem board sits below them and never covers them
 const P2_BK_SCR = [
   // rise = how high the road climbs; x0/ramp = where it curves up from the bottom, out = the round-off into the flat top; g = pull back; push = one answer's push
-  { rise: 30, x0: -30, ramp: 70, out: 44, g: 0.0008, push: 0.52, flat: 168, sign: ["TO GRANDPA'S", "HOUSE"], sx: 70 },
-  { rise: 46, x0: -30, ramp: 70, out: 44, g: 0.0020, push: 0.66, flat: 168, sign: ["KEEP", "GOING!"], sx: 70 },
-  { rise: 64, x0: -30, ramp: 70, out: 44, g: 0.0032, push: 0.82, flat: 168, sign: ["HALF WAY", "THERE!"], sx: 70 },
-  { rise: 74, x0: -30, ramp: 70, out: 50, g: 0.0050, push: 1.02, flat: 152, sign: ["HOME OF", "REGINALD", "RANGER"], sx: 146, top: true }];
+  // Joe t582u "way too easy": hill 1 25% harder, 2 50%, 3 75%, 4 100% (simulated: about 8, 10, 13, 14 right answers at a steady ~2 s pace; stronger pull back, smaller pushes)
+  { rise: 30, x0: -30, ramp: 70, out: 44, g: 0.0010, push: 0.476, flat: 168, sign: ["TO GRANDPA'S", "HOUSE"], sx: 70, arrow: true },
+  { rise: 46, x0: -30, ramp: 70, out: 44, g: 0.0040, push: 0.77, flat: 168, sign: ["KEEP", "GOING!"], sx: 70 },
+  { rise: 64, x0: -30, ramp: 70, out: 44, g: 0.0048, push: 0.825, flat: 168, sign: ["HALF WAY", "THERE!"], sx: 70 },
+  { rise: 74, x0: -30, ramp: 70, out: 50, g: 0.0063, push: 0.892, flat: 152, sign: ["HOME OF", "REGINALD", "RANGER"], sx: 146, top: true }];
 const P2_BK = { DRAG: 0.02, START: 44, LOSEX: 20, EASE: 16, BASE: 128, BACK: 0.2, STOP: 182, BACKIN: 14, BACKV: 0.6, RUNACC: 0.1, RUNMAX: 4.4, GONE: -40,
   MULT: { flip: 1.45 } };
 function p2BkPath(scr) {   // the road on a screen: height and slope (0-1 of the steepest part) for x = -64 .. 288
@@ -584,6 +585,13 @@ function p2BikeDraw() {
   const sw = Math.ceil(Math.max(...L.map(l => l.length * 6))) + 8, sh = 3 + 7 * L.length, sby = sy - (S.top ? 5 : 14) - sh;
   R(sx - 1, sby + sh, 3, sy - sby - sh + 1, "#6b4a2a"); R(sx - 1, sby + sh, 1, sy - sby - sh + 1, "#4a3018");
   R(Math.round(sx - sw / 2) - 1, sby - 1, sw + 2, sh + 2, "#3a2a1a"); R(Math.round(sx - sw / 2), sby, sw, sh, "#c8a06a"); R(Math.round(sx - sw / 2), sby, sw, 1, "#e8c890"); R(Math.round(sx - sw / 2), sby + sh - 1, sw, 1, "#a07a48");
+  // the words on the sign (and the first sign's arrow) are painted unmirrored, before Rex, so he rides in front of them
+  b.restore();
+  b.font = K.fontS; b.fillStyle = "#3a2a1a"; L.forEach((l, i) => b.fillText(l, Math.round(W + E - sx - l.length * 3), OY + sby + 7 + 7 * i));
+  if (S.arrow) {   // Joe: a painted pixel arrow on the first sign, pointing the way Rex rides (left, up the hill)
+    const ax = W + E - Math.round(sx - sw / 2) - sw + 5, ay = OY + sby + 11, ac = "#3a2a1a";
+    R(ax, ay, 1, 1, ac); R(ax + 1, ay - 1, 1, 3, ac); R(ax + 2, ay - 2, 1, 5, ac); R(ax + 3, ay - 3, 1, 7, ac); R(ax + 4, ay - 1, 8, 3, ac); }
+  b.save(); b.translate(W + E, OY); b.scale(-1, 1);
   // screen 4: the edge of Grandpa's log house at the top of the hill (8-bit), smoke from the chimney
   if (S.top) {
     const hx = 190, hy = Y(hx);
@@ -621,8 +629,6 @@ function p2BikeDraw() {
     { const pl = $("#plaque"), cvr = D.cv.getBoundingClientRect(); let hit = false;
       if (pl && cvr.width) { const p = pl.getBoundingClientRect(), sc = cvr.width / CW, rx = cvr.left + (W + E - x) * sc, ry = cvr.top + (y + OY) * sc; hit = !(rx + 12 * sc < p.left || rx - 12 * sc > p.right || ry + 2 * sc < p.top || ry - 26 * sc > p.bottom); }
       if (pl) pl.style.opacity = hit ? "0.3" : ""; } }
-  // words in the scene (not mirrored)
-  b.font = K.fontS; b.fillStyle = "#3a2a1a"; L.forEach((l, i) => b.fillText(l, Math.round(W + E - sx - l.length * 3), OY + sby + 7 + 7 * i));
   let lab = k.lab;
   if (D.phase === "enter" && a && a.t > 10) lab = lab || { text: k.scr === 1 ? "BIKE HILL" : "HILL " + k.scr + " OF 4", col: "#ffd23f" };
   if (D.phase === "win" || D.phase === "done") lab = { text: "YOU MADE IT!", col: "#ffd23f" };
