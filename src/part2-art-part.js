@@ -21,12 +21,10 @@ const P2Art = (() => {
     if (state === "climb" || state === "hang") flip = ((anim >> 3) & 1) === 1;
     hero(c, p, Math.round(x) - 5, Math.round(y) - (p === "duck" ? 12 : 16), flip);
   }
-  // Barnacle Bart: a big pirate captain in a sea-green coat crusted with grey barnacles, a black tricorn and a brown beard
-  const BART = ["....TTTTTT....", "..TTTTTTTTTT..", "TTTTTTWWTTTTTT", "....SSSSSS....", "....SESSES....", "...gSSSSSS....", "...BBBBBBBB...",
-    "....BBgBBB....", "..RRRRRRRRRR..", ".RRgYRRRRYRRR.", ".RRRRRRRgRRRR.", "SRRRRRRRRRRRRS", ".RgRRYRRYRRgR.", "..RRRRRRRRRR..",
-    "..LLLLYYLLLL..", "...NNN..NNN...", "...NNN..NNN...", "...NgN..NNN...", "..OOOO..OOOO.."];
-  const BART_RUN = BART.slice(0, 15).concat(["..NNN....NNN..", ".NNN......NNN.", "NgN........NN.", "OOO........OOO"]);
-  const BART_PAL = Object.assign({}, K.PAL, { R: "#2e7d6b", g: "#d6d8cc", B: "#b5542a", N: "#3a3040", L: "#1c1a22" });
+  // Barnacle Bart (Joe t557u): tall, skinny and mean: long black captain's coat with silver trim, black plumed hat, thin black moustache and pointed goatee, a silver hook; no parrot
+  const BART = ["...PPTTTT.....", "..PPTTTTTTT...", ".TTTTTTWTTTTT.", "..YYYYYYYYYY..", "....SSSSSS....", "....DDSSDD....", "....SESSES....", "...MMMMMMMM...", "....SSmmSS....", "......GG......", "....gRccRg....", "...SRRccRRH...", "....RgRRgR.H..", "....LLQQLL....", "....RRRRRR....", "...gRR..RRg...", "...rrN..Nrr...", ".....N..N.....", "....OO..OO...."];
+  const BART_RUN = BART.slice(0, 15).concat(["...gRN..NRg...", "..rrN....Nrr..", "..N........N..", ".OO........OO."]);
+  const BART_PAL = Object.assign({}, K.PAL, { T: "#15151c", Y: "#c8ccd8", P: "#3a3a48", W: "#f4f0e8", S: "#e0a870", D: "#101010", E: "#101010", n: "#c08050", M: "#141418", m: "#6a1a14", G: "#141418", R: "#1f1f28", r: "#34343f", g: "#c8ccd8", c: "#efe8d0", L: "#3a2a1a", Q: "#c8ccd8", N: "#2a2a34", O: "#101014", H: "#c8ccd8" });
   function bart(c, run, x, y, flip) { K.spr(c, run ? BART_RUN : BART, Math.round(x) - 7, Math.round(y) - 19, flip, BART_PAL); }   // (x, y) = feet centre
   // Princess Rosabella: auburn hair, a little gold crown, a rose-pink gown
   const PRIN = ["...y.y.y....", "...yyyyy....", "..AAAAAAA...", ".AASSSSSAA..", ".ASSESSESA..", ".ASSSSSSSA..", ".AASSmSSAA..", ".AA.SSS.AA..",

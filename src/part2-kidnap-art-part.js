@@ -126,22 +126,20 @@ const P2K = (() => {
     // a little skull tattoo on the chest of the third pirate shows through the open vest
     if (w.tooth) P(5, 10, 2, 2, "#f4f0e8");
   }
-  // Bart: the big captain (tricorn, barnacle coat, beard, silver hook, parrot). x, y = feet centre, arm: "down"|"hips"|"wave"
-  const BART_BIG = ["......TTTTTT......", "....TTTTTTTTTT....", "...TTTTTWWTTTTT...", ".TTTTTTTWWTTTTTTT.", "TTTYYYYYYYYYYYYTTT", "......SSSSSS......", ".....SDDSSDDS.....", ".....SSESSESS.....",
-    ".....SSSnnSSS.....", "....BBBSSSSBBB....", "....BBBmWWmBBB....", ".....BBBBBBBB.....", "......BBBBBB......", "..RRRRRRccRRRRRR..", ".RRgRRRRccRRRRgRR.", ".RRRRYRRccRRYRRRR.", ".RRRRRRRRRRRRRRRR.",
-    ".RgRRRRRRRRRRRRgR.", ".LLLLLLLQQLLLLLLL.", ".RRRRRRRRRRRRRRRR.", ".RgRRRRRRRRRRRRgR.", "..rrrrrrrrrrrrrr..", "...NNNNN..NNNNN...", "...NNNNN..NNNNN...", "...NNNNN..NNNNN...", "..OOOOOO..OOOOOO.."];
-  const BART_PAL = { T: "#1d1d24", Y: "#f3c65a", W: "#f4f0e8", S: "#e0a870", E: "#101010", D: "#2a1a0e", n: "#c08050", B: "#b5542a", m: "#6a1a14", R: "#2e7d6b", r: "#1f5a4c", g: "#d6d8cc", c: "#efe8d0", L: "#1c1a22", Q: "#f3c65a", N: "#3a3040", O: "#1c1a22" };
+  // Bart (Joe t557u): tall, skinny and mean in a long black captain's coat with silver trim, a black plumed captain's hat, a thin black moustache and a pointed goatee,
+  // narrow angry eyes, a silver hook; no parrot. x, y = feet centre, arm: "down"|"hips"|"wave"
+  const BART_BIG = ["....PPPTTTT.......", "...PPTTTTTTTT.....", "..PPTTTTTWWTTT....", ".TTTTTTTTTTTTTTT..", "..TYYYYYYYYYYYYT..", "......SSSSSS......", "......DDSSDD......", "......SESSES......", "......SSSnSS......", ".....MMMMMMMM.....", ".....M.SmmS.M.....", ".......SGGS.......", "........GG........", ".....gRRccRRg.....", ".....RRRccRRR.....", ".....RgRccRgR.....", ".....RRRccRRR.....", ".....RgRRRRgR.....", ".....LLLQQLLL.....", ".....RRRRRRRR.....", ".....RRR..RRR.....", "....gRRR..RRRg....", "....RRRN..NRRR....", "....grrN..Nrrg....", "......NN..NN......", ".....OOO..OOO....."];
+  const BART_PAL = { T: "#15151c", Y: "#c8ccd8", P: "#3a3a48", W: "#f4f0e8", S: "#e0a870", D: "#101010", E: "#101010", n: "#c08050", M: "#141418", m: "#6a1a14", G: "#141418", R: "#1f1f28", r: "#34343f", g: "#c8ccd8", c: "#efe8d0", L: "#3a2a1a", Q: "#c8ccd8", N: "#2a2a34", O: "#101014", H: "#c8ccd8" };
   function bart(b, x, y, flip, arm, t) {
     const X = Math.round(x) - 9, Y = Math.round(y) - 26; K.spr(b, BART_BIG, X, Y, flip, BART_PAL);
     const P = (lx, ly, ww, hh, col) => R(b, flip ? X + 18 - lx - ww : X + lx, Y + ly, ww, hh, col);
-    const coat = "#2e7d6b", dark = "#1f5a4c", hook = "#c8ccd8";
-    P(-2, 13, 3, 7, coat); P(-2, 20, 3, 2, "#e0a870"); P(-2, 13, 3, 1, "#d6d8cc");   // left arm (hand)
-    if (arm === "wave") {   // hook arm raised and waving
-      const w = (t >> 3) & 1; P(17, 13, 3, 3, coat); P(19, 10 - w, 3, 4, coat); P(20, 7 - w, 2, 3, coat); P(20, 6 - w, 1, 1, dark);
-      P(20, 3 - w, 1, 3, hook); P(21, 2 - w, 2, 1, hook); P(23, 3 - w, 1, 2, hook); P(22, 5 - w, 1, 1, hook); P(19, 3 - w, 1, 1, hook);
-    } else if (arm === "hips") { P(17, 13, 3, 4, coat); P(19, 16, 2, 3, coat); P(17, 18, 3, 2, coat); P(16, 19, 2, 2, hook); P(17, 21, 1, 1, hook); }
-    else { P(17, 13, 3, 7, coat); P(17, 20, 3, 1, hook); P(18, 21, 1, 3, hook); P(17, 24, 2, 1, hook); P(16, 23, 1, 1, hook); }
-    K.spr(b, ((t >> 4) & 1) ? S.parrot : S.parrot2, flip ? X + 14 : X - 3, Y + 7, flip);   // the parrot on his shoulder
+    const coat = "#1f1f28", dark = "#0e0e14", trim = "#c8ccd8", hook = "#c8ccd8";
+    P(3, 13, 2, 8, coat); P(3, 13, 2, 1, trim); P(3, 21, 2, 2, "#e0a870");   // left arm (hand)
+    if (arm === "wave") {   // hook arm raised and shaking
+      const w = (t >> 3) & 1; P(13, 13, 2, 3, coat); P(14, 10 - w, 2, 4, coat); P(15, 7 - w, 2, 3, coat); P(15, 6 - w, 2, 1, trim);
+      P(15, 3 - w, 1, 3, hook); P(16, 2 - w, 2, 1, hook); P(18, 3 - w, 1, 2, hook); P(17, 5 - w, 1, 1, hook);
+    } else if (arm === "hips") { P(13, 13, 2, 4, coat); P(15, 16, 2, 3, coat); P(13, 18, 3, 2, coat); P(12, 19, 2, 2, hook); P(13, 21, 1, 1, hook); }
+    else { P(13, 13, 2, 8, coat); P(13, 13, 2, 1, trim); P(13, 21, 2, 1, hook); P(14, 22, 1, 3, hook); P(13, 25, 2, 1, hook); P(12, 24, 1, 1, hook); }
   }
   // young Reginald running: the hero body with a real 4-frame run cycle (arms pump, legs swap)
   const RUN_LEGS = [["..PPPPPP..", ".PP...PP..", "PP.....PP.", "OO.....OOO"], ["..PPPPPP..", "..PP.PPP..", "..PP..OO..", "..OO......"], ["..PPPPPP..", "..PP...PP.", ".PP.....PP", "OOO.....OO"], ["..PPPPPP..", "..PPP.PP..", "..OO..PP..", "......OO.."]];
