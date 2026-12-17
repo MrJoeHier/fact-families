@@ -451,7 +451,8 @@ function hold(r, on) {
   if (on) holds.add(r); else holds.delete(r);
   if (holds.size && pausedAt == null) pausedAt = rawNow();
   else if (!holds.size && pausedAt != null) { pausedTotal += rawNow() - pausedAt; pausedAt = null; }
-  // the math-minute clock (cnow) ignores the "fx" hold (answer feedback, fact-explode animation, Rex reactions): only a real pause stops it
+  // the math-minute clock (cnow) ignores the "fx" hold (answer feedback, Rex reactions): only a real pause stops it.
+  // Joe t604u: an exploding (conquered) fact adds a "boom" hold, which DOES stop it, so the red-orange beat + burst cost no math time
   const stop = [...holds].some(h => h !== "fx");
   if (stop && cPausedAt == null) cPausedAt = rawNow(); else if (!stop && cPausedAt != null) { cPausedTotal += rawNow() - cPausedAt; cPausedAt = null; }
 }
@@ -617,7 +618,7 @@ function timeLeft() { const R = G.R; if (!R) return E.ROUND_SECS; if (R.over) re
 const mathClockBeat = t => ArcadeKit.countdownBeat(t);
 function syncMathClock() {
   const R = G.R;
-  if (!R || R.over || cPausedAt != null) { if (!R || R.over) lastClockBeat = null; return; }   // only a true pause stops the ticks (feedback / explode holds don't)
+  if (!R || R.over || cPausedAt != null) { if (!R || R.over) lastClockBeat = null; return; }   // only a true pause or a fact explosion ("boom") stops the ticks; feedback ("fx") holds don't
   const t = timeLeft(), beat = mathClockBeat(t);
   if (beat != null && beat !== lastClockBeat) { lastClockBeat = beat; mathClockTicks++; SFX.clockTick(t <= 5); }
   if (t > 10) lastClockBeat = null;
@@ -2670,7 +2671,7 @@ function roundStartCard() {
     '<div class="btnrow"><button class="big primary" data-act="go">Go!</button><button class="big secondary" data-act="map">Map</button></div>', "start");
 }
 function startRound() {
-  overlay(null); cine(null); hold("menu", false); hold("pause", false); hold("fx", false);
+  overlay(null); cine(null); hold("menu", false); hold("pause", false); hold("fx", false); hold("boom", false);
   lastClockBeat = null; mathClockTicks = 0;
   G.R = { t0: cnow(), solved: 0, strength: E.STRENGTH_START, mistakes: 0, quick: 0, conquered: 0, over: false, streak: 0, pts: { answers: 0, explode: 0, time: 0, perfect: 0 } };
   setMsg(""); renderPips(); renderConq(); renderHeader(); nextProblem();
@@ -2719,9 +2720,9 @@ function submit() {
   if (g.kind === "quick" && !g.review) { $("#eq").classList.add("levelup"); flashPlaque(g.exploded || g.step >= 2 ? "up2" : "up1"); }
   if (g.exploded) {
     R.conquered++; SFX.boom(); haptic([20, 30, 60]); setMsg("💥 Conquered!", "quick"); renderConq();
-    G.busy = true; hold("fx", true);
+    G.busy = true; hold("fx", true); hold("boom", true);   // Joe t604u: the math minute freezes from the conquering answer until the next problem
     instantOpm();   // Joe t557u: the celebration plays right now; the burst and the next problem wait for it (afterInstantOpm)
-    const go = () => explode(() => afterInstantOpm(() => { G.busy = false; hold("fx", false); nextProblem(); }));
+    const go = () => explode(() => afterInstantOpm(() => { G.busy = false; hold("fx", false); hold("boom", false); nextProblem(); }));
     if (ANIM) setTimeout(() => afterInstantOpm(go), 280); else go();   // a beat of red-orange, then the burst
     return;
   }
@@ -2739,7 +2740,7 @@ function endRound(win, reason) {
   const R = G.R; if (!R || R.over) return;
   lastClockBeat = null;
   R.leftAtEnd = win ? Math.max(0, E.ROUND_SECS - (cnow() - R.t0) / 1000) : (reason === "time" ? 0 : timeLeft());
-  R.over = true; R.win = win; G.busy = false; hold("fx", false);
+  R.over = true; R.win = win; G.busy = false; hold("fx", false); hold("boom", false);
   const earned = E.livesFor(win, R.leftAtEnd, R.strength); R.lives = earned;
   G.st.rounds = (G.st.rounds || 0) + 1; if (win) G.st.wins = (G.st.wins || 0) + 1;
   const s = Progress.stopStats(G.op, G.stop); s.rounds++; if (win) s.wins++; else s.losses++;
@@ -3446,7 +3447,7 @@ function duelScreen(opts) {
   const J = Progress.J;
   if (!(J.lives > 0)) { J.phase = "math"; Progress.save(); return mapScreen(); }   // never start the duel at 0 lives: its math minute comes first
   arcCleanup(); overlay(null); cine(null); clearTimeout(loseScreen.t); syncFromJourney();
-  hold("menu", false); hold("pause", false); hold("fx", false); G.R = null; G.cur = null; G.busy = true;
+  hold("menu", false); hold("pause", false); hold("fx", false); hold("boom", false); G.R = null; G.cur = null; G.busy = true;
   document.body.classList.add("duel");
   let cv = document.getElementById("duelcv");
   if (!cv) { cv = document.createElement("canvas"); cv.id = "duelcv"; cv.width = DUEL_W; cv.height = DUEL_H; }
@@ -3997,7 +3998,7 @@ document.addEventListener("click", e => {
   if (a === "intro-skip") { if (INTRO) INTRO.finish(); return; }
   if (a === "ending-proceed") { if (INTRO) INTRO.finish(); return; }
   if (a === "ending-replay") { titleStarted = true; overlay(null); G.tp = null; if (!Progress.cur) Progress.loginGuest(); return introScreen("ending"); }
-  if (a === "title") { duelStop(); overlay(null); hold("pause", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; return titleScreen(); }
+  if (a === "title") { duelStop(); overlay(null); hold("pause", false); hold("boom", false); arcCleanup(); ARCT = null; G.R = null; G.cur = null; return titleScreen(); }
   if (a === "map") { clearTimeout(loseScreen.t); arcCleanup(); return mapScreen(); }
   if (a === "shop") { SFX.step(); return shopScreen(); }
   if (a === "shop-buy") return shopBuy(t.dataset.id);
@@ -4028,7 +4029,7 @@ document.addEventListener("click", e => {
   if (a === "arc-map") { arcCleanup(); return mapScreen(); }
   if (a === "arc-next") { overlay(null); const from = +t.dataset.from; return flashScores({ cue: questLevelLabel(from, E.LEVELS) + " cleared!" }).then(() => afterBeat(from)); }
   if (a === "resume") return resume();
-  if (a === "quit") { hold("pause", false); G.R.over = true; return roundStartCard(); }
+  if (a === "quit") { hold("pause", false); hold("boom", false); G.R.over = true; return roundStartCard(); }
   if (a === "sound") { settings.sound = !settings.sound; lset(LK.settings, settings); t.classList.toggle("on", settings.sound); t.textContent = settings.sound ? "On" : "Off"; if (!settings.sound) { BGM.stop(150); IntroTheme.stop(150); } else if (ARC && !ARC.S.paused && !ARC.S.ended) BGM.resume(); SFX.step(); return; }
   if (a === "teacher") { G.tp = null; G.tpConfirm = false; if (!Progress.cur) Progress.loginGuest(); return teacherPanel(); }
   if (a === "tp-close") { overlay(null); return; }
