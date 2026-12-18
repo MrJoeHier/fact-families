@@ -10979,12 +10979,14 @@ function duelSubmit() {
   const g = E.grade(G.st, c.f.id, ok, secs, G.rng); c.graded = true; c.result = g; Progress.save();
   if (ok) { D.run.push(secs); D.stats.right++; if (g.kind === "quick") D.stats.quick++; } else D.run = [];
   const move = duelMoveFor(secs, ok, D.run, C); if (move === "flip") D.run = [];
+  D.dblNext = DUEL_STEP[move] > 0 && duelAdvanced(c.f);
+  const dblTwice = D.dblNext && D.p + 1 < C.FWD_WIN;   // one space from the edge the first push already wins: no second push, so no "twice"   // Joe t607u: an advanced fact pushed in time counts double
   c.fixed = ok ? c.entry : String(E.answerOf(c.f, c.pos)); c.entry = "";
   if (!g.review && (g.kind === "quick" || g.kind === "slow" || g.kind === "wrong")) c.step = Math.min(2, g.step);
   renderEq(); flashPlaque(!ok ? "no" : g.kind === "quick" && !g.review ? (g.exploded || g.step >= 2 ? "up2" : "up1") : "ok");
   // Joe: kids never see back-end timings, so no seconds in these (the move itself shows how fast it was)
-  setMsg(!ok ? "✗ The answer is " + E.answerOf(c.f, c.pos) + ". Pete strikes!" : move === "flip" ? "🤸 Flip! 3 in a row, fast! Pete steps back." : move === "spin" ? "🌀 Spin move! Pete steps back." :
-    move === "rex" ? "⚔️ Strike! Pete steps back." : move === "clash" ? "🛡️ Clash! Answer faster to push Pete back." : "Too slow! Pete strikes!", ok && move !== "pete" && move !== "clash" ? "quick" : ok ? "good" : "bad");
+  setMsg(!ok ? "✗ The answer is " + E.answerOf(c.f, c.pos) + ". Pete strikes!" : move === "flip" ? (dblTwice ? "🤸 Flip! 3 in a row, fast! Double strike! Pete steps back twice." : "🤸 Flip! 3 in a row, fast! Pete steps back.") : move === "spin" ? (dblTwice ? "🌀 Spin move! Double strike! Pete steps back twice." : "🌀 Spin move! Pete steps back.") :
+    move === "rex" ? (dblTwice ? "⚔️ Double strike! Boom, boom! Pete steps back twice." : "⚔️ Strike! Pete steps back.") : move === "clash" ? "🛡️ Clash! Answer faster to push Pete back." : "Too slow! Pete strikes!", ok && move !== "pete" && move !== "clash" ? "quick" : ok ? "good" : "bad");
   if (!ok) haptic([30, 40, 30]);   // the duel has its own move sounds (played as each move starts); no math streak tones or buzzer here
   if (g.exploded) { D.stats.conquered++; SFX.boom(); renderConq(); explode(() => {}); Progress.earn(E.PTS.EXPLODE, null, "#plaque", "explode"); noteOpMastery(); }
   const mp = Progress.best.done ? 0 : E.duelPoints(move); if (mp) Progress.earn(mp, null, "#duelcv", DUEL_LABEL[move].replace("!", "").toLowerCase());
@@ -10999,16 +11001,31 @@ function duelTimeout() {   // no answer in time: Pete strikes; the fact keeps it
   setMsg("⏰ Too slow! The answer is " + E.answerOf(c.f, c.pos) + ". Pete strikes!", "bad");
   duelMove("timeout");
 }
+// Joe t607u / t608u: once an operation's first way is mastered its advanced facts (2nd way "__ + 2 = 4", 3rd way "2 + __ = 4", and Part 2's
+// three-number problems) come up in the duel, which made mastering a disadvantage. A push on an advanced fact now pushes Pete back TWO spaces,
+// shown as two separate pushes, boom, boom: the normal move, then a quick second strike. If the first push already wins the level, it ends there.
+const duelAdvanced = f => !!f && (f.form === "B" || !!f.tri || f.form === "T");
+const DUEL_DBL2_FRAMES = 30;   // the second push is a quick strike (a normal strike is 44 frames), so the combo stays snappy
 function duelMove(move) {
   const D = G.D, C = duelCfg(); G.busy = true;
-  D.from = D.p; D.p += DUEL_STEP[move];
+  D.from = D.p; D.p += DUEL_STEP[move]; D.dbl = 0;
   const k = { flip: "flips", spin: "spins", rex: "strikes", clash: "clashes", pete: "hits", timeout: "hits" }[move]; D.stats[k]++;
+  const dbl = DUEL_STEP[move] > 0 && duelAdvanced(G.cur && G.cur.f);
+  if (dbl) D.dbl = 1;
   duelAnim(move, Math.round((move === "flip" ? 104 : move === "spin" ? 88 : 44) * C.ANIM), () => {   // (Joe 2026-12-02 pm: spin and flip were unnoticeable; now a full twirl / somersault you can read; scaled by the level's ANIM speed)
-    if (D.p >= C.FWD_WIN) return D.lv >= DUEL_N ? duelWin() : duelLevelWon();
-    if (D.p <= -C.BACK_LOSE) return duelLose();
-    duelNext();
+    if (dbl && D.p < C.FWD_WIN) {   // boom, boom: the second push (skipped when the first push already won the level)
+      D.dbl = 2; D.from = D.p; D.p = Math.min(C.FWD_WIN, D.p + 1);
+      return duelAnim("rex", Math.round(DUEL_DBL2_FRAMES * C.ANIM), () => { D.dbl = 0; duelMoveEnd(C); });
+    }
+    D.dbl = 0; duelMoveEnd(C);
   });
   duelTimer();
+}
+function duelMoveEnd(C) {
+  const D = G.D;
+  if (D.p >= C.FWD_WIN) return D.lv >= DUEL_N ? duelWin() : duelLevelWon();
+  if (D.p <= -C.BACK_LOSE) return duelLose();
+  duelNext();
 }
 function duelLevelWon() {   // Pete loses a level (1-3): Rex knocks him off the rock / log / hilltop, he picks himself up and runs off right, Rex chases him, the next level opens
   const D = G.D; D.phase = "runoff"; D.stats.levels++; G.cur = null; renderEq(); SFX.win();
@@ -11207,7 +11224,7 @@ function duelDraw() {
   if (a && DUEL_STEP[a.kind] !== undefined) {
     const hit = a.kind === "flip" ? 0.7 : a.kind === "spin" ? 0.62 : a.kind === "timeout" ? 0.55 : 0.45, x0 = duelX(D.from), x1 = duelX(D.p);
     const early = ease((at - hit * 0.25) / (hit * 0.85)), late = ease((at - hit) / (1 - hit)), hop = Math.round(Math.sin(Math.PI * early) * 6);
-    label = DUEL_LABEL[a.kind];
+    label = D.dbl === 2 ? "DOUBLE STRIKE!" : DUEL_LABEL[a.kind];
     if (a.kind === "rex" || a.kind === "spin" || a.kind === "flip") {   // Rex attacks: Pete hops back first, Rex steps up after the thrust
       peteX = x0 + DUEL_GAP + (x1 - x0) * early; peteY = DUEL_DECK - hop; rexX = x0 - DUEL_GAP + (x1 - x0) * late; peteSw = at > hit * 0.5 && at < hit + 0.3 ? "low" : "up";
       if (a.kind === "rex") { rexDx = at < hit ? 7 * Math.sin(Math.PI * at / hit) : 0; rexSw = at < hit + 0.1 ? "out" : "up"; }
@@ -11565,7 +11582,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "bb7699948782"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "90781d76d58f"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
