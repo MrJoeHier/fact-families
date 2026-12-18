@@ -569,6 +569,9 @@ header .hwal.bump b { display:inline-block; animation:walbump .45s ease; }
 .sb .sbstrip button.danger { color:#ff8fb1; border-color:#ff8fb1; }
 .sb .sbstrip .sbsel { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; color:#fff; } .sb .sbstrip .sbsel b { color:#ff8fb1; font-weight:400; }
 .sb .sbstrip .sbhint { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; color:#7f8ab0; }
+/* Joe t605u: on a short iPhone screen the 10 rows are taller than the screen, so the lower rows were cut off and nothing scrolled.
+   The trophy scoreboard's list now scrolls up and down by touch (or wheel / keys) when it doesn't fit. Screens where it all fits look exactly as before. */
+.sb .tveil.attract .tscores { overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y; }
 
 /* ---- 8-bit map screen ---- */
 .cscreen.map { background:#0e1630 repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 2px, transparent 2px 4px); }
@@ -11562,7 +11565,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "8c163b24a257"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "bb7699948782"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
