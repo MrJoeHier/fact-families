@@ -572,6 +572,10 @@ header .hwal.bump b { display:inline-block; animation:walbump .45s ease; }
 /* Joe t605u: on a short iPhone screen the 10 rows are taller than the screen, so the lower rows were cut off and nothing scrolled.
    The trophy scoreboard's list now scrolls up and down by touch (or wheel / keys) when it doesn't fit. Screens where it all fits look exactly as before. */
 .sb .tveil.attract .tscores { overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y; }
+/* Joe t606u ("Yes"): the opening-screen HIGH SCORES board (the attract loop, the idle cover and the after-landmark board) scrolls the same way on a short iPhone.
+   While the board shows, its list takes the touch (it used to let it through to the veil), so a swipe can scroll it; the swipe is not a tap (see attractScrollGuard). */
+.tveil.attract[data-show^="scores"] .tscores { pointer-events:auto; }
+.tveil.attract .tscores { overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y; }
 
 /* ---- 8-bit map screen ---- */
 .cscreen.map { background:#0e1630 repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 2px, transparent 2px 4px); }

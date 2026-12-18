@@ -1796,6 +1796,7 @@ function attractShow(which, force) {
       FFCloud.watchBoard((b, err) => { if (!attractLive()) return; ATTR.boardState = err ? "off" : "ok"; if (ATTR.show === "scores" || ATTR.show === "scores2") attractScores(ATTR.show === "scores2" ? 1 : 0); });
     }
   }
+  if (which !== ATTR.show && (which === "scores" || which === "scores2")) { const b = ATTR.veil.querySelector(".tscores"); if (b) b.scrollTop = 0; }   // Joe t606u: each HIGH SCORES page starts at its top row
   ATTR.veil.dataset.show = which; ATTR.show = which;
 }
 function attractNext(show) { return show === "title" ? "scores" : show === "scores" && attractHasPage2() ? "scores2" : "title"; }
@@ -1854,7 +1855,8 @@ function attractCover() {
   ATTR.t = setTimeout(attractTick, ATTRACT_FIRST_MS);
   const go = e => { e.preventDefault(); e.stopPropagation(); attractUncover(); };
   el.addEventListener("click", go);
-  el.addEventListener("touchstart", go, { passive: false });
+  // Joe t606u: on the HIGH SCORES list a touch may be the start of a scroll, so wait for the tap (click); anywhere else the cover still leaves at touchstart
+  el.addEventListener("touchstart", e => { if (attractListOf(e.target) && e.target.closest('.tveil.attract[data-show^="scores"]')) return; go(e); }, { passive: false });
 }
 function attractUncover() {
   if (!ATTR || !ATTR.cover) return;
@@ -1892,7 +1894,8 @@ function flashScores(opts) {
     const onKey = e => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return; if (["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab", "Fn"].includes(e.key)) return; e.preventDefault(); e.stopPropagation(); close(); };
     el.addEventListener("click", close);
     document.addEventListener("keydown", onKey, true);
-    const tm = setTimeout(close, ATTRACT_FLASH_MS);
+    const flashTick = () => { const left = ATTR_FINGERS > 0 ? ATTRACT_FLASH_MS : ATTR_HOLD_UNTIL - Date.now(); if (left > 50) { tm = setTimeout(flashTick, ATTR_FINGERS > 0 ? 500 : left); return; } close(); };   // Joe t606u: scrolling the board holds it open
+    let tm = setTimeout(flashTick, ATTRACT_FLASH_MS);
   });
 }
 
@@ -1955,6 +1958,53 @@ function openingContinue() {   // Continue: the music fades while the Rex and Mo
   else if (!introSeen()) { if (!playerPicked && accountsOn()) return startChoice(); startGame(); }
   else attractIdleArm();
 }
+/* Joe t606u: the opening-screen HIGH SCORES list scrolls on a short iPhone. A swipe that scrolls it is not a tap:
+   - a press that moves more than 10 px, or that scrolls the list, never reaches the tap handlers (the veil's click, the idle cover's touchstart / click,
+     the after-landmark board's click), so it doesn't start, skip or leave the board;
+   - while a finger is on the list, or for ATTRACT_MS after the last touch or scroll, the loop (and the after-landmark board's own timer) waits,
+     so the board doesn't change while someone is reading the lower rows. A plain tap (no move) works exactly as before. */
+const ATTR_SWIPE_PX = 10;
+let ATTR_TOUCH = null, ATTR_SWIPED_AT = -1e9, ATTR_HOLD_UNTIL = 0, ATTR_FINGERS = 0;
+const attractListOf = t => { const b = t && t.closest && t.closest(".tveil.attract .tscores"); return b && !b.closest(".sb") ? b : null; };
+function attractHold() {   // keep the HIGH SCORES board up while it is being scrolled / touched
+  ATTR_HOLD_UNTIL = Date.now() + ATTRACT_MS;
+  if (!attractLive() || ATTR.step === 1 || !ATTR.t) return;
+  if (ATTR.show !== "scores" && ATTR.show !== "scores2") return;
+  clearTimeout(ATTR.t); ATTR.t = setTimeout(attractTickHeld, ATTRACT_MS);
+}
+function attractTickHeld() {
+  if (!attractLive()) return;
+  const left = ATTR_FINGERS > 0 ? ATTRACT_MS : ATTR_HOLD_UNTIL - Date.now();
+  if (left > 50 && (ATTR.show === "scores" || ATTR.show === "scores2")) { ATTR.t = setTimeout(attractTickHeld, ATTR_FINGERS > 0 ? 500 : left); return; }
+  attractTick();
+}
+(() => {
+  const opts = { capture: true, passive: true };
+  document.addEventListener("pointerdown", e => {
+    const b = attractListOf(e.target); if (!b) { ATTR_TOUCH = null; return; }
+    ATTR_TOUCH = { id: e.pointerId, x: e.clientX, y: e.clientY, top: b.scrollTop, box: b, moved: false };
+    ATTR_FINGERS++; attractHold();
+  }, opts);
+  document.addEventListener("pointermove", e => {
+    const t = ATTR_TOUCH; if (!t || t.id !== e.pointerId) return;
+    if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > ATTR_SWIPE_PX) { if (!t.moved) attractHold(); t.moved = true; }
+  }, opts);
+  const up = e => {
+    const t = ATTR_TOUCH; if (!t || t.id !== e.pointerId) return;
+    ATTR_FINGERS = Math.max(0, ATTR_FINGERS - 1);
+    if (t.moved || t.box.scrollTop !== t.top) { ATTR_SWIPED_AT = performance.now(); attractHold(); }
+    else if (ATTR_FINGERS === 0) attractHold();
+    ATTR_TOUCH = null;
+  };
+  document.addEventListener("pointerup", up, opts);
+  document.addEventListener("pointercancel", e => { const t = ATTR_TOUCH; if (t && t.id === e.pointerId) { ATTR_FINGERS = Math.max(0, ATTR_FINGERS - 1); if (t.moved || t.box.scrollTop !== t.top) ATTR_SWIPED_AT = performance.now(); attractHold(); ATTR_TOUCH = null; } }, opts);
+  document.addEventListener("scroll", e => { if (attractListOf(e.target)) attractHold(); }, opts);
+  // the click (or the cover's touchstart) that ends a swipe is swallowed before any tap handler sees it
+  const swiped = () => !!ATTR_TOUCH && ATTR_TOUCH.moved || performance.now() - ATTR_SWIPED_AT < 700;
+  const swallow = e => { if (!attractListOf(e.target) || !swiped()) return; e.preventDefault(); e.stopPropagation(); if (e.type === "click") ATTR_SWIPED_AT = -1e9; };
+  document.addEventListener("click", swallow, true);
+  document.addEventListener("touchstart", swallow, { capture: true, passive: false });
+})();
 function attractPress() {
   if (ATTR && ATTR.cover) return attractUncover();
   if (!attractLive()) return titleStart();
