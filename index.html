@@ -6039,7 +6039,7 @@ const P2_CAVE_LAYOUTS = {};
     "......H.......",
     "......H.......",
     ".P$...H....$..",
-    "=============="] });
+    "######=#######"] });   // Joe 2026-12-19 (t620u/t621u, "Level 62 have some diggable bricks on bottom floor" / "Make it diggable"): the bottom floor is diggable ice bricks (stone only under the ladder) so guards can be trapped down here; below the grid counts as solid
   add(5, 2, { title: "False Floors", hint: "SOME ICE BRICKS ARE FAKE!", map: [
     "...........X..",
     ".----H.....S..",
@@ -11816,7 +11816,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "08d40f35f0e7"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "dbdb726fdb3a"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();

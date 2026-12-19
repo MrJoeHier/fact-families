@@ -206,7 +206,7 @@ const P2_CAVE_LAYOUTS = {};
     "......H.......",
     "......H.......",
     ".P$...H....$..",
-    "=============="] });
+    "######=#######"] });   // Joe 2026-12-19 (t620u/t621u, "Level 62 have some diggable bricks on bottom floor" / "Make it diggable"): the bottom floor is diggable ice bricks (stone only under the ladder) so guards can be trapped down here; below the grid counts as solid
   add(5, 2, { title: "False Floors", hint: "SOME ICE BRICKS ARE FAKE!", map: [
     "...........X..",
     ".----H.....S..",
