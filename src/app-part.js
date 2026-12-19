@@ -1733,7 +1733,7 @@ function attractVeil() {
 function attractRank(i) { const n = i + 1, suf = (n % 100 >= 11 && n % 100 <= 13) ? "TH" : ({ 1: "ST", 2: "ND", 3: "RD" }[n % 10] || "TH"); return n + suf; }
 // LEVEL WON is 0-44 = the last level actually beaten (Joe t452u). The row stores the furthest spot REACHED (journey.best: landmark n,
 // level l = the level being played now or next), so won = (n-1)*4 + l - 1: a fresh LM1 L1 = 0, LM3 L2 = 9, landmark 10 done (duel L1) = 40.
-// The Rowboat Duel only records reaching it (stop 11, level 1), so 41-43 never show; beating Pete (done) = 44, the final level, not one less.
+// Joe t612u: the Rowboat Duel saves each level passed (stop 11, level 2-4), so 41-43 show once beaten; beating Pete (done) = 44, the final level, not one less.
 function levelWon(r) {
   if (!r) return 0;
   if (r.done) return 44;
@@ -3131,7 +3131,7 @@ function duelTestEnd(won) {   // the Arcade Test card after the duel (cleared, o
   const lv = DUELT ? DUELT.lv : 1, best = G.D ? G.D.best : lv;
   duelStop(); hold("menu", true); if (won) confetti(innerWidth / 2, innerHeight / 3, 60);
   overlay('<div class="kick">Arcade Test · ' + esc(endName(0)) + "</div><h1>" + (won ? "Face off cleared!" : "Out of lives") + "</h1>" +
-    (won ? '<p class="arcnext"><b>All ' + (E.STOPS * E.LEVELS + DUEL_N) + " levels cleared!</b></p><p>Pete tumbled into the lagoon! (Test run: no points, nothing saved.)</p>" : "<p>In the real game this sends Rex back to the math round, then the duel starts over at level 1.</p>") +
+    (won ? '<p class="arcnext"><b>All ' + (E.STOPS * E.LEVELS + DUEL_N) + " levels cleared!</b></p><p>Pete tumbled into the lagoon! (Test run: no points, nothing saved.)</p>" : "<p>In the real game this sends Rex back to the math round, then the duel goes back to the same level after the math minute.</p>") +
     '<div class="btnrow"><button class="big primary" data-act="arctest-play" data-stop="' + E.END_STOP + '" data-level="' + (won ? 1 : Math.max(1, best)) + '">Play again</button><button class="big secondary" data-act="arctest">Arcade Test menu</button><button class="big secondary" data-act="arctest-map">Map</button><button class="big secondary" data-act="title">Title</button></div>', "arctestend");
 }
 function arcTestEnd(won, st) {
@@ -3441,7 +3441,7 @@ function explode(done) {
      SPIN_SECS..STRIKE_SECS -> Rex strikes, Pete steps back 1              under SPIN_SECS -> spin move, Pete steps back 1
      3 right in a row in under FLIP_SECS total -> flip, Pete steps back 1 (replaces that 3rd answer's move)
    3 steps back and Rex goes over the edge: he loses a life and replays the SAME level (Joe 2026-12-02); on his last
-   life he loses it and the math minute comes first, then the duel starts over at level 1. FWD_WIN steps forward and
+   life he loses it and the math minute comes first, then the SAME duel level again (Joe t612u: 41-44 save progress per level like 1-40). FWD_WIN steps forward and
    Pete loses the level: on levels 1-3 Rex knocks him off the rock / log / hilltop (no splash), he picks himself up and
    runs off to the right with Rex after him, and the next level opens with Pete (then Rex) running in from the left,
    so the chase reads across screens; only at level 4 does Pete tumble into the lagoon. Answers are graded like a
@@ -3509,7 +3509,11 @@ function duelScreen(opts) {
   wrap.appendChild(cv); wrap.appendChild($("#plaque")); duelFit();
   if (!duelScreen.skipBound) { duelScreen.skipBound = true; document.addEventListener("pointerdown", e => { if (G.D && e.target.closest && e.target.closest("#duelwrap")) duelSkipOpening(); }); document.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && duelSkipOpening()) e.preventDefault(); }); }
   const b = ArcadeKit.pixelFont(cv.getContext("2d")); b.imageSmoothingEnabled = false;
-  const lv = Math.max(1, Math.min(DUEL_N, (opts && opts.lv) || 1)), fromLevel = lv > 1;
+  // Joe t612u: levels 41-44 save progress per level like every earlier level, so the real Part 1 duel opens at the saved level
+  // (the Arcade Test and Part 2 keep their own entry level)
+  const savedLv = (!DUELT && G.part !== 2 && J.stop === E.END_STOP) ? Math.max(1, Math.min(DUEL_N, J.level | 0 || 1)) : 1;
+  const lv = Math.max(1, Math.min(DUEL_N, (opts && opts.lv) || savedLv)), fromLevel = lv > 1;
+  if (!DUELT && G.part !== 2 && J.stop === E.END_STOP && !J.done) J.level = lv;   // QA / teacher entry at a level: that level is where Rex stands now
   G.D = { lv, best: lv, p: 0, from: 0, run: [], anim: null, phase: "intro", f: 0, b, cv, lives: J.lives, drip: 0,
     stats: { answers: 0, right: 0, quick: 0, conquered: 0, spins: 0, flips: 0, strikes: 0, clashes: 0, hits: 0, timeouts: 0, splashes: 0, levels: 0, restarts: 0 } };
   duelAria();
@@ -3673,6 +3677,7 @@ function duelLevelWon() {   // Pete loses a level (1-3): Rex knocks him off the 
   setMsg(L.msg || "Rex knocked Pete " + L.knock + "! He's up and running for " + next.name.toLowerCase() + ". After him!", "quick");   // Joe's doc t287u: his own message where he wrote one
   duelAnim("runoff", 150, () => {
     D.lv++; D.best = Math.max(D.best, D.lv); D.p = 0; D.from = 0; D.run = []; D.phase = "enter"; D.bt = 0;
+    if (!DUELT && G.part !== 2) { const J = Progress.J; if (J.stop === E.END_STOP && !J.done && !J.tp) { J.level = D.lv; Progress.save(); Progress.sync(); } }   // Joe t612u: passing 41/42/43 saves the next level (and LEVEL WON 41-43)
     duelAria(); duelHeader(); duelHint();
     duelAnim("enter", DUEL_ENTER_FRAMES, () => { D.phase = "fight"; duelNext(); });
   });
@@ -3683,7 +3688,8 @@ function duelLose() {   // Rex goes over the edge; Pete laughs; Rex climbs back 
   if (last) { BGM.stop(0); SFX.finalLose(); haptic([60, 40, 80, 40, 80]); D.finalAway = true; }
   setMsg(last ? "Pete got away this time!" : water ? "Splash! Rex went over the edge." : "Whoa! Rex tumbled down the hill.", "bad");
   duelAnim("lose", last ? 84 : 230, () => {
-    const J = Progress.J; E.arcadeLoseLife(J); Progress.save();
+    const J = Progress.J; if (!DUELT && G.part !== 2 && J.stop === E.END_STOP && !J.done) J.level = D.lv;   // Joe t612u: out of lives -> the math minute, then this SAME duel level again
+    E.arcadeLoseLife(J); Progress.save();
     if (J.phase === "math") { duelHeader(); return duelOut(); }
     D.p = 0; D.from = 0; D.run = []; D.drip = 240; D.phase = "restart"; D.stats.restarts++;
     duelAria(); duelHeader();
@@ -3691,10 +3697,11 @@ function duelLose() {   // Rex goes over the edge; Pete laughs; Rex climbs back 
     duelAnim("restart", 80, () => { D.phase = "fight"; duelNext(); });
   });
 }
-function duelOut() {   // out of lives: a math minute earns more, then the duel starts over (sting already played on the last life)
+function duelOut() {   // out of lives: a math minute earns more, then the SAME duel level again (Joe t612u; sting already played on the last life). Part 2's Castle Duel still starts over at 86.
   if (DUELT) return afterSafe(() => duelTestEnd(false));
   duelStop(); hold("menu", true);
-  afterSafe(() => overlay('<div class="kick">' + esc(questLevelLabel(E.END_STOP, Progress.J.level || 1)) + '</div><h1>Out of lives!</h1><p>Pete got away this time. A math minute earns more lives, then the duel starts over at ' + esc(questLevelLabel(E.END_STOP, 1)) + '.</p>' +
+  const same = G.part !== 2, lbl = esc(questLevelLabel(E.END_STOP, same ? (Progress.J.level || 1) : 1));
+  afterSafe(() => overlay('<div class="kick">' + esc(questLevelLabel(E.END_STOP, Progress.J.level || 1)) + '</div><h1>Out of lives!</h1><p>' + (same ? 'Pete got away this time! Back to your math for ' + lbl + ' to earn more lives.' : 'Pete got away this time. A math minute earns more lives, then the duel starts over at ' + lbl + '.') + '</p>' +
     '<div class="btnrow"><button class="big secondary" data-act="map">Map</button><button class="big primary" data-act="stop">Math minute ▶</button></div>', "duelout"));
 }
 function duelWin() {   // level 4: Pete tumbles into the lagoon; Rex rows home with the ruby treasure

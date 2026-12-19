@@ -91,7 +91,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(900)
 
     print("== losing: over the side, a life, the duel restarts; out of lives -> math minute -> duel again")
-    ev(START, 2); ev("__FF.duelLevel(2); __FF.duelFinish()")   # on level 2 (the fallen log): a fall replays level 2, only the last life goes back to level 1
+    ev(START, 2); ev("__FF.duelLevel(2); __FF.duelFinish()")   # on level 2 (the fallen log): a fall replays level 2, and so does the last life after the math minute (Joe t612u)
     for i in range(2): ev("__FF.wrong(500)"); ev("__FF.duelFinish()")
     ev("__FF.wrong(500)"); ev("__FF.duelStep(44)")
     check(ev("__FF.duel.anim") == "lose" and ev("__FF.duel.p") == -3, "3 steps back -> Rex goes over the side")
@@ -118,7 +118,7 @@ with sync_playwright() as p:
     t = page.inner_text("#overlay-root")
     check("To Face off" in t, "math minute passed -> 'To Face off'")
     page.click('[data-act="arcade"]'); page.wait_for_timeout(300); ev("__FF.duelManual(true); __FF.duelFinish()")
-    check(ev("[__FF.duel.phase, __FF.duel.p, __FF.J.lives > 0, __FF.duel.lv]") == ["fight", 0, True, 1], "-> out of lives on level 2, then after the math minute the duel starts over at LEVEL 1 with the new lives")
+    check(ev("[__FF.duel.phase, __FF.duel.p, __FF.J.lives > 0, __FF.duel.lv]") == ["fight", 0, True, 2], "-> out of lives on level 2, then after the math minute the duel goes back to the SAME level 2 with the new lives (Joe t612u: 41-44 save progress per level)")
 
     print("== a loss on a later level (lives left): a life, and the SAME level again")
     ev(START, 3); ev("__FF.duelLevel(3); __FF.duelFinish()")
