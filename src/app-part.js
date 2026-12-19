@@ -481,6 +481,7 @@ function normRec(r) {
   r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3;
   { const up = E.rescale10x(r); if (up > 0) TOPUP_NOTE += up; }   // Joe t463u: ONE-TIME top-up of an older save to the 10x scale (guarded by points.paid.rescale10x; a save with no points gets the flag only)
   r.shop = shopNorm(r.shop, r.treasure);
+  r.shop2 = shop2Norm(r.shop2, r.treasure != null ? Math.max(0, Math.floor(+r.treasure || 0) - r.shop.spent) : null);
   // map v2 (final story plan, 2026-11-30): same 10 stops and the same math at each stop, but most stops changed game, so the
   // per-level collected-coin lists (indices into the old game's coins) are cleared. Stop, level, lives, treasure and facts all stay.
   if ((r.map || 1) < 2) { r.coins = {}; r.map = 2; r.ts = Date.now(); }
@@ -499,6 +500,16 @@ function shopNorm(sh, treasure) {
   // coins found are known) any collection whose price the wallet covers right now (Joe t408u); already-open collections stay open.
   const w = Math.max(0, Math.floor(+treasure || 0) - out.spent), add = n => { if (out.open.indexOf(n) < 0) out.open.push(n); };
   add(1); out.owned.forEach(id => add(Wardrobe.byId[id].row)); if (treasure != null) Wardrobe.ROWS.forEach(R => { if (w >= R.price) add(R.n); });
+  out.open.sort(); return out;
+}
+function shop2Norm(sh, wallet) {
+  sh = sh && typeof sh === "object" ? sh : {};
+  const ok = id => typeof ReginaldWardrobe !== "undefined" && !!ReginaldWardrobe.byId[id];
+  const out = { owned: Array.isArray(sh.owned) ? sh.owned.filter((id, i, a) => ok(id) && id !== "r_classic" && a.indexOf(id) === i) : [],
+    open: Array.isArray(sh.open) ? sh.open.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [1], wearing: ok(sh.wearing) ? sh.wearing : "r_classic",
+    seen: Array.isArray(sh.seen) ? sh.seen.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [] };
+  const add = n => { if (out.open.indexOf(n) < 0) out.open.push(n); };
+  add(1); out.owned.forEach(id => add(ReginaldWardrobe.byId[id].row)); if (wallet != null) ReginaldWardrobe.ROWS.forEach(R => { if (wallet >= R.price) add(R.n); });
   out.open.sort(); return out;
 }
 const Progress = {
@@ -973,6 +984,10 @@ function opmWaves(op, layer, len, me) {
 const REX_OUTFITS = { default: {} }; Wardrobe.OUTFITS.forEach(o => { REX_OUTFITS[o.id] = o; });
 function rexOutfit() { const sh = Progress.cur && Progress.cur.shop, k = sh && sh.wearing; return REX_OUTFITS[k] ? k : "default"; }
 Wardrobe.setCurrent(() => rexOutfit());
+const REGINALD_OUTFITS = { r_classic: {} }; if (typeof ReginaldWardrobe !== "undefined") ReginaldWardrobe.OUTFITS.forEach(o => { REGINALD_OUTFITS[o.id] = o; });
+function reginaldOutfit() { const sh = Progress.cur && Progress.cur.shop2, k = sh && sh.wearing; return REGINALD_OUTFITS[k] ? k : "r_classic"; }
+if (typeof ReginaldWardrobe !== "undefined") ReginaldWardrobe.setCurrent(() => reginaldOutfit());
+function activeBoardOutfit() { return G.part === 2 ? reginaldOutfit() : rexOutfit(); }
 function paintRexOutfit(c, sprite, x, y, flip, outfit) {   // (x, y) = top-left of a 10-wide, 16-tall body, as ArcadeKit.paintRex
   const K = ArcadeKit, k = REX_OUTFITS[outfit] ? outfit : "default";
   if (sprite === "cheer") K.paintRex(c, opmCheer(), x, y, flip, { outfit: k, sx: -1, sy: -4 }); else K.paintRex(c, K.SPR[sprite], x, y, flip, { outfit: k });
@@ -1742,11 +1757,13 @@ function levelWon(r) {
 const levelWonLabel = r => String(levelWon(r));
 const rexIconCache = {};
 function rexIconSrc(outfit) {
-  const k = (typeof REX_OUTFITS !== "undefined" && REX_OUTFITS[outfit]) ? outfit : "default";
+  const isReg = typeof outfit === "string" && /^r_/.test(outfit);
+  const k = isReg ? (REGINALD_OUTFITS[outfit] ? outfit : "r_classic") : ((typeof REX_OUTFITS !== "undefined" && REX_OUTFITS[outfit]) ? outfit : "default");
   if (rexIconCache[k]) return rexIconCache[k];
   const cv = document.createElement("canvas"); cv.width = 28; cv.height = 40;
   const c = cv.getContext("2d"); c.imageSmoothingEnabled = false; c.scale(2, 2);
-  paintRexOutfit(c, "stand", 2, 3, false, k);
+  if (isReg && typeof P2Art !== "undefined") P2Art.hero(c, "stand", 2, 3, false, { outfit: k });
+  else paintRexOutfit(c, "stand", 2, 3, false, k);
   return (rexIconCache[k] = cv.toDataURL());
 }
 function attractRowHTML(r, i, opts) {
@@ -1754,7 +1771,7 @@ function attractRowHTML(r, i, opts) {
   const me = !!(opts.meId && r && r.uid === opts.meId);
   const rankI = r && r._rank ? r._rank - 1 : i;
   return '<div class="tsr' + (r ? "" : " empty") + (r && !r._you && !r.hidden && rankI < 3 ? [" top", " top2", " top3"][rankI] : "") + (me ? " me" : "") + (r && r._you ? " you" : "") + (r && r.hidden ? " hid" : "") + (r && opts.sel && r.uid === opts.sel ? " sel" : "") + '"' + (r && opts.pick && r.uid && r.uid !== "guest" ? ' data-uid="' + esc(r.uid) + '"' : "") + ">" +
-    '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" src="' + rexIconSrc(r.outfit || (me || r._you || r.uid === "guest" || (FFCloud.uid && r.uid === FFCloud.uid) ? rexOutfit() : undefined)) + '">' : "") + "</span>" +
+    (() => { const outf = r ? (r.outfit || (me || r._you || r.uid === "guest" || (FFCloud.uid && r.uid === FFCloud.uid) ? activeBoardOutfit() : undefined)) : ""; const hero = typeof outf === "string" && /^r_/.test(outf) ? "reginald" : "rex"; return '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" data-hero="' + hero + '" data-outfit="' + esc(outf || "default") + '" src="' + rexIconSrc(outf) + '">' : "") + "</span>"; })() +
     '<span class="nm">' + (r ? '<b class="nmt">' + esc(r.name) + (me ? " <em>YOU</em>" : "") + '</b><i class="ld" aria-hidden="true"></i>' : "- - -") + '</span><span class="wh">' + (r ? levelWonLabel(r) : "—") + '</span><span class="pt">' + (r ? fmtPts(r.points) : "0") + "</span></div>";
 }
 // the high-score rows: the online board when it is open to this device, otherwise this device's own best (or an empty table)
@@ -2625,81 +2642,89 @@ function teacherPanel() {
    Buying spends coins to spend (treasure - shop.spent); points and treasure never go down. Locked collections show their name,
    a lock, their price and closed doors. */
 const SHOP_OK = new WeakSet();   // shop objects already normalized (so callers holding one keep editing the live save)
+const SHOP2_OK = new WeakSet();
 function shopState() { const r = Progress.cur; if (!r.shop || !SHOP_OK.has(r.shop)) { r.shop = shopNorm(r.shop, r.treasure); SHOP_OK.add(r.shop); } return r.shop; }
 function shopWallet() { return Math.max(0, Math.floor(Progress.cur.treasure || 0) - shopState().spent); }
-function shopOpenRows() {   // a collection opens when coins to spend reach its price (Joe t408u), and stays open after spending
-  const sh = shopState(), w = shopWallet(); let ch = false;
-  Wardrobe.ROWS.forEach(R => { if (w >= R.price && sh.open.indexOf(R.n) < 0) { sh.open.push(R.n); ch = true; } });
+function shop2State() { const r = Progress.cur; if (!r.shop2 || !SHOP2_OK.has(r.shop2)) { r.shop2 = shop2Norm(r.shop2, shopWallet()); SHOP2_OK.add(r.shop2); } return r.shop2; }
+const isP2Shop = part => (part != null ? part : G.part) === 2;
+const shopWardrobe = part => isP2Shop(part) ? ReginaldWardrobe : Wardrobe;
+const activeShopState = part => isP2Shop(part) ? shop2State() : shopState();
+function shopOpenRows(part) {   // a collection opens when coins to spend reach its price (Joe t408u), and stays open after spending
+  const W = shopWardrobe(part), sh = activeShopState(part), w = shopWallet(); let ch = false;
+  W.ROWS.forEach(R => { if (w >= R.price && sh.open.indexOf(R.n) < 0) { sh.open.push(R.n); ch = true; } });
   if (ch) { sh.open.sort(); Progress.save(); Progress.sync(); }   // Joe t398u: unlocked for good, saved the moment it happens
   return sh.open;
 }
 /* Joe t394u: the shop on the map glows once per collection: the first time a collection is open AND the wallet covers an outfit in
-   it that Rex doesn't own yet. Opening the shop adds every such collection to shop.seen (saved with the rest of the shop, local and
+   it that the hero doesn't own yet. Opening the shop adds every such collection to seen (saved with the rest of the shop, local and
    cloud), which stops the glow; a seen collection never makes it glow again. Side-effect free: rows that would open are counted
    without saving. */
-function shopAffordableRows() {
-  const sh = shopState(), w = shopWallet();
-  return Wardrobe.ROWS.filter(R => w >= R.price &&   // Joe t408u: affordable = open (or opening now), since the price is the unlock rule
-    Wardrobe.SHOP.some(o => o.row === R.n && sh.owned.indexOf(o.id) < 0)).map(R => R.n);   // round 1 outfits only (t426u)
+function shopAffordableRows(part) {
+  const W = shopWardrobe(part), sh = activeShopState(part), w = shopWallet();
+  return W.ROWS.filter(R => w >= R.price &&   // Joe t408u: affordable = open (or opening now), since the price is the unlock rule
+    W.SHOP.some(o => o.row === R.n && sh.owned.indexOf(o.id) < 0)).map(R => R.n);   // round 1 outfits only (t426u)
 }
-function shopHasNew() { if (!Progress.cur) return false; const seen = shopState().seen; return shopAffordableRows().some(n => seen.indexOf(n) < 0); }
-mapShopNew = shopHasNew;
-function shopMarkSeen() {
-  const sh = shopState(), add = shopAffordableRows().filter(n => sh.seen.indexOf(n) < 0);
+function shopHasNew(part) { if (!Progress.cur) return false; const seen = activeShopState(part).seen; return shopAffordableRows(part).some(n => seen.indexOf(n) < 0); }
+mapShopNew = () => shopHasNew();
+function shopMarkSeen(part) {
+  const sh = activeShopState(part), add = shopAffordableRows(part).filter(n => sh.seen.indexOf(n) < 0);
   if (add.length) { sh.seen = sh.seen.concat(add).sort(); Progress.save(); Progress.sync(); }
 }
-function shopOwns(id) { return id === "classic" || shopState().owned.indexOf(id) >= 0; }
+function shopOwns(id, part) { const W = shopWardrobe(part); return id === W.CLASSIC.id || activeShopState(part).owned.indexOf(id) >= 0; }
 function shopBuy(id) {
-  const o = Wardrobe.byId[id]; if (!o || !Progress.cur) return;
+  const p2 = isP2Shop(), W = shopWardrobe(), o = W.byId[id]; if (!o || !Progress.cur) return;
   if (shopOwns(id)) return shopWear(id);
-  if (!Wardrobe.inShop(id)) { SFX.bump(); return; }   // round 2 outfits are not for sale yet (Joe t423u)
-  const sh = shopState(), price = Wardrobe.priceOf(id);
+  if (!W.inShop(id)) { SFX.bump(); return; }   // round 2 outfits are not for sale yet (Joe t423u)
+  const sh = activeShopState(), price = W.priceOf(id);
   if (shopOpenRows().indexOf(o.row) < 0 || shopWallet() < price) { SFX.bump(); return; }
-  sh.spent += price; sh.owned.push(id); sh.wearing = id;   // a new outfit goes straight on
+  shopState().spent += price; sh.owned.push(id); sh.wearing = id;   // shared wallet (shop.spent), separate wardrobes; new outfit goes straight on
   Progress.save(); Progress.sync(); SFX.coin(); shopRender();
 }
 function shopWear(id) {
-  if (!Progress.cur || !Wardrobe.byId[id] || !shopOwns(id)) return;
-  shopState().wearing = id; Progress.save(); Progress.sync(); SFX.step(); shopRender();
+  const W = shopWardrobe();
+  if (!Progress.cur || !W.byId[id] || !shopOwns(id)) return;
+  activeShopState().wearing = id; Progress.save(); Progress.sync(); SFX.step(); shopRender();
 }
 function shopScreen() {
   if (!Progress.cur) return;
   shopOpenRows(); shopMarkSeen();
   overlay(null);
-  cine('<div class="cscreen shop" id="shop"><div class="shead"><div class="ttl">Rex\'s Outfit Shop<small>PIRATE ISLAND OUTFITTERS</small></div>' +
+  const p2 = isP2Shop();
+  cine('<div class="cscreen shop' + (p2 ? " p2shop" : "") + '" id="shop" data-hero="' + (p2 ? "reginald" : "rex") + '"><div class="shead"><div class="ttl">' + (p2 ? "Reginald's Outfit Shop<small>WEST SEA OUTFITTERS</small>" : "Rex's Outfit Shop<small>PIRATE ISLAND OUTFITTERS</small>") + '</div>' +
     '<div class="chips"><div class="chip"><span class="coin"></span><b id="shopwallet">0</b><span>coins<br>to spend</span></div>' +
     '<button class="shmap" data-act="map" aria-label="Back to map">🗺️<span>Map</span></button></div></div>' +
     '<div class="sbody"><div class="mirror"><div class="stand"><canvas class="spr" id="shopmirror"></canvas><div class="shadow"></div></div>' +
-    '<div class="info"><div class="lbl">REX IS WEARING</div><div class="now" id="shopwearing"></div></div></div><div class="rows" id="shoprows"></div></div></div>', "shop");
+    '<div class="info"><div class="lbl">' + (p2 ? "REGINALD IS WEARING" : "REX IS WEARING") + '</div><div class="now" id="shopwearing"></div></div></div><div class="rows" id="shoprows"></div></div></div>', "shop");
   shopRender();
 }
 function shopRender() {
   const host = document.getElementById("shoprows"); if (!host || !Progress.cur) return;
-  const keep = host.scrollTop, open = shopOpenRows(), sh = shopState(), wallet = shopWallet();
+  const p2 = isP2Shop(), W = shopWardrobe(), mapOutf = p2 ? REGINALD_OUTFITS : REX_OUTFITS;
+  const keep = host.scrollTop, open = shopOpenRows(), sh = activeShopState(), wallet = shopWallet();
   let h = "";
-  Wardrobe.ROWS.forEach(R => {
+  W.ROWS.forEach(R => {
     if (open.indexOf(R.n) < 0) {
       h += '<div class="row r' + R.n + ' locked" data-row="' + R.n + '"><div class="rh"><span class="rt">ROW ' + R.n + '</span><span class="rn">' + esc(R.name) + '</span><span class="rp">🔒 <span class="coin sm"></span> ' + R.price + ' each</span></div>' +   // Joe t406u: locked collections show their price
         '<div class="items doors">' + ('<div class="door" aria-label="Locked, ' + R.price + ' coins each"><span class="q">?</span><span class="dprice">🔒 <span class="coin sm"></span> ' + R.price + '</span></div>').repeat(5) + "</div></div>";
       return;
     }
-    const cards = (R.n === 1 ? [{ o: Wardrobe.CLASSIC, code: "Free", price: 0 }] : []).concat(Wardrobe.OUTFITS.filter(o => o.row === R.n && Wardrobe.inShop(o.id)).map((o, i) => ({ o, code: R.n + "-" + (i + 1), price: R.price })));
+    const cards = (R.n === 1 ? [{ o: W.CLASSIC, code: "Free", price: 0 }] : []).concat(W.OUTFITS.filter(o => o.row === R.n && W.inShop(o.id)).map((o, i) => ({ o, code: R.n + "-" + (i + 1), price: R.price })));
     h += '<div class="row r' + R.n + '" data-row="' + R.n + '"><div class="rh"><span class="rt">ROW ' + R.n + '</span><span class="rn">' + esc(R.name) + '</span><span class="rp"><span class="coin sm"></span> ' + R.price + ' each</span></div><div class="items">' +
       cards.map(c => {
-        const o = c.o, own = shopOwns(o.id), wear = sh.wearing === o.id || (o.id === "classic" && !REX_OUTFITS[sh.wearing]);
+        const o = c.o, own = shopOwns(o.id), wear = sh.wearing === o.id || (o.id === W.CLASSIC.id && !mapOutf[sh.wearing]);
         let btn;
         if (wear) btn = '<button class="act wear" disabled>✓ Wearing</button>';
         else if (own) btn = '<button class="act own" data-act="shop-wear" data-id="' + o.id + '">Wear</button>';
         else if (wallet >= c.price) btn = '<button class="act" data-act="shop-buy" data-id="' + o.id + '">Buy <span class="coin sm"></span> ' + c.price + "</button>";
         else btn = '<button class="act need" disabled aria-label="' + c.price + ' coins"><span class="coin sm"></span> ' + c.price + "</button>";
-        return '<div class="item' + (wear ? " wearing" : "") + '" data-id="' + o.id + '">' + (own && !wear && o.id !== "classic" ? '<span class="tag">Yours</span>' : "") + '<span class="code">' + c.code + '</span><canvas class="spr"></canvas><div class="nm">' + esc(o.name) + "</div>" + btn + "</div>";
+        return '<div class="item' + (wear ? " wearing" : "") + '" data-id="' + o.id + '">' + (own && !wear && o.id !== W.CLASSIC.id ? '<span class="tag">Yours</span>' : "") + '<span class="code">' + c.code + '</span><canvas class="spr"></canvas><div class="nm">' + esc(o.name) + "</div>" + btn + "</div>";
       }).join("") + "</div></div>";
   });
   host.innerHTML = h;
-  host.querySelectorAll(".item").forEach(it => Wardrobe.drawCard(it.querySelector("canvas"), Wardrobe.byId[it.dataset.id], 4));
+  host.querySelectorAll(".item").forEach(it => W.drawCard(it.querySelector("canvas"), W.byId[it.dataset.id], 4));
   host.scrollTop = keep;
-  const w = Wardrobe.byId[sh.wearing] || Wardrobe.CLASSIC;
-  Wardrobe.drawCard(document.getElementById("shopmirror"), w, 8);
+  const w = W.byId[sh.wearing] || W.CLASSIC;
+  W.drawCard(document.getElementById("shopmirror"), w, 8);
   document.getElementById("shopwearing").textContent = w.name;
   document.getElementById("shopwallet").textContent = wallet;
 }
@@ -4161,7 +4186,7 @@ window.__FF = {
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
   showMission, previewMission, closeMission, msnSong, get msn() { return msnOn; }, msnDraw: msnDrawScene, MSN_REX_SAYS, MSN_PETE_SAYS, MSN_PETE_GO, arcTestEnd, ARC_TEST_NEXT_MS, duelFit,
   msimStart, msimRestore, get msim() { return MSIM && { op: MSIM.op, adv: MSIM.adv, left: MSIM.left, celebrated: MSIM.celebrated }; }, MSIM_STAGES,
-  noteOpMastery, instantOpm, get instantNow() { return !!INSTM; }, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopNorm, shopOpenRows, shopBuy, shopWear, shopHasNew, shopAffordableRows,
+  noteOpMastery, instantOpm, get instantNow() { return !!INSTM; }, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, reginaldOutfit, REGINALD_OUTFITS, ReginaldWardrobe, activeBoardOutfit, shopScreen, shopWallet, shopState, shop2State, shopNorm, shop2Norm, shopOpenRows, shopBuy, shopWear, shopHasNew, shopAffordableRows,
   // QA: render an operation's mastery song offline through the same tone()/noise() synth and master gain (for the .wav previews)
   msnRender(sr) { sr = sr || 44100; const keep = [AC, master, settings.sound], len = Math.ceil((msnSong().len + 0.6) * sr);   // QA: the Mission Accomplished song, offline
     AC = new OfflineAudioContext(2, len, sr); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); settings.sound = true;

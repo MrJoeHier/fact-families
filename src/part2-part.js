@@ -198,18 +198,25 @@ function p2MapSvg(stopNow, rexFrom, best) {
         (st === "locked" ? '<g transform="translate(0 10)" fill="#4a4a62"><rect x="-8" y="-4" width="4" height="12"/><rect x="4" y="-4" width="4" height="12"/><rect x="-8" y="-8" width="16" height="4"/><rect x="-12" y="4" width="24" height="16"/></g>'
           : [1, 2, 3, 4].map(l => { const x = (l - 2.5) * 20 - 6, on = ls[l - 1] === "done"; return '<rect x="' + x + '" y="9" width="12" height="12" fill="' + MC.ink + '"/><rect x="' + (x + 2) + '" y="11" width="8" height="8" fill="' + (on ? "#3fb04c" : "#f8ecc8") + '"/>'; }).join(""))) + "</g></g>";
   });
-  // the player's marker on the West map: Grandpa Reginald (the East map keeps Rex)
+  // Reginald's Outfit Shop (bottom-left, same intuitive corner as East map) & Scoreboard Trophy (top-right, clear of all stops & EAST arrow)
+  s += mapShopSvg({ h: P2_MAP.h, L: { shop: [8, 190] } });
+  s += mapTrophySvg(W, [366, 18]);
+  // the player's marker on the West map: Reginald in his currently equipped Part 2 outfit (with beard, hair, hats, capes & props)
   const at = P[Math.max(1, Math.min(stopNow || 1, E.END_STOP)) - 1], from = rexFrom && open && P[rexFrom - 1] ? P[rexFrom - 1] : at, rs = p2MarkerSprite();
-  s += '<g id="rexm" class="p2gpa" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.w / 2) + " " + (-32 - rs.h - 24) + ')"><image href="' + rs.url + '" width="' + rs.w + '" height="' + rs.h + '" style="image-rendering:pixelated"/></g>' +
+  s += '<g id="rexm" class="p2gpa" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.dx) + " " + (-32 - rs.h - 24) + ')"><image href="' + rs.url + '" width="' + rs.w + '" height="' + rs.h + '" style="image-rendering:pixelated"/></g>' +
     '<g transform="translate(0 -52)" fill="' + MC.gold + '" stroke="' + MC.ink + '" stroke-width="4" paint-order="stroke"><rect x="-12" y="-4" width="24" height="4"/><rect x="-8" y="0" width="16" height="4"/><rect x="-4" y="4" width="8" height="4"/></g></g>';
   return s + "</svg>";
 }
 const P2_MARK = {};
-function p2MarkerSprite() {   // Grandpa Reginald, 4x, cropped to his pixels
-  if (P2_MARK.g) return P2_MARK.g;
-  const cv = document.createElement("canvas"); cv.width = 12; cv.height = 20; const c = cv.getContext("2d"); P2Art.grandpa(c, 6, 20, false);
-  const big = document.createElement("canvas"); big.width = 48; big.height = 80; const b = big.getContext("2d"); b.imageSmoothingEnabled = false; b.drawImage(cv, 0, 0, 48, 80);
-  return (P2_MARK.g = { url: big.toDataURL(), w: 48, h: 80 });
+function p2MarkerSprite() {   // young bearded Reginald in his equipped outfit, 5x cropped like mapRexSprite
+  const k = typeof reginaldOutfit === "function" ? reginaldOutfit() : "r_classic";
+  if (P2_MARK[k]) return P2_MARK[k];
+  const CW = 28, CH = 32, cv = document.createElement("canvas"); cv.width = CW; cv.height = CH; const c = cv.getContext("2d");
+  P2Art.hero(c, "stand", 9, 10, false, { outfit: k });
+  const d = c.getImageData(0, 0, CW, CH).data; let x0 = CW, x1 = 0, y0 = CH, y1 = 0;
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (d[(y * CW + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, big = document.createElement("canvas"); big.width = bw * 5; big.height = bh * 5; const b = big.getContext("2d"); b.imageSmoothingEnabled = false; b.drawImage(cv, x0, y0, bw, bh, 0, 0, bw * 5, bh * 5);
+  return (P2_MARK[k] = { url: big.toDataURL(), w: bw * 5, h: bh * 5, dx: (14 - x0) * 5 });
 }
 // Joe 2026-12-14: Bike Hill sits on the East (Part 1) map once Pete is beaten and the ending with Mom has played: no number, the label
 // "Road to the next adventure...". Winning it plays Grandpa's cabin scenes, then the map slides over to the West map.
@@ -254,7 +261,6 @@ function p2RoadSvg() {
       if (!J.bike && bar) { bar.className = "mbar"; bar.innerHTML = '<div class="minfo"><b>West map preview</b> (teacher). Players open it by winning Bike Hill, the "' + P2_ROAD_LABEL + '" on the East map.</div><button class="big primary" data-act="p2-east">East map ▶</button>'; }
       else if (J.done && bar) { const i = bar.querySelector(".minfo"); if (i) i.innerHTML = "<b>Part 2 complete!</b> Reginald rescued Princess Rosabella."; const b = bar.querySelector("[data-act=ending-replay]"); if (b) { b.dataset.act = "p2-ending"; b.textContent = "Watch the ending ▶"; } }
       const mh = scr.querySelector(".mtop .mtitle"); if (mh) mh.textContent = "WEST";
-      scr.querySelectorAll(".mshop, .mtrophy").forEach(el => el.remove && el.remove());
     }
     if (G.part !== 2 && p2RoadReady()) {   // the East map: Bike Hill, "Road to the next adventure...", at Port Town's west edge
       const svg = scr.querySelector(".mapsvg"), rm = svg && svg.querySelector("#rexm");
@@ -273,7 +279,7 @@ function p2RoadSvg() {
 }
 function p2SlideTo(part) {   // slide the current map out, the other map in
   const w = document.querySelector(".cscreen.map .mapsvg"), dir = part === 2 ? 1 : -1;
-  const go = () => { if (part === 2) p2Enter(); else p2Leave(); if (Progress.cur) Progress.save(); mapScreen(); const n = document.querySelector(".cscreen.map .mapsvg"); if (n && ANIM) { n.style.transform = "translateX(" + (-dir * 60) + "%)"; n.style.opacity = "0"; requestAnimationFrame(() => requestAnimationFrame(() => { n.style.transition = "transform .45s ease-out, opacity .45s"; n.style.transform = ""; n.style.opacity = ""; })); } };
+  const go = () => { if (part === 2) p2Enter(); else p2Leave(); if (Progress.cur) { Progress.save(); Progress.sync(); } mapScreen(); const n = document.querySelector(".cscreen.map .mapsvg"); if (n && ANIM) { n.style.transform = "translateX(" + (-dir * 60) + "%)"; n.style.opacity = "0"; requestAnimationFrame(() => requestAnimationFrame(() => { n.style.transition = "transform .45s ease-out, opacity .45s"; n.style.transform = ""; n.style.opacity = ""; })); } };
   SFX.step();
   if (w && ANIM) { w.style.transition = "transform .35s ease-in, opacity .35s"; w.style.transform = "translateX(" + (dir * 60) + "%)"; w.style.opacity = "0"; setTimeout(go, 330); } else go();
 }
@@ -398,7 +404,7 @@ function p2BikeStart(test, scr) {
     const isBart = s => s === P2Art.BART || s === P2Art.BART_RUN || (s && s.length === 3 && s[0] === P2Art.BART[0]);
     K.SPR = Object.assign({}, S0, { cap: P2Art.BART, capRun: P2Art.BART_RUN, parrot: ["."], parrot2: ["."], hat: ["rrrrr", ".rrr."] });
     K.spr = (b, s, x, y, flip, pal) => spr0(b, s, x, y, flip, isBart(s) ? P2Art.BART_PAL : s === K.SPR.hat ? { r: "#c0392b" } : pal);
-    K.paintRex = (c, s, x, y, flip) => { spr0(c, s, x, y, flip, P2Art.HERO_PAL); if (s.length >= 10) spr0(c, P2Art.BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, P2Art.BAND_PAL); };
+    K.paintRex = (c, s, x, y, flip, opt) => P2Art.heroSprite(c, s, x, y, flip, Object.assign({ noHand: true }, opt || {}));
     K.drawAwayTitle = (b, W, t, H) => away0(b, W, t, H, ["BART GOT", "AWAY!"]);
     duelBubble = (b, x, y, text) => bub0(b, x, y, /MOTHER/.test(text || "") ? "HAR HAR! BACK TO\nYER CABIN, LAD!" : /RUBY/.test(text || "") ? "" : text);
     duelLabel = (b, text, y, col, small) => lab0(b, String(text).replace("PETE", "BART"), y, col, small);

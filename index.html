@@ -1776,6 +1776,94 @@ const Wardrobe = (() => {
   if (K.setDresser) K.setDresser(dress);
   return { ROWS, CLASSIC, OUTFITS, ALL, SHOP, ROUND, inShop, byId, priceOf, drawCard, dress, poseOf, setCurrent(fn) { current = fn; }, get current() { return current(); } };
 })();
+
+/* ================= Reginald's Part 2 Outfit Shop: the West Sea wardrobe (Joe t613u-t618u) =================
+   25 outfits in 5 collections of 5 (same 5x5 layout and coin tiers 10 / 25 / 45 / 70 / 100 as Rex's shop):
+   Row 1 Trailblazer Basics (Classic Reginald free + 4), Row 2 Sea & Frost Gear, Row 3 Keep & Castle Heroes,
+   Row 4 Classic Sports Icons (Steelers, Packers, Yankees, Dodgers, 49ers), Row 5 Seattle Legends (Seahawks Throwback,
+   Seahawks Action Green, Mariners Home White, Mariners Sunday Cream, Kraken Winter Classic).
+   Every outfit preserves Reginald's dark hair (H) and full dark beard (B). */
+const P2_WARDROBE_DATA = {"rows":[{"n":1,"name":"Trailblazer Basics","price":10},{"n":2,"name":"Sea & Frost Gear","price":25},{"n":3,"name":"Keep & Castle Heroes","price":45},{"n":4,"name":"Classic Sports Icons","price":70},{"n":5,"name":"Seattle Legends","price":100}],"classic":{"id":"r_classic","row":1,"name":"Classic Reginald","pal":{}},"outfits":[{"id":"r_forest","row":1,"name":"Timber Ranger","pal":{"K":"#2e6f40","k":"#1f4f2d","G":"#d9a066","P":"#4a3b2a","O":"#2a1a0e","c":"#2e6f40","D":"#1d4528","d":"#7a4a22"},"body":{"8":"..ddKKKdd.","9":".ddKkKKddS","10":".SddkKKdd.","11":"..ddkKdd.."},"hat":{"x":4,"y":4,"g":["...cccccc...","..cccccccc..",".DDDDDDDDDD.","cccccccccccc"]}},{"id":"r_crimson","row":1,"name":"Cinder Scout","pal":{"K":"#b8292f","k":"#851b20","G":"#ffd23f","P":"#333842","O":"#181a20","r":"#ffd23f","R":"#fff4c0"},"hat":{"x":3,"y":5,"g":["...rrrrr....","..rrrrrrrr..",".rrrRrrrrrrr","..........rr"]}},{"id":"r_cobalt","row":1,"name":"Harbor Drifter","pal":{"K":"#4a78a8","k":"#335880","W":"#f4efe0","G":"#f4efe0","P":"#24344d","O":"#1a1a22","c":"#f2c13a","D":"#c99618","M":"#fff0a8"},"body":{"8":"..WWWWWWW.","9":".KKKKKKKKS","10":".SWWWWWWW.","11":"..KKKKKK.."},"hat":{"x":5,"y":3,"g":["...MMM...","..ccccc..",".ccccccc.","ccccccccc","DDDDDDDDD"]}},{"id":"r_amber","row":1,"name":"Autumn Trail","pal":{"K":"#d9822b","k":"#a85e18","W":"#f5ebd6","G":"#8a2232","P":"#5c4028","O":"#2e1c0e","r":"#8a2232","R":"#f5ebd6"},"body":{"8":"..KKWWWKK.","9":".KKkWWKkKS","10":".SKkWWKkK.","11":"..KKWWKK.."},"hat":{"x":3,"y":5,"g":["...rrrrr....","..rrrrrrrr..",".rrrRrrrrrrr","..........rr"]}},{"id":"r_arctic","row":2,"name":"Glacier Parka","pal":{"K":"#5ba8d6","k":"#3c82b0","W":"#f0f7fc","G":"#f0f7fc","P":"#1f3552","O":"#2a2018","c":"#5ba8d6","D":"#f0f7fc","M":"#ffffff"},"body":{"7":"...WWWWW..","8":"..WKKKKKW.","9":".WKKkKKKWS","10":".SWKkKKKW.","11":"..WWWWWW.."},"hat":{"x":5,"y":3,"g":["...MMM...","..ccccc..",".ccccccc.","ccccccccc","DDDDDDDDD"]}},{"id":"r_beacon","row":2,"name":"Lighthouse Keeper","pal":{"K":"#f2c42e","k":"#c99714","G":"#20242c","P":"#2a303c","O":"#14161a","c":"#f2c42e","D":"#20242c","y":"#fff080","Y":"#ffaa22","d":"#5a4020"},"body":{"8":"..KKKKKKK.","9":".KKkDDkKKS","10":".SKkDDkKK.","11":"..KKKKKK.."},"hat":{"x":3,"y":3,"g":["...cccccc...","..cccccccc..",".cccccccccc.","DDDDDDDDDDDD","cc........cc"]},"front":[{"g":[".dd.","dYyd","dyYd",".dd."],"x":14,"y":14}],"glow":[{"x":16,"y":16,"r":5,"c":"rgba(255,220,90,.55)"}]},{"id":"r_corsair","row":2,"name":"Deckhand Rogue","pal":{"K":"#c0302a","k":"#1d1d24","G":"#ffd23f","P":"#282832","O":"#3a2210","Y":"#ffd23f","r":"#1d1d24","R":"#ffd23f"},"body":{"8":"..KKKKKKK.","9":".kkkkkkkkS","10":".SKKKKKKK.","11":"..kkkkkk..","12":"..YYYYYY.."},"hat":{"x":3,"y":5,"g":["...rrrrr....","..rrrrrrrr..",".rrrRrrrrrrr","..........rr"]}},{"id":"r_tundra","row":2,"name":"Frost Mountaineer","pal":{"K":"#b82c4e","k":"#851c36","W":"#eef6fa","I":"#7ad4f0","G":"#7ad4f0","P":"#2c3442","O":"#3d2614","c":"#2c3442","D":"#7ad4f0","e":"#111"},"body":{"7":"...IIIII..","8":"..WKKKKKW.","9":".KKkWWKkKS","10":".SKkWWKkK.","11":"..KKKKKK.."},"hat":{"x":5,"y":4,"g":["..cccccc..",".cccccccc.","ccDDccDDcc","ccDDccDDcc"]}},{"id":"r_marsh","row":2,"name":"Lantern Guide","pal":{"K":"#2c6b58","k":"#1b4a3c","G":"#4fd6a0","P":"#263830","O":"#1a221e","V":"#1e4d3c","W":"#4fd6a0","L":"#2c6b58","c":"#1e4d3c","D":"#143528","y":"#c8ff70","Y":"#58d68d"},"hat":{"x":4,"y":3,"g":["...cccccc...","..cccccccc..",".ccDDDDDDcc.",".cc......cc.",".cc......cc."]},"back":[{"x":3,"y":13,"g":["..VVVVVVVV..",".VVVVVVVVVV.",".VVVVVVVVVV.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","WLWWLWWLWWLW"]}],"front":[{"g":[".y.","yYy",".y."],"x":14,"y":13}],"glow":[{"x":15,"y":14,"r":5,"c":"rgba(150,255,140,.5)"}]},{"id":"r_paladin","row":3,"name":"Silver Paladin","pal":{"K":"#cfd6e0","k":"#8f9aa8","W":"#ffffff","b":"#2456a8","G":"#2456a8","P":"#8f9aa8","O":"#4a5260","c":"#cfd6e0","D":"#8f9aa8","V":"#2456a8","L":"#ffd23f","Y":"#ffd23f"},"body":{"8":"..WKbbbKW.","9":".KWKbYbKWS","10":".SKKbYbKK.","11":"..KKbbbK..","12":"..DYYYYD.."},"hat":{"x":4,"y":2,"g":["W........W","WW..cc..WW",".WccccccW.","..cccccc..",".cWcccccD.",".c......D."]},"noHat":true,"back":[{"x":3,"y":13,"g":["..VVVVVVVV..",".VVVVVVVVVV.",".VVVVVVVVVV.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","WLWWLWWLWWLW"]}]},{"id":"r_forge","row":3,"name":"Obsidian Forgemaster","pal":{"K":"#2c2a34","k":"#18161e","F":"#ff6a1a","Y":"#ffd23f","G":"#ff6a1a","P":"#1e1c24","O":"#121016","c":"#3e3a48","D":"#ff6a1a","V":"#4a1810","W":"#ff6a1a","L":"#ffd23f"},"body":{"8":"..KFFFFFK.","9":".KKFYKYFKS","10":".SKFYKYFK.","11":"..KFFFFK..","12":"..DFYYFD.."},"hat":{"x":4,"y":2,"g":["Y........Y","YY.cccc.YY",".cccccccc.","..DDDDDD.."]},"noHat":true,"back":[{"x":3,"y":13,"g":["..VVVVVVVV..",".VVVVVVVVVV.",".VVVVVVVVVV.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","WLWWLWWLWWLW"]}],"aura":{"c":["#ff8a2a","#ffd23f","#ff4a1a"],"bg":"rgba(255,106,26,.34)"}},{"id":"r_wizard","row":3,"name":"Starlight Wizard","pal":{"K":"#242868","k":"#161844","Y":"#ffd23f","W":"#a8d8ff","G":"#ffd23f","P":"#161844","O":"#2a1a0e","c":"#242868","D":"#ffd23f","d":"#6b4226"},"body":{"8":"..KKYKYKK.","9":".KKkKKKkKS","10":".SKKKYKKK.","11":"..KKkKKK..","12":"..YYYYYY..","13":"..KKKKKK..","14":"..KK..KK.."},"hat":{"x":3,"y":0,"g":[".....cc.....","....cccc....","....ccYc....","...cccccc...","..cccccccc..",".DDDDDDDDDD.","cccccccccccc"]},"noHat":true,"front":[{"g":[".W.","WYW",".d.",".d.",".d.",".d.",".d.",".d.",".d."],"x":14,"y":11}],"glow":[{"x":15,"y":12,"r":5,"c":"rgba(160,220,255,.55)"}]},{"id":"r_viking","row":3,"name":"Nordic Voyager","pal":{"K":"#5e6875","k":"#3d444e","R":"#a82428","W":"#e8dfc8","G":"#e8dfc8","P":"#4a3220","O":"#2a1a0e","c":"#8a94a2","D":"#5e6875","Y":"#ffd23f","d":"#7a4a22"},"body":{"7":"...WWWWW..","8":"..RKKKKKR.","9":".RKKYKKKRS","10":".SRKYKKKR.","11":"..RKKKKR..","12":"..dYYYYd.."},"hat":{"x":3,"y":2,"g":["W..........W","WW..cccc..WW",".WccccccccW.","..cWcccccc..","..DDDDDDDD.."]},"noHat":true,"front":[{"g":[".YY.","YddY","YddY",".YY."],"x":1,"y":14}]},{"id":"r_monarch","row":3,"name":"Castle Sovereign","pal":{"K":"#5a1e78","k":"#3c1252","W":"#f8f4ec","Y":"#ffd23f","G":"#f8f4ec","P":"#3c1252","O":"#241030","U":"#ffd23f","u":"#c98a12","b":"#d0342c","V":"#a81c2c","L":"#f8f4ec"},"body":{"7":"...WWWWW..","8":"..WKKKKKW.","9":".KWkYYkWKS","10":".SKkYYkKK.","11":"..WKKKKW..","12":"..YYYYYY.."},"hat":{"x":5,"y":2,"g":["U..UU..U","UW.UU.WU","UUUbbUUU","UuUUUUuU","UUUUUUUU"]},"noHat":true,"back":[{"x":3,"y":13,"g":["..VVVVVVVV..",".VVVVVVVVVV.",".VVVVVVVVVV.","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","VVVVVVVVVVVV","WLWWLWWLWWLW"]}],"aura":{"c":["#ffd23f","#ffffff","#d88aff"],"bg":"rgba(150,70,220,.36)"}},{"id":"r_steelers","row":4,"name":"Pittsburgh Steelers","pal":{"K":"#141418","k":"#0a0a0c","A":"#ffb612","W":"#ffffff","P":"#ffb612","s":"#141418","O":"#111114","T":"#141418","t":"#ffb612","l":"#8a8fa0","G":"#ffb612","o":"#7a4a22"},"body":{"8":"AKKKKKKKA.","9":"AKKKKWWKKS","10":".SKKKWWKK.","11":"..KKKKKK..","12":"..PPPPPP..","13":"..PP..PP..","14":"..ss..ss..","15":"..OOO.OOO."},"hat":{"x":3,"y":2,"g":["....ttttt.....","..TTTTTTTTT...",".TTTWWTTTTTT..",".TTWTTTTTTTT..","TTTTTTTTTTTTT.","TTTTTTTTTTT.l.","TTTTTT......l.","TTTTTT......l.","TTTTTTlllllll.",".TTTTT......l.","..TTTT.....l..","......lllll..."]},"noHat":true,"front":[{"g":[".oo.","oWWo",".oo."],"x":14,"y":14}],"aura":{"c":["#ffb612","#ffffff","#ffd866"],"bg":"rgba(255,182,18,.32)"}},{"id":"r_packers","row":4,"name":"Green Bay Packers","pal":{"K":"#203731","k":"#14241f","A":"#ffb612","W":"#ffffff","P":"#ffb612","s":"#203731","O":"#111114","T":"#ffb612","t":"#203731","l":"#203731","G":"#ffb612","o":"#7a4a22"},"body":{"8":"AKKKKKKKA.","9":"WKKKKWWKKS","10":".SKKKWWKK.","11":"..KKKKKK..","12":"..PPPPPP..","13":"..PP..PP..","14":"..ss..ss..","15":"..OOO.OOO."},"hat":{"x":3,"y":2,"g":["....ttttt.....","..TTTTTTTTT...",".TTTWWTTTTTT..",".TTWTTTTTTTT..","TTTTTTTTTTTTT.","TTTTTTTTTTT.l.","TTTTTT......l.","TTTTTT......l.","TTTTTTlllllll.",".TTTTT......l.","..TTTT.....l..","......lllll..."]},"noHat":true,"front":[{"g":[".oo.","oWWo",".oo."],"x":14,"y":14}],"aura":{"c":["#ffb612","#4fc46a","#ffffff"],"bg":"rgba(32,120,68,.32)"}},{"id":"r_yankees","row":4,"name":"New York Yankees","pal":{"K":"#f6f7f9","k":"#d8dde4","n":"#132448","A":"#ffffff","P":"#f6f7f9","s":"#132448","O":"#141820","q":"#132448","Q":"#132448","G":"#132448","d":"#c9965a","D":"#8a5a2a"},"body":{"8":"..nKnKnKn.","9":".KnKnKnKKS","10":".SnKnKnKn.","11":"..nKnKnK..","12":"..nnnnnn..","13":"..nP..Pn..","14":"..ss..ss..","15":"..OOO.OOO."},"hat":{"x":5,"y":4,"g":["..qqqqq.....",".qqqqqqq....","qqqqAqqqq...","qqqqqqqqqQQQ"]},"noHat":true,"front":[{"g":["..d",".dd","dD.","d.."],"x":14,"y":12}],"aura":{"c":["#ffffff","#8ab0e8","#c8d8f0"],"bg":"rgba(19,36,72,.35)"}},{"id":"r_dodgers","row":4,"name":"Los Angeles Dodgers","pal":{"K":"#f7f8fa","k":"#dce2e8","n":"#005a9c","A":"#ffffff","r":"#ef3e42","P":"#f7f8fa","s":"#005a9c","O":"#141820","q":"#005a9c","Q":"#005a9c","G":"#005a9c","d":"#8a5a2a","D":"#5a3a1c"},"body":{"8":"..KKKKKKK.","9":".KKnnKKrrS","10":".SKKnnKrr.","11":"..KKKKKK..","12":"..nnnnnn..","13":"..PP..PP..","14":"..ss..ss..","15":"..OOO.OOO."},"hat":{"x":5,"y":4,"g":["..qqqqq.....",".qqqqqqq....","qqqqAqqqq...","qqqqqqqqqQQQ"]},"noHat":true,"front":[{"g":[".dd.","dDdd","dddd",".dd."],"x":2,"y":15}],"aura":{"c":["#58b4ff","#ffffff","#ef3e42"],"bg":"rgba(0,90,156,.34)"}},{"id":"r_niners","row":4,"name":"San Francisco 49ers","pal":{"K":"#aa0000","k":"#7a0000","A":"#b3995d","W":"#ffffff","P":"#b3995d","s":"#aa0000","O":"#1a1410","T":"#c9aa5c","t":"#aa0000","l":"#8a8a92","G":"#ffffff","o":"#7a4a22"},"body":{"8":"WKKKKKKKW.","9":"AKKKKWWKKS","10":".SKKKWWKK.","11":"..KKKKKK..","12":"..PPPPPP..","13":"..PP..PP..","14":"..ss..ss..","15":"..OOO.OOO."},"hat":{"x":3,"y":2,"g":["....ttttt.....","..TTTTTTTTT...",".TTTWWTTTTTT..",".TTWTTTTTTTT..","TTTTTTTTTTTTT.","TTTTTTTTTTT.l.","TTTTTT......l.","TTTTTT......l.","TTTTTTlllllll.",".TTTTT......l.","..TTTT.....l..","......lllll..."]},"noHat":true,"front":[{"g":[".oo.","oWWo",".oo."],"x":14,"y":14}],"aura":{"c":["#ffd266","#ff5858","#ffffff"],"bg":"rgba(170,0,0,.34)"}},{"id":"r_sea_throw","row":5,"name":"Seahawks Throwback","pal":{"K":"#00539b","k":"#003a6e","A":"#008e46","W":"#ffffff","P":"#b8c0c8","s":"#00539b","O":"#141820","T":"#b8c0c8","t":"#00539b","l":"#00539b","G":"#008e46","o":"#7a4a22"},"body":{"8":"AKKKKKKKA.","9":"WKKKKWWKKS","10":".SKKKWWKK.","11":"..KKKKKK..","12":"..PPPPPP..","13":"..PP..PP..","14":"..ss..ss..","15":"..OOO.OOO."},"hat":{"x":3,"y":2,"g":["....ttttt.....","..TTTTTTTTT...",".TTTWWTTTTTT..",".TTWTTTTTTTT..","TTTTTTTTTTTTT.","TTTTTTTTTTT.l.","TTTTTT......l.","TTTTTT......l.","TTTTTTlllllll.",".TTTTT......l.","..TTTT.....l..","......lllll..."]},"noHat":true,"front":[{"g":[".oo.","oWWo",".oo."],"x":14,"y":14}],"aura":{"c":["#48b0ff","#48e078","#ffffff"],"bg":"rgba(0,83,155,.42)"}},{"id":"r_sea_green","row":5,"name":"Seahawks Action Green","pal":{"K":"#69be28","k":"#4a9218","A":"#0b2a4a","W":"#ffffff","P":"#69be28","s":"#0b2a4a","O":"#111418","T":"#0b2a4a","t":"#69be28","l":"#a5acaf","G":"#0b2a4a","o":"#7a4a22"},"body":{"8":"AKKKKKKKA.","9":"AKKKKAAKKS","10":".SKKKAAKK.","11":"..KKKKKK..","12":"..AAAAAA..","13":"..PP..PP..","14":"..ss..ss..","15":"..OOO.OOO."},"hat":{"x":3,"y":2,"g":["....ttttt.....","..TTTTTTTTT...",".TTTWWTTTTTT..",".TTWTTTTTTTT..","TTTTTTTTTTTTT.","TTTTTTTTTTT.l.","TTTTTT......l.","TTTTTT......l.","TTTTTTlllllll.",".TTTTT......l.","..TTTT.....l..","......lllll..."]},"noHat":true,"front":[{"g":[".oo.","oWWo",".oo."],"x":14,"y":14}],"aura":{"c":["#69be28","#b8ff6a","#ffffff"],"bg":"rgba(105,190,40,.42)"}},{"id":"r_mar_home","row":5,"name":"Mariners Home White","pal":{"K":"#f7f8f6","k":"#d8dee2","n":"#0c2c56","A":"#005c5c","P":"#f7f8f6","s":"#0c2c56","O":"#1a1a1a","q":"#0c2c56","Q":"#005c5c","G":"#005c5c","d":"#c9965a","D":"#8a5a2a"},"body":{"8":"..nKKKKKn.","9":".KKKnKAAKS","10":".SKKnKAAK.","11":"..KKnKKK..","12":"..nnnnnn..","13":"..PP..PP..","14":"..ss..ss..","15":"..OOO.OOO."},"hat":{"x":5,"y":4,"g":["..qqqqq.....",".qqqqqqq....","qqqqAqqqq...","qqqqqqqqqQQQ"]},"noHat":true,"front":[{"g":["..d",".dd","dD.","d.."],"x":14,"y":12}],"aura":{"c":["#4fd6c8","#ffffff","#78a8e8"],"bg":"rgba(0,92,92,.40)"}},{"id":"r_mar_cream","row":5,"name":"Mariners Sunday Cream","pal":{"K":"#f5ebd0","k":"#d8caa8","n":"#003da5","A":"#ffc72c","P":"#f5ebd0","s":"#003da5","O":"#1a1a22","q":"#003da5","Q":"#003da5","G":"#003da5","d":"#8a5a2a","D":"#5a3a1c"},"body":{"8":"..nKKKKKn.","9":".KKnAKAAKS","10":".SKnAKAAK.","11":"..KKnKKK..","12":"..nnnnnn..","13":"..PP..PP..","14":"..ss..ss..","15":"..OOO.OOO."},"hat":{"x":5,"y":4,"g":["..qqqqq.....",".qqqqqqq....","qqqqAqqqq...","qqqqqqqqqQQQ"]},"noHat":true,"front":[{"g":[".dd.","dDdd","dddd",".dd."],"x":2,"y":15}],"aura":{"c":["#ffc72c","#5aa8ff","#fff8dc"],"bg":"rgba(0,61,165,.40)"}},{"id":"r_kra_winter","row":5,"name":"Kraken Winter Classic","pal":{"K":"#f4ebd8","k":"#d6cab2","I":"#68a2b9","A":"#001628","r":"#c8102e","P":"#001628","s":"#68a2b9","O":"#111","q":"#68a2b9","T":"#001628","t":"#68a2b9","w":"rgba(200,240,255,.75)","l":"#cfd8dc","d":"#3a2a1a","G":"#c8102e"},"body":{"7":"...rrrrr..","8":".IKKKKKKI.","9":"IIKKKAAKKI","10":".qKKKAAKKq","11":".IIIIIIII.","12":".rrrrrrrr.","13":"..PP..PP..","14":"..ss..ss..","15":".OOOO.OOOO"},"hat":{"x":5,"y":4,"g":["..TTTTTT...",".TTTTTTTTT.","TTTTTTTTTTT","TTttttttTTT","TTT.....www","TTT.....www","TT........."]},"noHat":true,"front":[{"g":["llll.llll"],"x":5,"y":22},{"g":["d","d","d","d","d","d","d","d","dddd"],"x":14,"y":14}],"aura":{"c":["#99d9d9","#ffffff","#ff5a6e"],"bg":"rgba(104,162,185,.42)"}}]};
+const ReginaldWardrobe = (() => {
+  const K = ArcadeKit, D = P2_WARDROBE_DATA, BX = 4, BY = 6;
+  const ROWS = D.rows, CLASSIC = D.classic, OUTFITS = D.outfits, ALL = [CLASSIC].concat(OUTFITS), byId = {};
+  const ROUND = 1, SHOP = OUTFITS.slice(), inShop = id => id === "r_classic" || SHOP.some(o => o.id === id);
+  ALL.forEach(o => { byId[o.id] = o; });
+  const priceOf = id => { const o = byId[id]; if (!o || o.id === "r_classic") return 0; const R = ROWS.find(r => r.n === o.row); return R ? R.price : 0; };
+  let current = () => "r_classic";
+  const FW = 22, FH = 26, OX = 2, OY = 1, BODY = WARDROBE_DATA.base.BODY, SPARK = WARDROBE_DATA.base.SPARK;
+  const PAL = Object.assign({}, WARDROBE_DATA.base.PAL, { H: "#2a1a0e", B: "#2a1a0e", K: "#2f5f9a", k: "#1f4472", G: "#c0392b", P: "#5a4632", O: "#24160a", r: "#c0392b", R: "#f4f0e8" });
+  const BANDANA = { g: ["...rrrrr....", "..rrrrrrrr..", ".rrrRrrrrrrr", "..........rr"], x: BX - 1, y: BY - 1 };
+  function put(ctx, grid, x, y, pal, s) {
+    for (let r = 0; r < grid.length; r++) for (let i = 0; i < grid[r].length; i++) {
+      const ch = grid[r][i]; if (ch === ".") continue;
+      ctx.fillStyle = pal[ch] || PAL[ch] || "#f0f"; ctx.fillRect((OX + x + i) * s, (OY + y + r) * s, s, s);
+    }
+  }
+  function drawCard(cv, o, s, opts) {
+    o = o || CLASSIC; opts = opts || {}; cv.width = FW * s; cv.height = FH * s; const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false;
+    const pal = Object.assign({}, PAL, o.pal || {}), tw = opts.tw || 0;
+    if (o.aura) { const gx = (OX + 9) * s, gy = (OY + 13) * s, gr = ctx.createRadialGradient(gx, gy, s, gx, gy, 12 * s);
+      gr.addColorStop(0, o.aura.bg); gr.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = gr; ctx.fillRect(0, 0, cv.width, cv.height); }
+    (o.back || []).forEach(L => put(ctx, L.g, L.x, L.y, pal, s));
+    put(ctx, BODY.map((row, i) => (o.body && o.body[i]) || row), BX, BY, pal, s);
+    if (!o.noHat || o.hat) { const h = o.hat || BANDANA; put(ctx, h.g, h.x, h.y, pal, s); }
+    (o.front || []).forEach(L => put(ctx, L.g, L.x, L.y, pal, s));
+    (o.glow || []).forEach(g => { const gr = ctx.createRadialGradient((OX + g.x) * s, (OY + g.y) * s, 0, (OX + g.x) * s, (OY + g.y) * s, g.r * s); gr.addColorStop(0, g.c); gr.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = gr; ctx.fillRect(0, 0, cv.width, cv.height); });
+    if (o.aura) (o.aura.sp || SPARK).forEach(([x, y], i) => {
+      const c = o.aura.c[(i + tw) % o.aura.c.length], big = (i + tw) % 3 !== 0; ctx.fillStyle = c;
+      const px = (OX + x) * s, py = (OY + y) * s, u = s;
+      ctx.fillRect(px, py, u, u); if (big) { ctx.fillRect(px - u, py, u, u); ctx.fillRect(px + u, py, u, u); ctx.fillRect(px, py - u, u, u); ctx.fillRect(px, py + u, u, u); }
+    });
+    return cv;
+  }
+  const prepC = {};
+  function prep(id) {
+    if (prepC[id]) return prepC[id];
+    const o = byId[id] || CLASSIC, SPR = K.SPR, pal = Object.assign({}, PAL, o.pal || {});
+    const body = SPR.stand.map((r, i) => (o.body && o.body[i]) || r);
+    const at = (r, cols, dflt) => { for (const c of cols) { const v = body[r] && body[r][c]; if (v && v !== "." && v !== "S") return v; } return dflt; };
+    const leg = at(14, [2, 3, 6, 7], "P"), boot = at(15, [2, 3, 6, 7], "O");
+    const legs = (pose) => SPR[pose].map((r, i) => i < 13 ? body[i] : r.replace(/P/g, leg).replace(/O/g, boot));
+    const duck = body.slice(0, 8).concat([body[8], body[9], (".." + leg.repeat(6) + "..").slice(0, 10), (boot.repeat(3) + ".." + boot.repeat(4) + ".").slice(0, 10)]);
+    const col = ch => pal[ch] || K.PAL[ch] || ch;
+    const cnt = {}; for (let r = 8; r <= 11; r++) for (const ch of body[r]) if (ch !== "." && ch !== "S") cnt[ch] = (cnt[ch] || 0) + 1;
+    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]), main = top[0] || "K", second = top[1] || main;
+    const back = Object.assign({}, pal, { H: "#2a1a0e", B: "#2a1a0e", K: col(main), k: col(second), P: col(leg), O: col(boot), G: col(at(7, [4, 5, 3], "G")) });
+    const rel = L => ({ g: L.g, x: L.x - BX, y: L.y - BY, h: L.g.length, w: L.g[0].length });
+    const hat = o.hat ? rel(o.hat) : (o.noHat ? null : rel(BANDANA));
+    return (prepC[id] = { pal, back, stand: body, walk: legs("walk"), jump: legs("jump"), duck, hat, backL: (o.back || []).map(rel), frontL: (o.front || []).map(rel) });
+  }
+  function poseOf(s) {
+    if (typeof s === "string") return s;
+    const S = K.SPR;
+    if (s === S.stand) return "stand"; if (s === S.walk) return "walk"; if (s === S.jump) return "jump";
+    if (s === S.climb) return "climb"; if (s === S.hang) return "hang";
+    if (s && s.length < 16 && s[0] === S.stand[0]) return "head";
+    return "other";
+  }
+  function dress(c, s, x, y, flip, opt) {
+    opt = opt || {};
+    const id = opt.outfit != null ? opt.outfit : current();
+    if (!id || id === "r_classic" || !byId[id]) return false;
+    const P = prep(id), pose = poseOf(s);
+    const lay = (L, pal) => K.spr(c, L.g, x + (flip ? 10 - L.x - L.w : L.x), y + L.y, flip, pal);
+    let rows = null, keepBack = false, front = () => true;
+    if (pose === "stand") { rows = P.stand; keepBack = true; }
+    else if (pose === "walk" || pose === "jump") { rows = P[pose]; keepBack = true; front = L => L.y + L.h <= 15; }
+    else if (pose === "duck") { rows = P.duck; keepBack = false; front = L => L.y + L.h <= 7; }
+    else if (pose === "head") { rows = P.stand.slice(0, s.length); front = L => L.y + L.h <= 0; }
+    else front = L => L.y + L.h <= 0;
+    if (opt.noHand) { const f0 = front; front = L => f0(L) && L.y + L.h <= 7; }
+    if (keepBack) P.backL.forEach(L => lay(L, P.pal));
+    if (rows) K.spr(c, rows, x, y, flip, P.pal);
+    else K.spr(c, typeof s === "string" ? (K.SPR[s] || K.SPR.stand) : s, x + (opt.sx || 0), y + (opt.sy || 0), flip, P.back);
+    if (P.hat) lay(P.hat, P.pal);
+    P.frontL.forEach(L => { if (front(L)) lay(L, P.pal); });
+    return true;
+  }
+  return { ROWS, CLASSIC, OUTFITS, ALL, SHOP, ROUND, inShop, byId, priceOf, drawCard, dress, poseOf, setCurrent(fn) { current = fn; }, get current() { return current(); } };
+})();
 /*CLIMB-START*/
 /* Climb arcade engine (Donkey Kong style). Engine + data: a layout object holds floors, ladders, coins, skin and
    difficulty knobs, so later Climb stops (5, 10, other episodes) are new data only. Draws pixel art into a 224x256 buffer.
@@ -4932,11 +5020,19 @@ const P2Art = (() => {
   const BAND_PAL = { r: "#c0392b", R: "#f4f0e8" };
   const TOP = S.stand.slice(0, 12);
   const DUCK = TOP.slice(0, 8).concat(["..KKKKKKK.", ".KKKkKKKKS", "PPPPPPPP..", "OOO..OOOO."]);
-  function hero(c, pose, x, y, flip) {   // (x, y) = top-left of the 10-wide body, 16 tall (duck: 12 tall)
+  let dresser = typeof ReginaldWardrobe !== "undefined" ? ReginaldWardrobe.dress : null;
+  const setDresser = fn => { dresser = fn; };
+  function hero(c, pose, x, y, flip, opt) {   // (x, y) = top-left of the 10-wide body, 16 tall (duck: 12 tall)
+    if (dresser && dresser(c, pose, x, y, flip, opt)) return;
     const s = pose === "duck" ? DUCK : S[pose] || S.stand;
     K.spr(c, s, x, y, flip, HERO_PAL);
     if (pose !== "climb") K.spr(c, BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, BAND_PAL);
     else K.spr(c, ["..rrrrr...", ".rrrrrrr.."], x, y - 1, false, BAND_PAL);
+  }
+  function heroSprite(c, s, x, y, flip, opt) {   // for Castle Duel / raw sprite poses
+    if (dresser && dresser(c, s, x, y, flip, opt)) return;
+    K.spr(c, s, x, y, flip, HERO_PAL);
+    if (s && s.length >= 10) K.spr(c, BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, BAND_PAL);
   }
   // feet-centre helper like ArcadeKit's drawRex: state = stand | walk | jump | climb | hang | duck
   function heroAt(c, state, x, y, flip, anim) {
@@ -4990,8 +5086,8 @@ const P2Art = (() => {
   // a small heads-up clock + seconds left (same spot as the Part 1 arcade clock)
   function hudClock(b, secs) { K.spr(b, S.clock, 96, 2, false); b.font = K.font; b.fillStyle = secs <= 10 ? "#ff8a6a" : "#fff"; b.fillText(String(Math.max(0, Math.ceil(secs))), 108, 10); }
   // the kit's dying / falling animations call G.paintRex: in Part 2 they paint young Reginald instead of Rex
-  function useHero(G) { G.paintRex = (c, s, x, y, flip) => { K.spr(c, s, x, y, flip, HERO_PAL); if (s.length >= 10) K.spr(c, BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, BAND_PAL); }; return G; }
-  return { useHero, HERO_PAL, hero, heroAt, bart, princess, grandma, grandpa, crew, helper, flame, bubble, hudClock, BART, BART_RUN, BART_PAL, BANDANA, BAND_PAL, PRIN, GMA, GPA };
+  function useHero(G) { G.paintRex = (c, s, x, y, flip, opt) => heroSprite(c, s, x, y, flip, opt); return G; }
+  return { useHero, HERO_PAL, hero, heroAt, heroSprite, setDresser, bart, princess, grandma, grandpa, crew, helper, flame, bubble, hudClock, BART, BART_RUN, BART_PAL, BANDANA, BAND_PAL, PRIN, GMA, GPA };
 })();
 /* ===== PART 2 Climb (Donkey Kong style), opt-in for Part 2 only: moving pulley elevators (vertical) and ferry platforms (sideways),
    direction-switching conveyor floors, bouncy hammocks that launch Reginald up two floors, and lantern flames that roam the floors and
@@ -6784,9 +6880,9 @@ function mapShopSvg(Ly) {
 // Joe t351u: the scoreboard trophy sits on the map art itself, not in the header; Joe t360u: under the compass, in the open water above the town. Same HIGH SCORES board (data-act="board").
 const MAP_TROPHY = ["...GGGGGGGGGG...", ".GGLLGGGGGGDDGG.", ".G.LLGGGGGGDD.G.", ".G.LLGGGGGGDD.G.", "..GGLGGGGGGDGG..", "....LGGGGGGD....",
   ".....GGGGGD.....", "......GGGD......", ".......GD.......", ".......GD.......", ".....GGGGDD.....", "....DDDDDDDD...."];
-function mapTrophySvg(W) {
+function mapTrophySvg(W, pos) {
   const u = MAP_U, A = MAP_TROPHY, cols = A[0].length, rows = A.length, tw = cols * u, pw = 26 * u, ph = 7 * u;
-  const cx = 28 * u, y0 = 60 * u, col = { G: MC.gold, L: "#fff6b0", D: "#c98a12" };
+  const cx = (pos ? pos[0] : 28) * u, y0 = (pos ? pos[1] : 60) * u, col = { G: MC.gold, L: "#fff6b0", D: "#c98a12" };
   const on = (r, c) => r >= 0 && r < rows && c >= 0 && c < cols && A[r][c] !== ".";
   let ink = "", fill = "";
   for (let r = -1; r <= rows; r++) for (let c = -1; c <= cols; c++) {
@@ -7246,7 +7342,13 @@ const FFCloud = (() => {
   // the outfit Rex wears, for the public row (Joe t453u: other players' boards show it). The rules allow an optional string of
   // 1-32 letters, digits, _ or - (published by Joe 2026-12-07); anything else is sent as "default" (the classic look).
   const OUTFIT_RE = /^[A-Za-z0-9_-]{1,32}$/;
-  function outfitOf(rec) { const w = rec && rec.shop && rec.shop.wearing; return typeof w === "string" && OUTFIT_RE.test(w) ? w : "default"; }
+  function outfitOf(rec) {
+    if (rec && rec.p2 && rec.p2.here && rec.p2.bike) {
+      const w2 = rec.shop2 && rec.shop2.wearing;
+      return typeof w2 === "string" && OUTFIT_RE.test(w2) && /^r_/.test(w2) ? w2 : "r_classic";
+    }
+    const w = rec && rec.shop && rec.shop.wearing; return typeof w === "string" && OUTFIT_RE.test(w) ? w : "default";
+  }
   function cmpRows(a, b) {
     return (+!!b.done - +!!a.done) || (b.stop - a.stop) || (b.level - a.level) || (b.points - a.points) || ((b.reach || 0) - (a.reach || 0)) || String(a.name).localeCompare(String(b.name));
   }
@@ -7283,6 +7385,10 @@ const FFCloud = (() => {
     if (g.shop) {   // Outfit Shop: outfits and opened collections are united, coins spent = the larger, keep the account's outfit unless it is the classic one
       const as = out.shop || {}, gs = g.shop, uni = (x, y) => Array.from(new Set((x || []).concat(y || [])));
       out.shop = { spent: Math.max(as.spent || 0, gs.spent || 0), owned: uni(as.owned, gs.owned), open: uni(as.open, gs.open).sort(), seen: uni(as.seen, gs.seen).sort(), wearing: as.wearing && as.wearing !== "classic" ? as.wearing : (gs.wearing || as.wearing || "classic") };
+    }
+    if (g.shop2) {   // Reginald's Part 2 Outfit Shop: separate owned/open/seen/wearing, shared wallet (spent lives in shop)
+      const as2 = out.shop2 || {}, gs2 = g.shop2, uni = (a, b) => Array.from(new Set([].concat(a || [], b || [])));
+      out.shop2 = { owned: uni(as2.owned, gs2.owned), open: uni(as2.open, gs2.open).sort(), seen: uni(as2.seen, gs2.seen).sort(), wearing: as2.wearing && as2.wearing !== "r_classic" ? as2.wearing : (gs2.wearing || as2.wearing || "r_classic") };
     }
     out.reach = Math.max(out.reach || 0, g.reach || 0); out.reachPos = Math.max(out.reachPos || 0, g.reachPos || 0);
     { const pp = j => j ? (j.bike ? 1 : 0) + (j.best ? (j.best.done ? 999 : (j.best.stop || 0) * 10 + (j.best.level || 1)) : 0) : -1;   // Part 2 (the West map): keep the further-along copy
@@ -7895,6 +8001,7 @@ function normRec(r) {
   r.pools = r.pools || {}; r.stats = r.stats || {}; r.coins = r.coins || {}; r.journey = E.upgradeJourney(r.journey); r.v = 3;
   { const up = E.rescale10x(r); if (up > 0) TOPUP_NOTE += up; }   // Joe t463u: ONE-TIME top-up of an older save to the 10x scale (guarded by points.paid.rescale10x; a save with no points gets the flag only)
   r.shop = shopNorm(r.shop, r.treasure);
+  r.shop2 = shop2Norm(r.shop2, r.treasure != null ? Math.max(0, Math.floor(+r.treasure || 0) - r.shop.spent) : null);
   // map v2 (final story plan, 2026-11-30): same 10 stops and the same math at each stop, but most stops changed game, so the
   // per-level collected-coin lists (indices into the old game's coins) are cleared. Stop, level, lives, treasure and facts all stay.
   if ((r.map || 1) < 2) { r.coins = {}; r.map = 2; r.ts = Date.now(); }
@@ -7913,6 +8020,16 @@ function shopNorm(sh, treasure) {
   // coins found are known) any collection whose price the wallet covers right now (Joe t408u); already-open collections stay open.
   const w = Math.max(0, Math.floor(+treasure || 0) - out.spent), add = n => { if (out.open.indexOf(n) < 0) out.open.push(n); };
   add(1); out.owned.forEach(id => add(Wardrobe.byId[id].row)); if (treasure != null) Wardrobe.ROWS.forEach(R => { if (w >= R.price) add(R.n); });
+  out.open.sort(); return out;
+}
+function shop2Norm(sh, wallet) {
+  sh = sh && typeof sh === "object" ? sh : {};
+  const ok = id => typeof ReginaldWardrobe !== "undefined" && !!ReginaldWardrobe.byId[id];
+  const out = { owned: Array.isArray(sh.owned) ? sh.owned.filter((id, i, a) => ok(id) && id !== "r_classic" && a.indexOf(id) === i) : [],
+    open: Array.isArray(sh.open) ? sh.open.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [1], wearing: ok(sh.wearing) ? sh.wearing : "r_classic",
+    seen: Array.isArray(sh.seen) ? sh.seen.filter((n, i, a) => n >= 1 && n <= 5 && a.indexOf(n) === i).sort() : [] };
+  const add = n => { if (out.open.indexOf(n) < 0) out.open.push(n); };
+  add(1); out.owned.forEach(id => add(ReginaldWardrobe.byId[id].row)); if (wallet != null) ReginaldWardrobe.ROWS.forEach(R => { if (wallet >= R.price) add(R.n); });
   out.open.sort(); return out;
 }
 const Progress = {
@@ -8387,6 +8504,10 @@ function opmWaves(op, layer, len, me) {
 const REX_OUTFITS = { default: {} }; Wardrobe.OUTFITS.forEach(o => { REX_OUTFITS[o.id] = o; });
 function rexOutfit() { const sh = Progress.cur && Progress.cur.shop, k = sh && sh.wearing; return REX_OUTFITS[k] ? k : "default"; }
 Wardrobe.setCurrent(() => rexOutfit());
+const REGINALD_OUTFITS = { r_classic: {} }; if (typeof ReginaldWardrobe !== "undefined") ReginaldWardrobe.OUTFITS.forEach(o => { REGINALD_OUTFITS[o.id] = o; });
+function reginaldOutfit() { const sh = Progress.cur && Progress.cur.shop2, k = sh && sh.wearing; return REGINALD_OUTFITS[k] ? k : "r_classic"; }
+if (typeof ReginaldWardrobe !== "undefined") ReginaldWardrobe.setCurrent(() => reginaldOutfit());
+function activeBoardOutfit() { return G.part === 2 ? reginaldOutfit() : rexOutfit(); }
 function paintRexOutfit(c, sprite, x, y, flip, outfit) {   // (x, y) = top-left of a 10-wide, 16-tall body, as ArcadeKit.paintRex
   const K = ArcadeKit, k = REX_OUTFITS[outfit] ? outfit : "default";
   if (sprite === "cheer") K.paintRex(c, opmCheer(), x, y, flip, { outfit: k, sx: -1, sy: -4 }); else K.paintRex(c, K.SPR[sprite], x, y, flip, { outfit: k });
@@ -9156,11 +9277,13 @@ function levelWon(r) {
 const levelWonLabel = r => String(levelWon(r));
 const rexIconCache = {};
 function rexIconSrc(outfit) {
-  const k = (typeof REX_OUTFITS !== "undefined" && REX_OUTFITS[outfit]) ? outfit : "default";
+  const isReg = typeof outfit === "string" && /^r_/.test(outfit);
+  const k = isReg ? (REGINALD_OUTFITS[outfit] ? outfit : "r_classic") : ((typeof REX_OUTFITS !== "undefined" && REX_OUTFITS[outfit]) ? outfit : "default");
   if (rexIconCache[k]) return rexIconCache[k];
   const cv = document.createElement("canvas"); cv.width = 28; cv.height = 40;
   const c = cv.getContext("2d"); c.imageSmoothingEnabled = false; c.scale(2, 2);
-  paintRexOutfit(c, "stand", 2, 3, false, k);
+  if (isReg && typeof P2Art !== "undefined") P2Art.hero(c, "stand", 2, 3, false, { outfit: k });
+  else paintRexOutfit(c, "stand", 2, 3, false, k);
   return (rexIconCache[k] = cv.toDataURL());
 }
 function attractRowHTML(r, i, opts) {
@@ -9168,7 +9291,7 @@ function attractRowHTML(r, i, opts) {
   const me = !!(opts.meId && r && r.uid === opts.meId);
   const rankI = r && r._rank ? r._rank - 1 : i;
   return '<div class="tsr' + (r ? "" : " empty") + (r && !r._you && !r.hidden && rankI < 3 ? [" top", " top2", " top3"][rankI] : "") + (me ? " me" : "") + (r && r._you ? " you" : "") + (r && r.hidden ? " hid" : "") + (r && opts.sel && r.uid === opts.sel ? " sel" : "") + '"' + (r && opts.pick && r.uid && r.uid !== "guest" ? ' data-uid="' + esc(r.uid) + '"' : "") + ">" +
-    '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" src="' + rexIconSrc(r.outfit || (me || r._you || r.uid === "guest" || (FFCloud.uid && r.uid === FFCloud.uid) ? rexOutfit() : undefined)) + '">' : "") + "</span>" +
+    (() => { const outf = r ? (r.outfit || (me || r._you || r.uid === "guest" || (FFCloud.uid && r.uid === FFCloud.uid) ? activeBoardOutfit() : undefined)) : ""; const hero = typeof outf === "string" && /^r_/.test(outf) ? "reginald" : "rex"; return '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" data-hero="' + hero + '" data-outfit="' + esc(outf || "default") + '" src="' + rexIconSrc(outf) + '">' : "") + "</span>"; })() +
     '<span class="nm">' + (r ? '<b class="nmt">' + esc(r.name) + (me ? " <em>YOU</em>" : "") + '</b><i class="ld" aria-hidden="true"></i>' : "- - -") + '</span><span class="wh">' + (r ? levelWonLabel(r) : "—") + '</span><span class="pt">' + (r ? fmtPts(r.points) : "0") + "</span></div>";
 }
 // the high-score rows: the online board when it is open to this device, otherwise this device's own best (or an empty table)
@@ -10039,81 +10162,89 @@ function teacherPanel() {
    Buying spends coins to spend (treasure - shop.spent); points and treasure never go down. Locked collections show their name,
    a lock, their price and closed doors. */
 const SHOP_OK = new WeakSet();   // shop objects already normalized (so callers holding one keep editing the live save)
+const SHOP2_OK = new WeakSet();
 function shopState() { const r = Progress.cur; if (!r.shop || !SHOP_OK.has(r.shop)) { r.shop = shopNorm(r.shop, r.treasure); SHOP_OK.add(r.shop); } return r.shop; }
 function shopWallet() { return Math.max(0, Math.floor(Progress.cur.treasure || 0) - shopState().spent); }
-function shopOpenRows() {   // a collection opens when coins to spend reach its price (Joe t408u), and stays open after spending
-  const sh = shopState(), w = shopWallet(); let ch = false;
-  Wardrobe.ROWS.forEach(R => { if (w >= R.price && sh.open.indexOf(R.n) < 0) { sh.open.push(R.n); ch = true; } });
+function shop2State() { const r = Progress.cur; if (!r.shop2 || !SHOP2_OK.has(r.shop2)) { r.shop2 = shop2Norm(r.shop2, shopWallet()); SHOP2_OK.add(r.shop2); } return r.shop2; }
+const isP2Shop = part => (part != null ? part : G.part) === 2;
+const shopWardrobe = part => isP2Shop(part) ? ReginaldWardrobe : Wardrobe;
+const activeShopState = part => isP2Shop(part) ? shop2State() : shopState();
+function shopOpenRows(part) {   // a collection opens when coins to spend reach its price (Joe t408u), and stays open after spending
+  const W = shopWardrobe(part), sh = activeShopState(part), w = shopWallet(); let ch = false;
+  W.ROWS.forEach(R => { if (w >= R.price && sh.open.indexOf(R.n) < 0) { sh.open.push(R.n); ch = true; } });
   if (ch) { sh.open.sort(); Progress.save(); Progress.sync(); }   // Joe t398u: unlocked for good, saved the moment it happens
   return sh.open;
 }
 /* Joe t394u: the shop on the map glows once per collection: the first time a collection is open AND the wallet covers an outfit in
-   it that Rex doesn't own yet. Opening the shop adds every such collection to shop.seen (saved with the rest of the shop, local and
+   it that the hero doesn't own yet. Opening the shop adds every such collection to seen (saved with the rest of the shop, local and
    cloud), which stops the glow; a seen collection never makes it glow again. Side-effect free: rows that would open are counted
    without saving. */
-function shopAffordableRows() {
-  const sh = shopState(), w = shopWallet();
-  return Wardrobe.ROWS.filter(R => w >= R.price &&   // Joe t408u: affordable = open (or opening now), since the price is the unlock rule
-    Wardrobe.SHOP.some(o => o.row === R.n && sh.owned.indexOf(o.id) < 0)).map(R => R.n);   // round 1 outfits only (t426u)
+function shopAffordableRows(part) {
+  const W = shopWardrobe(part), sh = activeShopState(part), w = shopWallet();
+  return W.ROWS.filter(R => w >= R.price &&   // Joe t408u: affordable = open (or opening now), since the price is the unlock rule
+    W.SHOP.some(o => o.row === R.n && sh.owned.indexOf(o.id) < 0)).map(R => R.n);   // round 1 outfits only (t426u)
 }
-function shopHasNew() { if (!Progress.cur) return false; const seen = shopState().seen; return shopAffordableRows().some(n => seen.indexOf(n) < 0); }
-mapShopNew = shopHasNew;
-function shopMarkSeen() {
-  const sh = shopState(), add = shopAffordableRows().filter(n => sh.seen.indexOf(n) < 0);
+function shopHasNew(part) { if (!Progress.cur) return false; const seen = activeShopState(part).seen; return shopAffordableRows(part).some(n => seen.indexOf(n) < 0); }
+mapShopNew = () => shopHasNew();
+function shopMarkSeen(part) {
+  const sh = activeShopState(part), add = shopAffordableRows(part).filter(n => sh.seen.indexOf(n) < 0);
   if (add.length) { sh.seen = sh.seen.concat(add).sort(); Progress.save(); Progress.sync(); }
 }
-function shopOwns(id) { return id === "classic" || shopState().owned.indexOf(id) >= 0; }
+function shopOwns(id, part) { const W = shopWardrobe(part); return id === W.CLASSIC.id || activeShopState(part).owned.indexOf(id) >= 0; }
 function shopBuy(id) {
-  const o = Wardrobe.byId[id]; if (!o || !Progress.cur) return;
+  const p2 = isP2Shop(), W = shopWardrobe(), o = W.byId[id]; if (!o || !Progress.cur) return;
   if (shopOwns(id)) return shopWear(id);
-  if (!Wardrobe.inShop(id)) { SFX.bump(); return; }   // round 2 outfits are not for sale yet (Joe t423u)
-  const sh = shopState(), price = Wardrobe.priceOf(id);
+  if (!W.inShop(id)) { SFX.bump(); return; }   // round 2 outfits are not for sale yet (Joe t423u)
+  const sh = activeShopState(), price = W.priceOf(id);
   if (shopOpenRows().indexOf(o.row) < 0 || shopWallet() < price) { SFX.bump(); return; }
-  sh.spent += price; sh.owned.push(id); sh.wearing = id;   // a new outfit goes straight on
+  shopState().spent += price; sh.owned.push(id); sh.wearing = id;   // shared wallet (shop.spent), separate wardrobes; new outfit goes straight on
   Progress.save(); Progress.sync(); SFX.coin(); shopRender();
 }
 function shopWear(id) {
-  if (!Progress.cur || !Wardrobe.byId[id] || !shopOwns(id)) return;
-  shopState().wearing = id; Progress.save(); Progress.sync(); SFX.step(); shopRender();
+  const W = shopWardrobe();
+  if (!Progress.cur || !W.byId[id] || !shopOwns(id)) return;
+  activeShopState().wearing = id; Progress.save(); Progress.sync(); SFX.step(); shopRender();
 }
 function shopScreen() {
   if (!Progress.cur) return;
   shopOpenRows(); shopMarkSeen();
   overlay(null);
-  cine('<div class="cscreen shop" id="shop"><div class="shead"><div class="ttl">Rex\'s Outfit Shop<small>PIRATE ISLAND OUTFITTERS</small></div>' +
+  const p2 = isP2Shop();
+  cine('<div class="cscreen shop' + (p2 ? " p2shop" : "") + '" id="shop" data-hero="' + (p2 ? "reginald" : "rex") + '"><div class="shead"><div class="ttl">' + (p2 ? "Reginald's Outfit Shop<small>WEST SEA OUTFITTERS</small>" : "Rex's Outfit Shop<small>PIRATE ISLAND OUTFITTERS</small>") + '</div>' +
     '<div class="chips"><div class="chip"><span class="coin"></span><b id="shopwallet">0</b><span>coins<br>to spend</span></div>' +
     '<button class="shmap" data-act="map" aria-label="Back to map">🗺️<span>Map</span></button></div></div>' +
     '<div class="sbody"><div class="mirror"><div class="stand"><canvas class="spr" id="shopmirror"></canvas><div class="shadow"></div></div>' +
-    '<div class="info"><div class="lbl">REX IS WEARING</div><div class="now" id="shopwearing"></div></div></div><div class="rows" id="shoprows"></div></div></div>', "shop");
+    '<div class="info"><div class="lbl">' + (p2 ? "REGINALD IS WEARING" : "REX IS WEARING") + '</div><div class="now" id="shopwearing"></div></div></div><div class="rows" id="shoprows"></div></div></div>', "shop");
   shopRender();
 }
 function shopRender() {
   const host = document.getElementById("shoprows"); if (!host || !Progress.cur) return;
-  const keep = host.scrollTop, open = shopOpenRows(), sh = shopState(), wallet = shopWallet();
+  const p2 = isP2Shop(), W = shopWardrobe(), mapOutf = p2 ? REGINALD_OUTFITS : REX_OUTFITS;
+  const keep = host.scrollTop, open = shopOpenRows(), sh = activeShopState(), wallet = shopWallet();
   let h = "";
-  Wardrobe.ROWS.forEach(R => {
+  W.ROWS.forEach(R => {
     if (open.indexOf(R.n) < 0) {
       h += '<div class="row r' + R.n + ' locked" data-row="' + R.n + '"><div class="rh"><span class="rt">ROW ' + R.n + '</span><span class="rn">' + esc(R.name) + '</span><span class="rp">🔒 <span class="coin sm"></span> ' + R.price + ' each</span></div>' +   // Joe t406u: locked collections show their price
         '<div class="items doors">' + ('<div class="door" aria-label="Locked, ' + R.price + ' coins each"><span class="q">?</span><span class="dprice">🔒 <span class="coin sm"></span> ' + R.price + '</span></div>').repeat(5) + "</div></div>";
       return;
     }
-    const cards = (R.n === 1 ? [{ o: Wardrobe.CLASSIC, code: "Free", price: 0 }] : []).concat(Wardrobe.OUTFITS.filter(o => o.row === R.n && Wardrobe.inShop(o.id)).map((o, i) => ({ o, code: R.n + "-" + (i + 1), price: R.price })));
+    const cards = (R.n === 1 ? [{ o: W.CLASSIC, code: "Free", price: 0 }] : []).concat(W.OUTFITS.filter(o => o.row === R.n && W.inShop(o.id)).map((o, i) => ({ o, code: R.n + "-" + (i + 1), price: R.price })));
     h += '<div class="row r' + R.n + '" data-row="' + R.n + '"><div class="rh"><span class="rt">ROW ' + R.n + '</span><span class="rn">' + esc(R.name) + '</span><span class="rp"><span class="coin sm"></span> ' + R.price + ' each</span></div><div class="items">' +
       cards.map(c => {
-        const o = c.o, own = shopOwns(o.id), wear = sh.wearing === o.id || (o.id === "classic" && !REX_OUTFITS[sh.wearing]);
+        const o = c.o, own = shopOwns(o.id), wear = sh.wearing === o.id || (o.id === W.CLASSIC.id && !mapOutf[sh.wearing]);
         let btn;
         if (wear) btn = '<button class="act wear" disabled>✓ Wearing</button>';
         else if (own) btn = '<button class="act own" data-act="shop-wear" data-id="' + o.id + '">Wear</button>';
         else if (wallet >= c.price) btn = '<button class="act" data-act="shop-buy" data-id="' + o.id + '">Buy <span class="coin sm"></span> ' + c.price + "</button>";
         else btn = '<button class="act need" disabled aria-label="' + c.price + ' coins"><span class="coin sm"></span> ' + c.price + "</button>";
-        return '<div class="item' + (wear ? " wearing" : "") + '" data-id="' + o.id + '">' + (own && !wear && o.id !== "classic" ? '<span class="tag">Yours</span>' : "") + '<span class="code">' + c.code + '</span><canvas class="spr"></canvas><div class="nm">' + esc(o.name) + "</div>" + btn + "</div>";
+        return '<div class="item' + (wear ? " wearing" : "") + '" data-id="' + o.id + '">' + (own && !wear && o.id !== W.CLASSIC.id ? '<span class="tag">Yours</span>' : "") + '<span class="code">' + c.code + '</span><canvas class="spr"></canvas><div class="nm">' + esc(o.name) + "</div>" + btn + "</div>";
       }).join("") + "</div></div>";
   });
   host.innerHTML = h;
-  host.querySelectorAll(".item").forEach(it => Wardrobe.drawCard(it.querySelector("canvas"), Wardrobe.byId[it.dataset.id], 4));
+  host.querySelectorAll(".item").forEach(it => W.drawCard(it.querySelector("canvas"), W.byId[it.dataset.id], 4));
   host.scrollTop = keep;
-  const w = Wardrobe.byId[sh.wearing] || Wardrobe.CLASSIC;
-  Wardrobe.drawCard(document.getElementById("shopmirror"), w, 8);
+  const w = W.byId[sh.wearing] || W.CLASSIC;
+  W.drawCard(document.getElementById("shopmirror"), w, 8);
   document.getElementById("shopwearing").textContent = w.name;
   document.getElementById("shopwallet").textContent = wallet;
 }
@@ -11575,7 +11706,7 @@ window.__FF = {
   get points() { return Progress.points; }, get noPoints() { return Progress.noPoints; }, get roundPts() { return G.R && Object.assign({}, G.R.pts); }, ptsPop, renderPts,
   showMission, previewMission, closeMission, msnSong, get msn() { return msnOn; }, msnDraw: msnDrawScene, MSN_REX_SAYS, MSN_PETE_SAYS, MSN_PETE_GO, arcTestEnd, ARC_TEST_NEXT_MS, duelFit,
   msimStart, msimRestore, get msim() { return MSIM && { op: MSIM.op, adv: MSIM.adv, left: MSIM.left, celebrated: MSIM.celebrated }; }, MSIM_STAGES,
-  noteOpMastery, instantOpm, get instantNow() { return !!INSTM; }, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, shopScreen, shopWallet, shopState, shopNorm, shopOpenRows, shopBuy, shopWear, shopHasNew, shopAffordableRows,
+  noteOpMastery, instantOpm, get instantNow() { return !!INSTM; }, flushOpMastery, previewOpMastery, closeOpMastery, opmSong, rexOutfit, REX_OUTFITS, Wardrobe, reginaldOutfit, REGINALD_OUTFITS, ReginaldWardrobe, activeBoardOutfit, shopScreen, shopWallet, shopState, shop2State, shopNorm, shop2Norm, shopOpenRows, shopBuy, shopWear, shopHasNew, shopAffordableRows,
   // QA: render an operation's mastery song offline through the same tone()/noise() synth and master gain (for the .wav previews)
   msnRender(sr) { sr = sr || 44100; const keep = [AC, master, settings.sound], len = Math.ceil((msnSong().len + 0.6) * sr);   // QA: the Mission Accomplished song, offline
     AC = new OfflineAudioContext(2, len, sr); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination); settings.sound = true;
@@ -11643,7 +11774,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "20bf7c7f2cb7"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "ea16beff36c3"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
@@ -11857,18 +11988,25 @@ function p2MapSvg(stopNow, rexFrom, best) {
         (st === "locked" ? '<g transform="translate(0 10)" fill="#4a4a62"><rect x="-8" y="-4" width="4" height="12"/><rect x="4" y="-4" width="4" height="12"/><rect x="-8" y="-8" width="16" height="4"/><rect x="-12" y="4" width="24" height="16"/></g>'
           : [1, 2, 3, 4].map(l => { const x = (l - 2.5) * 20 - 6, on = ls[l - 1] === "done"; return '<rect x="' + x + '" y="9" width="12" height="12" fill="' + MC.ink + '"/><rect x="' + (x + 2) + '" y="11" width="8" height="8" fill="' + (on ? "#3fb04c" : "#f8ecc8") + '"/>'; }).join(""))) + "</g></g>";
   });
-  // the player's marker on the West map: Grandpa Reginald (the East map keeps Rex)
+  // Reginald's Outfit Shop (bottom-left, same intuitive corner as East map) & Scoreboard Trophy (top-right, clear of all stops & EAST arrow)
+  s += mapShopSvg({ h: P2_MAP.h, L: { shop: [8, 190] } });
+  s += mapTrophySvg(W, [366, 18]);
+  // the player's marker on the West map: Reginald in his currently equipped Part 2 outfit (with beard, hair, hats, capes & props)
   const at = P[Math.max(1, Math.min(stopNow || 1, E.END_STOP)) - 1], from = rexFrom && open && P[rexFrom - 1] ? P[rexFrom - 1] : at, rs = p2MarkerSprite();
-  s += '<g id="rexm" class="p2gpa" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.w / 2) + " " + (-32 - rs.h - 24) + ')"><image href="' + rs.url + '" width="' + rs.w + '" height="' + rs.h + '" style="image-rendering:pixelated"/></g>' +
+  s += '<g id="rexm" class="p2gpa" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.dx) + " " + (-32 - rs.h - 24) + ')"><image href="' + rs.url + '" width="' + rs.w + '" height="' + rs.h + '" style="image-rendering:pixelated"/></g>' +
     '<g transform="translate(0 -52)" fill="' + MC.gold + '" stroke="' + MC.ink + '" stroke-width="4" paint-order="stroke"><rect x="-12" y="-4" width="24" height="4"/><rect x="-8" y="0" width="16" height="4"/><rect x="-4" y="4" width="8" height="4"/></g></g>';
   return s + "</svg>";
 }
 const P2_MARK = {};
-function p2MarkerSprite() {   // Grandpa Reginald, 4x, cropped to his pixels
-  if (P2_MARK.g) return P2_MARK.g;
-  const cv = document.createElement("canvas"); cv.width = 12; cv.height = 20; const c = cv.getContext("2d"); P2Art.grandpa(c, 6, 20, false);
-  const big = document.createElement("canvas"); big.width = 48; big.height = 80; const b = big.getContext("2d"); b.imageSmoothingEnabled = false; b.drawImage(cv, 0, 0, 48, 80);
-  return (P2_MARK.g = { url: big.toDataURL(), w: 48, h: 80 });
+function p2MarkerSprite() {   // young bearded Reginald in his equipped outfit, 5x cropped like mapRexSprite
+  const k = typeof reginaldOutfit === "function" ? reginaldOutfit() : "r_classic";
+  if (P2_MARK[k]) return P2_MARK[k];
+  const CW = 28, CH = 32, cv = document.createElement("canvas"); cv.width = CW; cv.height = CH; const c = cv.getContext("2d");
+  P2Art.hero(c, "stand", 9, 10, false, { outfit: k });
+  const d = c.getImageData(0, 0, CW, CH).data; let x0 = CW, x1 = 0, y0 = CH, y1 = 0;
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (d[(y * CW + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, big = document.createElement("canvas"); big.width = bw * 5; big.height = bh * 5; const b = big.getContext("2d"); b.imageSmoothingEnabled = false; b.drawImage(cv, x0, y0, bw, bh, 0, 0, bw * 5, bh * 5);
+  return (P2_MARK[k] = { url: big.toDataURL(), w: bw * 5, h: bh * 5, dx: (14 - x0) * 5 });
 }
 // Joe 2026-12-14: Bike Hill sits on the East (Part 1) map once Pete is beaten and the ending with Mom has played: no number, the label
 // "Road to the next adventure...". Winning it plays Grandpa's cabin scenes, then the map slides over to the West map.
@@ -11913,7 +12051,6 @@ function p2RoadSvg() {
       if (!J.bike && bar) { bar.className = "mbar"; bar.innerHTML = '<div class="minfo"><b>West map preview</b> (teacher). Players open it by winning Bike Hill, the "' + P2_ROAD_LABEL + '" on the East map.</div><button class="big primary" data-act="p2-east">East map ▶</button>'; }
       else if (J.done && bar) { const i = bar.querySelector(".minfo"); if (i) i.innerHTML = "<b>Part 2 complete!</b> Reginald rescued Princess Rosabella."; const b = bar.querySelector("[data-act=ending-replay]"); if (b) { b.dataset.act = "p2-ending"; b.textContent = "Watch the ending ▶"; } }
       const mh = scr.querySelector(".mtop .mtitle"); if (mh) mh.textContent = "WEST";
-      scr.querySelectorAll(".mshop, .mtrophy").forEach(el => el.remove && el.remove());
     }
     if (G.part !== 2 && p2RoadReady()) {   // the East map: Bike Hill, "Road to the next adventure...", at Port Town's west edge
       const svg = scr.querySelector(".mapsvg"), rm = svg && svg.querySelector("#rexm");
@@ -11932,7 +12069,7 @@ function p2RoadSvg() {
 }
 function p2SlideTo(part) {   // slide the current map out, the other map in
   const w = document.querySelector(".cscreen.map .mapsvg"), dir = part === 2 ? 1 : -1;
-  const go = () => { if (part === 2) p2Enter(); else p2Leave(); if (Progress.cur) Progress.save(); mapScreen(); const n = document.querySelector(".cscreen.map .mapsvg"); if (n && ANIM) { n.style.transform = "translateX(" + (-dir * 60) + "%)"; n.style.opacity = "0"; requestAnimationFrame(() => requestAnimationFrame(() => { n.style.transition = "transform .45s ease-out, opacity .45s"; n.style.transform = ""; n.style.opacity = ""; })); } };
+  const go = () => { if (part === 2) p2Enter(); else p2Leave(); if (Progress.cur) { Progress.save(); Progress.sync(); } mapScreen(); const n = document.querySelector(".cscreen.map .mapsvg"); if (n && ANIM) { n.style.transform = "translateX(" + (-dir * 60) + "%)"; n.style.opacity = "0"; requestAnimationFrame(() => requestAnimationFrame(() => { n.style.transition = "transform .45s ease-out, opacity .45s"; n.style.transform = ""; n.style.opacity = ""; })); } };
   SFX.step();
   if (w && ANIM) { w.style.transition = "transform .35s ease-in, opacity .35s"; w.style.transform = "translateX(" + (dir * 60) + "%)"; w.style.opacity = "0"; setTimeout(go, 330); } else go();
 }
@@ -12057,7 +12194,7 @@ function p2BikeStart(test, scr) {
     const isBart = s => s === P2Art.BART || s === P2Art.BART_RUN || (s && s.length === 3 && s[0] === P2Art.BART[0]);
     K.SPR = Object.assign({}, S0, { cap: P2Art.BART, capRun: P2Art.BART_RUN, parrot: ["."], parrot2: ["."], hat: ["rrrrr", ".rrr."] });
     K.spr = (b, s, x, y, flip, pal) => spr0(b, s, x, y, flip, isBart(s) ? P2Art.BART_PAL : s === K.SPR.hat ? { r: "#c0392b" } : pal);
-    K.paintRex = (c, s, x, y, flip) => { spr0(c, s, x, y, flip, P2Art.HERO_PAL); if (s.length >= 10) spr0(c, P2Art.BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, P2Art.BAND_PAL); };
+    K.paintRex = (c, s, x, y, flip, opt) => P2Art.heroSprite(c, s, x, y, flip, Object.assign({ noHand: true }, opt || {}));
     K.drawAwayTitle = (b, W, t, H) => away0(b, W, t, H, ["BART GOT", "AWAY!"]);
     duelBubble = (b, x, y, text) => bub0(b, x, y, /MOTHER/.test(text || "") ? "HAR HAR! BACK TO\nYER CABIN, LAD!" : /RUBY/.test(text || "") ? "" : text);
     duelLabel = (b, text, y, col, small) => lab0(b, String(text).replace("PETE", "BART"), y, col, small);

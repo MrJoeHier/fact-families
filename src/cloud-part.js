@@ -125,7 +125,13 @@ const FFCloud = (() => {
   // the outfit Rex wears, for the public row (Joe t453u: other players' boards show it). The rules allow an optional string of
   // 1-32 letters, digits, _ or - (published by Joe 2026-12-07); anything else is sent as "default" (the classic look).
   const OUTFIT_RE = /^[A-Za-z0-9_-]{1,32}$/;
-  function outfitOf(rec) { const w = rec && rec.shop && rec.shop.wearing; return typeof w === "string" && OUTFIT_RE.test(w) ? w : "default"; }
+  function outfitOf(rec) {
+    if (rec && rec.p2 && rec.p2.here && rec.p2.bike) {
+      const w2 = rec.shop2 && rec.shop2.wearing;
+      return typeof w2 === "string" && OUTFIT_RE.test(w2) && /^r_/.test(w2) ? w2 : "r_classic";
+    }
+    const w = rec && rec.shop && rec.shop.wearing; return typeof w === "string" && OUTFIT_RE.test(w) ? w : "default";
+  }
   function cmpRows(a, b) {
     return (+!!b.done - +!!a.done) || (b.stop - a.stop) || (b.level - a.level) || (b.points - a.points) || ((b.reach || 0) - (a.reach || 0)) || String(a.name).localeCompare(String(b.name));
   }
@@ -162,6 +168,10 @@ const FFCloud = (() => {
     if (g.shop) {   // Outfit Shop: outfits and opened collections are united, coins spent = the larger, keep the account's outfit unless it is the classic one
       const as = out.shop || {}, gs = g.shop, uni = (x, y) => Array.from(new Set((x || []).concat(y || [])));
       out.shop = { spent: Math.max(as.spent || 0, gs.spent || 0), owned: uni(as.owned, gs.owned), open: uni(as.open, gs.open).sort(), seen: uni(as.seen, gs.seen).sort(), wearing: as.wearing && as.wearing !== "classic" ? as.wearing : (gs.wearing || as.wearing || "classic") };
+    }
+    if (g.shop2) {   // Reginald's Part 2 Outfit Shop: separate owned/open/seen/wearing, shared wallet (spent lives in shop)
+      const as2 = out.shop2 || {}, gs2 = g.shop2, uni = (a, b) => Array.from(new Set([].concat(a || [], b || [])));
+      out.shop2 = { owned: uni(as2.owned, gs2.owned), open: uni(as2.open, gs2.open).sort(), seen: uni(as2.seen, gs2.seen).sort(), wearing: as2.wearing && as2.wearing !== "r_classic" ? as2.wearing : (gs2.wearing || as2.wearing || "r_classic") };
     }
     out.reach = Math.max(out.reach || 0, g.reach || 0); out.reachPos = Math.max(out.reachPos || 0, g.reachPos || 0);
     { const pp = j => j ? (j.bike ? 1 : 0) + (j.best ? (j.best.done ? 999 : (j.best.stop || 0) * 10 + (j.best.level || 1)) : 0) : -1;   // Part 2 (the West map): keep the further-along copy

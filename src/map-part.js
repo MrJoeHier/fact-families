@@ -277,9 +277,9 @@ function mapShopSvg(Ly) {
 // Joe t351u: the scoreboard trophy sits on the map art itself, not in the header; Joe t360u: under the compass, in the open water above the town. Same HIGH SCORES board (data-act="board").
 const MAP_TROPHY = ["...GGGGGGGGGG...", ".GGLLGGGGGGDDGG.", ".G.LLGGGGGGDD.G.", ".G.LLGGGGGGDD.G.", "..GGLGGGGGGDGG..", "....LGGGGGGD....",
   ".....GGGGGD.....", "......GGGD......", ".......GD.......", ".......GD.......", ".....GGGGDD.....", "....DDDDDDDD...."];
-function mapTrophySvg(W) {
+function mapTrophySvg(W, pos) {
   const u = MAP_U, A = MAP_TROPHY, cols = A[0].length, rows = A.length, tw = cols * u, pw = 26 * u, ph = 7 * u;
-  const cx = 28 * u, y0 = 60 * u, col = { G: MC.gold, L: "#fff6b0", D: "#c98a12" };
+  const cx = (pos ? pos[0] : 28) * u, y0 = (pos ? pos[1] : 60) * u, col = { G: MC.gold, L: "#fff6b0", D: "#c98a12" };
   const on = (r, c) => r >= 0 && r < rows && c >= 0 && c < cols && A[r][c] !== ".";
   let ink = "", fill = "";
   for (let r = -1; r <= rows; r++) for (let c = -1; c <= cols; c++) {

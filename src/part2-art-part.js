@@ -8,11 +8,19 @@ const P2Art = (() => {
   const BAND_PAL = { r: "#c0392b", R: "#f4f0e8" };
   const TOP = S.stand.slice(0, 12);
   const DUCK = TOP.slice(0, 8).concat(["..KKKKKKK.", ".KKKkKKKKS", "PPPPPPPP..", "OOO..OOOO."]);
-  function hero(c, pose, x, y, flip) {   // (x, y) = top-left of the 10-wide body, 16 tall (duck: 12 tall)
+  let dresser = typeof ReginaldWardrobe !== "undefined" ? ReginaldWardrobe.dress : null;
+  const setDresser = fn => { dresser = fn; };
+  function hero(c, pose, x, y, flip, opt) {   // (x, y) = top-left of the 10-wide body, 16 tall (duck: 12 tall)
+    if (dresser && dresser(c, pose, x, y, flip, opt)) return;
     const s = pose === "duck" ? DUCK : S[pose] || S.stand;
     K.spr(c, s, x, y, flip, HERO_PAL);
     if (pose !== "climb") K.spr(c, BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, BAND_PAL);
     else K.spr(c, ["..rrrrr...", ".rrrrrrr.."], x, y - 1, false, BAND_PAL);
+  }
+  function heroSprite(c, s, x, y, flip, opt) {   // for Castle Duel / raw sprite poses
+    if (dresser && dresser(c, s, x, y, flip, opt)) return;
+    K.spr(c, s, x, y, flip, HERO_PAL);
+    if (s && s.length >= 10) K.spr(c, BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, BAND_PAL);
   }
   // feet-centre helper like ArcadeKit's drawRex: state = stand | walk | jump | climb | hang | duck
   function heroAt(c, state, x, y, flip, anim) {
@@ -66,6 +74,6 @@ const P2Art = (() => {
   // a small heads-up clock + seconds left (same spot as the Part 1 arcade clock)
   function hudClock(b, secs) { K.spr(b, S.clock, 96, 2, false); b.font = K.font; b.fillStyle = secs <= 10 ? "#ff8a6a" : "#fff"; b.fillText(String(Math.max(0, Math.ceil(secs))), 108, 10); }
   // the kit's dying / falling animations call G.paintRex: in Part 2 they paint young Reginald instead of Rex
-  function useHero(G) { G.paintRex = (c, s, x, y, flip) => { K.spr(c, s, x, y, flip, HERO_PAL); if (s.length >= 10) K.spr(c, BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, BAND_PAL); }; return G; }
-  return { useHero, HERO_PAL, hero, heroAt, bart, princess, grandma, grandpa, crew, helper, flame, bubble, hudClock, BART, BART_RUN, BART_PAL, BANDANA, BAND_PAL, PRIN, GMA, GPA };
+  function useHero(G) { G.paintRex = (c, s, x, y, flip, opt) => heroSprite(c, s, x, y, flip, opt); return G; }
+  return { useHero, HERO_PAL, hero, heroAt, heroSprite, setDresser, bart, princess, grandma, grandpa, crew, helper, flame, bubble, hudClock, BART, BART_RUN, BART_PAL, BANDANA, BAND_PAL, PRIN, GMA, GPA };
 })();
