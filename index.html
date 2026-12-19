@@ -1792,7 +1792,7 @@ const ReginaldWardrobe = (() => {
   const priceOf = id => { const o = byId[id]; if (!o || o.id === "r_classic") return 0; const R = ROWS.find(r => r.n === o.row); return R ? R.price : 0; };
   let current = () => "r_classic";
   const FW = 22, FH = 26, OX = 2, OY = 1, BODY = WARDROBE_DATA.base.BODY, SPARK = WARDROBE_DATA.base.SPARK;
-  const PAL = Object.assign({}, WARDROBE_DATA.base.PAL, { H: "#2a1a0e", B: "#2a1a0e", K: "#2f5f9a", k: "#1f4472", G: "#c0392b", P: "#5a4632", O: "#24160a", r: "#c0392b", R: "#f4f0e8", F: "#6b4226", f: "#9a6738" });
+  const PAL = Object.assign({}, WARDROBE_DATA.base.PAL, { H: "#6b4226", B: "#6b4226", K: "#2f5f9a", k: "#1f4472", G: "#c0392b", P: "#5a4632", O: "#24160a", r: "#c0392b", R: "#f4f0e8", F: "#6b4226", f: "#9a6738" });   // Joe t623u: hair matches the warm brown beard
   const BANDANA = { g: ["...rrrrr....", "..rrrrrrrr..", ".rrrRrrrrrrr", "..........rr"], x: BX - 1, y: BY - 1 };
   function put(ctx, grid, x, y, pal, s) {
     for (let r = 0; r < grid.length; r++) for (let i = 0; i < grid[r].length; i++) {
@@ -1805,7 +1805,13 @@ const ReginaldWardrobe = (() => {
      body, hat/helmet and front props), in a warmer brown with a lighter highlight so it reads on the dark shop cards and on light
      or dark jerseys. Under a football helmet / face mask the beard is drawn only where the mask leaves the face open, plus the
      part below the chin, so it peeks out around the mask instead of painting over it. */
-  const BEARD = { x: 1, y: 4, g: ["bB....Bb", "BBBBBBBB", "BBBbbBBB", ".BBBBBB.", "..BBBB.."] };
+  // Joe t623u: "His face is profile but the beard is straight on". The face is in profile facing right (eye on the right, hair at
+  // the back on the left), so the beard is a profile beard: a sideburn comes down in front of the ear, the beard runs along the jaw
+  // and juts forward under the mouth and chin on the facing (right) side. Rows are body rows 4..8, columns are body columns.
+  const BEARD = { x: 0, y: 4, g: ["..Bb......", "..BBBBB...", "..BBBBBBb.", "...BBBBBB.", "....BBBB.."] };
+  // Joe t624u: "Yankee must be mustache only. They don't allow beards": New York Yankees = profile mustache only, clean-shaven chin.
+  const STACHE = { x: 0, y: 4, g: ["..........", ".....BBbB.", "......BBB."] };
+  const facial = o => o && o.id === "r_yankees" ? STACHE : BEARD;
   const BPAL = { B: "#6b4226", b: "#9a6738" };
   const isMask = o => !!(o && o.hat && o.hat.g.some(r => r.indexOf("l") >= 0) && o.hat.g.length >= 10);
   function coveredAt(o) {
@@ -1816,8 +1822,11 @@ const ReginaldWardrobe = (() => {
     return (x, y) => set.has(x + "," + y);
   }
   function beardCard(ctx, o, s) {
-    const mask = isMask(o), cov = coveredAt(o), bx = BX + BEARD.x, by = BY + BEARD.y;
-    BEARD.g.forEach((row, r) => { for (let j = 0; j < row.length; j++) {
+    const F = facial(o), mask = isMask(o), cov = coveredAt(o), bx = BX + F.x, by = BY + F.y;
+    if (F === STACHE) {   // clean-shaven: the sprite's own chin beard pixels (body rows 5-6) become skin
+      [[3, 5], [8, 5], [3, 6], [4, 6], [5, 6], [6, 6], [7, 6]].forEach(([a, b]) => { ctx.fillStyle = PAL.S; ctx.fillRect((OX + BX + a) * s, (OY + BY + b) * s, s, s); });
+    }
+    F.g.forEach((row, r) => { for (let j = 0; j < row.length; j++) {
       const ch = row[j]; if (ch === ".") continue;
       const X = bx + j, Y = by + r;
       if (mask && r < 3 && cov(X, Y)) continue;
@@ -1854,10 +1863,10 @@ const ReginaldWardrobe = (() => {
     const col = ch => pal[ch] || K.PAL[ch] || ch;
     const cnt = {}; for (let r = 8; r <= 11; r++) for (const ch of body[r]) if (ch !== "." && ch !== "S") cnt[ch] = (cnt[ch] || 0) + 1;
     const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]), main = top[0] || "K", second = top[1] || main;
-    const back = Object.assign({}, pal, { H: "#2a1a0e", B: "#2a1a0e", K: col(main), k: col(second), P: col(leg), O: col(boot), G: col(at(7, [4, 5, 3], "G")) });
+    const back = Object.assign({}, pal, { H: "#6b4226", B: "#6b4226", K: col(main), k: col(second), P: col(leg), O: col(boot), G: col(at(7, [4, 5, 3], "G")) });
     const rel = L => ({ g: L.g, x: L.x - BX, y: L.y - BY, h: L.g.length, w: L.g[0].length });
     const hat = o.hat ? rel(o.hat) : (o.noHat ? null : rel(BANDANA));
-    return (prepC[id] = { pal, back, stand: body, walk: legs("walk"), jump: legs("jump"), duck, hat, backL: (o.back || []).map(rel), frontL: (o.front || []).map(rel), mask: isMask(o) });
+    return (prepC[id] = { pal, back, stand: body, walk: legs("walk"), jump: legs("jump"), duck, hat, backL: (o.back || []).map(rel), frontL: (o.front || []).map(rel), mask: isMask(o), id });
   }
   function poseOf(s) {
     if (typeof s === "string") return s;
@@ -1869,12 +1878,13 @@ const ReginaldWardrobe = (() => {
   }
   // gameplay beard: (x, y) = top-left of the 10-wide body
   function beardGame(c, x, y, flip, P) {
-    const bx = BEARD.x, by = BEARD.y;
+    const F = facial(P), bx = F.x, by = F.y;
+    if (F === STACHE) [[3, 5], [8, 5], [3, 6], [4, 6], [5, 6], [6, 6], [7, 6]].forEach(([a, b]) => { c.fillStyle = "#f1c27d"; c.fillRect(Math.round(x) + (flip ? 9 - a : a), Math.round(y) + b, 1, 1); });
     let cov = null;
     if (P && P.mask) { const set = new Set();
       const add = L => { if (!L) return; L.g.forEach((row, r) => { for (let j = 0; j < row.length; j++) if (row[j] !== ".") set.add((L.x + j) + "," + (L.y + r)); }); };
       add(P.hat); P.frontL.forEach(add); cov = (a, b) => set.has(a + "," + b); }
-    BEARD.g.forEach((row, r) => { for (let j = 0; j < row.length; j++) {
+    F.g.forEach((row, r) => { for (let j = 0; j < row.length; j++) {
       const ch = row[j]; if (ch === ".") continue;
       const a = bx + j, b = by + r;
       if (cov && r < 3 && cov(a, b)) continue;
@@ -5055,7 +5065,7 @@ const CRYSTAL_BY_LEVEL = ["glowTunnels", "crissCross", "crystalRoom", "rubyChamb
 const P2Art = (() => {
   const K = ArcadeKit, S = K.SPR;
   // young Reginald: the same body as Rex, but grown up with a full dark beard (B pixels stay beard), a blue shirt and a red bandana
-  const HERO_PAL = Object.assign({}, K.PAL, { H: "#2a1a0e", B: "#2a1a0e", K: "#2f5f9a", k: "#1f4472", G: "#c0392b", P: "#5a4632", O: "#24160a" });
+  const HERO_PAL = Object.assign({}, K.PAL, { H: "#6b4226", B: "#6b4226", K: "#2f5f9a", k: "#1f4472", G: "#c0392b", P: "#5a4632", O: "#24160a" });
   const BANDANA = ["...rrrrr....", "..rrrrrrrr..", ".rrrRrrrrrrr", "..........rr"];
   const BAND_PAL = { r: "#c0392b", R: "#f4f0e8" };
   const TOP = S.stand.slice(0, 12);
@@ -11816,7 +11826,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "dbdb726fdb3a"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "a962eaa5b03a"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();

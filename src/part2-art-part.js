@@ -3,7 +3,7 @@
 const P2Art = (() => {
   const K = ArcadeKit, S = K.SPR;
   // young Reginald: the same body as Rex, but grown up with a full dark beard (B pixels stay beard), a blue shirt and a red bandana
-  const HERO_PAL = Object.assign({}, K.PAL, { H: "#2a1a0e", B: "#2a1a0e", K: "#2f5f9a", k: "#1f4472", G: "#c0392b", P: "#5a4632", O: "#24160a" });
+  const HERO_PAL = Object.assign({}, K.PAL, { H: "#6b4226", B: "#6b4226", K: "#2f5f9a", k: "#1f4472", G: "#c0392b", P: "#5a4632", O: "#24160a" });
   const BANDANA = ["...rrrrr....", "..rrrrrrrr..", ".rrrRrrrrrrr", "..........rr"];
   const BAND_PAL = { r: "#c0392b", R: "#f4f0e8" };
   const TOP = S.stand.slice(0, 12);

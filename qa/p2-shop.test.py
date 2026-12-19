@@ -218,7 +218,7 @@ with sync_playwright() as p:
                 c.fillStyle = '#ffd23f'; c.font = 'bold 24px system-ui, sans-serif';
                 c.fillText("Reginald's Part 2 Outfit Shop — All 25 Outfits", PAD, 34);
                 c.fillStyle = '#e8d8b8'; c.font = '13px system-ui, sans-serif';
-                c.fillText("West Sea Outfitters · Every outfit keeps Reginald's dark hair & beard", PAD, 52);
+                c.fillText("West Sea Outfitters · Every outfit keeps Reginald's brown hair; a profile beard (Yankees: mustache only)", PAD, 52);
                 W.ROWS.forEach((R, ri) => {
                     const y0 = HEAD + ri * (ROWH + CH + 12);
                     c.fillStyle = '#3a2414'; c.fillRect(PAD, y0, CW * 5, ROWH - 4);
