@@ -16,11 +16,13 @@ const P2Art = (() => {
     K.spr(c, s, x, y, flip, HERO_PAL);
     if (pose !== "climb") K.spr(c, BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, BAND_PAL);
     else K.spr(c, ["..rrrrr...", ".rrrrrrr.."], x, y - 1, false, BAND_PAL);
+    if (pose !== "climb" && typeof ReginaldWardrobe !== "undefined" && ReginaldWardrobe.beard) ReginaldWardrobe.beard(c, x, y, flip, null);   // Joe t622u: full bushy beard
   }
   function heroSprite(c, s, x, y, flip, opt) {   // for Castle Duel / raw sprite poses
     if (dresser && dresser(c, s, x, y, flip, opt)) return;
     K.spr(c, s, x, y, flip, HERO_PAL);
     if (s && s.length >= 10) K.spr(c, BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, BAND_PAL);
+    if (s !== S.climb && typeof ReginaldWardrobe !== "undefined" && ReginaldWardrobe.beard) ReginaldWardrobe.beard(c, x, y, flip, null);
   }
   // feet-centre helper like ArcadeKit's drawRex: state = stand | walk | jump | climb | hang | duck
   function heroAt(c, state, x, y, flip, anim) {

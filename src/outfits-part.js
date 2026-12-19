@@ -111,13 +111,37 @@ const ReginaldWardrobe = (() => {
   const priceOf = id => { const o = byId[id]; if (!o || o.id === "r_classic") return 0; const R = ROWS.find(r => r.n === o.row); return R ? R.price : 0; };
   let current = () => "r_classic";
   const FW = 22, FH = 26, OX = 2, OY = 1, BODY = WARDROBE_DATA.base.BODY, SPARK = WARDROBE_DATA.base.SPARK;
-  const PAL = Object.assign({}, WARDROBE_DATA.base.PAL, { H: "#2a1a0e", B: "#2a1a0e", K: "#2f5f9a", k: "#1f4472", G: "#c0392b", P: "#5a4632", O: "#24160a", r: "#c0392b", R: "#f4f0e8" });
+  const PAL = Object.assign({}, WARDROBE_DATA.base.PAL, { H: "#2a1a0e", B: "#2a1a0e", K: "#2f5f9a", k: "#1f4472", G: "#c0392b", P: "#5a4632", O: "#24160a", r: "#c0392b", R: "#f4f0e8", F: "#6b4226", f: "#9a6738" });
   const BANDANA = { g: ["...rrrrr....", "..rrrrrrrr..", ".rrrRrrrrrrr", "..........rr"], x: BX - 1, y: BY - 1 };
   function put(ctx, grid, x, y, pal, s) {
     for (let r = 0; r < grid.length; r++) for (let i = 0; i < grid[r].length; i++) {
       const ch = grid[r][i]; if (ch === ".") continue;
       ctx.fillStyle = pal[ch] || PAL[ch] || "#f0f"; ctx.fillRect((OX + x + i) * s, (OY + y + r) * s, s, s);
     }
+  }
+  /* Joe t622u: "His beard not showing up". The sprite's own beard pixels (B) are the same near-black brown as his hair and only a
+     thin chin line, so at shop-card size he looked clean-shaven. Every Reginald now gets a full bushy beard drawn LAST (after the
+     body, hat/helmet and front props), in a warmer brown with a lighter highlight so it reads on the dark shop cards and on light
+     or dark jerseys. Under a football helmet / face mask the beard is drawn only where the mask leaves the face open, plus the
+     part below the chin, so it peeks out around the mask instead of painting over it. */
+  const BEARD = { x: 1, y: 4, g: ["bB....Bb", "BBBBBBBB", "BBBbbBBB", ".BBBBBB.", "..BBBB.."] };
+  const BPAL = { B: "#6b4226", b: "#9a6738" };
+  const isMask = o => !!(o && o.hat && o.hat.g.some(r => r.indexOf("l") >= 0) && o.hat.g.length >= 10);
+  function coveredAt(o) {
+    const set = new Set();
+    const add = L => L.g.forEach((row, r) => { for (let j = 0; j < row.length; j++) if (row[j] !== ".") set.add((L.x + j) + "," + (L.y + r)); });
+    if (o.hat) add(o.hat);
+    (o.front || []).forEach(add);
+    return (x, y) => set.has(x + "," + y);
+  }
+  function beardCard(ctx, o, s) {
+    const mask = isMask(o), cov = coveredAt(o), bx = BX + BEARD.x, by = BY + BEARD.y;
+    BEARD.g.forEach((row, r) => { for (let j = 0; j < row.length; j++) {
+      const ch = row[j]; if (ch === ".") continue;
+      const X = bx + j, Y = by + r;
+      if (mask && r < 3 && cov(X, Y)) continue;
+      ctx.fillStyle = BPAL[ch]; ctx.fillRect((OX + X) * s, (OY + Y) * s, s, s);
+    } });
   }
   function drawCard(cv, o, s, opts) {
     o = o || CLASSIC; opts = opts || {}; cv.width = FW * s; cv.height = FH * s; const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false;
@@ -128,6 +152,7 @@ const ReginaldWardrobe = (() => {
     put(ctx, BODY.map((row, i) => (o.body && o.body[i]) || row), BX, BY, pal, s);
     if (!o.noHat || o.hat) { const h = o.hat || BANDANA; put(ctx, h.g, h.x, h.y, pal, s); }
     (o.front || []).forEach(L => put(ctx, L.g, L.x, L.y, pal, s));
+    beardCard(ctx, o, s);
     (o.glow || []).forEach(g => { const gr = ctx.createRadialGradient((OX + g.x) * s, (OY + g.y) * s, 0, (OX + g.x) * s, (OY + g.y) * s, g.r * s); gr.addColorStop(0, g.c); gr.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = gr; ctx.fillRect(0, 0, cv.width, cv.height); });
     if (o.aura) (o.aura.sp || SPARK).forEach(([x, y], i) => {
       const c = o.aura.c[(i + tw) % o.aura.c.length], big = (i + tw) % 3 !== 0; ctx.fillStyle = c;
@@ -151,7 +176,7 @@ const ReginaldWardrobe = (() => {
     const back = Object.assign({}, pal, { H: "#2a1a0e", B: "#2a1a0e", K: col(main), k: col(second), P: col(leg), O: col(boot), G: col(at(7, [4, 5, 3], "G")) });
     const rel = L => ({ g: L.g, x: L.x - BX, y: L.y - BY, h: L.g.length, w: L.g[0].length });
     const hat = o.hat ? rel(o.hat) : (o.noHat ? null : rel(BANDANA));
-    return (prepC[id] = { pal, back, stand: body, walk: legs("walk"), jump: legs("jump"), duck, hat, backL: (o.back || []).map(rel), frontL: (o.front || []).map(rel) });
+    return (prepC[id] = { pal, back, stand: body, walk: legs("walk"), jump: legs("jump"), duck, hat, backL: (o.back || []).map(rel), frontL: (o.front || []).map(rel), mask: isMask(o) });
   }
   function poseOf(s) {
     if (typeof s === "string") return s;
@@ -160,6 +185,20 @@ const ReginaldWardrobe = (() => {
     if (s === S.climb) return "climb"; if (s === S.hang) return "hang";
     if (s && s.length < 16 && s[0] === S.stand[0]) return "head";
     return "other";
+  }
+  // gameplay beard: (x, y) = top-left of the 10-wide body
+  function beardGame(c, x, y, flip, P) {
+    const bx = BEARD.x, by = BEARD.y;
+    let cov = null;
+    if (P && P.mask) { const set = new Set();
+      const add = L => { if (!L) return; L.g.forEach((row, r) => { for (let j = 0; j < row.length; j++) if (row[j] !== ".") set.add((L.x + j) + "," + (L.y + r)); }); };
+      add(P.hat); P.frontL.forEach(add); cov = (a, b) => set.has(a + "," + b); }
+    BEARD.g.forEach((row, r) => { for (let j = 0; j < row.length; j++) {
+      const ch = row[j]; if (ch === ".") continue;
+      const a = bx + j, b = by + r;
+      if (cov && r < 3 && cov(a, b)) continue;
+      c.fillStyle = BPAL[ch]; c.fillRect(Math.round(x) + (flip ? 10 - 1 - a : a), Math.round(y) + b, 1, 1);
+    } });
   }
   function dress(c, s, x, y, flip, opt) {
     opt = opt || {};
@@ -179,7 +218,8 @@ const ReginaldWardrobe = (() => {
     else K.spr(c, typeof s === "string" ? (K.SPR[s] || K.SPR.stand) : s, x + (opt.sx || 0), y + (opt.sy || 0), flip, P.back);
     if (P.hat) lay(P.hat, P.pal);
     P.frontL.forEach(L => { if (front(L)) lay(L, P.pal); });
+    if (pose !== "climb") beardGame(c, x, y, flip, P);
     return true;
   }
-  return { ROWS, CLASSIC, OUTFITS, ALL, SHOP, ROUND, inShop, byId, priceOf, drawCard, dress, poseOf, setCurrent(fn) { current = fn; }, get current() { return current(); } };
+  return { ROWS, CLASSIC, OUTFITS, ALL, SHOP, ROUND, inShop, byId, priceOf, drawCard, dress, beard: beardGame, poseOf, setCurrent(fn) { current = fn; }, get current() { return current(); } };
 })();
