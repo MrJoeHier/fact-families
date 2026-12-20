@@ -11826,7 +11826,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "db0fee95b6c7"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "c00b1da18011"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
@@ -12040,6 +12040,9 @@ function p2MapSvg(stopNow, rexFrom, best) {
         (st === "locked" ? '<g transform="translate(0 10)" fill="#4a4a62"><rect x="-8" y="-4" width="4" height="12"/><rect x="4" y="-4" width="4" height="12"/><rect x="-8" y="-8" width="16" height="4"/><rect x="-12" y="4" width="24" height="16"/></g>'
           : [1, 2, 3, 4].map(l => { const x = (l - 2.5) * 20 - 6, on = ls[l - 1] === "done"; return '<rect x="' + x + '" y="9" width="12" height="12" fill="' + MC.ink + '"/><rect x="' + (x + 2) + '" y="11" width="8" height="8" fill="' + (on ? "#3fb04c" : "#f8ecc8") + '"/>'; }).join(""))) + "</g></g>";
   });
+  // Joe t631u: label Reginald Ranger's house, so kids see the main character's name on the West map. A parchment plaque on the water
+  // just below the docks and left of the houses on the east edge (Port Town's outskirts).
+  s += p2HomeLabelSvg();
   // Reginald's Outfit Shop (bottom-left, same intuitive corner as East map) & Scoreboard Trophy (top-right, clear of all stops & EAST arrow)
   s += mapShopSvg({ h: P2_MAP.h, L: { shop: [8, 190] } });
   s += mapTrophySvg(W, [366, 18]);
@@ -12048,6 +12051,16 @@ function p2MapSvg(stopNow, rexFrom, best) {
   s += '<g id="rexm" class="p2gpa" style="transform:translate(' + from[0] + "px," + from[1] + 'px)" data-to="' + at[0] + "," + at[1] + '"><g class="rexbob" transform="translate(' + (-rs.dx) + " " + (-32 - rs.h - 24) + ')"><image href="' + rs.url + '" width="' + rs.w + '" height="' + rs.h + '" style="image-rendering:pixelated"/></g>' +
     '<g transform="translate(0 -52)" fill="' + MC.gold + '" stroke="' + MC.ink + '" stroke-width="4" paint-order="stroke"><rect x="-12" y="-4" width="24" height="4"/><rect x="-8" y="0" width="16" height="4"/><rect x="-4" y="4" width="8" height="4"/></g></g>';
   return s + "</svg>";
+}
+// Joe t631u: "REGINALD RANGER'S / HOUSE" plaque, art px on the 400x225 West map: box x 284-354, y 198-216 (clear of Stop 1, the EAST arrow, the trophy and the bezel)
+function p2HomeLabelSvg() {
+  const u = MAP_U, ink = MC.ink, x = 284, y = 198, w = 70, h = 18, cx = (x + w / 2) * u;
+  return '<g class="p2homelbl" aria-label="Reginald Ranger\'s House" pointer-events="none">' +
+    '<rect x="' + (x - 1) * u + '" y="' + (y - 1) * u + '" width="' + (w + 2) * u + '" height="' + (h + 2) * u + '" fill="' + ink + '"/>' +
+    '<rect x="' + x * u + '" y="' + y * u + '" width="' + w * u + '" height="' + h * u + '" fill="#f8ecc8"/>' +
+    '<rect x="' + (x + 1) * u + '" y="' + (y + 1) * u + '" width="' + (w - 2) * u + '" height="' + (h - 2) * u + '" fill="none" stroke="#d8c08a" stroke-width="' + u / 2 + '"/>' +
+    '<text x="' + cx + '" y="' + ((y + h / 2 - 1) * u) + '" text-anchor="middle" class="snum" fill="' + ink + '" style="font-size:16px">REGINALD RANGER\'S</text>' +
+    '<text x="' + cx + '" y="' + ((y + h - 2.5) * u) + '" text-anchor="middle" class="snum" fill="' + ink + '" style="font-size:16px">HOUSE</text></g>';
 }
 const P2_MARK = {};
 function p2MarkerSprite() {   // young bearded Reginald in his equipped outfit, 5x cropped like mapRexSprite
