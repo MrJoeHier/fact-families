@@ -3,7 +3,7 @@
    CLIMB LADDERS after him. Floors are one-way girders (you can pass up through them, never fall through). Field 224 x 256. ===== */
 const P2Climb = (() => {
   const W = 224, H = 256;
-  const DEF = { walk: 0.95, climbSpd: 0.75, grav: 0.18, jumpV: -2.3, springV: -5.75, fallDie: 58, timeLimit: 150, flameSpeed: 0.5, flameClimb: 0.42, flameEvery: 460, maxFlames: 2, flameFirst: 90, convSpd: 0.55 };
+  const DEF = { walk: 0.95, climbSpd: 0.75, grav: 0.18, jumpV: -2.3, springV: -5.75, fallDie: 58, timeLimit: 120, flameSpeed: 0.6, flameClimb: 0.45, flameEvery: 240, maxFlames: 3, flameFirst: 60, convSpd: 0.55 };
   const ease = (a, b, f, per, ph) => a + (b - a) * (0.5 - 0.5 * Math.cos(2 * Math.PI * ((f + (ph || 0)) % per) / per));
   function create(canvas, layout, opts) {
     const L = layout, sk = L.skin || {}, rex = { x: L.start.x, y: L.start.y, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, plat: null, apex: 0, lad: null };
@@ -157,7 +157,7 @@ const P2Climb = (() => {
       hud: b => P2Art.hudClock(b, G.K.timeLimit - clock / 60),
       drawWin: (b, t) => { if (L.winBubble && t < 200) P2Art.bubble(b, 112, 90, L.winBubble); },
       coinTotal: () => coinList.length,
-      api: GG => (P2Art.useHero(GG), { applyCollected(list) { (list || []).forEach(i => got.add(i)); GG.S.coins = got.size; }, get flames() { return flames; }, get clock() { return clock; }, teleport(x, y) { rex.x = x; rex.y = y; rex.state = "air"; rex.vy = 0; } })
+      api: GG => (P2Art.useHero(GG), { applyCollected(list) { (list || []).forEach(i => got.add(i)); GG.S.coins = got.size; }, get flames() { return flames; }, getFlames() { return flames; }, get clock() { return clock; }, teleport(x, y) { rex.x = x; rex.y = y; rex.state = "air"; rex.vy = 0; } })
     });
     respawn();
     return G.api;
@@ -197,10 +197,11 @@ function p2ClimbLayout(t, o) {
 const W2_CL = 224;
 const P2_CLIMB_SKIN = { barge: { scene: "barge", sky: ["#0d1a33", "#14284a", "#1d3a60"] }, lighthouse: { scene: "lighthouse", sky: ["#1a1d28", "#22262f"] }, spire: { scene: "spire", sky: ["#1a1424", "#221a2e"], clear: "#1a1424" } };
 const P2_CLIMB_LAYOUTS = {};
-[["barge", 2, [["hull", "Barnacle Hull", {}], ["pulley", "Pulley Crates", {}], ["bounce", "Rigging Nets", { mirror: true }], ["gauntlet", "Bart's Rail", { goalKind: "princess", winBubble: "HAR HAR! FAREWELL,\nBEARD-FACE!" }]], { maxFlames: 2, flameSpeed: 0.45 }],
- ["lighthouse", 6, [["hull", "Spiral Stairs", { mirror: true, conveyors: [{ y: 156, x1: 40, x2: 180, dir: 1, flip: 160 }] }], ["bounce", "Gear Room", {}], ["pulley", "Lamp Lifts", { mirror: true, conveyors: [{ y: 240, x1: 30, x2: 190, dir: -1, flip: 140 }] }], ["gauntlet", "The Great Beacon", { goalKind: "beacon", mirror: true, winBubble: "THE BEACON IS LIT!" }]], { maxFlames: 3, flameSpeed: 0.55, flameEvery: 400 }],
- ["spire", 10, [["pulley", "Castle Stairwell", { springs: [{ x: 200, y: 240 }] }], ["gauntlet", "The Armory", { mirror: true }], ["bounce", "Bell Ropes", { elev: 0.9 }], ["gauntlet", "The Tower Window", { goalKind: "door", window: true, elev: 0.85, winBubble: "I'M COMING,\nPRINCESS ROSABELLA!" }]], { maxFlames: 3, flameSpeed: 0.62, flameEvery: 340, flameClimb: 0.5 }]
+[["barge", 2, [["hull", "Barnacle Hull", {}], ["pulley", "Pulley Crates", {}], ["bounce", "Rigging Nets", { mirror: true }], ["gauntlet", "Bart's Rail", { goalKind: "princess", winBubble: "HAR HAR! FAREWELL,\nBEARD-FACE!" }]], { maxList: [3, 4, 4, 5], flameSpeed: 0.6, flameStep: 0.04, flameEvery: 240, flameFirst: 60 }],
+ ["lighthouse", 6, [["hull", "Spiral Stairs", { mirror: true, conveyors: [{ y: 156, x1: 40, x2: 180, dir: 1, flip: 160 }] }], ["bounce", "Gear Room", {}], ["pulley", "Lamp Lifts", { mirror: true, conveyors: [{ y: 240, x1: 30, x2: 190, dir: -1, flip: 140 }] }], ["gauntlet", "The Great Beacon", { goalKind: "beacon", mirror: true, winBubble: "THE BEACON IS LIT!" }]], { maxList: [4, 4, 5, 5], flameSpeed: 0.68, flameStep: 0.04, flameEvery: 210, flameFirst: 60 }],
+ ["spire", 10, [["pulley", "Castle Stairwell", { springs: [{ x: 200, y: 240 }] }], ["gauntlet", "The Armory", { mirror: true }], ["bounce", "Bell Ropes", { elev: 0.9 }], ["gauntlet", "The Tower Window", { goalKind: "door", window: true, elev: 0.85, winBubble: "I'M COMING,\nPRINCESS ROSABELLA!" }]], { maxList: [5, 5, 5, 5], flameSpeed: 0.76, flameStep: 0.04, flameEvery: 190, flameFirst: 60, flameClimb: 0.55 }]
 ].forEach(([skin, stop, lvls, kn]) => lvls.forEach(([t, name, o], i) => {
-  const key = "p2s" + stop + "l" + (i + 1), knobs = Object.assign({}, kn, { timeLimit: 150 - i * 10, maxFlames: kn.maxFlames + (i >= 2 ? 1 : 0), flameSpeed: +(kn.flameSpeed * (1 + 0.08 * i)).toFixed(3) });
+  const { maxList, flameStep, ...baseKn } = kn;
+  const key = "p2s" + stop + "l" + (i + 1), knobs = Object.assign({}, baseKn, { timeLimit: [120, 113, 107, 100][i], maxFlames: maxList[i], flameSpeed: +(kn.flameSpeed + flameStep * i).toFixed(3) });
   P2_CLIMB_LAYOUTS[key] = Object.assign(p2ClimbLayout(t, Object.assign({ title: name, skin: P2_CLIMB_SKIN[skin], seed: stop * 10 + i, knobs }, o)), { stop, level: i + 1, p2: true });
 }));

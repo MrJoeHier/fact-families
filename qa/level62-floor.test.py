@@ -29,12 +29,13 @@ with sync_playwright() as p:
         # 1. dig on the bottom floor
         ok = ev("__FF.arc.pressDig(1); __FF.arc.steps(20); [...__FF.arc.holes.keys()]")
         check("2,14" in ok, "digging right on the bottom floor opens a pit in the bottom row (%s)" % ok)
-        # 2. guard falls into the pit and is trapped, stays in bounds
-        for i in range(40):
+        # 2. guard falls into the pit and is trapped, stays in bounds (Level 62 now has 2 guards; check the one that reaches the pit)
+        for i in range(50):
             ev("__FF.arc.steps(5)")
-            if ev("__FF.arc.guards[0].trap") > 0: break
+            if ev("__FF.arc.guards.some(g => g.trap > 0)"): break
         s = ev(ST)
-        check(s["g"][0][0] == 2 and s["g"][0][1] == 14 and s["g"][0][2] > 0 and s["mode"] == "play", "the guard chases, falls into the bottom pit and is trapped there, in bounds (%s)" % s)
+        trapped = [g for g in s["g"] if g[0] == 2 and g[1] == 14 and g[2] > 0]
+        check(len(trapped) >= 1 and s["mode"] == "play", "the guard chases, falls into the bottom pit and is trapped there, in bounds (%s)" % s)
         # 3. Reginald walks over the trapped guard
         ev("__FF.arc.input.right = true; __FF.arc.steps(40); __FF.arc.input.right = false; __FF.arc.steps(5)")
         s = ev(ST)
@@ -48,7 +49,7 @@ with sync_playwright() as p:
             ev("__FF.arc.steps(5)")
             if not ev("[...__FF.arc.holes.keys()].length"): break
         s = ev(ST)
-        check(not s["holes"] and s["g"][0][2] == 0 and s["mode"] in ("play", "ready"), "the bottom pit fills back in and the guard is back in play (%s)" % s)
+        check(not s["holes"] and all(g[2] == 0 for g in s["g"]) and s["mode"] in ("play", "ready"), "the bottom pit fills back in and the guard is back in play (%s)" % s)
         # 5. Reginald drops into an empty bottom pit, stays in bounds, pit refills -> normal 'stuck' life lost (same as any hole)
         start()
         ev("__FF.arc.pressDig(1); __FF.arc.steps(15); __FF.arc.input.right = true; __FF.arc.steps(16); __FF.arc.input.right = false; __FF.arc.steps(4)")

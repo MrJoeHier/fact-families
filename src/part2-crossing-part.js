@@ -244,8 +244,8 @@ const P2_CROSSING_LAYOUTS = {};
   // 47: level 49's old currents and time, hazards 12% slower (the dock rows add lining-up work, so the measured difficulty - lives lost, wins - stays what old 49 was), with two DOCK rows
   // in place of the two open rest rows (gaps staggered right / left)
   add(1, 2, { title: "Dock Gaps", skin: sk.harbor, rowboat: true, goal: { cols: [3, 10] },
-    lanes: docksLanes(4, 1.1, true).map(l => l.row === 9 ? dockRow(9, [7, 8, 9, 10]) : l.row === 5 ? dockRow(5, [3, 4, 5, 6]) : l),
-    coins: [{ row: 9, col: 9 }, { row: 5, col: 4 }, { row: 1, col: 5 }], hint: "ROW THROUGH THE GAPS IN THE DOCKS!", knobs: { timeLimit: 63 }, winBubble: "" });
+    lanes: docksLanes(4, 1.21, true).map(l => l.row === 9 ? dockRow(9, [7, 8, 9, 10]) : l.row === 5 ? dockRow(5, [3, 4, 5, 6]) : l),
+    coins: [{ row: 9, col: 9 }, { row: 5, col: 4 }, { row: 1, col: 5 }], hint: "ROW THROUGH THE GAPS IN THE DOCKS!", knobs: { timeLimit: 58 }, winBubble: "" });
   // 48: no more resting rows. Four lanes of SHIPS slide across (two pairs sailing opposite ways, so the gaps between them open and close), a cannonball lane,
   // rough water (stronger currents) and faster junk
   add(1, 3, { title: "Between the Ships", skin: sk.harbor, rowboat: true, goal: { cols: [3, 10] },
@@ -262,7 +262,7 @@ const P2_CROSSING_LAYOUTS = {};
       { row: 3, items: [it("barrel", 1, 4, 70, 0.95, -1, 20)] },
       { row: 2, items: [it("skiff", 3, 2, 160, 0.8, 1, 60)], current: 0.2 },
       { row: 1, items: [it("cannonball", 1, 1, 280, 1.9, -1, 30)] }
-    ], coins: [{ row: 8, col: 6 }, { row: 4, col: 11 }, { row: 1, col: 5 }], hint: "SLIP BETWEEN THE MOVING SHIPS!", knobs: { timeLimit: 66 }, winBubble: "" });
+    ], coins: [{ row: 8, col: 6 }, { row: 4, col: 11 }, { row: 1, col: 5 }], hint: "SLIP BETWEEN THE MOVING SHIPS!", knobs: { timeLimit: 61, speedMul: 1.1 }, winBubble: "" });
   // 49: the hardest. Everything from 47 and 48 at once (two dock rows AND ships), more cannonballs, rougher water; the only level that ends at the ship with the rope ladder
   add(1, 4, { title: "The Barnacle Barge", skin: sk.harbor, rowboat: true, goal: { cols: [3, 10], ladders: true },
     lanes: [
@@ -278,23 +278,23 @@ const P2_CROSSING_LAYOUTS = {};
       { row: 3, items: [it("barrel", 1, 4, 70, 1.0, -1, 20), it("cannonball", 1, 1, 300, 1.7, -1, 90)] },
       { row: 2, items: [it("skiff", 3, 2, 160, 0.85, 1, 60)], current: 0.22 },
       { row: 1, items: [it("ship", 4, 3, 125, 0.8, -1, 50)] }
-    ], coins: [{ row: 9, col: 5 }, { row: 5, col: 10 }, { row: 1, col: 4 }], hint: "DODGE THE CANNONBALLS! CLIMB THE LADDER!", knobs: { timeLimit: 63 }, winBubble: "BART'S SHIP! TIME TO CLIMB ABOARD!" });
+    ], coins: [{ row: 9, col: 5 }, { row: 5, col: 10 }, { row: 1, col: 4 }], hint: "DODGE THE CANNONBALLS! CLIMB THE LADDER!", knobs: { timeLimit: 58, speedMul: 1.1 }, winBubble: "BART'S SHIP! TIME TO CLIMB ABOARD!" });
     // Frostbite Strait: hop drifting ice floes (slippery), fight sideways arctic currents, dodge sliding seals on the snow banks
   const frost = (lv, title, sp) => add(3, lv, { title, skin: sk.frost, goal: { cols: [4, 9] },
     lanes: [
       { row: 13, kind: "safe" }, { row: 12, kind: "land", items: [it("seal", 2, 2, 140, 0.55 * sp, 1, 0)] },
-      { row: 11, kind: "water", items: [it("floe", 3, 3, 90, 0.4 * sp, -1, 0)], slip: lv >= 2 },
+      { row: 11, kind: "water", items: [it("floe", 3, 3, 90, 0.4 * sp, -1, 0)], slip: true },
       { row: 10, kind: "water", items: [it("floe", 2, 3, 85, 0.55 * sp, 1, 20)], current: lv >= 2 ? 0.15 : 0 },
       { row: 9, kind: "water", items: [it("floe", 4, 2, 130, 0.35 * sp, -1, 40)], slip: true },
-      { row: 8, kind: "safe" }, { row: 7, kind: "land", items: [it("seal", 2, 2, 120, 0.7 * sp, -1, 30)] },
+      { row: 8, kind: "water", items: [it("floe", 3, 3, 95, 0.48 * sp, 1, 15)], slip: true }, { row: 7, kind: "land", items: [it("seal", 2, 2, 120, 0.7 * sp, -1, 30)] },
       { row: 6, kind: "water", items: [it("floe", 3, 3, 95, 0.5 * sp, 1, 0)], current: -0.18 * (lv >= 3 ? 1.4 : 1) },
       { row: 5, kind: "water", items: [it("floe", 2, 3, 80, 0.62 * sp, -1, 10)], slip: true },
       { row: 4, kind: "water", items: [it("floe", 3, 2, 120, 0.45 * sp, 1, 70)], current: lv >= 2 ? 0.2 : 0 },
       { row: 3, kind: "safe" }, { row: 2, kind: "land", items: [it("seal", 2, lv >= 3 ? 3 : 2, 100, 0.8 * sp, 1, 50)] },
       { row: 1, kind: "water", items: [it("floe", 3, 3, 90, 0.55 * sp, -1, 30)], slip: lv >= 3 }
-    ], coins: [{ row: 8, col: 2 }, { row: 3, col: 12 }, { row: 13, col: 1 }], hint: lv === 1 ? "RIDE THE ICE FLOES!" : lv === 2 ? "ICE IS SLIPPERY!" : "",
-    knobs: { timeLimit: 80 - lv * 4 }, winBubble: lv === 4 ? "THE PILOT SAYS: BART WENT\nUP GLACIER RIDGE!" : "" });
-  frost(1, "Drifting Floes", 0.9); frost(2, "Slippery Ice", 1.0); frost(3, "Arctic Currents", 1.15); frost(4, "The Far Bank", 1.3);
+    ], coins: [{ row: 8, col: 2 }, { row: 3, col: 12 }, { row: 13, col: 1 }], hint: lv === 1 ? "RIDE THE SLIPPERY ICE FLOES!" : lv === 2 ? "WATCH THE CURRENTS!" : "",
+    knobs: { timeLimit: [60, 57, 53, 50][lv - 1] }, winBubble: lv === 4 ? "THE PILOT SAYS: BART WENT\nUP GLACIER RIDGE!" : "" });
+  frost(1, "Drifting Floes", 1.04); frost(2, "Slippery Ice", 1.15); frost(3, "Arctic Currents", 1.32); frost(4, "The Far Bank", 1.5);
   // Lantern Marsh: dark! only the sweeping beam (and Reginald's lantern) lights the lanes; logs, lily pads that sink, gators, will-o'-wisps;
   // pull the sluice lever halfway across to open the dock
   const marsh = (lv, title, sp) => add(7, lv, { title, skin: sk.marsh, goal: { cols: [6, 7] }, switch: { row: 7, col: lv % 2 ? 2 : 11 }, beam: { band: 4 - (lv >= 3 ? 1 : 0), period: 320 - lv * 20 },
@@ -311,8 +311,8 @@ const P2_CROSSING_LAYOUTS = {};
       { row: 4, kind: "land", items: [it("wisp", 1, 3, 110, 0.7 * sp, -1, 0)] },
       { row: 3, kind: "water", items: [it("lily", 2, 4, 72, 0.4 * sp, -1, 30, { sink: lv >= 3 ? 280 : 0 })] },
       { row: 2, kind: "water", items: [it("log", 3, 3, 100, 0.55 * sp, 1, 50)] },
-      { row: 1, kind: "safe" }
+      { row: 1, kind: "land", items: [it("wisp", 1, 2, 130, 0.7 * sp, -1, 30)] }
     ], coins: [{ row: 7, col: 7 }, { row: 1, col: 1 }, { row: 10, col: 12 }], hint: lv === 1 ? "PULL THE LEVER, THEN CROSS!" : "",
-    knobs: { timeLimit: 95 - lv * 5 }, winBubble: lv === 4 ? "THE HERMIT: TAKE MY SKIFF!\nSNEAK UNDER CINDER KEEP!" : "" });
-  marsh(1, "Dark Water", 0.85); marsh(2, "Sinking Lilies", 0.95); marsh(3, "Gator Channel", 1.08); marsh(4, "The Hermit's Dock", 1.2);
+    knobs: { timeLimit: 74 - lv * 4 }, winBubble: lv === 4 ? "THE HERMIT: TAKE MY SKIFF!\nSNEAK UNDER CINDER KEEP!" : "" });
+  marsh(1, "Dark Water", 0.94); marsh(2, "Sinking Lilies", 1.05); marsh(3, "Gator Channel", 1.19); marsh(4, "The Hermit's Dock", 1.32);
 })();

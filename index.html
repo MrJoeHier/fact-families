@@ -5146,7 +5146,7 @@ const P2Art = (() => {
    CLIMB LADDERS after him. Floors are one-way girders (you can pass up through them, never fall through). Field 224 x 256. ===== */
 const P2Climb = (() => {
   const W = 224, H = 256;
-  const DEF = { walk: 0.95, climbSpd: 0.75, grav: 0.18, jumpV: -2.3, springV: -5.75, fallDie: 58, timeLimit: 150, flameSpeed: 0.5, flameClimb: 0.42, flameEvery: 460, maxFlames: 2, flameFirst: 90, convSpd: 0.55 };
+  const DEF = { walk: 0.95, climbSpd: 0.75, grav: 0.18, jumpV: -2.3, springV: -5.75, fallDie: 58, timeLimit: 120, flameSpeed: 0.6, flameClimb: 0.45, flameEvery: 240, maxFlames: 3, flameFirst: 60, convSpd: 0.55 };
   const ease = (a, b, f, per, ph) => a + (b - a) * (0.5 - 0.5 * Math.cos(2 * Math.PI * ((f + (ph || 0)) % per) / per));
   function create(canvas, layout, opts) {
     const L = layout, sk = L.skin || {}, rex = { x: L.start.x, y: L.start.y, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, plat: null, apex: 0, lad: null };
@@ -5300,7 +5300,7 @@ const P2Climb = (() => {
       hud: b => P2Art.hudClock(b, G.K.timeLimit - clock / 60),
       drawWin: (b, t) => { if (L.winBubble && t < 200) P2Art.bubble(b, 112, 90, L.winBubble); },
       coinTotal: () => coinList.length,
-      api: GG => (P2Art.useHero(GG), { applyCollected(list) { (list || []).forEach(i => got.add(i)); GG.S.coins = got.size; }, get flames() { return flames; }, get clock() { return clock; }, teleport(x, y) { rex.x = x; rex.y = y; rex.state = "air"; rex.vy = 0; } })
+      api: GG => (P2Art.useHero(GG), { applyCollected(list) { (list || []).forEach(i => got.add(i)); GG.S.coins = got.size; }, get flames() { return flames; }, getFlames() { return flames; }, get clock() { return clock; }, teleport(x, y) { rex.x = x; rex.y = y; rex.state = "air"; rex.vy = 0; } })
     });
     respawn();
     return G.api;
@@ -5340,11 +5340,12 @@ function p2ClimbLayout(t, o) {
 const W2_CL = 224;
 const P2_CLIMB_SKIN = { barge: { scene: "barge", sky: ["#0d1a33", "#14284a", "#1d3a60"] }, lighthouse: { scene: "lighthouse", sky: ["#1a1d28", "#22262f"] }, spire: { scene: "spire", sky: ["#1a1424", "#221a2e"], clear: "#1a1424" } };
 const P2_CLIMB_LAYOUTS = {};
-[["barge", 2, [["hull", "Barnacle Hull", {}], ["pulley", "Pulley Crates", {}], ["bounce", "Rigging Nets", { mirror: true }], ["gauntlet", "Bart's Rail", { goalKind: "princess", winBubble: "HAR HAR! FAREWELL,\nBEARD-FACE!" }]], { maxFlames: 2, flameSpeed: 0.45 }],
- ["lighthouse", 6, [["hull", "Spiral Stairs", { mirror: true, conveyors: [{ y: 156, x1: 40, x2: 180, dir: 1, flip: 160 }] }], ["bounce", "Gear Room", {}], ["pulley", "Lamp Lifts", { mirror: true, conveyors: [{ y: 240, x1: 30, x2: 190, dir: -1, flip: 140 }] }], ["gauntlet", "The Great Beacon", { goalKind: "beacon", mirror: true, winBubble: "THE BEACON IS LIT!" }]], { maxFlames: 3, flameSpeed: 0.55, flameEvery: 400 }],
- ["spire", 10, [["pulley", "Castle Stairwell", { springs: [{ x: 200, y: 240 }] }], ["gauntlet", "The Armory", { mirror: true }], ["bounce", "Bell Ropes", { elev: 0.9 }], ["gauntlet", "The Tower Window", { goalKind: "door", window: true, elev: 0.85, winBubble: "I'M COMING,\nPRINCESS ROSABELLA!" }]], { maxFlames: 3, flameSpeed: 0.62, flameEvery: 340, flameClimb: 0.5 }]
+[["barge", 2, [["hull", "Barnacle Hull", {}], ["pulley", "Pulley Crates", {}], ["bounce", "Rigging Nets", { mirror: true }], ["gauntlet", "Bart's Rail", { goalKind: "princess", winBubble: "HAR HAR! FAREWELL,\nBEARD-FACE!" }]], { maxList: [3, 4, 4, 5], flameSpeed: 0.6, flameStep: 0.04, flameEvery: 240, flameFirst: 60 }],
+ ["lighthouse", 6, [["hull", "Spiral Stairs", { mirror: true, conveyors: [{ y: 156, x1: 40, x2: 180, dir: 1, flip: 160 }] }], ["bounce", "Gear Room", {}], ["pulley", "Lamp Lifts", { mirror: true, conveyors: [{ y: 240, x1: 30, x2: 190, dir: -1, flip: 140 }] }], ["gauntlet", "The Great Beacon", { goalKind: "beacon", mirror: true, winBubble: "THE BEACON IS LIT!" }]], { maxList: [4, 4, 5, 5], flameSpeed: 0.68, flameStep: 0.04, flameEvery: 210, flameFirst: 60 }],
+ ["spire", 10, [["pulley", "Castle Stairwell", { springs: [{ x: 200, y: 240 }] }], ["gauntlet", "The Armory", { mirror: true }], ["bounce", "Bell Ropes", { elev: 0.9 }], ["gauntlet", "The Tower Window", { goalKind: "door", window: true, elev: 0.85, winBubble: "I'M COMING,\nPRINCESS ROSABELLA!" }]], { maxList: [5, 5, 5, 5], flameSpeed: 0.76, flameStep: 0.04, flameEvery: 190, flameFirst: 60, flameClimb: 0.55 }]
 ].forEach(([skin, stop, lvls, kn]) => lvls.forEach(([t, name, o], i) => {
-  const key = "p2s" + stop + "l" + (i + 1), knobs = Object.assign({}, kn, { timeLimit: 150 - i * 10, maxFlames: kn.maxFlames + (i >= 2 ? 1 : 0), flameSpeed: +(kn.flameSpeed * (1 + 0.08 * i)).toFixed(3) });
+  const { maxList, flameStep, ...baseKn } = kn;
+  const key = "p2s" + stop + "l" + (i + 1), knobs = Object.assign({}, baseKn, { timeLimit: [120, 113, 107, 100][i], maxFlames: maxList[i], flameSpeed: +(kn.flameSpeed + flameStep * i).toFixed(3) });
   P2_CLIMB_LAYOUTS[key] = Object.assign(p2ClimbLayout(t, Object.assign({ title: name, skin: P2_CLIMB_SKIN[skin], seed: stop * 10 + i, knobs }, o)), { stop, level: i + 1, p2: true });
 }));
 /* ===== PART 2 Crossing (Frogger style), Part 2 only. Harbor levels 46-49 (Joe t592u): DOCK rows (a pier across the lane with gaps; rowing into planks just stops the boat),
@@ -5593,8 +5594,8 @@ const P2_CROSSING_LAYOUTS = {};
   // 47: level 49's old currents and time, hazards 12% slower (the dock rows add lining-up work, so the measured difficulty - lives lost, wins - stays what old 49 was), with two DOCK rows
   // in place of the two open rest rows (gaps staggered right / left)
   add(1, 2, { title: "Dock Gaps", skin: sk.harbor, rowboat: true, goal: { cols: [3, 10] },
-    lanes: docksLanes(4, 1.1, true).map(l => l.row === 9 ? dockRow(9, [7, 8, 9, 10]) : l.row === 5 ? dockRow(5, [3, 4, 5, 6]) : l),
-    coins: [{ row: 9, col: 9 }, { row: 5, col: 4 }, { row: 1, col: 5 }], hint: "ROW THROUGH THE GAPS IN THE DOCKS!", knobs: { timeLimit: 63 }, winBubble: "" });
+    lanes: docksLanes(4, 1.21, true).map(l => l.row === 9 ? dockRow(9, [7, 8, 9, 10]) : l.row === 5 ? dockRow(5, [3, 4, 5, 6]) : l),
+    coins: [{ row: 9, col: 9 }, { row: 5, col: 4 }, { row: 1, col: 5 }], hint: "ROW THROUGH THE GAPS IN THE DOCKS!", knobs: { timeLimit: 58 }, winBubble: "" });
   // 48: no more resting rows. Four lanes of SHIPS slide across (two pairs sailing opposite ways, so the gaps between them open and close), a cannonball lane,
   // rough water (stronger currents) and faster junk
   add(1, 3, { title: "Between the Ships", skin: sk.harbor, rowboat: true, goal: { cols: [3, 10] },
@@ -5611,7 +5612,7 @@ const P2_CROSSING_LAYOUTS = {};
       { row: 3, items: [it("barrel", 1, 4, 70, 0.95, -1, 20)] },
       { row: 2, items: [it("skiff", 3, 2, 160, 0.8, 1, 60)], current: 0.2 },
       { row: 1, items: [it("cannonball", 1, 1, 280, 1.9, -1, 30)] }
-    ], coins: [{ row: 8, col: 6 }, { row: 4, col: 11 }, { row: 1, col: 5 }], hint: "SLIP BETWEEN THE MOVING SHIPS!", knobs: { timeLimit: 66 }, winBubble: "" });
+    ], coins: [{ row: 8, col: 6 }, { row: 4, col: 11 }, { row: 1, col: 5 }], hint: "SLIP BETWEEN THE MOVING SHIPS!", knobs: { timeLimit: 61, speedMul: 1.1 }, winBubble: "" });
   // 49: the hardest. Everything from 47 and 48 at once (two dock rows AND ships), more cannonballs, rougher water; the only level that ends at the ship with the rope ladder
   add(1, 4, { title: "The Barnacle Barge", skin: sk.harbor, rowboat: true, goal: { cols: [3, 10], ladders: true },
     lanes: [
@@ -5627,23 +5628,23 @@ const P2_CROSSING_LAYOUTS = {};
       { row: 3, items: [it("barrel", 1, 4, 70, 1.0, -1, 20), it("cannonball", 1, 1, 300, 1.7, -1, 90)] },
       { row: 2, items: [it("skiff", 3, 2, 160, 0.85, 1, 60)], current: 0.22 },
       { row: 1, items: [it("ship", 4, 3, 125, 0.8, -1, 50)] }
-    ], coins: [{ row: 9, col: 5 }, { row: 5, col: 10 }, { row: 1, col: 4 }], hint: "DODGE THE CANNONBALLS! CLIMB THE LADDER!", knobs: { timeLimit: 63 }, winBubble: "BART'S SHIP! TIME TO CLIMB ABOARD!" });
+    ], coins: [{ row: 9, col: 5 }, { row: 5, col: 10 }, { row: 1, col: 4 }], hint: "DODGE THE CANNONBALLS! CLIMB THE LADDER!", knobs: { timeLimit: 58, speedMul: 1.1 }, winBubble: "BART'S SHIP! TIME TO CLIMB ABOARD!" });
     // Frostbite Strait: hop drifting ice floes (slippery), fight sideways arctic currents, dodge sliding seals on the snow banks
   const frost = (lv, title, sp) => add(3, lv, { title, skin: sk.frost, goal: { cols: [4, 9] },
     lanes: [
       { row: 13, kind: "safe" }, { row: 12, kind: "land", items: [it("seal", 2, 2, 140, 0.55 * sp, 1, 0)] },
-      { row: 11, kind: "water", items: [it("floe", 3, 3, 90, 0.4 * sp, -1, 0)], slip: lv >= 2 },
+      { row: 11, kind: "water", items: [it("floe", 3, 3, 90, 0.4 * sp, -1, 0)], slip: true },
       { row: 10, kind: "water", items: [it("floe", 2, 3, 85, 0.55 * sp, 1, 20)], current: lv >= 2 ? 0.15 : 0 },
       { row: 9, kind: "water", items: [it("floe", 4, 2, 130, 0.35 * sp, -1, 40)], slip: true },
-      { row: 8, kind: "safe" }, { row: 7, kind: "land", items: [it("seal", 2, 2, 120, 0.7 * sp, -1, 30)] },
+      { row: 8, kind: "water", items: [it("floe", 3, 3, 95, 0.48 * sp, 1, 15)], slip: true }, { row: 7, kind: "land", items: [it("seal", 2, 2, 120, 0.7 * sp, -1, 30)] },
       { row: 6, kind: "water", items: [it("floe", 3, 3, 95, 0.5 * sp, 1, 0)], current: -0.18 * (lv >= 3 ? 1.4 : 1) },
       { row: 5, kind: "water", items: [it("floe", 2, 3, 80, 0.62 * sp, -1, 10)], slip: true },
       { row: 4, kind: "water", items: [it("floe", 3, 2, 120, 0.45 * sp, 1, 70)], current: lv >= 2 ? 0.2 : 0 },
       { row: 3, kind: "safe" }, { row: 2, kind: "land", items: [it("seal", 2, lv >= 3 ? 3 : 2, 100, 0.8 * sp, 1, 50)] },
       { row: 1, kind: "water", items: [it("floe", 3, 3, 90, 0.55 * sp, -1, 30)], slip: lv >= 3 }
-    ], coins: [{ row: 8, col: 2 }, { row: 3, col: 12 }, { row: 13, col: 1 }], hint: lv === 1 ? "RIDE THE ICE FLOES!" : lv === 2 ? "ICE IS SLIPPERY!" : "",
-    knobs: { timeLimit: 80 - lv * 4 }, winBubble: lv === 4 ? "THE PILOT SAYS: BART WENT\nUP GLACIER RIDGE!" : "" });
-  frost(1, "Drifting Floes", 0.9); frost(2, "Slippery Ice", 1.0); frost(3, "Arctic Currents", 1.15); frost(4, "The Far Bank", 1.3);
+    ], coins: [{ row: 8, col: 2 }, { row: 3, col: 12 }, { row: 13, col: 1 }], hint: lv === 1 ? "RIDE THE SLIPPERY ICE FLOES!" : lv === 2 ? "WATCH THE CURRENTS!" : "",
+    knobs: { timeLimit: [60, 57, 53, 50][lv - 1] }, winBubble: lv === 4 ? "THE PILOT SAYS: BART WENT\nUP GLACIER RIDGE!" : "" });
+  frost(1, "Drifting Floes", 1.04); frost(2, "Slippery Ice", 1.15); frost(3, "Arctic Currents", 1.32); frost(4, "The Far Bank", 1.5);
   // Lantern Marsh: dark! only the sweeping beam (and Reginald's lantern) lights the lanes; logs, lily pads that sink, gators, will-o'-wisps;
   // pull the sluice lever halfway across to open the dock
   const marsh = (lv, title, sp) => add(7, lv, { title, skin: sk.marsh, goal: { cols: [6, 7] }, switch: { row: 7, col: lv % 2 ? 2 : 11 }, beam: { band: 4 - (lv >= 3 ? 1 : 0), period: 320 - lv * 20 },
@@ -5660,10 +5661,10 @@ const P2_CROSSING_LAYOUTS = {};
       { row: 4, kind: "land", items: [it("wisp", 1, 3, 110, 0.7 * sp, -1, 0)] },
       { row: 3, kind: "water", items: [it("lily", 2, 4, 72, 0.4 * sp, -1, 30, { sink: lv >= 3 ? 280 : 0 })] },
       { row: 2, kind: "water", items: [it("log", 3, 3, 100, 0.55 * sp, 1, 50)] },
-      { row: 1, kind: "safe" }
+      { row: 1, kind: "land", items: [it("wisp", 1, 2, 130, 0.7 * sp, -1, 30)] }
     ], coins: [{ row: 7, col: 7 }, { row: 1, col: 1 }, { row: 10, col: 12 }], hint: lv === 1 ? "PULL THE LEVER, THEN CROSS!" : "",
-    knobs: { timeLimit: 95 - lv * 5 }, winBubble: lv === 4 ? "THE HERMIT: TAKE MY SKIFF!\nSNEAK UNDER CINDER KEEP!" : "" });
-  marsh(1, "Dark Water", 0.85); marsh(2, "Sinking Lilies", 0.95); marsh(3, "Gator Channel", 1.08); marsh(4, "The Hermit's Dock", 1.2);
+    knobs: { timeLimit: 74 - lv * 4 }, winBubble: lv === 4 ? "THE HERMIT: TAKE MY SKIFF!\nSNEAK UNDER CINDER KEEP!" : "" });
+  marsh(1, "Dark Water", 0.94); marsh(2, "Sinking Lilies", 1.05); marsh(3, "Gator Channel", 1.19); marsh(4, "The Hermit's Dock", 1.32);
 })();
 /* ===== PART 2 Runner, Part 2 only. Flip-screen run like Part 1's, but on NON-LEVEL ground: slopes, basalt steps (a tall step
    needs a jump, a small one he walks up), one-way upper ledges for two-tier trails, ice / lava-tube arches he must DUCK or SLIDE under
@@ -5671,7 +5672,7 @@ const P2_CROSSING_LAYOUTS = {};
    special exits: an ice chute slide (Glacier Ridge 4) and a drop through a dungeon grate (Obsidian Canyon 4). Field 224 x 256. ===== */
 const P2Runner = (() => {
   const W = 224, H = 256;
-  const DEF = { walk: 1.1, crawl: 0.6, grav: 0.2, jumpV: -3.1, stepUp: 6, timeLimit: 100, chaserSpeed: 0.6, chaserWait: 90, chaserGap: 110, geyserH: 64 };
+  const DEF = { walk: 1.1, crawl: 0.6, grav: 0.2, jumpV: -3.1, stepUp: 6, timeLimit: 85, chaserSpeed: 0.85, chaserWait: 60, chaserGap: 80, geyserH: 64 };
   function create(canvas, layout, opts) {
     const L = layout, sk = L.skin || {}, scr = L.screens;
     const rex = { x: 14, y: 0, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, plat: null, duck: false, slide: 0, scr: 0 };
@@ -5684,8 +5685,8 @@ const P2Runner = (() => {
     function colTop(si, g, gy) { let t = gy - G.K.geyserH; for (const l of scr[si].ledges || []) if (g.x + g.w > l[0] && g.x < l[1] && l[2] < gy && l[2] > t) t = l[2]; return t; }
     const geyserOn = (g, t) => ((t + (g.phase || 0)) % g.period) < g.period * 0.35;
     const geyserWarn = (g, t) => { const p = (t + (g.phase || 0)) % g.period; return p > g.period - 50; };
-    function respawn() { rex.scr = entryScr; rex.x = entryX; rex.y = groundY(rex.scr, rex.x) || 200; rex.vx = rex.vy = 0; rex.state = "ground"; rex.plat = null; rex.duck = false; rex.slide = 0;
-      if (chaser) { chaser.wx = rex.scr * W + rex.x - G.K.chaserGap; chaser.moving = false; chaser.wait = 60; } }
+    function respawn() { entryScr = 0; entryX = 14; rex.scr = 0; rex.x = 14; rex.y = groundY(0, 14) || 200; rex.vx = rex.vy = 0; rex.state = "ground"; rex.plat = null; rex.duck = false; rex.slide = 0; clock = 0;
+      if (chaser) { chaser.wx = rex.x - G.K.chaserGap; chaser.moving = false; chaser.wait = G.K.chaserWait; } }
     function die(kind, text) { G.die(kind, rex.x, text); }
     const wxOf = () => rex.scr * W + rex.x;
     function update() {
@@ -5713,7 +5714,7 @@ const P2Runner = (() => {
       } else { const ny = groundY(rex.scr, nx); if (ny != null && ny < rex.y - 2) nx = rex.x; }
       rex.x = nx;
       // screen flips
-      if (rex.x > W - 2) { if (!last) { rex.scr++; rex.x = 4; entryScr = rex.scr; entryX = 14; } else rex.x = W - 2; }
+      if (rex.x > W - 2) { if (!last) { rex.scr++; rex.x = 4; } else rex.x = W - 2; }
       if (rex.x < 2) { if (rex.scr > 0) { rex.scr--; rex.x = W - 4; } else rex.x = 2; }
       // vertical
       if (rex.state === "air") {
@@ -5830,16 +5831,16 @@ const P2_RUNNER_LAYOUTS = {};
   const C = k => JSON.parse(JSON.stringify(SC[k]));
   const add = (stop, level, lay) => { P2_RUNNER_LAYOUTS["p2s" + stop + "l" + level] = Object.assign({ stop, level, p2: true, goal: { x: 190 } }, lay, { screens: lay.screens.map(C) }); };
   const gl = { scene: "glacier" }, cn = { scene: "canyon" };
-  add(4, 1, { title: "Ridge Trail", skin: gl, screens: ["hills", "pitArch", "finish"], hint: "HOLD DOWN TO DUCK!", knobs: { timeLimit: 70 } });
-  add(4, 2, { title: "Ice Shelves", skin: gl, screens: ["hills", "shelf", "iceSteps", "finish"], hint: "RUN + DOWN = SLIDE!", knobs: { timeLimit: 85 } });
-  add(4, 3, { title: "Snowball!", skin: gl, screens: ["pitArch", "gapRun", "icicles", "finish"], chaser: { text: "WHUMP!" }, hint: "RUN! A GIANT SNOWBALL!", knobs: { timeLimit: 85, chaserSpeed: 0.55 } });
-  add(4, 4, { title: "The Ice Chute", skin: gl, screens: ["iceSteps", "icicles", "shelf", "chuteEnd"], chaser: { text: "WHUMP!" }, exit: "chute", goal: { x: 150 }, knobs: { timeLimit: 95, chaserSpeed: 0.6 },
+  add(4, 1, { title: "Ridge Trail", skin: gl, screens: ["hills", "pitArch", "shelf", "pitArch", "finish"], hint: "HOLD DOWN TO DUCK!", knobs: { timeLimit: 65 } });
+  add(4, 2, { title: "Ice Shelves", skin: gl, screens: ["hills", "shelf", "iceSteps", "gapRun", "finish"], hint: "RUN + DOWN = SLIDE!", knobs: { timeLimit: 72 } });
+  add(4, 3, { title: "Snowball!", skin: gl, screens: ["pitArch", "gapRun", "icicles", "shelf", "finish"], chaser: { text: "WHUMP!" }, hint: "RUN! A GIANT SNOWBALL!", knobs: { timeLimit: 78, chaserSpeed: 0.8 } });
+  add(4, 4, { title: "The Ice Chute", skin: gl, screens: ["iceSteps", "icicles", "gapRun", "shelf", "chuteEnd"], chaser: { text: "WHUMP!" }, exit: "chute", goal: { x: 150 }, knobs: { timeLimit: 85, chaserSpeed: 0.85 },
     winBubble: "WHEEE! DOWN THE ICE CHUTE!" });
-  add(8, 1, { title: "Basalt Steps", skin: cn, screens: ["basalt", "vents", "exitWalk"], hint: "JUMP THE TALL STEPS!", knobs: { timeLimit: 75 } });
-  add(8, 2, { title: "Two Trails", skin: cn, screens: ["tier", "basalt2", "tubes", "exitWalk"], hint: "TAKE THE HIGH TRAIL!", knobs: { timeLimit: 90 } });
-  add(8, 3, { title: "Steam Vents", skin: cn, screens: ["basalt", "tier", "vents2", "tubes", "exitWalk"], knobs: { timeLimit: 100 } });
-  add(8, 4, { title: "The Dungeon Grate", skin: cn, screens: ["tier", "vents2", "basalt2", "grateEnd"], chaser: { text: "THUD!" }, exit: "grate", goal: { x: 170 }, hint: "A BOULDER! KEEP MOVING!",
-    knobs: { timeLimit: 100, chaserSpeed: 0.55 }, winBubble: "A GRATE! DOWN INTO\nTHE CINDER KEEP DUNGEONS!" });
+  add(8, 1, { title: "Basalt Steps", skin: cn, screens: ["basalt", "vents", "tubes", "vents", "exitWalk"], hint: "JUMP THE TALL STEPS!", knobs: { timeLimit: 68 } });
+  add(8, 2, { title: "Two Trails", skin: cn, screens: ["tier", "basalt2", "vents2", "tubes", "exitWalk"], hint: "TAKE THE HIGH TRAIL!", knobs: { timeLimit: 75 } });
+  add(8, 3, { title: "Steam Vents", skin: cn, screens: ["basalt", "tier", "tubes", "vents2", "tubes", "exitWalk"], knobs: { timeLimit: 82 } });
+  add(8, 4, { title: "The Dungeon Grate", skin: cn, screens: ["tier", "tubes", "vents2", "basalt2", "grateEnd"], chaser: { text: "THUD!" }, exit: "grate", goal: { x: 170 }, hint: "A BOULDER! KEEP MOVING!",
+    knobs: { timeLimit: 85, chaserSpeed: 0.85 }, winBubble: "A GRATE! DOWN INTO\nTHE CINDER KEEP DUNGEONS!" });
 })();
 /* ===== PART 2 Cave (Lode Runner style), Part 2 only. 14 x 15 grid like Part 1's, plus:
    F false brick (looks like a brick; anyone walking onto it drops through), v one-way trapdoor (a floor you can stand on; press Down
@@ -5849,7 +5850,7 @@ const P2_RUNNER_LAYOUTS = {};
    all the gold and keys are taken. P2Cave.solve(layout) checks every map can be finished without any help from the guards. ===== */
 const P2Cave = (() => {
   const W = 224, H = 256, T = 16, COLS = 14, ROWS = 15, Y0 = 16;
-  const DEF = { rexFrames: 8, climbFrames: 9, fallFrames: 6, guardFrames: 13, guardFall: 8, digFrames: 12, holeFrames: 300, refillFrames: 50, trapFrames: 150, carryDrop: 900, timeLimit: 180, turnHold: 8 };
+  const DEF = { rexFrames: 8, climbFrames: 9, fallFrames: 6, guardFrames: 11, guardFall: 8, digFrames: 12, holeFrames: 300, refillFrames: 50, trapFrames: 150, carryDrop: 1500, timeLimit: 140, turnHold: 8 };
   const parse = L => L.map.map(r => r.split(""));
   // ---- the shared move rules (engine and solver) ----
   function rules(grid, st) {
@@ -6040,7 +6041,7 @@ const P2_CAVE_LAYOUTS = {};
     ".$....S.....$.",
     "==H========H==",
     "..H........H..",
-    "..H...$....H..",
+    "..H...$..G.H..",
     "==H==####==H==",
     "..H........H..",
     "..H..G.....H..",
@@ -6075,7 +6076,7 @@ const P2_CAVE_LAYOUTS = {};
     "..$......H..G.",
     "====H=========",
     "....H.........",
-    "....H.......$.",
+    "....H..G....$.",
     "=======##=H===",
     "=======#==H===",
     ".......$..H...",
@@ -11826,7 +11827,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "c00b1da18011"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "7a1d6a6774e6"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();

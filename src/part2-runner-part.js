@@ -4,7 +4,7 @@
    special exits: an ice chute slide (Glacier Ridge 4) and a drop through a dungeon grate (Obsidian Canyon 4). Field 224 x 256. ===== */
 const P2Runner = (() => {
   const W = 224, H = 256;
-  const DEF = { walk: 1.1, crawl: 0.6, grav: 0.2, jumpV: -3.1, stepUp: 6, timeLimit: 100, chaserSpeed: 0.6, chaserWait: 90, chaserGap: 110, geyserH: 64 };
+  const DEF = { walk: 1.1, crawl: 0.6, grav: 0.2, jumpV: -3.1, stepUp: 6, timeLimit: 85, chaserSpeed: 0.85, chaserWait: 60, chaserGap: 80, geyserH: 64 };
   function create(canvas, layout, opts) {
     const L = layout, sk = L.skin || {}, scr = L.screens;
     const rex = { x: 14, y: 0, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, plat: null, duck: false, slide: 0, scr: 0 };
@@ -17,8 +17,8 @@ const P2Runner = (() => {
     function colTop(si, g, gy) { let t = gy - G.K.geyserH; for (const l of scr[si].ledges || []) if (g.x + g.w > l[0] && g.x < l[1] && l[2] < gy && l[2] > t) t = l[2]; return t; }
     const geyserOn = (g, t) => ((t + (g.phase || 0)) % g.period) < g.period * 0.35;
     const geyserWarn = (g, t) => { const p = (t + (g.phase || 0)) % g.period; return p > g.period - 50; };
-    function respawn() { rex.scr = entryScr; rex.x = entryX; rex.y = groundY(rex.scr, rex.x) || 200; rex.vx = rex.vy = 0; rex.state = "ground"; rex.plat = null; rex.duck = false; rex.slide = 0;
-      if (chaser) { chaser.wx = rex.scr * W + rex.x - G.K.chaserGap; chaser.moving = false; chaser.wait = 60; } }
+    function respawn() { entryScr = 0; entryX = 14; rex.scr = 0; rex.x = 14; rex.y = groundY(0, 14) || 200; rex.vx = rex.vy = 0; rex.state = "ground"; rex.plat = null; rex.duck = false; rex.slide = 0; clock = 0;
+      if (chaser) { chaser.wx = rex.x - G.K.chaserGap; chaser.moving = false; chaser.wait = G.K.chaserWait; } }
     function die(kind, text) { G.die(kind, rex.x, text); }
     const wxOf = () => rex.scr * W + rex.x;
     function update() {
@@ -46,7 +46,7 @@ const P2Runner = (() => {
       } else { const ny = groundY(rex.scr, nx); if (ny != null && ny < rex.y - 2) nx = rex.x; }
       rex.x = nx;
       // screen flips
-      if (rex.x > W - 2) { if (!last) { rex.scr++; rex.x = 4; entryScr = rex.scr; entryX = 14; } else rex.x = W - 2; }
+      if (rex.x > W - 2) { if (!last) { rex.scr++; rex.x = 4; } else rex.x = W - 2; }
       if (rex.x < 2) { if (rex.scr > 0) { rex.scr--; rex.x = W - 4; } else rex.x = 2; }
       // vertical
       if (rex.state === "air") {
@@ -163,14 +163,14 @@ const P2_RUNNER_LAYOUTS = {};
   const C = k => JSON.parse(JSON.stringify(SC[k]));
   const add = (stop, level, lay) => { P2_RUNNER_LAYOUTS["p2s" + stop + "l" + level] = Object.assign({ stop, level, p2: true, goal: { x: 190 } }, lay, { screens: lay.screens.map(C) }); };
   const gl = { scene: "glacier" }, cn = { scene: "canyon" };
-  add(4, 1, { title: "Ridge Trail", skin: gl, screens: ["hills", "pitArch", "finish"], hint: "HOLD DOWN TO DUCK!", knobs: { timeLimit: 70 } });
-  add(4, 2, { title: "Ice Shelves", skin: gl, screens: ["hills", "shelf", "iceSteps", "finish"], hint: "RUN + DOWN = SLIDE!", knobs: { timeLimit: 85 } });
-  add(4, 3, { title: "Snowball!", skin: gl, screens: ["pitArch", "gapRun", "icicles", "finish"], chaser: { text: "WHUMP!" }, hint: "RUN! A GIANT SNOWBALL!", knobs: { timeLimit: 85, chaserSpeed: 0.55 } });
-  add(4, 4, { title: "The Ice Chute", skin: gl, screens: ["iceSteps", "icicles", "shelf", "chuteEnd"], chaser: { text: "WHUMP!" }, exit: "chute", goal: { x: 150 }, knobs: { timeLimit: 95, chaserSpeed: 0.6 },
+  add(4, 1, { title: "Ridge Trail", skin: gl, screens: ["hills", "pitArch", "shelf", "pitArch", "finish"], hint: "HOLD DOWN TO DUCK!", knobs: { timeLimit: 65 } });
+  add(4, 2, { title: "Ice Shelves", skin: gl, screens: ["hills", "shelf", "iceSteps", "gapRun", "finish"], hint: "RUN + DOWN = SLIDE!", knobs: { timeLimit: 72 } });
+  add(4, 3, { title: "Snowball!", skin: gl, screens: ["pitArch", "gapRun", "icicles", "shelf", "finish"], chaser: { text: "WHUMP!" }, hint: "RUN! A GIANT SNOWBALL!", knobs: { timeLimit: 78, chaserSpeed: 0.8 } });
+  add(4, 4, { title: "The Ice Chute", skin: gl, screens: ["iceSteps", "icicles", "gapRun", "shelf", "chuteEnd"], chaser: { text: "WHUMP!" }, exit: "chute", goal: { x: 150 }, knobs: { timeLimit: 85, chaserSpeed: 0.85 },
     winBubble: "WHEEE! DOWN THE ICE CHUTE!" });
-  add(8, 1, { title: "Basalt Steps", skin: cn, screens: ["basalt", "vents", "exitWalk"], hint: "JUMP THE TALL STEPS!", knobs: { timeLimit: 75 } });
-  add(8, 2, { title: "Two Trails", skin: cn, screens: ["tier", "basalt2", "tubes", "exitWalk"], hint: "TAKE THE HIGH TRAIL!", knobs: { timeLimit: 90 } });
-  add(8, 3, { title: "Steam Vents", skin: cn, screens: ["basalt", "tier", "vents2", "tubes", "exitWalk"], knobs: { timeLimit: 100 } });
-  add(8, 4, { title: "The Dungeon Grate", skin: cn, screens: ["tier", "vents2", "basalt2", "grateEnd"], chaser: { text: "THUD!" }, exit: "grate", goal: { x: 170 }, hint: "A BOULDER! KEEP MOVING!",
-    knobs: { timeLimit: 100, chaserSpeed: 0.55 }, winBubble: "A GRATE! DOWN INTO\nTHE CINDER KEEP DUNGEONS!" });
+  add(8, 1, { title: "Basalt Steps", skin: cn, screens: ["basalt", "vents", "tubes", "vents", "exitWalk"], hint: "JUMP THE TALL STEPS!", knobs: { timeLimit: 68 } });
+  add(8, 2, { title: "Two Trails", skin: cn, screens: ["tier", "basalt2", "vents2", "tubes", "exitWalk"], hint: "TAKE THE HIGH TRAIL!", knobs: { timeLimit: 75 } });
+  add(8, 3, { title: "Steam Vents", skin: cn, screens: ["basalt", "tier", "tubes", "vents2", "tubes", "exitWalk"], knobs: { timeLimit: 82 } });
+  add(8, 4, { title: "The Dungeon Grate", skin: cn, screens: ["tier", "tubes", "vents2", "basalt2", "grateEnd"], chaser: { text: "THUD!" }, exit: "grate", goal: { x: 170 }, hint: "A BOULDER! KEEP MOVING!",
+    knobs: { timeLimit: 85, chaserSpeed: 0.85 }, winBubble: "A GRATE! DOWN INTO\nTHE CINDER KEEP DUNGEONS!" });
 })();

@@ -6,7 +6,7 @@
    all the gold and keys are taken. P2Cave.solve(layout) checks every map can be finished without any help from the guards. ===== */
 const P2Cave = (() => {
   const W = 224, H = 256, T = 16, COLS = 14, ROWS = 15, Y0 = 16;
-  const DEF = { rexFrames: 8, climbFrames: 9, fallFrames: 6, guardFrames: 13, guardFall: 8, digFrames: 12, holeFrames: 300, refillFrames: 50, trapFrames: 150, carryDrop: 900, timeLimit: 180, turnHold: 8 };
+  const DEF = { rexFrames: 8, climbFrames: 9, fallFrames: 6, guardFrames: 11, guardFall: 8, digFrames: 12, holeFrames: 300, refillFrames: 50, trapFrames: 150, carryDrop: 1500, timeLimit: 140, turnHold: 8 };
   const parse = L => L.map.map(r => r.split(""));
   // ---- the shared move rules (engine and solver) ----
   function rules(grid, st) {
@@ -197,7 +197,7 @@ const P2_CAVE_LAYOUTS = {};
     ".$....S.....$.",
     "==H========H==",
     "..H........H..",
-    "..H...$....H..",
+    "..H...$..G.H..",
     "==H==####==H==",
     "..H........H..",
     "..H..G.....H..",
@@ -232,7 +232,7 @@ const P2_CAVE_LAYOUTS = {};
     "..$......H..G.",
     "====H=========",
     "....H.........",
-    "....H.......$.",
+    "....H..G....$.",
     "=======##=H===",
     "=======#==H===",
     ".......$..H...",
