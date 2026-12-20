@@ -152,7 +152,7 @@ with sync_playwright() as p:
         ev(FALL); page.wait_for_timeout(1500)
         t2 = page.inner_text("#overlay-root") if ev("__FF.G.overlay") == "duelout" else ""
         p2lv = ev("__FF.p2.p2J().level")
-        check("starts over at Level 86" in t2 and p2lv == 1, "Part 2 Castle Duel unchanged: out of lives on 87 -> starts over at Level 86 (level %s; %r)" % (p2lv, t2.replace("\n", " | ")[:150]))
+        check("starts over at Level +41" in t2 and p2lv == 1, "Part 2 Castle Duel unchanged: out of lives on 87 -> starts over at Level +41 (level %s; %r)" % (p2lv, t2.replace("\n", " | ")[:150]))
         check(not errs, "no page errors (%s)" % errs[:3])
         ctx.close()
     br.close()

@@ -147,7 +147,7 @@ with sync_playwright() as p:
         check(ev("!!document.querySelector('.p2road.done')") and ev("!!document.querySelector('.p2arrow.toWest')"), "East map: the road shows as done, WEST arrow now there")
         page.keyboard.press("["); page.wait_for_timeout(1000); check(ev("__FF.p2.G.part") == 2, "[ key slides west"); page.keyboard.press("]"); page.wait_for_timeout(1000); check(ev("__FF.p2.G.part") == 1, "] key slides east")
         page.click(".p2arrow.toWest"); page.wait_for_timeout(1100)
-        check("Level 46" in ev("document.querySelector('.mbar').innerText"), "map bar: Level 46 (%s)" % ev("document.querySelector('.mbar').innerText")[:80])
+        check("Level +1" in ev("document.querySelector('.mbar').innerText"), "map bar: Level +1 (%s)" % ev("document.querySelector('.mbar').innerText")[:80])
         print("-- old saves: Bike Hill beaten on the old layout keeps the West map")
         check(ev("__FF.p2.p2Unlocked({ p2: { bike: true } })") is True and ev("__FF.p2.p2Unlocked({ journey: { done: true, best: { done: true } } })") is False, "Bike Hill done = West map open; Part 1 alone shows the road instead")
         check(ev("__FF.p2.p2J({ p2: { bike: true, v: 2 } }).bike") is True, "an old-format save keeps Bike Hill done after the upgrade")
@@ -204,7 +204,7 @@ with sync_playwright() as p:
             ev("(lv) => { __FF.duelStop(); __FF.p2.p2DuelTestStart(lv); }", lv); page.wait_for_timeout(300)
             check(until("__FF.p2.D && __FF.p2.D.p2 && __FF.p2.D.phase === 'fight'", 15000), "castle stage %d starts" % lv)
             k = ev("__FF.DUEL_LEVELS[__FF.p2.D.lv - 1].key"); check(k == ["hall", "stairs", "wall", "bridge"][lv - 1], "stage %d is the %s" % (lv, k))
-            check(ev("document.getElementById('h-lvname').textContent").startswith("Level %d" % (85 + lv)), "stage %d is level %d (%s)" % (lv, 85 + lv, ev("document.getElementById('h-lvname').textContent")))
+            check(ev("document.getElementById('h-lvname').textContent").startswith("Level +%d" % (40 + lv)), "stage %d is level +%d (%s)" % (lv, 40 + lv, ev("document.getElementById('h-lvname').textContent")))
             fits("castle stage %d" % lv)
             if lv == 3: duel_play(3); page.wait_for_timeout(500); shot("castle.png"); keep("part2-castle-duel.png")
             if lv == 1:

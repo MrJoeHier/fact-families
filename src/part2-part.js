@@ -9,6 +9,8 @@ const P2_END_NAME = "Castle Duel";
 const P2_ENGINE_AT = ["p2crossing", "p2climb", "p2crossing", "p2runner", "p2cave", "p2climb", "p2crossing", "p2runner", "p2cave", "p2climb"];
 const P2_ENGINE_INFO = { p2climb: "Climb", p2crossing: "Crossing", p2runner: "Runner", p2cave: "Cave" };
 const P2_BIKE_NO = 45, P2_BASE = 45;
+// Joe t635u/t636u: Part 2 level numbers start over with a plus in front: 46 -> +1, 47 -> +2, ... 89 -> +44. Display only; saves keep the same spots.
+const p2Plus = n => "+" + (n - P2_BASE);
 const p2LevelNo = (stop, level) => stop >= E.END_STOP ? P2_BASE + E.STOPS * E.LEVELS + Math.min(level || 1, 4) : P2_BASE + (stop - 1) * E.LEVELS + (level || 1);
 // story banners on the West map (before each landmark's math minute)
 const P2_STORY = [
@@ -107,7 +109,7 @@ function p2Leave() { G.part = 1; G.p2Peek = false; document.body.classList.remov
 
 // ---- level numbers and names ----
 { const no0 = questLevelNo, name0 = questLevelName, range0 = mapRangeLabel, arc0 = arcLevel, next0 = arcTestNext;
-  questLevelNo = function (stop, level) { if (G.part !== 2) return no0(stop, level); if (G.D && G.D.bike) return P2_BIKE_NO; return p2LevelNo(stop, Math.max(1, level || 1)); };
+  questLevelNo = function (stop, level) { if (G.part !== 2) return no0(stop, level); if (G.D && G.D.bike) return P2_BIKE_NO; return p2Plus(p2LevelNo(stop, Math.max(1, level || 1))); };
   questLevelName = function (stop, level) {
     if (G.part !== 2) return name0(stop, level);
     if (G.D && G.D.bike) return "Bike Hill";
@@ -116,7 +118,7 @@ function p2Leave() { G.part = 1; G.p2Peek = false; document.body.classList.remov
     const L = ARCADE_LAYOUTS[P2_ENGINE_AT[stop - 1]]["p2s" + stop + "l" + Math.min(level, 4)];
     return L ? L.baseTitle : P2_NAMES[stop - 1];
   };
-  mapRangeLabel = function (stop) { if (G.part !== 2) return range0(stop); const a = p2LevelNo(stop, 1); return a + "-" + (a + 3); };
+  mapRangeLabel = function (stop) { if (G.part !== 2) return range0(stop); const a = p2LevelNo(stop, 1); return p2Plus(a) + "-" + p2Plus(a + 3); };
   arcLevel = function (stop, level) { if (G.part !== 2) return arc0(stop, level); return { engine: P2_ENGINE_AT[stop - 1], layout: "p2s" + stop + "l" + level }; };
   arcTestNext = function (layout) { if (!(layout && layout.p2)) return next0(layout); const s = layout.stop, lv = layout.level; if (lv < E.LEVELS) return { stop: s, level: lv + 1, p2: true }; return s < E.STOPS ? { stop: s + 1, level: 1, p2: true } : null; };
 }
@@ -132,7 +134,7 @@ Object.assign(ARC_CTRL, {
 });
 Object.keys(ARCADE_LAYOUTS).filter(k => /^p2/.test(k)).forEach(eng => Object.keys(ARCADE_LAYOUTS[eng]).forEach(key => {
   const L = ARCADE_LAYOUTS[eng][key];
-  L.baseTitle = L.baseTitle || L.title; L.title = "Level " + p2LevelNo(L.stop, L.level) + ": " + L.baseTitle;
+  L.baseTitle = L.baseTitle || L.title; L.title = "Level " + p2Plus(p2LevelNo(L.stop, L.level)) + ": " + L.baseTitle;
   if (L.winLine == null) L.winLine = "";
   L.awayLines = ["BART GOT", "AWAY!"];
   if (L.level === 4) L.cardText = P2_CARD[L.stop - 1];
@@ -190,11 +192,11 @@ function p2MapSvg(stopNow, rexFrom, best) {
   mpTrail(pts).forEach(([x, y, leg]) => { if (x > W - 24) return; const done = leg <= bestStop; s += '<rect x="' + (x - 8) + '" y="' + (y - 8) + '" width="16" height="16" fill="' + MC.ink + '"/><rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" fill="' + (done ? MC.gold : "#fcfcfc") + '"/>'; });
   P.forEach((p, i) => {
     const n = i + 1, ls = [1, 2, 3, 4].map(l => !open ? "locked" : mapLvState(n, l, best)), st = ls.every(x => x === "done") ? "done" : ls.every(x => x === "locked") ? "locked" : "front", cur = open && n === stopNow;
-    const fill = st === "done" ? "#3fb04c" : st === "locked" ? "#9a9cb4" : MC.gold, a = p2LevelNo(n, 1);
-    s += '<g class="stop ' + st + (st === "done" ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" role="button" ' + (st === "locked" ? 'aria-disabled="true" tabindex="-1"' : 'tabindex="0"') + ' aria-label="' + (st === "locked" ? "Locked: levels " : "Levels ") + a + "-" + (a + 3) + '" transform="translate(' + p[0] + " " + p[1] + ')">' +
+    const fill = st === "done" ? "#3fb04c" : st === "locked" ? "#9a9cb4" : MC.gold, a = p2LevelNo(n, 1), rng = p2Plus(a) + "-" + p2Plus(a + 3);
+    s += '<g class="stop ' + st + (st === "done" ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" role="button" ' + (st === "locked" ? 'aria-disabled="true" tabindex="-1"' : 'tabindex="0"') + ' aria-label="' + (st === "locked" ? "Locked: levels " : "Levels ") + rng + '" transform="translate(' + p[0] + " " + p[1] + ')">' +
       '<path class="hit" d="' + mpDisc(15) + '" fill="#000" fill-opacity="0"/>' + (st === "front" && !cur ? '<path class="ring" d="' + mpDisc(15) + '" fill="' + MC.gold + '" opacity=".4"/>' : "") +
       '<g class="scirc"><path d="' + mpDisc(13) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(12) + '" fill="' + fill + '"/>' +
-      (st === "done" ? '<text y="8" text-anchor="middle" class="snum" style="font-size:22px" fill="#fff">✓</text>' : '<text y="-5" text-anchor="middle" class="snum" fill="' + (st === "locked" ? "#4a4a62" : MC.ink) + '" style="font-size:' + (n === E.END_STOP ? 14 : 16) + 'px">' + a + "-" + (a + 3) + "</text>" +
+      (st === "done" ? '<text y="8" text-anchor="middle" class="snum" style="font-size:22px" fill="#fff">✓</text>' : '<text y="-5" text-anchor="middle" class="snum" fill="' + (st === "locked" ? "#4a4a62" : MC.ink) + '" style="font-size:' + (rng.length > 7 ? 10 : rng.length > 5 ? 11 : 12) + 'px">' + rng + "</text>" +
         (st === "locked" ? '<g transform="translate(0 10)" fill="#4a4a62"><rect x="-8" y="-4" width="4" height="12"/><rect x="4" y="-4" width="4" height="12"/><rect x="-8" y="-8" width="16" height="4"/><rect x="-12" y="4" width="24" height="16"/></g>'
           : [1, 2, 3, 4].map(l => { const x = (l - 2.5) * 20 - 6, on = ls[l - 1] === "done"; return '<rect x="' + x + '" y="9" width="12" height="12" fill="' + MC.ink + '"/><rect x="' + (x + 2) + '" y="11" width="8" height="8" fill="' + (on ? "#3fb04c" : "#f8ecc8") + '"/>'; }).join(""))) + "</g></g>";
   });
@@ -891,7 +893,7 @@ function p2TransScene(stop) {
     sec.innerHTML = '<h2 style="margin-top:10px">Part 2 · West map</h2><div class="seg">' +
       Array.from({ length: 12 }, (_, s) => '<button data-act="p2-tpstop" data-stop="' + s + '" class="' + (T.stop === s ? "sel" : "") + '">' + (s === 0 ? "Bike" : s === E.END_STOP ? "Duel" : s) + "</button>").join("") + "</div>" +
       '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-act="p2-tplevel" data-level="' + l + '" class="' + (T.level === l ? "sel" : "") + '">' + (T.stop === 0 ? "Hill " : T.stop === E.END_STOP ? "Stage " : "Level ") + l + "</button>").join("") + "</div>" +
-      '<p style="font-size:.85rem;margin:6px 0 0">' + (T.stop === 0 ? "Bike Hill, hill " + T.level + " of 4" : "Level " + lvNo + ": " + esc(nm(T.stop))) + (T.stop === 0 ? " · the hill climb on the East map (\u201c" + P2_ROAD_LABEL + "\u201d) after the Part 1 ending; winning it opens the West map" : T.stop === E.END_STOP ? " · 4-stage sword duel (Great Hall, Grand Staircase, Castle Wall, Drawbridge)" : " · " + P2_ENGINE_INFO[P2_ENGINE_AT[T.stop - 1]].name + " level " + T.level) + "</p>" +
+      '<p style="font-size:.85rem;margin:6px 0 0">' + (T.stop === 0 ? "Bike Hill, hill " + T.level + " of 4" : "Level " + p2Plus(lvNo) + ": " + esc(nm(T.stop))) + (T.stop === 0 ? " · the hill climb on the East map (\u201c" + P2_ROAD_LABEL + "\u201d) after the Part 1 ending; winning it opens the West map" : T.stop === E.END_STOP ? " · 4-stage sword duel (Great Hall, Grand Staircase, Castle Wall, Drawbridge)" : " · " + P2_ENGINE_INFO[P2_ENGINE_AT[T.stop - 1]].name + " level " + T.level) + "</p>" +
       '<div class="btnrow"><button class="big primary" data-act="p2-tp-jump">Jump (Part 2)</button><button class="big secondary" data-act="p2-tp-play">Play this (test, nothing saved)</button><button class="big secondary" data-act="p2-tp-west">Open West map</button><button class="big secondary" data-act="p2-tp-ending">🎬 Part 2 ending</button><button class="big secondary" data-act="p2-tp-title">🎬 Part 2 title</button></div>' +
       '<p style="font-size:.82rem;margin-top:6px">Jump unlocks Part 2 on this device (Bike Hill counts as done; jumping to Bike puts you on the East map with the road showing) and turns points off, the same as Part 1 jumps.</p>';
     // Joe t543u-t545u: right under the Part 1 stop/level picker (it sat at the very bottom of a long inner-scrolling card, easy to miss)
@@ -910,14 +912,14 @@ function p2TransScene(stop) {
       [1, 2, 3, 4].map(lv => '<button class="arclev" data-act="p2-arctest" data-stop="' + s + '" data-level="' + lv + '" aria-label="' + esc(questLevelLabel(s, lv)) + '">' + questLevelNo(s, lv) + "</button>").join("") + "</div></div>");
     G.part = part;
     tb.insertAdjacentHTML("beforeend", '<div class="arcrow p2head"><b>Part 2 · West map</b></div>' + rows.join(""));
-    const h = document.querySelector("#overlay-root .card h2"); if (h) h.textContent = "All 89 levels";
+    const h = document.querySelector("#overlay-root .card h2"); if (h) h.textContent = "Levels 1-44 and +1-+44";   // Joe t635u: Part 2 levels are +1-+44
   };
 }
 { const ate0 = arcTestEnd;
   arcTestEnd = function (won, st) {
     const t = ARCT, L = t && ARCADE_LAYOUTS[t.eng] && ARCADE_LAYOUTS[t.eng][t.key];
     ate0(won, st);
-    if (L && L.p2) { const nx = won ? arcTestNext(L) : null, n = document.getElementById("arcnext"); if (n && nx) n.innerHTML = "<b>Next up: Level " + p2LevelNo(nx.stop, nx.level) + " · " + esc(P2_NAMES[nx.stop - 1]) + "</b><br>starting…"; }
+    if (L && L.p2) { const nx = won ? arcTestNext(L) : null, n = document.getElementById("arcnext"); if (n && nx) n.innerHTML = "<b>Next up: Level " + p2Plus(p2LevelNo(nx.stop, nx.level)) + " · " + esc(P2_NAMES[nx.stop - 1]) + "</b><br>starting…"; }
   };
 }
 function p2DuelTestStart(lv) {

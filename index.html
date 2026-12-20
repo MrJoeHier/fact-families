@@ -464,7 +464,9 @@ header .hwal.bump b { display:inline-block; animation:walbump .45s ease; }
 .tscores .tsr { line-height:1.3; border-bottom:.1em solid rgba(255,255,255,.07); }
 .tscores .tsr .rk { color:#ffd43b; } .tscores .tsr:nth-child(even) { background:rgba(255,255,255,.04); }
 .tscores .tsr .nm, .tscores .tsr .wh { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:uppercase; }
-.tscores .tsr .wh { color:#9fe4ff; } .tscores .tsr .pt, .tscores .tst .pt { text-align:right; color:#fff; font-variant-numeric:tabular-nums; }
+.tscores .tsr .wh { color:#9fe4ff; }
+/* Joe t638u: the Ruby Treasure icon before LEVEL WON for players who recovered it */
+.tscores .tsr .wh .rubyic { display:inline-block; height:.82em; width:1.07em; vertical-align:-.06em; margin-right:.22em; image-rendering:pixelated; } .tscores .tsr .pt, .tscores .tst .pt { text-align:right; color:#fff; font-variant-numeric:tabular-nums; }
 .tscores .tsr.top .nm, .tscores .tsr.top .pt { color:#ffd43b; }
 .tscores .tsr.top2 .nm, .tscores .tsr.top2 .pt { color:#b8c4d8; } .tscores .tsr.top3 .nm, .tscores .tsr.top3 .pt { color:#e0995e; }   /* Joe 2026-12-07 t450u/t451u: medal colors for the top 3 (gold, silver, bronze) */
 .tscores .tsr.empty { color:#3d4a7a; } .tscores .tsr.empty .rk, .tscores .tsr.empty .wh, .tscores .tsr.empty .pt { color:#3d4a7a; }
@@ -7390,8 +7392,23 @@ const FFCloud = (() => {
     const b = bestOf(rec);
     return { name: String(name || "Player").slice(0, 16), stop: b.stop, level: b.level, done: b.done,
       points: Math.min(1e8, pointsOf(rec)), facts: factsOf(rec), reach: Math.round((rec && rec.reach) || (rec && rec.ts) || Date.now()), ts: Math.round((rec && rec.ts) || Date.now()),
-      outfit: outfitOf(rec) };
+      outfit: outfitTag(rec) };
   }
+  // Joe t637u/t638u: the scoreboard shows Part 2 progress (+1-+44) and the Ruby Treasure. The published ff_board rules only allow the
+  // existing fields, so the Part 2 level won (0-44; 0 = ruby recovered but no Part 2 level beaten yet) rides on the end of the outfit id
+  // as "-wNN". Only players who beat Pete (done) carry it. The board strips it before drawing the outfit (boardOutfit).
+  function p2WonOf(rec) {
+    const p = rec && rec.p2; if (!p || typeof p !== "object") return 0;
+    const b = p.best && typeof p.best === "object" ? p.best : (p.v === 3 ? p : null); if (!b) return 0;
+    if (b.done) return 44;
+    return Math.max(0, Math.min(43, (clampN(b.stop, 1, 11) - 1) * 4 + clampN(b.level, 1, 4) - 1));
+  }
+  function outfitTag(rec) {
+    const o = outfitOf(rec);
+    return bestOf(rec).done ? o + "-w" + String(p2WonOf(rec)).padStart(2, "0") : o;
+  }
+  const boardOutfit = o => typeof o === "string" ? o.replace(/-w\d{2}$/, "") : o;
+  function boardP2Won(r) { const m = r && typeof r.outfit === "string" && r.outfit.match(/-w(\d{2})$/); return m ? Math.min(44, +m[1]) : 0; }
   // the outfit Rex wears, for the public row (Joe t453u: other players' boards show it). The rules allow an optional string of
   // 1-32 letters, digits, _ or - (published by Joe 2026-12-07); anything else is sent as "default" (the classic look).
   const OUTFIT_RE = /^[A-Za-z0-9_-]{1,32}$/;
@@ -7460,7 +7477,7 @@ const FFCloud = (() => {
     SAVE_CUTOFF, PURGED,
     enabled, EMU, get live() { return FF_CLOUD_LIVE; }, get gated() { return GATED; }, get preview() { return PREVIEW; }, boardVisible() { return enabled() && (!GATED || (C.ready && C.teacher && !!allowedUser())); }, ready: false, down: false, teacher: false, name: "", board: {},
     normUser, userEmail, cleanNick, badWords, accountUser, accountUserCandidates, prettyAccountName, nameFromUser, checkAccountName, authErr, okBoardName,
-    factsOf, pointsOf, posOf, bestOf, rowOf, outfitOf, cmpRows, rankRows, mergeRecs, touchReach, hasProgress, FACTS_MAX,
+    factsOf, pointsOf, posOf, bestOf, rowOf, outfitOf, boardOutfit, boardP2Won, p2WonOf, cmpRows, rankRows, mergeRecs, touchReach, hasProgress, FACTS_MAX,
     onChange(cb) { listeners.add(cb); return () => listeners.delete(cb); },
     emit() { listeners.forEach(cb => { try { cb(); } catch (e) {} }); },
     init() {
@@ -9327,7 +9344,15 @@ function levelWon(r) {
   if (r.done) return 44;
   return Math.max(0, Math.min(43, (Math.max(1, Math.min(11, r.stop | 0 || 1)) - 1) * 4 + Math.max(1, Math.min(4, r.level | 0 || 1)) - 1));
 }
-const levelWonLabel = r => String(levelWon(r));
+// Joe t638u: players who recovered the Ruby Treasure (beat Pete) get a small pixel ruby in LEVEL WON; once they have beaten a Part 2
+// level, the number is that Part 2 level with a plus (+1-+44, Joe t637u). Before that they keep 44, with the ruby.
+const RUBY_ICON = (() => {
+  const RUBY = ["....XXXXX....", "..XXLLWRRXX..", ".XLLWLRRRRDX.", "XLLLLRRRRRRDX", "XLLRRRRRRRDDX", ".XLRRRRRRDDX.", "..XRRRRRDDX..", "...XRRRDDX...", "....XRRDX....", ".....XDX....."], RC = { X: "#6a0828", L: "#ff9ab8", W: "#ffffff", R: "#e0245e", D: "#a01040" };
+  let g = ""; RUBY.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const ch = row[x]; if (ch !== ".") g += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + RC[ch] + '"/>'; } });
+  return '<svg class="rubyic" viewBox="0 0 13 10" aria-label="Ruby Treasure" role="img" shape-rendering="crispEdges">' + g + "</svg>";
+})();
+const levelWonText = r => r && r.done ? ((w => w >= 1 ? "+" + w : "44")(FFCloud.boardP2Won ? FFCloud.boardP2Won(r) : 0)) : String(levelWon(r));
+const levelWonLabel = r => (r && r.done ? RUBY_ICON : "") + levelWonText(r);
 const rexIconCache = {};
 function rexIconSrc(outfit) {
   const isReg = typeof outfit === "string" && /^r_/.test(outfit);
@@ -9344,7 +9369,7 @@ function attractRowHTML(r, i, opts) {
   const me = !!(opts.meId && r && r.uid === opts.meId);
   const rankI = r && r._rank ? r._rank - 1 : i;
   return '<div class="tsr' + (r ? "" : " empty") + (r && !r._you && !r.hidden && rankI < 3 ? [" top", " top2", " top3"][rankI] : "") + (me ? " me" : "") + (r && r._you ? " you" : "") + (r && r.hidden ? " hid" : "") + (r && opts.sel && r.uid === opts.sel ? " sel" : "") + '"' + (r && opts.pick && r.uid && r.uid !== "guest" ? ' data-uid="' + esc(r.uid) + '"' : "") + ">" +
-    (() => { const outf = r ? (r.outfit || (me || r._you || r.uid === "guest" || (FFCloud.uid && r.uid === FFCloud.uid) ? activeBoardOutfit() : undefined)) : ""; const hero = typeof outf === "string" && /^r_/.test(outf) ? "reginald" : "rex"; return '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" data-hero="' + hero + '" data-outfit="' + esc(outf || "default") + '" src="' + rexIconSrc(outf) + '">' : "") + "</span>"; })() +
+    (() => { const outf = r ? ((r.outfit && FFCloud.boardOutfit ? FFCloud.boardOutfit(r.outfit) : r.outfit) || (me || r._you || r.uid === "guest" || (FFCloud.uid && r.uid === FFCloud.uid) ? activeBoardOutfit() : undefined)) : ""; const hero = typeof outf === "string" && /^r_/.test(outf) ? "reginald" : "rex"; return '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" data-hero="' + hero + '" data-outfit="' + esc(outf || "default") + '" src="' + rexIconSrc(outf) + '">' : "") + "</span>"; })() +
     '<span class="nm">' + (r ? '<b class="nmt">' + esc(r.name) + (me ? " <em>YOU</em>" : "") + '</b><i class="ld" aria-hidden="true"></i>' : "- - -") + '</span><span class="wh">' + (r ? levelWonLabel(r) : "—") + '</span><span class="pt">' + (r ? fmtPts(r.points) : "0") + "</span></div>";
 }
 // the high-score rows: the online board when it is open to this device, otherwise this device's own best (or an empty table)
@@ -9843,7 +9868,7 @@ function showBoard(o) {
         if (k === "rename" && row) { const v = prompt("New scoreboard name for " + row.realName + " (empty = their own name):", row.modName || ""); if (v === null) return; const n = FFCloud.cleanNick(v); if (n && !FFCloud.okBoardName(n)) return toast("Names: 2-16 letters, numbers, spaces or a period."); await FFCloud.setMod(uid, { modName: n || null }); }
         if (k === "remove" && row) { if (!confirm("Remove " + row.realName + " from the Fact Families scoreboard and erase their Fact Families progress? (Their account and Long Division stay.)")) return; await FFCloud.removeStudent(uid); }
         if (k === "csv") {
-          const lines = [["rank", "name", "account name", "level won", "landmark", "level", "beat Pete", "points", "facts mastered", "hidden"].join(",")].concat(boardRows().map((r, i) => [i + 1, r.name, r.realName || r.name, levelWon(r), r.stop, r.level, r.done ? "yes" : "no", r.points, r.facts, r.hidden ? "yes" : "no"].map(x => '"' + String(x).replace(/"/g, '""') + '"').join(",")));
+          const lines = [["rank", "name", "account name", "level won", "landmark", "level", "beat Pete", "points", "facts mastered", "hidden"].join(",")].concat(boardRows().map((r, i) => [i + 1, r.name, r.realName || r.name, levelWonText(r), r.stop, r.level, r.done ? "yes" : "no", r.points, r.facts, r.hidden ? "yes" : "no"].map(x => '"' + String(x).replace(/"/g, '""') + '"').join(",")));
           const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })); a.download = "fact-families-scoreboard.csv"; a.click();
         }
       } catch (err) { toast("That didn't work: " + ((err && err.code) || err)); }
@@ -10106,8 +10131,9 @@ function mapPickerOpen(n, byKey) {
     return '<button class="lvrow ' + st + '" ' + (st === "locked" ? 'disabled aria-label="' + esc(label) + ' (locked)"' : 'data-act="pick-level" data-stop="' + n + '" data-level="' + l + '" aria-label="' + esc(label) + (st === "done" ? " (completed)" : "") + '"') +
       ' title="' + esc(label) + '"><b>' + questLevelNo(n, l) + '</b><span class="lvnm">' + esc(questLevelName(n, l)) + '</span><span class="lvic">' + IC[st] + "</span></button>";
   }).join("");
-  const box = document.createElement("div"); box.className = "lvpick"; box.dataset.stop = n; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Levels " + first + "-" + last);
-  box.innerHTML = '<div class="lvhead"><span>Levels ' + first + "-" + last + '</span><button class="lvx" data-act="pick-close" aria-label="Close">×</button></div>' + rows + '<i class="lvtail"></i>';
+  const box = document.createElement("div"); box.className = "lvpick"; box.dataset.stop = n; box.setAttribute("role", "dialog"); const rangeTxt = G.part === 2 ? mapRangeLabel(n) : first + "-" + last;   // Joe t635u: West map picker says +1-+4 ...
+  box.setAttribute("aria-label", "Levels " + rangeTxt);
+  box.innerHTML = '<div class="lvhead"><span>Levels ' + rangeTxt + '</span><button class="lvx" data-act="pick-close" aria-label="Close">×</button></div>' + rows + '<i class="lvtail"></i>';
   scr.appendChild(box);
   // beside the marker (right, else left), vertically centred on it and kept on screen; the little arrow points at the marker
   const cs = scr.getBoundingClientRect(), c = (g.querySelector(".scirc") || g).getBoundingClientRect();
@@ -11056,7 +11082,7 @@ const DUEL_LEVELS = [
     intro: "GET OFF\nMY BOAT!" }
 ];
 const DUEL_N = DUEL_LEVELS.length;
-const duelLevelNo = lv => (G.part === 2 ? 85 : E.STOPS * E.LEVELS) + lv;   // Part 2's castle duel: levels 86-89   // Joe t286u: the duel's levels are 41-44 (straight on from the 40 arcade levels)
+const duelLevelNo = lv => G.part === 2 && !(G.D && G.D.bike) ? "+" + (40 + lv) : (G.part === 2 ? 85 : E.STOPS * E.LEVELS) + lv;   // Joe t635u: Part 2 Castle Duel shows +41-+44   // Part 2's castle duel: levels 86-89   // Joe t286u: the duel's levels are 41-44 (straight on from the 40 arcade levels)
 // Joe 2026-12-02 pm: the start of every duel level went by too fast to read. The opening words (Pete's line, the level name, SWORDS UP!) now stay up 2 s (120 frames) longer; a tap, click or Space/Enter skips it.
 const DUEL_OPEN_EXTRA = 120, DUEL_INTRO_FRAMES = 110 + DUEL_OPEN_EXTRA, DUEL_ENTER_FRAMES = 150 + DUEL_OPEN_EXTRA;
 function duelSkipOpening() { const D = G.D, a = D && D.anim; if (!a || (a.kind !== "intro" && a.kind !== "enter") || a.t < 24 || G.overlay) return false; a.t = a.dur - 1; return true; }
@@ -11827,7 +11853,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "7a1d6a6774e6"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "95fc87fdd020"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
@@ -11852,6 +11878,8 @@ const P2_END_NAME = "Castle Duel";
 const P2_ENGINE_AT = ["p2crossing", "p2climb", "p2crossing", "p2runner", "p2cave", "p2climb", "p2crossing", "p2runner", "p2cave", "p2climb"];
 const P2_ENGINE_INFO = { p2climb: "Climb", p2crossing: "Crossing", p2runner: "Runner", p2cave: "Cave" };
 const P2_BIKE_NO = 45, P2_BASE = 45;
+// Joe t635u/t636u: Part 2 level numbers start over with a plus in front: 46 -> +1, 47 -> +2, ... 89 -> +44. Display only; saves keep the same spots.
+const p2Plus = n => "+" + (n - P2_BASE);
 const p2LevelNo = (stop, level) => stop >= E.END_STOP ? P2_BASE + E.STOPS * E.LEVELS + Math.min(level || 1, 4) : P2_BASE + (stop - 1) * E.LEVELS + (level || 1);
 // story banners on the West map (before each landmark's math minute)
 const P2_STORY = [
@@ -11950,7 +11978,7 @@ function p2Leave() { G.part = 1; G.p2Peek = false; document.body.classList.remov
 
 // ---- level numbers and names ----
 { const no0 = questLevelNo, name0 = questLevelName, range0 = mapRangeLabel, arc0 = arcLevel, next0 = arcTestNext;
-  questLevelNo = function (stop, level) { if (G.part !== 2) return no0(stop, level); if (G.D && G.D.bike) return P2_BIKE_NO; return p2LevelNo(stop, Math.max(1, level || 1)); };
+  questLevelNo = function (stop, level) { if (G.part !== 2) return no0(stop, level); if (G.D && G.D.bike) return P2_BIKE_NO; return p2Plus(p2LevelNo(stop, Math.max(1, level || 1))); };
   questLevelName = function (stop, level) {
     if (G.part !== 2) return name0(stop, level);
     if (G.D && G.D.bike) return "Bike Hill";
@@ -11959,7 +11987,7 @@ function p2Leave() { G.part = 1; G.p2Peek = false; document.body.classList.remov
     const L = ARCADE_LAYOUTS[P2_ENGINE_AT[stop - 1]]["p2s" + stop + "l" + Math.min(level, 4)];
     return L ? L.baseTitle : P2_NAMES[stop - 1];
   };
-  mapRangeLabel = function (stop) { if (G.part !== 2) return range0(stop); const a = p2LevelNo(stop, 1); return a + "-" + (a + 3); };
+  mapRangeLabel = function (stop) { if (G.part !== 2) return range0(stop); const a = p2LevelNo(stop, 1); return p2Plus(a) + "-" + p2Plus(a + 3); };
   arcLevel = function (stop, level) { if (G.part !== 2) return arc0(stop, level); return { engine: P2_ENGINE_AT[stop - 1], layout: "p2s" + stop + "l" + level }; };
   arcTestNext = function (layout) { if (!(layout && layout.p2)) return next0(layout); const s = layout.stop, lv = layout.level; if (lv < E.LEVELS) return { stop: s, level: lv + 1, p2: true }; return s < E.STOPS ? { stop: s + 1, level: 1, p2: true } : null; };
 }
@@ -11975,7 +12003,7 @@ Object.assign(ARC_CTRL, {
 });
 Object.keys(ARCADE_LAYOUTS).filter(k => /^p2/.test(k)).forEach(eng => Object.keys(ARCADE_LAYOUTS[eng]).forEach(key => {
   const L = ARCADE_LAYOUTS[eng][key];
-  L.baseTitle = L.baseTitle || L.title; L.title = "Level " + p2LevelNo(L.stop, L.level) + ": " + L.baseTitle;
+  L.baseTitle = L.baseTitle || L.title; L.title = "Level " + p2Plus(p2LevelNo(L.stop, L.level)) + ": " + L.baseTitle;
   if (L.winLine == null) L.winLine = "";
   L.awayLines = ["BART GOT", "AWAY!"];
   if (L.level === 4) L.cardText = P2_CARD[L.stop - 1];
@@ -12033,11 +12061,11 @@ function p2MapSvg(stopNow, rexFrom, best) {
   mpTrail(pts).forEach(([x, y, leg]) => { if (x > W - 24) return; const done = leg <= bestStop; s += '<rect x="' + (x - 8) + '" y="' + (y - 8) + '" width="16" height="16" fill="' + MC.ink + '"/><rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" fill="' + (done ? MC.gold : "#fcfcfc") + '"/>'; });
   P.forEach((p, i) => {
     const n = i + 1, ls = [1, 2, 3, 4].map(l => !open ? "locked" : mapLvState(n, l, best)), st = ls.every(x => x === "done") ? "done" : ls.every(x => x === "locked") ? "locked" : "front", cur = open && n === stopNow;
-    const fill = st === "done" ? "#3fb04c" : st === "locked" ? "#9a9cb4" : MC.gold, a = p2LevelNo(n, 1);
-    s += '<g class="stop ' + st + (st === "done" ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" role="button" ' + (st === "locked" ? 'aria-disabled="true" tabindex="-1"' : 'tabindex="0"') + ' aria-label="' + (st === "locked" ? "Locked: levels " : "Levels ") + a + "-" + (a + 3) + '" transform="translate(' + p[0] + " " + p[1] + ')">' +
+    const fill = st === "done" ? "#3fb04c" : st === "locked" ? "#9a9cb4" : MC.gold, a = p2LevelNo(n, 1), rng = p2Plus(a) + "-" + p2Plus(a + 3);
+    s += '<g class="stop ' + st + (st === "done" ? " passed" : "") + (cur ? " cur" : "") + '" data-stop="' + n + '" role="button" ' + (st === "locked" ? 'aria-disabled="true" tabindex="-1"' : 'tabindex="0"') + ' aria-label="' + (st === "locked" ? "Locked: levels " : "Levels ") + rng + '" transform="translate(' + p[0] + " " + p[1] + ')">' +
       '<path class="hit" d="' + mpDisc(15) + '" fill="#000" fill-opacity="0"/>' + (st === "front" && !cur ? '<path class="ring" d="' + mpDisc(15) + '" fill="' + MC.gold + '" opacity=".4"/>' : "") +
       '<g class="scirc"><path d="' + mpDisc(13) + '" fill="' + MC.ink + '"/><path d="' + mpDisc(12) + '" fill="' + fill + '"/>' +
-      (st === "done" ? '<text y="8" text-anchor="middle" class="snum" style="font-size:22px" fill="#fff">✓</text>' : '<text y="-5" text-anchor="middle" class="snum" fill="' + (st === "locked" ? "#4a4a62" : MC.ink) + '" style="font-size:' + (n === E.END_STOP ? 14 : 16) + 'px">' + a + "-" + (a + 3) + "</text>" +
+      (st === "done" ? '<text y="8" text-anchor="middle" class="snum" style="font-size:22px" fill="#fff">✓</text>' : '<text y="-5" text-anchor="middle" class="snum" fill="' + (st === "locked" ? "#4a4a62" : MC.ink) + '" style="font-size:' + (rng.length > 7 ? 10 : rng.length > 5 ? 11 : 12) + 'px">' + rng + "</text>" +
         (st === "locked" ? '<g transform="translate(0 10)" fill="#4a4a62"><rect x="-8" y="-4" width="4" height="12"/><rect x="4" y="-4" width="4" height="12"/><rect x="-8" y="-8" width="16" height="4"/><rect x="-12" y="4" width="24" height="16"/></g>'
           : [1, 2, 3, 4].map(l => { const x = (l - 2.5) * 20 - 6, on = ls[l - 1] === "done"; return '<rect x="' + x + '" y="9" width="12" height="12" fill="' + MC.ink + '"/><rect x="' + (x + 2) + '" y="11" width="8" height="8" fill="' + (on ? "#3fb04c" : "#f8ecc8") + '"/>'; }).join(""))) + "</g></g>";
   });
@@ -12734,7 +12762,7 @@ function p2TransScene(stop) {
     sec.innerHTML = '<h2 style="margin-top:10px">Part 2 · West map</h2><div class="seg">' +
       Array.from({ length: 12 }, (_, s) => '<button data-act="p2-tpstop" data-stop="' + s + '" class="' + (T.stop === s ? "sel" : "") + '">' + (s === 0 ? "Bike" : s === E.END_STOP ? "Duel" : s) + "</button>").join("") + "</div>" +
       '<div class="seg" style="margin-top:8px">' + [1, 2, 3, 4].map(l => '<button data-act="p2-tplevel" data-level="' + l + '" class="' + (T.level === l ? "sel" : "") + '">' + (T.stop === 0 ? "Hill " : T.stop === E.END_STOP ? "Stage " : "Level ") + l + "</button>").join("") + "</div>" +
-      '<p style="font-size:.85rem;margin:6px 0 0">' + (T.stop === 0 ? "Bike Hill, hill " + T.level + " of 4" : "Level " + lvNo + ": " + esc(nm(T.stop))) + (T.stop === 0 ? " · the hill climb on the East map (\u201c" + P2_ROAD_LABEL + "\u201d) after the Part 1 ending; winning it opens the West map" : T.stop === E.END_STOP ? " · 4-stage sword duel (Great Hall, Grand Staircase, Castle Wall, Drawbridge)" : " · " + P2_ENGINE_INFO[P2_ENGINE_AT[T.stop - 1]].name + " level " + T.level) + "</p>" +
+      '<p style="font-size:.85rem;margin:6px 0 0">' + (T.stop === 0 ? "Bike Hill, hill " + T.level + " of 4" : "Level " + p2Plus(lvNo) + ": " + esc(nm(T.stop))) + (T.stop === 0 ? " · the hill climb on the East map (\u201c" + P2_ROAD_LABEL + "\u201d) after the Part 1 ending; winning it opens the West map" : T.stop === E.END_STOP ? " · 4-stage sword duel (Great Hall, Grand Staircase, Castle Wall, Drawbridge)" : " · " + P2_ENGINE_INFO[P2_ENGINE_AT[T.stop - 1]].name + " level " + T.level) + "</p>" +
       '<div class="btnrow"><button class="big primary" data-act="p2-tp-jump">Jump (Part 2)</button><button class="big secondary" data-act="p2-tp-play">Play this (test, nothing saved)</button><button class="big secondary" data-act="p2-tp-west">Open West map</button><button class="big secondary" data-act="p2-tp-ending">🎬 Part 2 ending</button><button class="big secondary" data-act="p2-tp-title">🎬 Part 2 title</button></div>' +
       '<p style="font-size:.82rem;margin-top:6px">Jump unlocks Part 2 on this device (Bike Hill counts as done; jumping to Bike puts you on the East map with the road showing) and turns points off, the same as Part 1 jumps.</p>';
     // Joe t543u-t545u: right under the Part 1 stop/level picker (it sat at the very bottom of a long inner-scrolling card, easy to miss)
@@ -12753,14 +12781,14 @@ function p2TransScene(stop) {
       [1, 2, 3, 4].map(lv => '<button class="arclev" data-act="p2-arctest" data-stop="' + s + '" data-level="' + lv + '" aria-label="' + esc(questLevelLabel(s, lv)) + '">' + questLevelNo(s, lv) + "</button>").join("") + "</div></div>");
     G.part = part;
     tb.insertAdjacentHTML("beforeend", '<div class="arcrow p2head"><b>Part 2 · West map</b></div>' + rows.join(""));
-    const h = document.querySelector("#overlay-root .card h2"); if (h) h.textContent = "All 89 levels";
+    const h = document.querySelector("#overlay-root .card h2"); if (h) h.textContent = "Levels 1-44 and +1-+44";   // Joe t635u: Part 2 levels are +1-+44
   };
 }
 { const ate0 = arcTestEnd;
   arcTestEnd = function (won, st) {
     const t = ARCT, L = t && ARCADE_LAYOUTS[t.eng] && ARCADE_LAYOUTS[t.eng][t.key];
     ate0(won, st);
-    if (L && L.p2) { const nx = won ? arcTestNext(L) : null, n = document.getElementById("arcnext"); if (n && nx) n.innerHTML = "<b>Next up: Level " + p2LevelNo(nx.stop, nx.level) + " · " + esc(P2_NAMES[nx.stop - 1]) + "</b><br>starting…"; }
+    if (L && L.p2) { const nx = won ? arcTestNext(L) : null, n = document.getElementById("arcnext"); if (n && nx) n.innerHTML = "<b>Next up: Level " + p2Plus(p2LevelNo(nx.stop, nx.level)) + " · " + esc(P2_NAMES[nx.stop - 1]) + "</b><br>starting…"; }
   };
 }
 function p2DuelTestStart(lv) {

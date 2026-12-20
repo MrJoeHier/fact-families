@@ -120,8 +120,23 @@ const FFCloud = (() => {
     const b = bestOf(rec);
     return { name: String(name || "Player").slice(0, 16), stop: b.stop, level: b.level, done: b.done,
       points: Math.min(1e8, pointsOf(rec)), facts: factsOf(rec), reach: Math.round((rec && rec.reach) || (rec && rec.ts) || Date.now()), ts: Math.round((rec && rec.ts) || Date.now()),
-      outfit: outfitOf(rec) };
+      outfit: outfitTag(rec) };
   }
+  // Joe t637u/t638u: the scoreboard shows Part 2 progress (+1-+44) and the Ruby Treasure. The published ff_board rules only allow the
+  // existing fields, so the Part 2 level won (0-44; 0 = ruby recovered but no Part 2 level beaten yet) rides on the end of the outfit id
+  // as "-wNN". Only players who beat Pete (done) carry it. The board strips it before drawing the outfit (boardOutfit).
+  function p2WonOf(rec) {
+    const p = rec && rec.p2; if (!p || typeof p !== "object") return 0;
+    const b = p.best && typeof p.best === "object" ? p.best : (p.v === 3 ? p : null); if (!b) return 0;
+    if (b.done) return 44;
+    return Math.max(0, Math.min(43, (clampN(b.stop, 1, 11) - 1) * 4 + clampN(b.level, 1, 4) - 1));
+  }
+  function outfitTag(rec) {
+    const o = outfitOf(rec);
+    return bestOf(rec).done ? o + "-w" + String(p2WonOf(rec)).padStart(2, "0") : o;
+  }
+  const boardOutfit = o => typeof o === "string" ? o.replace(/-w\d{2}$/, "") : o;
+  function boardP2Won(r) { const m = r && typeof r.outfit === "string" && r.outfit.match(/-w(\d{2})$/); return m ? Math.min(44, +m[1]) : 0; }
   // the outfit Rex wears, for the public row (Joe t453u: other players' boards show it). The rules allow an optional string of
   // 1-32 letters, digits, _ or - (published by Joe 2026-12-07); anything else is sent as "default" (the classic look).
   const OUTFIT_RE = /^[A-Za-z0-9_-]{1,32}$/;
@@ -190,7 +205,7 @@ const FFCloud = (() => {
     SAVE_CUTOFF, PURGED,
     enabled, EMU, get live() { return FF_CLOUD_LIVE; }, get gated() { return GATED; }, get preview() { return PREVIEW; }, boardVisible() { return enabled() && (!GATED || (C.ready && C.teacher && !!allowedUser())); }, ready: false, down: false, teacher: false, name: "", board: {},
     normUser, userEmail, cleanNick, badWords, accountUser, accountUserCandidates, prettyAccountName, nameFromUser, checkAccountName, authErr, okBoardName,
-    factsOf, pointsOf, posOf, bestOf, rowOf, outfitOf, cmpRows, rankRows, mergeRecs, touchReach, hasProgress, FACTS_MAX,
+    factsOf, pointsOf, posOf, bestOf, rowOf, outfitOf, boardOutfit, boardP2Won, p2WonOf, cmpRows, rankRows, mergeRecs, touchReach, hasProgress, FACTS_MAX,
     onChange(cb) { listeners.add(cb); return () => listeners.delete(cb); },
     emit() { listeners.forEach(cb => { try { cb(); } catch (e) {} }); },
     init() {

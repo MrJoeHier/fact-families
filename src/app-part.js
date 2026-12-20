@@ -1754,7 +1754,15 @@ function levelWon(r) {
   if (r.done) return 44;
   return Math.max(0, Math.min(43, (Math.max(1, Math.min(11, r.stop | 0 || 1)) - 1) * 4 + Math.max(1, Math.min(4, r.level | 0 || 1)) - 1));
 }
-const levelWonLabel = r => String(levelWon(r));
+// Joe t638u: players who recovered the Ruby Treasure (beat Pete) get a small pixel ruby in LEVEL WON; once they have beaten a Part 2
+// level, the number is that Part 2 level with a plus (+1-+44, Joe t637u). Before that they keep 44, with the ruby.
+const RUBY_ICON = (() => {
+  const RUBY = ["....XXXXX....", "..XXLLWRRXX..", ".XLLWLRRRRDX.", "XLLLLRRRRRRDX", "XLLRRRRRRRDDX", ".XLRRRRRRDDX.", "..XRRRRRDDX..", "...XRRRDDX...", "....XRRDX....", ".....XDX....."], RC = { X: "#6a0828", L: "#ff9ab8", W: "#ffffff", R: "#e0245e", D: "#a01040" };
+  let g = ""; RUBY.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const ch = row[x]; if (ch !== ".") g += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + RC[ch] + '"/>'; } });
+  return '<svg class="rubyic" viewBox="0 0 13 10" aria-label="Ruby Treasure" role="img" shape-rendering="crispEdges">' + g + "</svg>";
+})();
+const levelWonText = r => r && r.done ? ((w => w >= 1 ? "+" + w : "44")(FFCloud.boardP2Won ? FFCloud.boardP2Won(r) : 0)) : String(levelWon(r));
+const levelWonLabel = r => (r && r.done ? RUBY_ICON : "") + levelWonText(r);
 const rexIconCache = {};
 function rexIconSrc(outfit) {
   const isReg = typeof outfit === "string" && /^r_/.test(outfit);
@@ -1771,7 +1779,7 @@ function attractRowHTML(r, i, opts) {
   const me = !!(opts.meId && r && r.uid === opts.meId);
   const rankI = r && r._rank ? r._rank - 1 : i;
   return '<div class="tsr' + (r ? "" : " empty") + (r && !r._you && !r.hidden && rankI < 3 ? [" top", " top2", " top3"][rankI] : "") + (me ? " me" : "") + (r && r._you ? " you" : "") + (r && r.hidden ? " hid" : "") + (r && opts.sel && r.uid === opts.sel ? " sel" : "") + '"' + (r && opts.pick && r.uid && r.uid !== "guest" ? ' data-uid="' + esc(r.uid) + '"' : "") + ">" +
-    (() => { const outf = r ? (r.outfit || (me || r._you || r.uid === "guest" || (FFCloud.uid && r.uid === FFCloud.uid) ? activeBoardOutfit() : undefined)) : ""; const hero = typeof outf === "string" && /^r_/.test(outf) ? "reginald" : "rex"; return '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" data-hero="' + hero + '" data-outfit="' + esc(outf || "default") + '" src="' + rexIconSrc(outf) + '">' : "") + "</span>"; })() +
+    (() => { const outf = r ? ((r.outfit && FFCloud.boardOutfit ? FFCloud.boardOutfit(r.outfit) : r.outfit) || (me || r._you || r.uid === "guest" || (FFCloud.uid && r.uid === FFCloud.uid) ? activeBoardOutfit() : undefined)) : ""; const hero = typeof outf === "string" && /^r_/.test(outf) ? "reginald" : "rex"; return '<span class="rk">' + (r && r.hidden ? "HID" : attractRank(rankI)) + '</span><span class="tx">' + (r ? '<img class="trex" alt="" data-hero="' + hero + '" data-outfit="' + esc(outf || "default") + '" src="' + rexIconSrc(outf) + '">' : "") + "</span>"; })() +
     '<span class="nm">' + (r ? '<b class="nmt">' + esc(r.name) + (me ? " <em>YOU</em>" : "") + '</b><i class="ld" aria-hidden="true"></i>' : "- - -") + '</span><span class="wh">' + (r ? levelWonLabel(r) : "—") + '</span><span class="pt">' + (r ? fmtPts(r.points) : "0") + "</span></div>";
 }
 // the high-score rows: the online board when it is open to this device, otherwise this device's own best (or an empty table)
@@ -2270,7 +2278,7 @@ function showBoard(o) {
         if (k === "rename" && row) { const v = prompt("New scoreboard name for " + row.realName + " (empty = their own name):", row.modName || ""); if (v === null) return; const n = FFCloud.cleanNick(v); if (n && !FFCloud.okBoardName(n)) return toast("Names: 2-16 letters, numbers, spaces or a period."); await FFCloud.setMod(uid, { modName: n || null }); }
         if (k === "remove" && row) { if (!confirm("Remove " + row.realName + " from the Fact Families scoreboard and erase their Fact Families progress? (Their account and Long Division stay.)")) return; await FFCloud.removeStudent(uid); }
         if (k === "csv") {
-          const lines = [["rank", "name", "account name", "level won", "landmark", "level", "beat Pete", "points", "facts mastered", "hidden"].join(",")].concat(boardRows().map((r, i) => [i + 1, r.name, r.realName || r.name, levelWon(r), r.stop, r.level, r.done ? "yes" : "no", r.points, r.facts, r.hidden ? "yes" : "no"].map(x => '"' + String(x).replace(/"/g, '""') + '"').join(",")));
+          const lines = [["rank", "name", "account name", "level won", "landmark", "level", "beat Pete", "points", "facts mastered", "hidden"].join(",")].concat(boardRows().map((r, i) => [i + 1, r.name, r.realName || r.name, levelWonText(r), r.stop, r.level, r.done ? "yes" : "no", r.points, r.facts, r.hidden ? "yes" : "no"].map(x => '"' + String(x).replace(/"/g, '""') + '"').join(",")));
           const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })); a.download = "fact-families-scoreboard.csv"; a.click();
         }
       } catch (err) { toast("That didn't work: " + ((err && err.code) || err)); }
@@ -2533,8 +2541,9 @@ function mapPickerOpen(n, byKey) {
     return '<button class="lvrow ' + st + '" ' + (st === "locked" ? 'disabled aria-label="' + esc(label) + ' (locked)"' : 'data-act="pick-level" data-stop="' + n + '" data-level="' + l + '" aria-label="' + esc(label) + (st === "done" ? " (completed)" : "") + '"') +
       ' title="' + esc(label) + '"><b>' + questLevelNo(n, l) + '</b><span class="lvnm">' + esc(questLevelName(n, l)) + '</span><span class="lvic">' + IC[st] + "</span></button>";
   }).join("");
-  const box = document.createElement("div"); box.className = "lvpick"; box.dataset.stop = n; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Levels " + first + "-" + last);
-  box.innerHTML = '<div class="lvhead"><span>Levels ' + first + "-" + last + '</span><button class="lvx" data-act="pick-close" aria-label="Close">×</button></div>' + rows + '<i class="lvtail"></i>';
+  const box = document.createElement("div"); box.className = "lvpick"; box.dataset.stop = n; box.setAttribute("role", "dialog"); const rangeTxt = G.part === 2 ? mapRangeLabel(n) : first + "-" + last;   // Joe t635u: West map picker says +1-+4 ...
+  box.setAttribute("aria-label", "Levels " + rangeTxt);
+  box.innerHTML = '<div class="lvhead"><span>Levels ' + rangeTxt + '</span><button class="lvx" data-act="pick-close" aria-label="Close">×</button></div>' + rows + '<i class="lvtail"></i>';
   scr.appendChild(box);
   // beside the marker (right, else left), vertically centred on it and kept on screen; the little arrow points at the marker
   const cs = scr.getBoundingClientRect(), c = (g.querySelector(".scirc") || g).getBoundingClientRect();
@@ -3483,7 +3492,7 @@ const DUEL_LEVELS = [
     intro: "GET OFF\nMY BOAT!" }
 ];
 const DUEL_N = DUEL_LEVELS.length;
-const duelLevelNo = lv => (G.part === 2 ? 85 : E.STOPS * E.LEVELS) + lv;   // Part 2's castle duel: levels 86-89   // Joe t286u: the duel's levels are 41-44 (straight on from the 40 arcade levels)
+const duelLevelNo = lv => G.part === 2 && !(G.D && G.D.bike) ? "+" + (40 + lv) : (G.part === 2 ? 85 : E.STOPS * E.LEVELS) + lv;   // Joe t635u: Part 2 Castle Duel shows +41-+44   // Part 2's castle duel: levels 86-89   // Joe t286u: the duel's levels are 41-44 (straight on from the 40 arcade levels)
 // Joe 2026-12-02 pm: the start of every duel level went by too fast to read. The opening words (Pete's line, the level name, SWORDS UP!) now stay up 2 s (120 frames) longer; a tap, click or Space/Enter skips it.
 const DUEL_OPEN_EXTRA = 120, DUEL_INTRO_FRAMES = 110 + DUEL_OPEN_EXTRA, DUEL_ENTER_FRAMES = 150 + DUEL_OPEN_EXTRA;
 function duelSkipOpening() { const D = G.D, a = D && D.anim; if (!a || (a.kind !== "intro" && a.kind !== "enter") || a.t < 24 || G.overlay) return false; a.t = a.dur - 1; return true; }

@@ -24,7 +24,7 @@ with sync_playwright() as p:
             page.locator('.arclev[data-act="p2-arctest"][data-stop="5"][data-level="1"]').first.click(force=True); page.wait_for_timeout(2000)
         ev = page.evaluate
         start()
-        check(ev("__FF.arc.layout.title") == "Level 62: The Ice Cellar", "Level 62 The Ice Cellar opened")
+        check(ev("__FF.arc.layout.title") == "Level +17: The Ice Cellar", "Level 62 The Ice Cellar opened")
         check(ev("__FF.arc.layout.map[14]") == "######=#######", "bottom floor row: diggable ice bricks, stone only under the ladder")
         # 1. dig on the bottom floor
         ok = ev("__FF.arc.pressDig(1); __FF.arc.steps(20); [...__FF.arc.holes.keys()]")
