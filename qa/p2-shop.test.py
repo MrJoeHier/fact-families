@@ -112,10 +112,15 @@ with sync_playwright() as p:
         check(ev("document.getElementById('shop')?.dataset.hero") == "reginald", "West map opens Reginald's shop")
         check("Reginald" in ev("document.querySelector('#shop .ttl').textContent"), "Shop title names Reginald")
         check(ev("[1,2,3,4,5].map(n => document.querySelectorAll('.shop .row.r' + n + ' .item').length)") == [5]*5, "5 rows x 5 outfits (25 total)")
+        names = ev("[1,2,3,4,5].map(n => document.querySelector('.shop .row.r' + n + ' .rn').textContent)")
+        want_names = ["West Sea Basics", "West Sea Essentials", "Royal Closet", "Pro Legends", "Legends of the Sea"]
+        check(names == want_names, f"Reginald row titles (Joe t627u) {names}")
+        rex_names = ev("Wardrobe.ROWS.map(R => R.name)")
+        check(rex_names == ["Explorer Basics", "First Mate Essentials", "Captain's Collection", "King's Closet", "Legends of the Sea"], f"Rex Part 1 row titles unchanged {rex_names}")
         r4 = ev("[...document.querySelectorAll('.shop .row.r4 .item')].map(e => e.dataset.id)")
         r5 = ev("[...document.querySelectorAll('.shop .row.r5 .item')].map(e => e.dataset.id)")
         check(r4 == WANT_R4, f"Row 4 classic sports ids {r4}")
-        check(r5 == WANT_R5, f"Row 5 Seattle Legends ids {r5}")
+        check(r5 == WANT_R5, f"Row 5 Legends of the Sea ids {r5}")
         shop_txt = ev("document.getElementById('shop').innerText")
         check("Sonics" not in shop_txt, "No Sonics in Reginald's shop")
         for team in ["Steelers", "Packers", "Yankees", "Dodgers", "49ers", "Seahawks Throwback", "Seahawks Action Green", "Mariners Home White", "Mariners Sunday Cream", "Kraken Winter Classic"]:
