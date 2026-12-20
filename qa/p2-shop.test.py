@@ -113,7 +113,7 @@ with sync_playwright() as p:
         check("Reginald" in ev("document.querySelector('#shop .ttl').textContent"), "Shop title names Reginald")
         check(ev("[1,2,3,4,5].map(n => document.querySelectorAll('.shop .row.r' + n + ' .item').length)") == [5]*5, "5 rows x 5 outfits (25 total)")
         names = ev("[1,2,3,4,5].map(n => document.querySelector('.shop .row.r' + n + ' .rn').textContent)")
-        want_names = ["West Sea Basics", "West Sea Essentials", "Royal Closet", "Pro Legends", "Legends of the Sea"]
+        want_names = ["Reginald Basics", "West Sea Essentials", "Royal Closet", "Pro Legends", "Legends of the Sea"]
         check(names == want_names, f"Reginald row titles (Joe t627u) {names}")
         rex_names = ev("Wardrobe.ROWS.map(R => R.name)")
         check(rex_names == ["Explorer Basics", "First Mate Essentials", "Captain's Collection", "King's Closet", "Legends of the Sea"], f"Rex Part 1 row titles unchanged {rex_names}")
