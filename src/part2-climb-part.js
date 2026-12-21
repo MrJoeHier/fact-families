@@ -7,7 +7,7 @@ const P2Climb = (() => {
   const ease = (a, b, f, per, ph) => a + (b - a) * (0.5 - 0.5 * Math.cos(2 * Math.PI * ((f + (ph || 0)) % per) / per));
   function create(canvas, layout, opts) {
     const L = layout, sk = L.skin || {}, rex = { x: L.start.x, y: L.start.y, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, plat: null, apex: 0, lad: null, coyote: 0, buf: 0 };
-    let G, clock = 0, flames = [], spawnT = 0, springsT = {}, got = new Set();
+    let G, clock = 0, flames = [], spawnT = 0, springsT = {}, got = new Set(), bartT = 0;   // bartT: frames since Bart last heaved a barrel (Barge)
     const barge = sk.scene === "barge";   // Barnacle Barge: rolling barrels + deck crabs (+ swaying cargo hooks) instead of lantern flames
     const coinList = (L.coins || []).map((c, i) => ({ x: c[0], y: c[1], i }));
     const statics = L.floors.map((f, i) => ({ id: "f" + i, y: f[0], x1: f[1], x2: f[2] }));
@@ -26,7 +26,7 @@ const P2Climb = (() => {
     function respawn() {
       Object.assign(rex, { x: L.start.x, y: L.start.y, vx: 0, vy: 0, state: "ground", face: 1, plat: null, lad: null, apex: L.start.y, coyote: 0, buf: 0 });
       const f0 = surfaces().find(s => Math.abs(s.y - rex.y) < 0.6 && rex.x >= s.x1 && rex.x <= s.x2); rex.plat = f0 ? f0.id : null;
-      flames = []; spawnT = G ? G.K.flameFirst : DEF.flameFirst; clock = 0;
+      flames = []; spawnT = G ? G.K.flameFirst : DEF.flameFirst; clock = 0; bartT = 999;
       (L.flames || []).forEach(f => flames.push({ x: f[0], y: f[1], dir: f[2] || 1, st: "walk", cool: 0, kind: "flame" }));
       if (barge) (L.crabs || []).forEach(c => flames.push({ x: c[0], y: c[1], dir: c[2] || 1, st: "walk", cool: 60, kind: "crab" }));
     }
@@ -38,7 +38,7 @@ const P2Climb = (() => {
       const spawnFull = !barge && L.flameSpawn && flames.filter(o => o.kind !== "barrel" && o.st === "walk" && Math.abs(o.y - L.flameSpawn[1]) < 0.6).length >= 2;
       if (spawnT > 0) spawnT--;
       if (spawnT <= 0 && spawnFull) spawnT = 30;
-      else if (spawnT <= 0 && (barge ? nb < Math.max(2, K.maxFlames - 1) : flames.length < K.maxFlames) && L.flameSpawn) { spawnT = K.flameEvery; const sp = L.flameSpawn; flames.push({ x: sp[0], y: sp[1], dir: sp[2] || -1, st: "walk", cool: 30, kind: barge ? "barrel" : "flame" }); G.sfx("throw"); }
+      else if (spawnT <= 0 && (barge ? nb < Math.max(2, K.maxFlames - 1) : flames.length < K.maxFlames) && L.flameSpawn) { spawnT = K.flameEvery; const sp = L.flameSpawn; flames.push({ x: sp[0], y: sp[1], dir: sp[2] || -1, st: "walk", cool: 30, kind: barge ? "barrel" : "flame" }); if (barge) bartT = 0; G.sfx("throw"); }
       // anti-clumping: how many patrollers (crabs / flames) stand on the floor at height y
       const onFloor = y => flames.filter(o => o.kind !== "barrel" && o.st === "walk" && Math.abs(o.y - y) < 0.6).length;
       const crowdCap = y => y <= 72 ? 2 : 2;
@@ -118,7 +118,7 @@ const P2Climb = (() => {
       return (L.hooks || []).map(h => { const a = h.amp * Math.sin(2 * Math.PI * (clock + (h.phase || 0)) / h.period); return { x: h.px + Math.sin(a) * h.len, y: h.py + Math.cos(a) * h.len, a, h }; });
     }
     function update() {
-      const K = G.K, inp = G.input; clock++; mv = movers(clock);
+      const K = G.K, inp = G.input; clock++; if (bartT < 999) bartT++; mv = movers(clock);
       if (clock / 60 >= K.timeLimit) return die("time");
       const dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
       if (dx) rex.face = dx;
@@ -220,12 +220,94 @@ const P2Climb = (() => {
       coinList.forEach(c => { if (!got.has(c.i)) G.drawCoin(c.x, c.y); });
       // the goal at the top
       const g = L.goal, gx = (g.x1 + g.x2) / 2;
-      if (g.kind === "princess") { P2Art.bart(b, false, gx + 18, g.y, true); P2Art.princess(b, gx - 2, g.y, (f >> 4) & 1, false); if (((f / 120) | 0) % 2 === 0) P2Art.bubble(b, gx - 2, g.y - 26, "HELP! HELP!\nSAVE ME!"); }
+      if (g.kind === "princess" && !barge) { P2Art.bart(b, false, gx + 18, g.y, true); P2Art.princess(b, gx - 2, g.y, (f >> 4) & 1, false); if (((f / 120) | 0) % 2 === 0) P2Art.bubble(b, gx - 2, g.y - 26, "HELP! HELP!\nSAVE ME!"); }
+      else if (barge && g.kind !== "princess") drawHatch(b, gx, g.y, G.S.mode === "win");
+      else if (barge && g.kind === "princess") { /* +8: Bart and Rosabella are drawn by drawRailPrincess / drawBartThrower */ }
       else if (g.kind === "beacon") { R(b, gx - 10, g.y - 24, 20, 24, "#3a3e48"); R(b, gx - 8, g.y - 22, 16, 14, G.S.mode === "win" ? "#fff6a8" : "#8a8a6a"); R(b, gx - 12, g.y - 26, 24, 3, "#8a6a2a"); R(b, gx - 4, g.y - 32, 8, 6, "#8a6a2a"); }
       else if (g.kind === "door") { R(b, gx - 9, g.y - 22, 18, 22, "#2a1a0e"); R(b, gx - 7, g.y - 20, 14, 20, "#6b3e1f"); R(b, gx + 3, g.y - 11, 2, 2, "#ffd23f"); if (L.window) { R(b, gx + 18, g.y - 44, 16, 18, "#1d2148"); P2Art.princess(b, gx + 26, g.y - 26, (f >> 4) & 1, true); if (((f / 140) | 0) % 2 === 0) P2Art.bubble(b, gx + 10, g.y - 48, "HELP! HELP!\nSAVE ME!"); } }
       else { R(b, gx - 2, g.y - 20, 2, 20, "#c8c8c8"); R(b, gx, g.y - 20, 12, 8, "#ffd23f"); }
       hookPos().forEach(hk => drawHook(b, hk));
       flames.forEach(fl => fl.kind === "barrel" ? drawBarrel(b, fl) : fl.kind === "crab" ? drawCrab(b, fl, f) : P2Art.flame(b, fl.x, fl.y, f + (fl.x | 0)));
+      if (barge && L.flameSpawn && G.S.mode !== "win") drawBartThrower(b, f);
+      if (barge && L.goal.kind === "princess" && G.S.mode !== "win") drawRailPrincess(b, f);
+    }
+    // Barge +5..+7 goal: a wooden deck hatch with stairs going up to the next deck (Reginald is chasing Bart up through the ship)
+    function drawHatch(b, gx, y, open) {
+      const x = Math.round(gx);
+      // dark stairwell opening
+      R(b, x - 10, y - 15, 20, 15, "#2a1608");
+      R(b, x - 9, y - 14, 18, 14, "#120a04");
+      // wooden steps climbing up and back into the opening (each step narrower and higher)
+      for (let i = 0; i < 4; i++) { const sw = 16 - i * 2, sy = y - 2 - i * 3; R(b, x - sw / 2, sy, sw, 2, "#a8703a"); R(b, x - sw / 2, sy, sw, 1, "#e0a866"); }
+      // side posts
+      R(b, x - 10, y - 15, 2, 15, "#6e4218"); R(b, x + 8, y - 15, 2, 15, "#6e4218");
+      R(b, x - 10, y - 15, 1, 15, "#a8703a");
+      // hatch lid propped open against the back, with iron hinge
+      R(b, x - 11, y - 16, 22, 2, "#6e4218"); R(b, x - 11, y - 16, 22, 1, "#c4843f");
+      const lh = open ? 12 : 9;
+      for (let i = 0; i < lh; i++) { const lx = x + 9 + Math.round(i * 0.25); R(b, lx, y - 16 - i, 3, 1, "#7a4a22"); R(b, lx, y - 16 - i, 1, 1, "#c4843f"); }
+      R(b, x - 11, y - 1, 22, 1, "#d9a066");
+    }
+    // +8 Bart's Rail: Rosabella stands at the rail; Bart (drawn by drawBartThrower) is right beside her
+    function drawRailPrincess(b, f) {
+      const g = L.goal, px = g.x2 - 12;
+      P2Art.princess(b, px, g.y, (f >> 4) & 1, false);
+      if (((f / 120) | 0) % 2 === 0) P2Art.bubble(b, px - 4, g.y - 26, "HELP! HELP!\nSAVE ME!");
+    }
+    // Barnacle Bart up on the Barge, heaving barrels down at Reginald (Joe, voice call Dec 20), classic Donkey Kong style.
+    // He stands just behind L.flameSpawn beside a little stack of barrels, facing the way the barrels roll. Decorative only: no hitbox.
+    const bartRail = () => barge && L.goal.kind === "princess";
+    function bartSpot() {   // where Bart stands: just behind the barrel spawn, or on +8 just left of Rosabella
+      const sp = L.flameSpawn, d = sp[2] || -1;
+      if (bartRail()) return { x: L.goal.x2 - 24, y: sp[1], d };
+      return { x: Math.max(9, Math.min(W - 9, sp[0] - d * 10)), y: sp[1], d };
+    }
+    function drawBartPose(b, bx, y, d, pose, t) {   // pose: idle | up | toss
+      P2Art.bart(b, pose === "toss" && ((t >> 2) & 1) === 1, bx, y, d < 0);
+      if (pose === "up") {   // wind-up: hefts the barrel up in front of him, arms raised
+        drawBarrel(b, { x: bx + d * 3, y: y - 11 });
+        R(b, bx + d * 3 - 6, y - 20, 2, 3, "#1f1f28"); R(b, bx + d * 3 + 5, y - 20, 2, 3, "#1f1f28");
+      } else if (pose === "toss") {   // heaves it forward: out in front, then down onto the deck where it starts rolling
+        const k = Math.min(1, t / 12), tx = bx + d * (4 + 12 * k), ty = y - 11 + 11 * k * k;
+        drawBarrel(b, { x: tx, y: ty, spin: t * 2 });
+        R(b, bx + d * 6 - 1, y - 13, 3, 2, "#1f1f28");
+      }
+    }
+    function drawBartThrower(b, f) {
+      const { x: bx, y, d } = bartSpot();
+      if (bartRail()) {   // barrel stack at the left end of the top deck, by the rail
+        const sx = 183; drawBarrel(b, { x: sx, y }); drawBarrel(b, { x: sx + 1, y: y - 11 });
+      } else {
+        const sx = bx - d * 13;
+        if (sx > 5 && sx < W - 5) { drawBarrel(b, { x: sx - 5, y }); drawBarrel(b, { x: sx + 6, y }); drawBarrel(b, { x: sx + 0.5, y: y - 11 }); }
+      }
+      const windup = spawnT > 0 && spawnT <= 18 && flames.filter(o => o.kind === "barrel").length < Math.max(2, G.K.maxFlames - 1);
+      drawBartPose(b, bx, y, d, bartT < 12 ? "toss" : windup ? "up" : "idle", bartT);
+    }
+    // Barge win scenes (Joe, Dec 20): +5..+7 Bart scrambles up the deck hatch and away; +8 Bart grabs Rosabella and runs off the end of the deck.
+    function drawBargeWin(b, t) {
+      const g = L.goal, gx = (g.x1 + g.x2) / 2, { x: bx, y } = bartSpot();
+      if (bartRail()) {
+        const px = g.x2 - 12;
+        if (t < 26) {   // turns and grabs Rosabella
+          P2Art.bart(b, false, bx + Math.min(1, t / 22) * (px - 5 - bx), y, false);
+          P2Art.princess(b, px, y, true, true);
+        } else {   // carries her off the open left end of the top deck and away down the ship
+          const run = t - 26, x = px - 5 - run * 0.75;
+          const edge = 176, yy = x < edge ? y + Math.min(26, (edge - x) * 0.9) : y;   // hops down off the end
+          if (yy < y + 26) {
+            P2Art.bart(b, (t >> 3) & 1, x, yy, true);
+            b.save(); b.translate(Math.round(x) - 2, Math.round(yy) - 18); b.rotate(Math.PI / 2); P2Art.princess(b, 0, 6, ((t >> 4) & 1) === 1, true); b.restore();
+          }
+        }
+        return;
+      }
+      // +5..+7: Bart dashes to the hatch and scrambles up the stairs into it
+      const tx = gx, k = Math.min(1, t / 45);
+      b.save(); b.beginPath(); b.rect(0, 21, W, Math.max(0, y - 21)); b.clip();   // inside the hatch he disappears up the stairwell
+      if (t < 45) { const x = bx + (tx - bx) * k; P2Art.bart(b, (t >> 3) & 1, x, y, tx < bx); }
+      else if (t < 100) { const up = (t - 45) / 55; P2Art.bart(b, (t >> 2) & 1, tx, y - up * 17, false); }
+      b.restore();
     }
     function drawBarrel(b, fl) {
       const x = Math.round(fl.x), y = Math.round(fl.y), k = ((Math.floor((fl.spin || 0) / 2) % 4) + 4) % 4;
@@ -274,7 +356,10 @@ const P2Climb = (() => {
       knobs: Object.assign({}, DEF), rex,
       respawn, update, drawWorld, drawRex,
       hud: b => P2Art.hudClock(b, G.K.timeLimit - clock / 60),
-      drawWin: (b, t) => { if (L.winBubble && t < 200) P2Art.bubble(b, 112, 90, L.winBubble); },
+      drawWin: (b, t) => {
+        if (barge && L.flameSpawn) drawBargeWin(b, t);
+        if (L.winBubble && t < 200) P2Art.bubble(b, bartRail() ? 150 : 112, bartRail() ? 70 : 90, L.winBubble);
+      },
       coinTotal: () => coinList.length,
       api: GG => (P2Art.useHero(GG), { applyCollected(list) { (list || []).forEach(i => got.add(i)); GG.S.coins = got.size; }, get flames() { return flames; }, getFlames() { return flames; }, get clock() { return clock; }, teleport(x, y) { rex.x = x; rex.y = y; rex.state = "air"; rex.vy = 0; } })
     });
@@ -317,11 +402,13 @@ function p2ClimbLayout(t, o) {
 const W2_CL = 224;
 const P2_CLIMB_SKIN = { barge: { scene: "barge", sky: ["#0d1a33", "#14284a", "#1d3a60"] }, lighthouse: { scene: "lighthouse", sky: ["#1a1d28", "#22262f"] }, spire: { scene: "spire", sky: ["#1a1424", "#221a2e"], clear: "#1a1424" } };
 const P2_CLIMB_LAYOUTS = {};
-[["barge", 2, [["hull", "Barnacle Hull", { crabs: [[70, 198, 1], [150, 114, -1]] }], ["pulley", "Pulley Crates", { crabs: [[40, 198, 1], [180, 114, -1]], hooks: [{ px: 160, py: 118, len: 24, amp: 0.95, period: 170 }] }], ["bounce", "Rigging Nets", { mirror: true, crabs: [[60, 198, 1], [170, 72, -1]] }], ["gauntlet", "Bart's Rail", { goalKind: "princess", winBubble: "HAR HAR! FAREWELL,\nBEARD-FACE!", crabs: [[60, 240, 1], [40, 156, -1]], hooks: [{ px: 100, py: 160, len: 24, amp: 0.95, period: 160 }] }]], { maxList: [3, 4, 4, 5], flameSpeed: 0.6, flameStep: 0.04, flameEvery: 240, flameFirst: 60 }],
+[["barge", 2, [["hull", "Barnacle Hull", { crabs: [[70, 198, 1], [150, 114, -1]] }], ["pulley", "Pulley Crates", { crabs: [[40, 198, 1], [180, 114, -1]], hooks: [{ px: 160, py: 118, len: 24, amp: 0.95, period: 170 }] }], ["bounce", "Rigging Nets", { mirror: true, crabs: [[60, 198, 1], [170, 72, -1]] }], ["gauntlet", "Bart's Rail", { goalKind: "princess", flameSpawn: [186, 36, -1], winBubble: "HAR HAR! FAREWELL,\nBEARD-FACE!", crabs: [[60, 240, 1], [40, 156, -1]], hooks: [{ px: 100, py: 160, len: 24, amp: 0.95, period: 160 }] }]], { maxList: [3, 4, 4, 5], flameSpeed: 0.6, flameStep: 0.04, flameEvery: 240, flameFirst: 60 }],
  ["lighthouse", 6, [["hull", "Spiral Stairs", { mirror: true, conveyors: [{ y: 156, x1: 40, x2: 180, dir: 1, flip: 160 }] }], ["bounce", "Gear Room", {}], ["pulley", "Lamp Lifts", { mirror: true, conveyors: [{ y: 240, x1: 30, x2: 190, dir: -1, flip: 140 }] }], ["gauntlet", "The Great Beacon", { goalKind: "beacon", mirror: true, winBubble: "THE BEACON IS LIT!" }]], { maxList: [4, 4, 5, 5], flameSpeed: 0.68, flameStep: 0.04, flameEvery: 210, flameFirst: 60 }],
  ["spire", 10, [["pulley", "Castle Stairwell", { springs: [{ x: 200, y: 240 }] }], ["gauntlet", "The Armory", { mirror: true }], ["bounce", "Bell Ropes", { elev: 0.9 }], ["gauntlet", "The Tower Window", { goalKind: "door", window: true, elev: 0.85, winBubble: "I'M COMING,\nPRINCESS ROSABELLA!" }]], { maxList: [5, 5, 5, 5], flameSpeed: 0.76, flameStep: 0.04, flameEvery: 190, flameFirst: 60, flameClimb: 0.55 }]
 ].forEach(([skin, stop, lvls, kn]) => lvls.forEach(([t, name, o], i) => {
   const { maxList, flameStep, ...baseKn } = kn;
   const key = "p2s" + stop + "l" + (i + 1), knobs = Object.assign({}, baseKn, { timeLimit: [120, 113, 107, 100][i], maxFlames: maxList[i], flameSpeed: +(kn.flameSpeed + flameStep * i).toFixed(3) });
-  P2_CLIMB_LAYOUTS[key] = Object.assign(p2ClimbLayout(t, Object.assign({ title: name, skin: P2_CLIMB_SKIN[skin], seed: stop * 10 + i, knobs }, o)), { stop, level: i + 1, p2: true });
+  const lay8 = p2ClimbLayout(t, Object.assign({ title: name, skin: P2_CLIMB_SKIN[skin], seed: stop * 10 + i, knobs }, o));
+  if (o.flameSpawn) lay8.flameSpawn = o.flameSpawn.slice();
+  P2_CLIMB_LAYOUTS[key] = Object.assign(lay8, { stop, level: i + 1, p2: true });
 }));

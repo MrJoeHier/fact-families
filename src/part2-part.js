@@ -136,7 +136,7 @@ Object.keys(ARCADE_LAYOUTS).filter(k => /^p2/.test(k)).forEach(eng => Object.key
   const L = ARCADE_LAYOUTS[eng][key];
   L.baseTitle = L.baseTitle || L.title; L.title = "Level " + p2Plus(p2LevelNo(L.stop, L.level)) + ": " + L.baseTitle;
   if (L.winLine == null) L.winLine = "";
-  L.awayLines = ["BART GOT", "AWAY!"];
+  L.awayLines = p2BartInLevel(L) ? ["BART GOT", "AWAY!"] : ["TRY", "AGAIN!"];   // Joe (voice, Dec 20): "Bart got away" only where Bart is on screen
   if (L.level === 4) L.cardText = P2_CARD[L.stop - 1];
 }));
 { const start0 = BGM.start; BGM.start = function (name, spd) { return start0.call(this, String(name || "").replace(/^p2/, ""), spd); }; }
@@ -162,13 +162,18 @@ Object.keys(ARCADE_LAYOUTS).filter(k => /^p2/.test(k)).forEach(eng => Object.key
     Object.assign(d.style, { left: r.left + "px", width: r.width + "px", height: h + "px", top: Math.max(4, r.top - h - 12) + "px", fontSize: Math.max(15, h * 0.3) + "px" });
   };
 }
-// out of lives in a Part 2 arcade: Bart got away
+// Joe (voice, Dec 20): Bart is on screen on Barnacle Barge +5..+8 (he stands up top throwing barrels) and in the Castle Duel.
+// Other Part 2 levels never draw him, so their loss copy must not say "Bart got away".
+function p2BartInLevel(L) { return !!(L && L.stop === 2); }
+function p2BartAt(stop) { return stop === 2 || stop === E.END_STOP; }
+// out of lives in a Part 2 arcade: "Bart got away" where Bart is on screen, otherwise "Tough break!"
 { const lost0 = arcadeLost;
   arcadeLost = function () {
     if (G.part !== 2) return lost0();
     hold("menu", true); cine(null);
+    const bart = p2BartAt(Progress.J.stop);
     overlay('<div class="kick">' + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + '</div><h1>Out of lives!</h1>' +
-      "<p>Bart got away this time! Back to your math for " + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + " to earn more lives.</p>" +
+      "<p>" + (bart ? "Bart got away this time!" : "Tough break!") + " Back to your math for " + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + " to earn more lives.</p>" +
       '<div class="btnrow"><button class="big secondary" data-act="map">Map</button><button class="big primary" data-act="stop">Math minute ▶</button></div>', "arclose");
   };
   const lvrex0 = lvRexDraw;
