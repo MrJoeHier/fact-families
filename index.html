@@ -12060,7 +12060,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "be61e1b56ec5"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "fd06a3a58e46"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
@@ -12208,11 +12208,35 @@ Object.assign(ARC_CTRL, {
   p2runner: { btn: "JUMP", duck: true, hint: "← → run · Space or ↑ jump · ↓ duck (run + ↓ = slide) · P pause" },
   p2cave: { dig: true, hint: "Arrows / WASD move · Z or Q dig left · X or E dig right · Space dig ahead · ↓ on a trapdoor drops · P pause" }
 });
+// Joe (voice, Dec 20): "Don't just say Bart got away every time. Be more creative... move the story along."
+// Each Part 2 landmark gets its own short out-of-lives line; the big yellow letters on the frozen playfield match it.
+// Barnacle Barge +5..+8: Bart stands up top throwing barrels, so the Barge lines mention him and his barrels.
+const P2_LOST = {
+  1: "Those harbor waters got rough!",
+  2: "Bart's barrels pushed you back!",
+  3: "Those icy floes got the best of you!",
+  4: "The snowstorm caught up on the ridge!",
+  5: "Bart's vault guards cornered you!",
+  6: "The storm blew you back down the lighthouse!",
+  7: "Those glowing wisps led you astray in the marsh!",
+  8: "The canyon ledge gave way!",
+  9: "The dungeon guards blocked the hall!",
+  10: "So close to the tower window!"
+};
+const P2_LOST_RAIL = "Bart slipped down the rail with Rosabella!";   // +8 Bart's Rail
+const P2_LOST_BANNER = { 1: ["ROUGH", "WATERS!"], 2: ["BART'S", "BARRELS!"], 3: ["ICY", "FLOES!"], 4: ["SNOWSTORM!"], 5: ["VAULT", "GUARDS!"],
+  6: ["STORM", "WINDS!"], 7: ["LOST IN", "THE MARSH!"], 8: ["LEDGE", "GAVE WAY!"], 9: ["DUNGEON", "GUARDS!"], 10: ["SO", "CLOSE!"] };
+const P2_LOST_RAIL_BANNER = ["BART", "SLIPPED!"];
+const P2_DUEL_LOST = ["Bart dodged across the Great Hall!", "Bart scrambled up the staircase!", "Bart slipped along the castle wall!", "Bart bolted toward the drawbridge!"];
+const P2_DUEL_LOST_BANNER = [["BART", "DODGED!"], ["UP THE", "STAIRS!"], ["ALONG", "THE WALL!"], ["TO THE", "BRIDGE!"]];
+function p2LostLine(stop, level) { stop = stop || 1; level = Math.max(1, level || 1); if (stop === 2 && level === 4) return P2_LOST_RAIL; return P2_LOST[stop] || "Tough break!"; }
+function p2AwayLines(stop, level) { stop = stop || 1; level = Math.max(1, level || 1); if (stop === 2 && level === 4) return P2_LOST_RAIL_BANNER; return P2_LOST_BANNER[stop] || ["TRY", "AGAIN!"]; }
+function p2DuelLostLine(level) { return P2_DUEL_LOST[Math.max(1, Math.min(4, level || 1)) - 1]; }
 Object.keys(ARCADE_LAYOUTS).filter(k => /^p2/.test(k)).forEach(eng => Object.keys(ARCADE_LAYOUTS[eng]).forEach(key => {
   const L = ARCADE_LAYOUTS[eng][key];
   L.baseTitle = L.baseTitle || L.title; L.title = "Level " + p2Plus(p2LevelNo(L.stop, L.level)) + ": " + L.baseTitle;
   if (L.winLine == null) L.winLine = "";
-  L.awayLines = p2BartInLevel(L) ? ["BART GOT", "AWAY!"] : ["TRY", "AGAIN!"];   // Joe (voice, Dec 20): "Bart got away" only where Bart is on screen
+  L.awayLines = p2AwayLines(L.stop, L.level);   // Joe (voice, Dec 20): story lines per landmark instead of "Bart got away" every time
   if (L.level === 4) L.cardText = P2_CARD[L.stop - 1];
 }));
 { const start0 = BGM.start; BGM.start = function (name, spd) { return start0.call(this, String(name || "").replace(/^p2/, ""), spd); }; }
@@ -12238,18 +12262,13 @@ Object.keys(ARCADE_LAYOUTS).filter(k => /^p2/.test(k)).forEach(eng => Object.key
     Object.assign(d.style, { left: r.left + "px", width: r.width + "px", height: h + "px", top: Math.max(4, r.top - h - 12) + "px", fontSize: Math.max(15, h * 0.3) + "px" });
   };
 }
-// Joe (voice, Dec 20): Bart is on screen on Barnacle Barge +5..+8 (he stands up top throwing barrels) and in the Castle Duel.
-// Other Part 2 levels never draw him, so their loss copy must not say "Bart got away".
-function p2BartInLevel(L) { return !!(L && L.stop === 2); }
-function p2BartAt(stop) { return stop === 2 || stop === E.END_STOP; }
-// out of lives in a Part 2 arcade: "Bart got away" where Bart is on screen, otherwise "Tough break!"
+// out of lives in a Part 2 arcade: the landmark's own story line
 { const lost0 = arcadeLost;
   arcadeLost = function () {
     if (G.part !== 2) return lost0();
     hold("menu", true); cine(null);
-    const bart = p2BartAt(Progress.J.stop);
     overlay('<div class="kick">' + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + '</div><h1>Out of lives!</h1>' +
-      "<p>" + (bart ? "Bart got away this time!" : "Tough break!") + " Back to your math for " + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + " to earn more lives.</p>" +
+      "<p>" + esc(p2LostLine(Progress.J.stop, Progress.J.level || 1)) + " Back to your math for " + esc(questLevelLabel(Progress.J.stop, Progress.J.level || 1)) + " to earn more lives.</p>" +
       '<div class="btnrow"><button class="big secondary" data-act="map">Map</button><button class="big primary" data-act="stop">Math minute ▶</button></div>', "arclose");
   };
   const lvrex0 = lvRexDraw;
@@ -12475,7 +12494,7 @@ function p2BikeStart(test, scr) {
   duelOut = function () {
     if (G.part !== 2 || DUELT) return out0();
     duelStop(); hold("menu", true);
-    afterSafe(() => overlay('<div class="kick">' + esc(questLevelLabel(E.END_STOP, Progress.J.level || 1)) + '</div><h1>Out of lives!</h1><p>Bart got away this time. A math minute earns more lives, then the duel starts over at ' + esc(questLevelLabel(E.END_STOP, 1)) + '.</p>' +
+    afterSafe(() => overlay('<div class="kick">' + esc(questLevelLabel(E.END_STOP, Progress.J.level || 1)) + '</div><h1>Out of lives!</h1><p>' + esc(p2DuelLostLine(Progress.J.level || 1)) + ' A math minute earns more lives, then the duel starts over at ' + esc(questLevelLabel(E.END_STOP, 1)) + '.</p>' +
       '<div class="btnrow"><button class="big secondary" data-act="map">Map</button><button class="big primary" data-act="stop">Math minute ▶</button></div>', "duelout"));
   };
   duelTestEnd = function (won) {
@@ -12490,6 +12509,7 @@ function p2BikeStart(test, scr) {
     const D = G.D; if (!t || !D || !D.p2) return t;
     if (D.bike) return String(t).replace("Pete strikes!", "Rex rolls back!").replace("Pete steps back.", "Up the hill!").replace("🤸 Flip! 3 in a row, fast!", "🚴 Wheelie! 3 fast in a row!").replace("🌀 Spin move!", "🚴 Pedal power!")
       .replace("⚔️ Strike!", "🚴 Pedal!").replace("🛡️ Clash!", "Holding steady").replace("pushes Pete back", "moves you up").replace(/Pete/g, "the hill").replace(/Rex/g, "Rex");
+    if (t === "Pete got away this time!") return p2DuelLostLine(D.lv || Progress.J.level || 1);
     return String(t).replace(/Pirate Pete/g, "Barnacle Bart").replace(/Pete/g, "Bart").replace(/Rex/g, "Reginald").replace(/the lagoon/g, "the moat").replace("tumbled down the hill", "tumbled down");
   };
   setMsg = function (t, cls) { return msg0(words(t), cls); };
@@ -12501,7 +12521,7 @@ function p2BikeStart(test, scr) {
     K.SPR = Object.assign({}, S0, { cap: P2Art.BART, capRun: P2Art.BART_RUN, parrot: ["."], parrot2: ["."], hat: ["rrrrr", ".rrr."] });
     K.spr = (b, s, x, y, flip, pal) => spr0(b, s, x, y, flip, isBart(s) ? P2Art.BART_PAL : s === K.SPR.hat ? { r: "#c0392b" } : pal);
     K.paintRex = (c, s, x, y, flip, opt) => P2Art.heroSprite(c, s, x, y, flip, Object.assign({ noHand: true }, opt || {}));
-    K.drawAwayTitle = (b, W, t, H) => away0(b, W, t, H, ["BART GOT", "AWAY!"]);
+    K.drawAwayTitle = (b, W, t, H) => { const D = G.D; away0(b, W, t, H, D && D.bike ? ["TRY", "AGAIN!"] : P2_DUEL_LOST_BANNER[Math.max(1, Math.min(4, (D && D.lv) || Progress.J.level || 1)) - 1]); };
     duelBubble = (b, x, y, text) => bub0(b, x, y, /MOTHER/.test(text || "") ? "HAR HAR! BACK TO\nYER CABIN, LAD!" : /RUBY/.test(text || "") ? "" : text);
     duelLabel = (b, text, y, col, small) => lab0(b, String(text).replace("PETE", "BART"), y, col, small);
     try { draw0(); } finally { K.SPR = S0; K.spr = spr0; K.paintRex = paint0; K.drawAwayTitle = away0; duelBubble = bub0; duelLabel = lab0; }
