@@ -21,7 +21,18 @@ const P2Crossing = (() => {
       return out;
     }
     const isWater = l => boat ? (!l || l.kind !== "goal") : !!(l && l.kind === "water");
+    // slippery ice (Frostbite Strait): a left/right tap while riding a floe is a small counter-nudge (ICE_NUDGE px, no grid snap),
+    // not a full tile hop, moves him at once (still riding the floe), and starts no new slide, so a player can stay centered on the floe (Joe, Dec 20)
+    const ICE_NUDGE = 6;
     function startHop(dc, dr) {
+      const lc = lane(rex.row);
+      if (dc && !dr && !boat && lc && lc.slip && lc.kind === "water") {
+        const nx = rex.x + dc * ICE_NUDGE;
+        if (nx < 4 || nx > W - 4) { G.sfx("bump"); return; }
+        // instant step (no hop): while airborne a hop would not ride the floe, so the floe could slide out from under him
+        rex.lastDx = dc; rex.x = nx; rex.face = dc; G.sfx("hop"); rex.slide = 0;
+        return;
+      }
       const nr = rex.row + dr, nx = rex.x + dc * T;
       if (nr < 0 || nr >= rows || nx < 4 || nx > W - 4) { G.sfx("bump"); return; }
       const tcol = Math.round((nx - 8) / T);
@@ -280,21 +291,24 @@ const P2_CROSSING_LAYOUTS = {};
       { row: 1, items: [it("ship", 4, 3, 125, 0.8, -1, 50)] }
     ], coins: [{ row: 9, col: 5 }, { row: 5, col: 10 }, { row: 1, col: 4 }], hint: "DODGE THE CANNONBALLS! CLIMB THE LADDER!", knobs: { timeLimit: 58, speedMul: 1.1 }, winBubble: "BART'S SHIP! TIME TO CLIMB ABOARD!" });
     // Frostbite Strait: hop drifting ice floes (slippery), fight sideways arctic currents, dodge sliding seals on the snow banks
-  const frost = (lv, title, sp) => add(3, lv, { title, skin: sk.frost, goal: { cols: [4, 9] },
+  // FF-117 (Joe: "+9 is way too easy"): +9 now opens harder: shorter floes (2-3 tiles) with wider gaps, faster lanes that
+  // alternate directions, arctic currents on three lanes from +9 on, every water lane slippery, and a brisker clock.
+  // +10..+12 step up from the new +9. Left/right on a floe is a small nudge (see startHop), so shorter floes stay controllable.
+  const frost = (lv, title, sp, tl) => add(3, lv, { title, skin: sk.frost, goal: { cols: [4, 9] },
     lanes: [
-      { row: 13, kind: "safe" }, { row: 12, kind: "land", items: [it("seal", 2, 2, 140, 0.55 * sp, 1, 0)] },
-      { row: 11, kind: "water", items: [it("floe", 3, 3, 90, 0.4 * sp, -1, 0)], slip: true },
-      { row: 10, kind: "water", items: [it("floe", 2, 3, 85, 0.55 * sp, 1, 20)], current: lv >= 2 ? 0.15 : 0 },
-      { row: 9, kind: "water", items: [it("floe", 4, 2, 130, 0.35 * sp, -1, 40)], slip: true },
-      { row: 8, kind: "water", items: [it("floe", 3, 3, 95, 0.48 * sp, 1, 15)], slip: true }, { row: 7, kind: "land", items: [it("seal", 2, 2, 120, 0.7 * sp, -1, 30)] },
-      { row: 6, kind: "water", items: [it("floe", 3, 3, 95, 0.5 * sp, 1, 0)], current: -0.18 * (lv >= 3 ? 1.4 : 1) },
-      { row: 5, kind: "water", items: [it("floe", 2, 3, 80, 0.62 * sp, -1, 10)], slip: true },
-      { row: 4, kind: "water", items: [it("floe", 3, 2, 120, 0.45 * sp, 1, 70)], current: lv >= 2 ? 0.2 : 0 },
-      { row: 3, kind: "safe" }, { row: 2, kind: "land", items: [it("seal", 2, lv >= 3 ? 3 : 2, 100, 0.8 * sp, 1, 50)] },
-      { row: 1, kind: "water", items: [it("floe", 3, 3, 90, 0.55 * sp, -1, 30)], slip: lv >= 3 }
+      { row: 13, kind: "safe" }, { row: 12, kind: "land", items: [it("seal", 2, lv >= 4 ? 3 : 2, 120, 0.70 * sp, 1, 0)] },
+      { row: 11, kind: "water", items: [it("floe", 2, 3, 100, 0.58 * sp, -1, 0)], slip: true },
+      { row: 10, kind: "water", items: [it("floe", 3, 3, 110, 0.68 * sp, 1, 20)], current: 0.12 + 0.02 * (lv - 1), slip: true },
+      { row: 9, kind: "water", items: [it("floe", 2, 3, 105, 0.52 * sp, -1, 40)], slip: true },
+      { row: 8, kind: "water", items: [it("floe", 2, 3, 100, 0.64 * sp, 1, 15)], slip: true }, { row: 7, kind: "land", items: [it("seal", 2, lv >= 3 ? 3 : 2, 105, 0.82 * sp, -1, 30)] },
+      { row: 6, kind: "water", items: [it("floe", 3, 3, 110, 0.64 * sp, -1, 0)], current: -0.20 * (1 + 0.08 * (lv - 1)), slip: true },
+      { row: 5, kind: "water", items: [it("floe", 2, 3, 95, 0.74 * sp, 1, 10)], slip: true },
+      { row: 4, kind: "water", items: [it("floe", 3, 2, 140, 0.58 * sp, -1, 70)], current: 0.15 + 0.03 * (lv - 1), slip: true },
+      { row: 3, kind: "land", items: [it("seal", 2, lv >= 4 ? 3 : 2, 120, 0.70 * sp, -1, 20)] }, { row: 2, kind: "land", items: [it("seal", 2, lv >= 3 ? 3 : 2, 100, 0.90 * sp, 1, 50)] },
+      { row: 1, kind: "water", items: [it("floe", 2, 3, 100, 0.68 * sp, -1, 30)], slip: true }
     ], coins: [{ row: 8, col: 2 }, { row: 3, col: 12 }, { row: 13, col: 1 }], hint: lv === 1 ? "RIDE THE SLIPPERY ICE FLOES!" : lv === 2 ? "WATCH THE CURRENTS!" : "",
-    knobs: { timeLimit: [60, 57, 53, 50][lv - 1] }, winBubble: lv === 4 ? "THE PILOT SAYS: BART WENT\nUP GLACIER RIDGE!" : "" });
-  frost(1, "Drifting Floes", 1.04); frost(2, "Slippery Ice", 1.15); frost(3, "Arctic Currents", 1.32); frost(4, "The Far Bank", 1.5);
+    knobs: { timeLimit: tl }, winBubble: lv === 4 ? "THE PILOT SAYS: BART WENT\nUP GLACIER RIDGE!" : "" });
+  frost(1, "Drifting Floes", 1.00, 52); frost(2, "Slippery Ice", 1.06, 50); frost(3, "Arctic Currents", 1.12, 48); frost(4, "The Far Bank", 1.18, 46);
   // Lantern Marsh: dark! only the sweeping beam (and Reginald's lantern) lights the lanes; logs, lily pads that sink, gators, will-o'-wisps;
   // pull the sluice lever halfway across to open the dock
   const marsh = (lv, title, sp) => add(7, lv, { title, skin: sk.marsh, goal: { cols: [6, 7] }, switch: { row: 7, col: lv % 2 ? 2 : 11 }, beam: { band: 4 - (lv >= 3 ? 1 : 0), period: 320 - lv * 20 },

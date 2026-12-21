@@ -106,9 +106,34 @@ with sync_playwright() as p:
           });
           return { frost: get(3), marsh: get(7) };
         }""")
-        check(all(len(x["safe"]) == 2 and x["r8Active"] for x in cr["frost"]), "Frostbite has 2 safe rows and active row 8 (%s)" % [x["safe"] for x in cr["frost"]])
+        check(all(x["safe"] == [13] and x["r8Active"] for x in cr["frost"]), "Frostbite has 1 safe row (start bank; the row 3 rest bank is now a seal lane) and active row 8 (%s)" % [x["safe"] for x in cr["frost"]])
         check(all(len(x["safe"]) == 2 and x["r8Active"] for x in cr["marsh"]), "Marsh has 2 safe rows and active row 8 (%s)" % [x["safe"] for x in cr["marsh"]])
-        check([x["tl"] for x in cr["frost"]] == [60, 57, 53, 50], "Frostbite clocks = [60,57,53,50]")
+        check([x["tl"] for x in cr["frost"]] == [52, 50, 48, 46], "Frostbite clocks = [52,50,48,46] (FF-117: +9 harder)")
+        # FF-117: +9 opens harder (short 2-tile floes, currents and slip on every water lane from +9), and +10..+12 never ease off
+        fr = ev("""() => [1,2,3,4].map(l => { const L = __FF.ARCADE_LAYOUTS.p2crossing['p2s3l'+l]; const w = L.lanes.filter(x => x.kind === 'water');
+          return { water: w.length, short: w.filter(x => x.items[0].len === 2).length, slip: w.filter(x => x.slip).length, cur: w.filter(x => x.current).length,
+                   curSum: +w.reduce((s, x) => s + Math.abs(x.current || 0), 0).toFixed(3), seals: L.lanes.filter(x => x.kind === 'land').reduce((s, x) => s + x.items[0].count, 0),
+                   spd: +w.reduce((s, x) => s + x.items[0].speed, 0).toFixed(3), r3: L.lanes.find(x => x.row === 3).kind }; })""")
+        check(fr[0]["short"] >= 5 and fr[0]["slip"] == fr[0]["water"] and fr[0]["cur"] >= 3 and fr[0]["r3"] == "land", "+9 is the harder opener: %s" % fr[0])
+        check(all(fr[i + 1]["spd"] > fr[i]["spd"] and fr[i + 1]["curSum"] >= fr[i]["curSum"] and fr[i + 1]["short"] >= fr[i]["short"] and fr[i + 1]["seals"] >= fr[i]["seals"] for i in range(3)),
+              "+10..+12 step up from +9 (speed, currents, short floes, seals never drop): %s" % fr)
+        # FF-117: left/right on a slippery floe is a small 6 px nudge (was a full 16 px tile hop + snap + new slide), banks still hop a full tile
+        for lv in (1, 2, 3, 4):
+            nd = ev("""(lv) => { __FF.arcCleanup && __FF.arcCleanup(); __FF.p2.p2PlayTest(3, lv); __FF.arc.pause(); const a = __FF.arc; let k = 0; while (a.S.mode !== 'play' && k++ < 400) a.stepOnly(1);
+              let n = 0, f = null; while (n++ < 1500) { f = a.laneItems(11).find(it => it.x + it.len / 2 > 90 && it.x + it.len / 2 < 134); if (f) break; a.stepOnly(1); }
+              a.place(0, 11); a.rex.x = f.x + f.len / 2; a.rex.slide = 0; a.rex.lastDx = 0;
+              const fl = () => a.laneItems(11).find(it => a.rex.x >= it.x - 10 && a.rex.x <= it.x + it.len + 10);
+              const rel = () => { const g = fl(); return g ? a.rex.x - g.x : null; };
+              const on = () => a.laneItems(11).some(it => a.rex.x >= it.x + 3 && a.rex.x <= it.x + it.len - 3);
+              const r0 = rel(); a.input.tap = 'left'; a.stepOnly(1); const dl = rel() - r0; const hopL = a.rex.hop;
+              const r1 = rel(); a.input.tap = 'right'; a.stepOnly(1); const dr = rel() - r1;
+              // counter the landing slide: slide toward the floe's drift, then two nudges the other way
+              a.rex.slide = 16; a.rex.slideDir = f.vx < 0 ? -1 : 1; const rc = rel();
+              for (let i = 0; i < 16; i++) { if (i === 2 || i === 6) a.input.tap = f.vx < 0 ? 'right' : 'left'; a.stepOnly(1); if (a.S.mode !== 'play') break; }
+              return { dl: +dl.toFixed(2), dr: +dr.toFixed(2), hopL, on: on() && a.S.mode === 'play', counterShift: +(rel() - rc).toFixed(1), mode: a.S.mode }; }""", lv)
+            check(abs(nd["dl"] + 6) < 0.01 and abs(nd["dr"] - 6) < 0.01 and not nd["hopL"] and nd["on"], "+%d: left/right tap on a floe nudges 6 px and stays on the floe (%s)" % (lv + 8, nd))
+        bk = ev("""() => { __FF.arcCleanup && __FF.arcCleanup(); __FF.p2.p2PlayTest(3, 1); __FF.arc.pause(); const a = __FF.arc; let k = 0; while (a.S.mode !== 'play' && k++ < 400) a.stepOnly(1); const x0 = a.rex.x; a.input.tap = 'left'; a.stepOnly(1); a.stepOnly(10); return +(a.rex.x - x0).toFixed(1); }""")
+        check(bk == -16, "start bank: left tap still hops a full tile (%s)" % bk)
         check([x["tl"] for x in cr["marsh"]] == [70, 66, 62, 58], "Marsh clocks = [70,66,62,58]")
         check(cr["frost"][0]["r11Slip"], "Slippery floes active on Level 54")
         check(cr["frost"][0]["s12"] > 0.56 and cr["marsh"][0]["s12"] > 0.41, "Frostbite & Marsh speeds boosted (%s, %s)" % (cr["frost"][0]["s12"], cr["marsh"][0]["s12"]))
