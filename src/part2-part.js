@@ -28,7 +28,7 @@ const P2_STORY = [
 const P2_END_STORY = "Bart is waiting in the castle with his sword. Duel him through the castle and set Rosabella free!";
 // the win card line after each landmark's 4th level
 const P2_CARD = [
-  "Reginald tied up the rowboat at the Barnacle Barge.", "Bart cut the line! Reginald grabbed the logbook and dove into a lifeboat.", "The ice pilot pointed up the ridge.",
+  "Reginald tied up the rowboat at the Barnacle Barge.", "Bart grabbed Rosabella and escaped in a lifeboat toward Frostbite Strait! Reginald grabbed a spare boat to chase them.", "The ice pilot pointed up the ridge.",
   "Wheee! Down the ice chute!", "The top hatch opened at the foot of the lighthouse.", "The beacon is lit! Zip-line down!", "The hermit gave Reginald a skiff and a tip.",
   "Down through the dungeon grate!", "A trapdoor opened into the Cinder Spire!", "Rosabella is at the tower window! On to the castle!"
 ];

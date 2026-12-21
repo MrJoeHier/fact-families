@@ -35,7 +35,8 @@ const P2Climb = (() => {
       const K = G.K;
       const nb = flames.filter(f => f.kind === "barrel").length;
       // anti-clumping: a new patroller waits a moment if its spawn deck already has 2
-      const spawnFull = !barge && L.flameSpawn && flames.filter(o => o.kind !== "barrel" && o.st === "walk" && Math.abs(o.y - L.flameSpawn[1]) < 0.6).length >= 2;
+      // Barge: Bart holds the next barrel while the top two rows already have 2 hazards (barrels now zig-zag down, so they stay up top longer)
+      const spawnFull = L.flameSpawn && (barge ? flames.filter(o => o.y <= 72.5).length >= 2 : flames.filter(o => o.kind !== "barrel" && o.st === "walk" && Math.abs(o.y - L.flameSpawn[1]) < 0.6).length >= 2);
       if (spawnT > 0) spawnT--;
       if (spawnT <= 0 && spawnFull) spawnT = 30;
       else if (spawnT <= 0 && (barge ? nb < Math.max(2, K.maxFlames - 1) : flames.length < K.maxFlames) && L.flameSpawn) { spawnT = K.flameEvery; const sp = L.flameSpawn; flames.push({ x: sp[0], y: sp[1], dir: sp[2] || -1, st: "walk", cool: 30, kind: barge ? "barrel" : "flame" }); if (barge) bartT = 0; G.sfx("throw"); }
@@ -81,21 +82,29 @@ const P2Climb = (() => {
     // rolling wooden barrel: rolls along a deck, sometimes rolls down a ladder, drops off open deck edges onto the deck below,
     // and on the bottom deck rolls off the open end and away (so fresh barrels keep coming and nothing piles up on top)
     const belowAt = (x, y) => statics.filter(s => s.y > y + 4 && x >= s.x1 - 1 && x <= s.x2 + 1).sort((a, b) => a.y - b.y)[0];
+    const belowAny = y => statics.filter(s => s.y > y + 4).sort((a, b) => a.y - b.y)[0];   // next deck down anywhere (a barrel that slid off sideways still lands on it)
     function updateBarrel(fl, K) {
       const spd = K.flameSpeed * 1.15;
       if (fl.st === "fall") {
         fl.y += 2.1; fl.spin = (fl.spin || 0) + 1;
-        if (fl.landY != null && fl.y >= fl.landY) { fl.y = fl.landY; fl.st = "walk"; fl.cool = 20; }
+        if (fl.landY != null && fl.y >= fl.landY) { fl.y = fl.landY; fl.st = "walk"; fl.cool = 20;
+          if (fl.edgeDrop) {   // fell off a deck edge: turn around and roll back across this deck (zig-zag down, Donkey Kong style)
+            fl.edgeDrop = false; fl.dir = fl.edgeDir ? -fl.edgeDir : -fl.dir;
+            const lf = floorAt(fl.x, fl.y);
+            if (lf) { if (fl.dir > 0 && fl.x < lf.x1 + 4) fl.x = lf.x1 + 4; if (fl.dir < 0 && fl.x > lf.x2 - 4) fl.x = lf.x2 - 4; }
+          } }
         else if (fl.y > H + 12) fl.dead = true;
         return;
       }
       if (fl.st === "climb") {
         fl.y += K.flameClimb * 1.3; fl.spin = (fl.spin || 0) + 1;
-        if (fl.y >= fl.lad.y2) { fl.y = fl.lad.y2; fl.st = "walk"; fl.cool = 30; fl.dir = G.rng() < 0.5 ? -1 : 1; }
+        if (fl.y >= fl.lad.y2) { fl.y = fl.lad.y2; fl.st = "walk"; fl.cool = 30; fl.dir = G.rng() < 0.5 ? -1 : 1;
+          const lf = floorAt(fl.x, fl.y);   // rolled down a ladder: head the way that lets it roll across this deck, not straight off a nearby edge
+          if (lf) { const room = fl.dir > 0 ? lf.x2 - fl.x : fl.x - lf.x1; if (room < 48) fl.dir = -fl.dir; } }
         return;
       }
       const f = floorAt(fl.x, fl.y);
-      if (!f) { fl.st = "fall"; const b = belowAt(fl.x, fl.y); fl.landY = b ? b.y : null; return; }
+      if (!f) { fl.st = "fall"; fl.edgeDrop = true; fl.edgeDir = fl.dir; const b = belowAt(fl.x, fl.y) || belowAny(fl.y); fl.landY = b ? b.y : null; return; }
       const c = convAt(fl.x, fl.y); fl.x += fl.dir * spd + (c ? convDir(c) * K.convSpd * 0.6 : 0); fl.spin = (fl.spin || 0) + fl.dir;
       const bottom = fl.y >= 236;
       if (fl.x < f.x1 + 2 || fl.x > f.x2 - 2) {
@@ -104,7 +113,7 @@ const P2Climb = (() => {
         if (bottom) { fl.x = edge < 0 ? f.x1 + 2 : f.x2 - 2; fl.dir = -edge; return; }   // bottom deck inner end: turn around
         const b = belowAt(Math.max(2, Math.min(W - 2, fl.x)), fl.y);
         if (!b) { fl.x = edge < 0 ? f.x1 + 2 : f.x2 - 2; fl.dir = -edge; return; }
-        fl.x = Math.max(3, Math.min(W - 3, fl.x)); fl.st = "fall"; fl.landY = b.y; return;   // drops off the deck edge (open side or over the deck below)
+        fl.x = Math.max(3, Math.min(W - 3, fl.x)); fl.st = "fall"; fl.landY = b.y; fl.edgeDrop = true; fl.edgeDir = edge; return;   // drops off the deck edge (open side or over the deck below)
       }
       if (fl.cool) return;
       for (const ld of (L.ladders || [])) {
@@ -152,7 +161,7 @@ const P2Climb = (() => {
         // jump buffering: a jump pressed shortly before landing fires on touchdown
         if ((inp.jumpQ > 0 || inp.jumpTap) && rex.vy > 0) { rex.buf = 6; inp.jumpTap = false; }
         else if (rex.buf > 0) rex.buf--;
-        const y0 = rex.y; rex.vy = Math.min(4, rex.vy + K.grav); rex.y += rex.vy; rex.x = Math.max(4, Math.min(W - 4, rex.x + rex.vx * 0.9)); rex.apex = Math.min(rex.apex, rex.y);
+        const y0 = rex.y; rex.vy = Math.min(4, rex.vy + K.grav); rex.y += rex.vy; rex.x = Math.max(4, Math.min(W - 4, rex.x + rex.vx * 0.9));
         if (rex.vy > 0) {
           const land = surfaces().filter(s => rex.x >= s.x1 - 2 && rex.x <= s.x2 + 2 && y0 <= s.y + 0.8 + Math.max(0, -(s.dy || 0)) && rex.y >= s.y - 0.01).sort((a, b) => a.y - b.y)[0];
           if (land) { rex.y = land.y; rex.state = "ground"; rex.plat = land.id; rex.vy = 0; rex.coyote = 0; if (rex.y - rex.apex > K.fallDie) return die("fall", "OOF!"); if (rex.buf > 0 || inp.jumpQ > 0) { rex.jumpNow = true; } }
@@ -229,7 +238,7 @@ const P2Climb = (() => {
       hookPos().forEach(hk => drawHook(b, hk));
       flames.forEach(fl => fl.kind === "barrel" ? drawBarrel(b, fl) : fl.kind === "crab" ? drawCrab(b, fl, f) : P2Art.flame(b, fl.x, fl.y, f + (fl.x | 0)));
       if (barge && L.flameSpawn && G.S.mode !== "win") drawBartThrower(b, f);
-      if (barge && L.goal.kind === "princess" && G.S.mode !== "win") drawRailPrincess(b, f);
+      if (barge && L.goal.kind === "princess") { drawEscapeRope(b); if (G.S.mode !== "win") drawRailPrincess(b, f); }
     }
     // Barge +5..+7 goal: a wooden deck hatch with stairs going up to the next deck (Reginald is chasing Bart up through the ship)
     function drawHatch(b, gx, y, open) {
@@ -250,7 +259,7 @@ const P2Climb = (() => {
     }
     // +8 Bart's Rail: Rosabella stands at the rail; Bart (drawn by drawBartThrower) is right beside her
     function drawRailPrincess(b, f) {
-      const g = L.goal, px = g.x2 - 12;
+      const g = L.goal, px = 199;
       P2Art.princess(b, px, g.y, (f >> 4) & 1, false);
       if (((f / 120) | 0) % 2 === 0) P2Art.bubble(b, px - 4, g.y - 26, "HELP! HELP!\nSAVE ME!");
     }
@@ -259,7 +268,8 @@ const P2Climb = (() => {
     const bartRail = () => barge && L.goal.kind === "princess";
     function bartSpot() {   // where Bart stands: just behind the barrel spawn, or on +8 just left of Rosabella
       const sp = L.flameSpawn, d = sp[2] || -1;
-      if (bartRail()) return { x: L.goal.x2 - 24, y: sp[1], d };
+      if (bartRail()) return { x: 189, y: sp[1], d: -1 };
+      if (L.bartX != null) return { x: L.bartX, y: sp[1], d: sp[2] || -1 };
       return { x: Math.max(9, Math.min(W - 9, sp[0] - d * 10)), y: sp[1], d };
     }
     function drawBartPose(b, bx, y, d, pose, t) {   // pose: idle | up | toss
@@ -275,8 +285,8 @@ const P2Climb = (() => {
     }
     function drawBartThrower(b, f) {
       const { x: bx, y, d } = bartSpot();
-      if (bartRail()) {   // barrel stack at the left end of the top deck, by the rail
-        const sx = 183; drawBarrel(b, { x: sx, y }); drawBarrel(b, { x: sx + 1, y: y - 11 });
+      if (bartRail()) {   // barrel stack at the right end of the top deck, behind Bart by the escape rope
+        const sx = 197; drawBarrel(b, { x: sx, y }); drawBarrel(b, { x: sx + 1, y: y - 11 });
       } else {
         const sx = bx - d * 13;
         if (sx > 5 && sx < W - 5) { drawBarrel(b, { x: sx - 5, y }); drawBarrel(b, { x: sx + 6, y }); drawBarrel(b, { x: sx + 0.5, y: y - 11 }); }
@@ -284,29 +294,46 @@ const P2Climb = (() => {
       const windup = spawnT > 0 && spawnT <= 18 && flames.filter(o => o.kind === "barrel").length < Math.max(2, G.K.maxFlames - 1);
       drawBartPose(b, bx, y, d, bartT < 12 ? "toss" : windup ? "up" : "idle", bartT);
     }
-    // Barge win scenes (Joe, Dec 20): +5..+7 Bart scrambles up the deck hatch and away; +8 Bart grabs Rosabella and runs off the end of the deck.
+    // Barge win scenes (Joe, Dec 20): +5..+7 Bart scrambles straight up the deck hatch beside him (never past Reginald);
+    // +8 Bart grabs Rosabella, runs to the escape rope over the rail on the right (away from Reginald) and slides down it to his lifeboat.
+    const ROPE_X = 207;
+    let bartDrawX = null;   // Bart's x as last drawn (for QA)
+    function drawEscapeRope(b) {   // wooden pulley on a davit over the right rail, rope dropping down the side of the ship to the lifeboat
+      const x = ROPE_X;
+      R(b, x - 2, 8, 3, 8, "#6e4218"); R(b, x - 9, 8, 12, 2, "#6e4218"); R(b, x - 9, 8, 12, 1, "#a8703a");   // davit arm
+      R(b, x - 3, 10, 5, 5, "#8a6a2a"); R(b, x - 2, 11, 3, 3, "#c8a04a"); R(b, x - 1, 12, 1, 1, "#4a3a1a");   // pulley wheel
+      for (let y = 15; y < 214; y += 4) { R(b, x - 1, y, 2, 3, "#d8bc84"); R(b, x, y + 2, 1, 1, "#a8884e"); }
+      R(b, x - 13, 34, 8, 2, "#6e4218"); R(b, x - 13, 33, 2, 4, "#6e4218");   // rail post at the deck end
+      // lifeboat waiting below
+      R(b, x - 14, 214, 26, 5, "#8a4a22"); R(b, x - 12, 219, 22, 2, "#6e3214"); R(b, x - 14, 214, 26, 1, "#d9a066"); R(b, x - 10, 216, 18, 1, "#3a1c0a");
+    }
     function drawBargeWin(b, t) {
       const g = L.goal, gx = (g.x1 + g.x2) / 2, { x: bx, y } = bartSpot();
       if (bartRail()) {
-        const px = g.x2 - 12;
+        const px = 199;
         if (t < 26) {   // turns and grabs Rosabella
-          P2Art.bart(b, false, bx + Math.min(1, t / 22) * (px - 5 - bx), y, false);
+          const x = bx + Math.min(1, t / 22) * (px - 5 - bx); bartDrawX = x;
+          P2Art.bart(b, false, x, y, false);
           P2Art.princess(b, px, y, true, true);
-        } else {   // carries her off the open left end of the top deck and away down the ship
-          const run = t - 26, x = px - 5 - run * 0.75;
-          const edge = 176, yy = x < edge ? y + Math.min(26, (edge - x) * 0.9) : y;   // hops down off the end
-          if (yy < y + 26) {
-            P2Art.bart(b, (t >> 3) & 1, x, yy, true);
-            b.save(); b.translate(Math.round(x) - 2, Math.round(yy) - 18); b.rotate(Math.PI / 2); P2Art.princess(b, 0, 6, ((t >> 4) & 1) === 1, true); b.restore();
+        } else if (t < 60) {   // carries her right, to the escape rope
+          const x = Math.min(ROPE_X - 1, px - 5 + (t - 26) * 0.6); bartDrawX = x;
+          P2Art.bart(b, (t >> 3) & 1, x, y, false);
+          b.save(); b.translate(Math.round(x) - 2, Math.round(y) - 18); b.rotate(Math.PI / 2); P2Art.princess(b, 0, 6, ((t >> 4) & 1) === 1, true); b.restore();
+        } else {   // slides down the rope over the side into the lifeboat
+          const yy = y + (t - 60) * 1.3; bartDrawX = ROPE_X - 1;
+          if (yy < 214) {
+            P2Art.bart(b, (t >> 3) & 1, ROPE_X - 1, yy, false);
+            b.save(); b.translate(ROPE_X - 3, Math.round(yy) - 18); b.rotate(Math.PI / 2); P2Art.princess(b, 0, 6, ((t >> 4) & 1) === 1, true); b.restore();
           }
         }
         return;
       }
-      // +5..+7: Bart dashes to the hatch and scrambles up the stairs into it
-      const tx = gx, k = Math.min(1, t / 45);
-      b.save(); b.beginPath(); b.rect(0, 21, W, Math.max(0, y - 21)); b.clip();   // inside the hatch he disappears up the stairwell
-      if (t < 45) { const x = bx + (tx - bx) * k; P2Art.bart(b, (t >> 3) & 1, x, y, tx < bx); }
-      else if (t < 100) { const up = (t - 45) / 55; P2Art.bart(b, (t >> 2) & 1, tx, y - up * 17, false); }
+      // +5..+7: Bart scrambles straight up into the hatch right beside him
+      const hx = L.bartX != null ? bx + (gx > bx ? 6 : -6) : bx;   // steps into the hatch mouth right beside him (away from Reginald)
+      const k = Math.min(1, t / 12), x = bx + (hx - bx) * k; bartDrawX = x;
+      b.save(); b.beginPath(); b.rect(0, 0, W, y - 2); b.clip();   // inside the hatch he disappears up the stairwell
+      const up = Math.max(0, t - 8) / 36;
+      if (up < 1.2) P2Art.bart(b, (t >> 2) & 1, x, y - up * 22, false);
       b.restore();
     }
     function drawBarrel(b, fl) {
@@ -361,7 +388,7 @@ const P2Climb = (() => {
         if (L.winBubble && t < 200) P2Art.bubble(b, bartRail() ? 150 : 112, bartRail() ? 70 : 90, L.winBubble);
       },
       coinTotal: () => coinList.length,
-      api: GG => (P2Art.useHero(GG), { applyCollected(list) { (list || []).forEach(i => got.add(i)); GG.S.coins = got.size; }, get flames() { return flames; }, getFlames() { return flames; }, get clock() { return clock; }, teleport(x, y) { rex.x = x; rex.y = y; rex.state = "air"; rex.vy = 0; } })
+      api: GG => (P2Art.useHero(GG), { applyCollected(list) { (list || []).forEach(i => got.add(i)); GG.S.coins = got.size; }, get flames() { return flames; }, getFlames() { return flames; }, get clock() { return clock; }, bartX() { return bartDrawX != null ? bartDrawX : (barge && L.flameSpawn ? bartSpot().x : null); }, teleport(x, y) { rex.x = x; rex.y = y; rex.state = "air"; rex.vy = 0; } })
     });
     respawn();
     return G.api;
@@ -400,9 +427,13 @@ function p2ClimbLayout(t, o) {
   return lay;
 }
 const W2_CL = 224;
+// Barnacle Barge +5..+7 (Joe, Dec 20): the hatch and Bart sit on the far side of the top deck from the ladder Reginald climbs up,
+// so when Reginald reaches the hatch Bart just scrambles straight up it, never running past Reginald.
+// +5 ladder up at x=100, hatch right; +6 ladder up at x=176, hatch left; +7 ladder up at x=24, hatch moved to the right end.
+const BART_SPOTS = { 0: { spawn: [128, 36, -1], bartX: 178, goal: [140, 162] }, 1: { spawn: [96, 36, 1], bartX: 46, goal: [58, 84] }, 2: { spawn: [56, 36, -1], bartX: 106, goal: [76, 100] } };
 const P2_CLIMB_SKIN = { barge: { scene: "barge", sky: ["#0d1a33", "#14284a", "#1d3a60"] }, lighthouse: { scene: "lighthouse", sky: ["#1a1d28", "#22262f"] }, spire: { scene: "spire", sky: ["#1a1424", "#221a2e"], clear: "#1a1424" } };
 const P2_CLIMB_LAYOUTS = {};
-[["barge", 2, [["hull", "Barnacle Hull", { crabs: [[70, 198, 1], [150, 114, -1]] }], ["pulley", "Pulley Crates", { crabs: [[40, 198, 1], [180, 114, -1]], hooks: [{ px: 160, py: 118, len: 24, amp: 0.95, period: 170 }] }], ["bounce", "Rigging Nets", { mirror: true, crabs: [[60, 198, 1], [170, 72, -1]] }], ["gauntlet", "Bart's Rail", { goalKind: "princess", flameSpawn: [186, 36, -1], winBubble: "HAR HAR! FAREWELL,\nBEARD-FACE!", crabs: [[60, 240, 1], [40, 156, -1]], hooks: [{ px: 100, py: 160, len: 24, amp: 0.95, period: 160 }] }]], { maxList: [3, 4, 4, 5], flameSpeed: 0.6, flameStep: 0.04, flameEvery: 240, flameFirst: 60 }],
+[["barge", 2, [["hull", "Barnacle Hull", { crabs: [[70, 198, 1], [150, 114, -1]] }], ["pulley", "Pulley Crates", { crabs: [[40, 198, 1], [180, 114, -1]], hooks: [{ px: 168, py: 116, len: 34, amp: 1.0, period: 170 }] }], ["bounce", "Rigging Nets", { mirror: true, crabs: [[60, 198, 1], [170, 72, -1]] }], ["gauntlet", "Bart's Rail", { goalKind: "princess", flameSpawn: [186, 36, -1], winBubble: "HAR HAR! TO THE\nLIFEBOAT!", crabs: [[60, 240, 1], [40, 156, -1]], hooks: [{ px: 176, py: 158, len: 34, amp: 1.0, period: 160 }] }]], { maxList: [3, 4, 4, 5], flameSpeed: 0.6, flameStep: 0.04, flameEvery: 240, flameFirst: 60 }],
  ["lighthouse", 6, [["hull", "Spiral Stairs", { mirror: true, conveyors: [{ y: 156, x1: 40, x2: 180, dir: 1, flip: 160 }] }], ["bounce", "Gear Room", {}], ["pulley", "Lamp Lifts", { mirror: true, conveyors: [{ y: 240, x1: 30, x2: 190, dir: -1, flip: 140 }] }], ["gauntlet", "The Great Beacon", { goalKind: "beacon", mirror: true, winBubble: "THE BEACON IS LIT!" }]], { maxList: [4, 4, 5, 5], flameSpeed: 0.68, flameStep: 0.04, flameEvery: 210, flameFirst: 60 }],
  ["spire", 10, [["pulley", "Castle Stairwell", { springs: [{ x: 200, y: 240 }] }], ["gauntlet", "The Armory", { mirror: true }], ["bounce", "Bell Ropes", { elev: 0.9 }], ["gauntlet", "The Tower Window", { goalKind: "door", window: true, elev: 0.85, winBubble: "I'M COMING,\nPRINCESS ROSABELLA!" }]], { maxList: [5, 5, 5, 5], flameSpeed: 0.76, flameStep: 0.04, flameEvery: 190, flameFirst: 60, flameClimb: 0.55 }]
 ].forEach(([skin, stop, lvls, kn]) => lvls.forEach(([t, name, o], i) => {
@@ -410,5 +441,7 @@ const P2_CLIMB_LAYOUTS = {};
   const key = "p2s" + stop + "l" + (i + 1), knobs = Object.assign({}, baseKn, { timeLimit: [120, 113, 107, 100][i], maxFlames: maxList[i], flameSpeed: +(kn.flameSpeed + flameStep * i).toFixed(3) });
   const lay8 = p2ClimbLayout(t, Object.assign({ title: name, skin: P2_CLIMB_SKIN[skin], seed: stop * 10 + i, knobs }, o));
   if (o.flameSpawn) lay8.flameSpawn = o.flameSpawn.slice();
+  if (skin === "barge" && BART_SPOTS[i]) { const bs = BART_SPOTS[i]; lay8.flameSpawn = bs.spawn.slice(); if (bs.goal) { lay8.goal.x1 = bs.goal[0]; lay8.goal.x2 = bs.goal[1]; } lay8.bartX = bs.bartX; }
+  if (key === "p2s2l4") lay8.goal.x1 = 178;
   P2_CLIMB_LAYOUTS[key] = Object.assign(lay8, { stop, level: i + 1, p2: true });
 }));
