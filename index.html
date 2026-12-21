@@ -5321,11 +5321,11 @@ const P2Climb = (() => {
       const c = document.createElement("canvas"); c.width = W; c.height = H; const b = c.getContext("2d"), sky = sk.sky || ["#0b1a3a", "#17305e", "#2a4a7a"];
       sky.forEach((col, i) => R(b, 0, i * H / sky.length, W, H / sky.length + 1, col));
       const rnd = ArcadeKit.seeded(L.seed || 7);
-      if (sk.scene === "barge") {   // the side of Bart's barnacle-crusted ship: wet planks, portholes, barnacles; the sea at the bottom
-        for (let y = 20; y < 236; y += 8) { R(b, 0, y, W, 7, (y >> 3) & 1 ? "#5a3a20" : "#4f321b"); R(b, 0, y + 7, W, 1, "#2a1a0e"); }
+      if (sk.scene === "barge") {   // inside Bart's barnacle-crusted ship: hull planks, portholes, barnacles, down to the dark keel timber (no water: we are inside the boat)
+        for (let y = 20; y < H; y += 8) { R(b, 0, y, W, 7, (y >> 3) & 1 ? "#5a3a20" : "#4f321b"); R(b, 0, y + 7, W, 1, "#2a1a0e"); }
         for (let i = 0; i < 70; i++) R(b, rnd() * W, 20 + rnd() * 210, 2, 2, rnd() < 0.5 ? "#c8c8bc" : "#9a9a8e");
         for (const [x, y] of [[40, 50], [184, 92], [56, 176], [170, 210], [112, 134]]) { R(b, x - 6, y - 6, 12, 12, "#2a1a0e"); R(b, x - 4, y - 4, 8, 8, "#9fc8e8"); R(b, x - 3, y - 3, 3, 3, "#e8f6ff"); }
-        R(b, 0, 244, W, 12, "#1f4f7a"); for (let x = 0; x < W; x += 12) R(b, x, 244, 6, 1, "#9fd3ff");
+        R(b, 0, 248, W, H - 248, "rgba(26,14,6,0.35)");   // dark keel timber along the bottom of the hull
       } else if (sk.scene === "lighthouse") {   // inside Stormlight Lighthouse: round stone walls, a stormy window, big brass gears
         for (let y = 16; y < H; y += 10) for (let x = ((y / 10) & 1) * 10 - 10; x < W; x += 20) { R(b, x, y, 19, 9, (x + y) % 3 ? "#5a5e6a" : "#50545e"); }
         for (const [x, y] of [[36, 60], [176, 140]]) { R(b, x - 12, y - 18, 24, 32, "#2a2e38"); R(b, x - 10, y - 16, 20, 28, "#2c3e6b"); R(b, x - 10, y - 4, 20, 16, "#1f2e52"); R(b, x - 1, y - 16, 2, 28, "#2a2e38"); R(b, x - 10, y - 2, 20, 2, "#2a2e38"); }
@@ -11973,7 +11973,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "444967426948"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "b1538a97a6c7"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
