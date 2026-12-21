@@ -8753,7 +8753,7 @@ function showOpMastery(item, then, preview) {
   wrap.className = "opm " + (kind === "grand" ? "" : "opm-" + op + " ") + "opm-" + kind + (still ? " still" : "");   // the grand finale wears its own colors, not the last operation's
   wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-labelledby", "opmhead");
   wrap.innerHTML = '<div class="opmfx" aria-hidden="true"></div><div class="opmstage">' +
-    '<canvas class="opmrex" width="' + OPM_CV.w + '" height="' + OPM_CV.h + '" role="img" aria-label="Pixel Rex doing a victory dance"></canvas>' +
+    '<canvas class="opmrex" width="' + OPM_CV.w + '" height="' + OPM_CV.h + '" role="img" aria-label="Pixel ' + (G.part === 2 ? "Reginald" : "Rex") + ' doing a victory dance"></canvas>' +
     '<div class="opmsym">' + meta.sym + "</div>" +
     '<h1 class="opmhead" id="opmhead">' + esc(meta.title) + "</h1>" +
     (meta.label ? '<p class="opmsub">' + esc(meta.label) + "</p>" : "") +
@@ -8789,6 +8789,17 @@ function paintRexOutfit(c, sprite, x, y, flip, outfit) {   // (x, y) = top-left 
   const K = ArcadeKit, k = REX_OUTFITS[outfit] ? outfit : "default";
   if (sprite === "cheer") K.paintRex(c, opmCheer(), x, y, flip, { outfit: k, sx: -1, sy: -4 }); else K.paintRex(c, K.SPR[sprite], x, y, flip, { outfit: k });
 }
+// Joe pt660u: Part 2's facts-mastered dance is young bearded Reginald in his equipped Part 2 outfit (same drawing path as the Part 2 games,
+// so hair, beard / Yankees mustache-only and the outfit match). The cheer pose is the wide arms-up grid, drawn 1 left and 4 up like Rex's.
+function paintReginaldDance(c, sprite, x, y, flip) {
+  const K = ArcadeKit, k = reginaldOutfit();
+  if (sprite !== "cheer") { P2Art.hero(c, sprite, x, y, flip, { outfit: k }); return; }
+  const s = opmCheer();
+  if (typeof ReginaldWardrobe !== "undefined" && ReginaldWardrobe.dress(c, s, x, y, flip, { outfit: k, sx: -1, sy: -4 })) return;   // any shop outfit
+  K.spr(c, s, x - 1, y - 4, flip, P2Art.HERO_PAL);   // Classic Reginald (the dresser leaves him to P2Art, which doesn't take the cheer offset)
+  K.spr(c, P2Art.BANDANA, x - 1 + (flip ? -1 : 0), y - 1, flip, P2Art.BAND_PAL);
+  if (typeof ReginaldWardrobe !== "undefined" && ReginaldWardrobe.beard) ReginaldWardrobe.beard(c, x, y, flip, null);
+}
 const OPM_CV = { w: 44, h: 34 };
 const OPM_STAR = { add: "#ffd23f", sub: "#9fe8ff", mul: "#ff8cff", div: "#b8ff7a" };
 // the victory pose: the arcade Rex with both arms thrown up above his hat (12 wide, 4 rows taller than "stand"; same head and legs)
@@ -8814,7 +8825,7 @@ function opmDance(cv, op, len) {
     const hop = done ? 0 : Math.round(mv[3] * Math.sin(Math.min(1, ph * 1.4) * Math.PI)), bob = done ? 0 : (ph < 0.5 ? 0 : 1);
     const x = Math.round(W / 2 - 5 + mv[2]), y = floorY - 16 - hop + bob;
     c.fillStyle = "rgba(0,0,0,0.35)"; const sw = Math.max(4, 8 - hop); c.fillRect(W / 2 - sw + mv[2], floorY - 1, sw * 2, 1);   // shadow
-    paintRexOutfit(c, mv[0], x, y, !!mv[1], outfit);
+    if (G.part === 2 && typeof P2Art !== "undefined") paintReginaldDance(c, mv[0], x, y, !!mv[1]); else paintRexOutfit(c, mv[0], x, y, !!mv[1], outfit);   // Joe pt660u: Part 2 dances bearded Reginald in his equipped outfit
     // sparkles that circle on the beat (or a still burst at the end)
     for (let i = 0; i < 4; i++) { const a = (done ? 0.6 : beat * 0.9) + i * Math.PI / 2, rx = 16, ry = 7, sx = Math.round(W / 2 + Math.cos(a) * rx), sy = Math.round(floorY - 17 + Math.sin(a) * ry);
       if (!done && ((k + i) % 2)) continue; c.fillStyle = star; c.fillRect(sx, sy - 1, 1, 3); c.fillRect(sx - 1, sy, 3, 1); c.fillStyle = "#fff"; c.fillRect(sx, sy, 1, 1); }
@@ -12060,7 +12071,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "fd06a3a58e46"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "8f2fb668e520"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
