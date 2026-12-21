@@ -5148,11 +5148,12 @@ const P2Art = (() => {
    CLIMB LADDERS after him. Floors are one-way girders (you can pass up through them, never fall through). Field 224 x 256. ===== */
 const P2Climb = (() => {
   const W = 224, H = 256;
-  const DEF = { walk: 0.95, climbSpd: 0.75, grav: 0.18, jumpV: -2.3, springV: -5.75, fallDie: 58, timeLimit: 120, flameSpeed: 0.6, flameClimb: 0.45, flameEvery: 240, maxFlames: 3, flameFirst: 60, convSpd: 0.55 };
+  const DEF = { walk: 0.95, climbSpd: 0.75, grav: 0.175, jumpV: -2.85, springV: -5.75, fallDie: 58, timeLimit: 120, flameSpeed: 0.6, flameClimb: 0.45, flameEvery: 240, maxFlames: 3, flameFirst: 60, convSpd: 0.55 };
   const ease = (a, b, f, per, ph) => a + (b - a) * (0.5 - 0.5 * Math.cos(2 * Math.PI * ((f + (ph || 0)) % per) / per));
   function create(canvas, layout, opts) {
-    const L = layout, sk = L.skin || {}, rex = { x: L.start.x, y: L.start.y, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, plat: null, apex: 0, lad: null };
+    const L = layout, sk = L.skin || {}, rex = { x: L.start.x, y: L.start.y, vx: 0, vy: 0, state: "ground", face: 1, anim: 0, inv: 0, plat: null, apex: 0, lad: null, coyote: 0, buf: 0 };
     let G, clock = 0, flames = [], spawnT = 0, springsT = {}, got = new Set();
+    const barge = sk.scene === "barge";   // Barnacle Barge: rolling barrels + deck crabs (+ swaying cargo hooks) instead of lantern flames
     const coinList = (L.coins || []).map((c, i) => ({ x: c[0], y: c[1], i }));
     const statics = L.floors.map((f, i) => ({ id: "f" + i, y: f[0], x1: f[1], x2: f[2] }));
     function movers(f) {
@@ -5168,35 +5169,98 @@ const P2Climb = (() => {
     const convAt = (x, y) => (L.conveyors || []).find(c => Math.abs(c.y - y) < 0.6 && x >= c.x1 && x <= c.x2);
     const floorAt = (x, y) => statics.find(s => Math.abs(s.y - y) < 0.6 && x >= s.x1 - 1 && x <= s.x2 + 1);
     function respawn() {
-      Object.assign(rex, { x: L.start.x, y: L.start.y, vx: 0, vy: 0, state: "ground", face: 1, plat: null, lad: null, apex: L.start.y });
+      Object.assign(rex, { x: L.start.x, y: L.start.y, vx: 0, vy: 0, state: "ground", face: 1, plat: null, lad: null, apex: L.start.y, coyote: 0, buf: 0 });
       const f0 = surfaces().find(s => Math.abs(s.y - rex.y) < 0.6 && rex.x >= s.x1 && rex.x <= s.x2); rex.plat = f0 ? f0.id : null;
       flames = []; spawnT = G ? G.K.flameFirst : DEF.flameFirst; clock = 0;
-      (L.flames || []).forEach(f => flames.push({ x: f[0], y: f[1], dir: f[2] || 1, st: "walk", cool: 0 }));
+      (L.flames || []).forEach(f => flames.push({ x: f[0], y: f[1], dir: f[2] || 1, st: "walk", cool: 0, kind: "flame" }));
+      if (barge) (L.crabs || []).forEach(c => flames.push({ x: c[0], y: c[1], dir: c[2] || 1, st: "walk", cool: 60, kind: "crab" }));
     }
     function die(kind, text) { G.die(kind, rex.x, text); }
     function updateFlames() {
       const K = G.K;
-      if (--spawnT <= 0 && flames.length < K.maxFlames && L.flameSpawn) { spawnT = K.flameEvery; const sp = L.flameSpawn; flames.push({ x: sp[0], y: sp[1], dir: sp[2] || -1, st: "walk", cool: 30 }); G.sfx("throw"); }
+      const nb = flames.filter(f => f.kind === "barrel").length;
+      // anti-clumping: a new patroller waits a moment if its spawn deck already has 2
+      const spawnFull = !barge && L.flameSpawn && flames.filter(o => o.kind !== "barrel" && o.st === "walk" && Math.abs(o.y - L.flameSpawn[1]) < 0.6).length >= 2;
+      if (spawnT > 0) spawnT--;
+      if (spawnT <= 0 && spawnFull) spawnT = 30;
+      else if (spawnT <= 0 && (barge ? nb < Math.max(2, K.maxFlames - 1) : flames.length < K.maxFlames) && L.flameSpawn) { spawnT = K.flameEvery; const sp = L.flameSpawn; flames.push({ x: sp[0], y: sp[1], dir: sp[2] || -1, st: "walk", cool: 30, kind: barge ? "barrel" : "flame" }); G.sfx("throw"); }
+      // anti-clumping: how many patrollers (crabs / flames) stand on the floor at height y
+      const onFloor = y => flames.filter(o => o.kind !== "barrel" && o.st === "walk" && Math.abs(o.y - y) < 0.6).length;
+      const crowdCap = y => y <= 72 ? 2 : 2;
       flames.forEach(fl => {
         if (fl.cool > 0) fl.cool--;
+        if (fl.kind === "barrel") { updateBarrel(fl, K); return; }
         if (fl.st === "climb") {
           fl.y += fl.vy * K.flameClimb;
-          if ((fl.vy < 0 && fl.y <= fl.lad.y1) || (fl.vy > 0 && fl.y >= fl.lad.y2)) { fl.y = fl.vy < 0 ? fl.lad.y1 : fl.lad.y2; fl.st = "walk"; fl.cool = 50; fl.dir = G.rng() < 0.5 ? -1 : 1; }
+          if ((fl.vy < 0 && fl.y <= fl.lad.y1) || (fl.vy > 0 && fl.y >= fl.lad.y2)) { fl.y = fl.vy < 0 ? fl.lad.y1 : fl.lad.y2; fl.st = "walk"; fl.cool = 50; fl.dir = G.rng() < 0.5 ? -1 : 1;
+            if (flames.filter(o => o !== fl && o.kind !== "barrel" && o.st === "walk" && Math.abs(o.y - fl.y) < 0.6).length >= 2) { fl.st = "climb"; fl.vy = -fl.vy; } }   // deck already has 2: climb back
           return;
         }
         const f = floorAt(fl.x, fl.y); if (!f) { fl.y += 2; if (fl.y > H + 20) fl.dead = true; return; }
         const c = convAt(fl.x, fl.y); fl.x += fl.dir * K.flameSpeed + (c ? convDir(c) * K.convSpd * 0.6 : 0);
         if (fl.x < f.x1 + 3) { fl.x = f.x1 + 3; fl.dir = 1; } if (fl.x > f.x2 - 3) { fl.x = f.x2 - 3; fl.dir = -1; }
+        const crowd = flames.filter(o => o.kind !== "barrel" && o.st === "walk" && Math.abs(o.y - fl.y) < 0.6).length >= 2;
+        if (crowd) {   // this deck is crowded: head for a ladder that leads to a deck with room
+          let best = null;
+          for (const ld of (L.ladders || [])) {
+            const up = Math.abs(fl.y - ld.y2) < 0.6, down = Math.abs(fl.y - ld.y1) < 0.6; if (!up && !down) continue;
+            const destY = up ? ld.y1 : ld.y2;
+            if (flames.filter(o => o.kind !== "barrel" && o.st === "walk" && Math.abs(o.y - destY) < 0.6).length >= 2) continue;
+            const d = Math.abs(ld.x - fl.x); if (!best || d < best.d) best = { ld, d, up };
+          }
+          if (best) { if (best.d <= 0.8 && !fl.cool) { fl.st = "climb"; fl.lad = best.ld; fl.vy = best.up ? -1 : 1; fl.x = best.ld.x; fl.cool = 40; } else fl.dir = best.ld.x > fl.x ? 1 : -1; }
+        }
         if (fl.cool) return;
         for (const ld of (L.ladders || [])) {
           if (Math.abs(fl.x - ld.x) > 0.8) continue;
           const up = Math.abs(fl.y - ld.y2) < 0.6, down = Math.abs(fl.y - ld.y1) < 0.6; if (!up && !down) continue;
           const toward = (up && rex.y < fl.y - 4) || (down && rex.y > fl.y + 4);
-          if (G.rng() < (toward ? 0.75 : 0.25)) { fl.st = "climb"; fl.lad = ld; fl.vy = up ? -1 : 1; fl.x = ld.x; }
+          const destY = up ? ld.y1 : ld.y2, crowded = onFloor(fl.y) >= crowdCap(fl.y), destFull = onFloor(destY) >= crowdCap(destY);
+          let p = toward ? 0.75 : 0.25; if (crowded && !destFull) p = Math.max(p, 0.7);
+          if (!destFull && G.rng() < p) { fl.st = "climb"; fl.lad = ld; fl.vy = up ? -1 : 1; fl.x = ld.x; }
           fl.cool = 40; break;
         }
       });
       flames = flames.filter(f => !f.dead);
+    }
+    // rolling wooden barrel: rolls along a deck, sometimes rolls down a ladder, drops off open deck edges onto the deck below,
+    // and on the bottom deck rolls off the open end and away (so fresh barrels keep coming and nothing piles up on top)
+    const belowAt = (x, y) => statics.filter(s => s.y > y + 4 && x >= s.x1 - 1 && x <= s.x2 + 1).sort((a, b) => a.y - b.y)[0];
+    function updateBarrel(fl, K) {
+      const spd = K.flameSpeed * 1.15;
+      if (fl.st === "fall") {
+        fl.y += 2.1; fl.spin = (fl.spin || 0) + 1;
+        if (fl.landY != null && fl.y >= fl.landY) { fl.y = fl.landY; fl.st = "walk"; fl.cool = 20; }
+        else if (fl.y > H + 12) fl.dead = true;
+        return;
+      }
+      if (fl.st === "climb") {
+        fl.y += K.flameClimb * 1.3; fl.spin = (fl.spin || 0) + 1;
+        if (fl.y >= fl.lad.y2) { fl.y = fl.lad.y2; fl.st = "walk"; fl.cool = 30; fl.dir = G.rng() < 0.5 ? -1 : 1; }
+        return;
+      }
+      const f = floorAt(fl.x, fl.y);
+      if (!f) { fl.st = "fall"; const b = belowAt(fl.x, fl.y); fl.landY = b ? b.y : null; return; }
+      const c = convAt(fl.x, fl.y); fl.x += fl.dir * spd + (c ? convDir(c) * K.convSpd * 0.6 : 0); fl.spin = (fl.spin || 0) + fl.dir;
+      const bottom = fl.y >= 236;
+      if (fl.x < f.x1 + 2 || fl.x > f.x2 - 2) {
+        const edge = fl.x < f.x1 + 2 ? -1 : 1, open = edge < 0 ? f.x1 <= 1 : f.x2 >= W - 1;
+        if (bottom && open) { fl.x += fl.dir * spd; if (fl.x < -10 || fl.x > W + 10) fl.dead = true; return; }   // rolls away off the ship at the bottom
+        if (bottom) { fl.x = edge < 0 ? f.x1 + 2 : f.x2 - 2; fl.dir = -edge; return; }   // bottom deck inner end: turn around
+        const b = belowAt(Math.max(2, Math.min(W - 2, fl.x)), fl.y);
+        if (!b) { fl.x = edge < 0 ? f.x1 + 2 : f.x2 - 2; fl.dir = -edge; return; }
+        fl.x = Math.max(3, Math.min(W - 3, fl.x)); fl.st = "fall"; fl.landY = b.y; return;   // drops off the deck edge (open side or over the deck below)
+      }
+      if (fl.cool) return;
+      for (const ld of (L.ladders || [])) {
+        if (Math.abs(fl.x - ld.x) > 0.9 || Math.abs(fl.y - ld.y1) > 0.6) continue;   // ladder going down from this deck
+        if (G.rng() < 0.45) { fl.st = "climb"; fl.lad = ld; fl.x = ld.x; }
+        fl.cool = 30; break;
+      }
+    }
+    // swaying cargo hooks: pendulum from a pivot (px, py), length len, angle amp * sin
+    function hookPos() {
+      return (L.hooks || []).map(h => { const a = h.amp * Math.sin(2 * Math.PI * (clock + (h.phase || 0)) / h.period); return { x: h.px + Math.sin(a) * h.len, y: h.py + Math.cos(a) * h.len, a, h }; });
     }
     function update() {
       const K = G.K, inp = G.input; clock++; mv = movers(clock);
@@ -5212,28 +5276,41 @@ const P2Climb = (() => {
       } else if (rex.state === "ground") {
         let s = byId(rex.plat);
         if (s && s.mover) { rex.x += s.dx; rex.y = s.y; }
-        const ladUp = (L.ladders || []).find(ld => Math.abs(rex.x - ld.x) < 4 && Math.abs(rex.y - ld.y2) < 1.5);
-        const ladDn = (L.ladders || []).find(ld => Math.abs(rex.x - ld.x) < 4 && Math.abs(rex.y - ld.y1) < 1.5);
+        const ladUp = (L.ladders || []).find(ld => Math.abs(rex.x - ld.x) < 8 && Math.abs(rex.y - ld.y2) < 1.5);
+        const ladDn = (L.ladders || []).find(ld => Math.abs(rex.x - ld.x) < 8 && Math.abs(rex.y - ld.y1) < 1.5);
         if (inp.up && ladUp) { rex.state = "climb"; rex.lad = ladUp; rex.x = ladUp.x; return; }
         if (inp.down && ladDn) { rex.state = "climb"; rex.lad = ladDn; rex.x = ladDn.x; return; }
         rex.vx = dx * K.walk; rex.x += rex.vx; if (dx) rex.anim++;
         const c = s && !s.mover && convAt(rex.x, rex.y); if (c) rex.x += convDir(c) * K.convSpd;
         rex.x = Math.max(4, Math.min(W - 4, rex.x));
-        if (inp.jumpQ > 0 || inp.jumpTap) { inp.jumpQ = 0; inp.jumpTap = false; rex.vy = K.jumpV; rex.state = "air"; rex.apex = rex.y; rex.plat = null; G.sfx("jump"); S.jumps++; return; }
+        rex.coyote = 0;
+        if (rex.buf > 0) rex.buf--;
+        if (inp.jumpQ > 0 || inp.jumpTap || rex.jumpNow) { rex.jumpNow = false; inp.jumpQ = 0; inp.jumpTap = false; rex.buf = 0; rex.vy = K.jumpV; rex.state = "air"; rex.apex = rex.y; rex.plat = null; rex.airFrom = "jump"; G.sfx("jump"); S.jumps++; return; }
         for (let i = 0; i < (L.springs || []).length; i++) { const sp = L.springs[i]; if (Math.abs(rex.y - sp.y) < 0.6 && Math.abs(rex.x - sp.x) < 6) { rex.vy = K.springV; rex.state = "air"; rex.apex = rex.y; rex.plat = null; springsT[i] = 24; G.sfx("bonus"); return; } }
         s = byId(rex.plat);
-        if (!s || rex.x < s.x1 - 2 || rex.x > s.x2 + 2) { rex.state = "air"; rex.vy = 0.3; rex.apex = rex.y; rex.plat = null; }
+        if (!s || rex.x < s.x1 - 2 || rex.x > s.x2 + 2) { rex.state = "air"; rex.vy = 0.3; rex.apex = rex.y; rex.plat = null; rex.coyote = 6; rex.airFrom = "walk"; }   // walked off a ledge: 6 frames of coyote time
       } else {
+        // midair steering: hold left / right to nudge, let go to keep momentum gently
+        if (dx !== 0) { const tv = dx * K.walk * 0.95; rex.vx += (tv - rex.vx) * 0.22; } else rex.vx *= 0.97;
+        // coyote time: a jump pressed just after walking off a ledge still jumps
+        if (rex.coyote > 0) { rex.coyote--; if (inp.jumpQ > 0 || inp.jumpTap) { inp.jumpQ = 0; inp.jumpTap = false; rex.vy = K.jumpV; rex.coyote = 0; rex.apex = rex.y; G.sfx("jump"); S.jumps++; } }
+        // jump buffering: a jump pressed shortly before landing fires on touchdown
+        if ((inp.jumpQ > 0 || inp.jumpTap) && rex.vy > 0) { rex.buf = 6; inp.jumpTap = false; }
+        else if (rex.buf > 0) rex.buf--;
         const y0 = rex.y; rex.vy = Math.min(4, rex.vy + K.grav); rex.y += rex.vy; rex.x = Math.max(4, Math.min(W - 4, rex.x + rex.vx * 0.9)); rex.apex = Math.min(rex.apex, rex.y);
         if (rex.vy > 0) {
           const land = surfaces().filter(s => rex.x >= s.x1 - 2 && rex.x <= s.x2 + 2 && y0 <= s.y + 0.8 + Math.max(0, -(s.dy || 0)) && rex.y >= s.y - 0.01).sort((a, b) => a.y - b.y)[0];
-          if (land) { rex.y = land.y; rex.state = "ground"; rex.plat = land.id; rex.vy = 0; if (rex.y - rex.apex > K.fallDie) return die("fall", "OOF!"); }
+          if (land) { rex.y = land.y; rex.state = "ground"; rex.plat = land.id; rex.vy = 0; rex.coyote = 0; if (rex.y - rex.apex > K.fallDie) return die("fall", "OOF!"); if (rex.buf > 0 || inp.jumpQ > 0) { rex.jumpNow = true; } }
         }
         if (rex.y > H + 8) return die("fall", "OOPS!");
       }
       coinList.forEach(c => { if (!got.has(c.i) && Math.abs(rex.x - c.x) < 7 && Math.abs(rex.y - 8 - c.y) < 10) { got.add(c.i); G.coin(c.x, c.y, c.i); } });
       updateFlames();
-      if (rex.inv <= 0) for (const fl of flames) if (Math.abs(fl.x - rex.x) < 6 && Math.abs((fl.y - 5) - (rex.y - 8)) < 10) return die("hit", "OUCH!");
+      // sprite-accurate hazard boxes: Reginald is 10 wide x 16 tall, feet at rex.y; hazards are ~8-9 px tall, so a jump clears them well before its peak
+      if (rex.inv <= 0) for (const fl of flames) {
+        if (Math.abs(fl.x - rex.x) < (fl.kind === "barrel" ? 9 : 8.5) - 4 && rex.y > fl.y - 8 && rex.y - 13 < fl.y) return die("hit", fl.kind === "barrel" ? "BONK!" : "OUCH!");
+      }
+      if (rex.inv <= 0) for (const hk of hookPos()) if (Math.abs(hk.x - rex.x) < 7 && rex.y > hk.y - 7 && rex.y - 14 < hk.y + 3) return die("hit", "BONK!");
       const g = L.goal; if (rex.state === "ground" && Math.abs(rex.y - g.y) < 1 && rex.x >= g.x1 && rex.x <= g.x2) { G.win(); }
       Object.keys(springsT).forEach(k => { if (springsT[k] > 0) springsT[k]--; });
     }
@@ -5292,7 +5369,49 @@ const P2Climb = (() => {
       else if (g.kind === "beacon") { R(b, gx - 10, g.y - 24, 20, 24, "#3a3e48"); R(b, gx - 8, g.y - 22, 16, 14, G.S.mode === "win" ? "#fff6a8" : "#8a8a6a"); R(b, gx - 12, g.y - 26, 24, 3, "#8a6a2a"); R(b, gx - 4, g.y - 32, 8, 6, "#8a6a2a"); }
       else if (g.kind === "door") { R(b, gx - 9, g.y - 22, 18, 22, "#2a1a0e"); R(b, gx - 7, g.y - 20, 14, 20, "#6b3e1f"); R(b, gx + 3, g.y - 11, 2, 2, "#ffd23f"); if (L.window) { R(b, gx + 18, g.y - 44, 16, 18, "#1d2148"); P2Art.princess(b, gx + 26, g.y - 26, (f >> 4) & 1, true); if (((f / 140) | 0) % 2 === 0) P2Art.bubble(b, gx + 10, g.y - 48, "HELP! HELP!\nSAVE ME!"); } }
       else { R(b, gx - 2, g.y - 20, 2, 20, "#c8c8c8"); R(b, gx, g.y - 20, 12, 8, "#ffd23f"); }
-      flames.forEach(fl => P2Art.flame(b, fl.x, fl.y, f + (fl.x | 0)));
+      hookPos().forEach(hk => drawHook(b, hk));
+      flames.forEach(fl => fl.kind === "barrel" ? drawBarrel(b, fl) : fl.kind === "crab" ? drawCrab(b, fl, f) : P2Art.flame(b, fl.x, fl.y, f + (fl.x | 0)));
+    }
+    function drawBarrel(b, fl) {
+      const x = Math.round(fl.x), y = Math.round(fl.y), k = ((Math.floor((fl.spin || 0) / 2) % 4) + 4) % 4;
+      const out = "#2a1608", wood = "#c4843f", lite = "#e8b066", mid = "#a86a30", dark = "#6e4218", iron = "#2e2e38", ironL = "#8a8a98";
+      // outline
+      R(b, x - 5, y - 11, 10, 1, out); R(b, x - 6, y - 10, 12, 9, out); R(b, x - 5, y - 1, 10, 1, out);
+      // body (slightly bulging middle)
+      R(b, x - 4, y - 10, 8, 9, wood); R(b, x - 5, y - 9, 10, 7, wood);
+      R(b, x - 4, y - 10, 8, 1, lite); R(b, x - 5, y - 9, 1, 7, mid);
+      R(b, x + 3, y - 9, 2, 7, dark); R(b, x - 4, y - 2, 8, 1, dark);
+      // plank seams that turn as it rolls
+      const seams = [[-3, 0, 3], [-2, 1, 3], [1, 2, -3], [2, -3, -1]][k];
+      seams.forEach(sx => { if (sx > -5 && sx < 4) R(b, x + sx, y - 9, 1, 7, mid); });
+      R(b, x + [-1, 0, 1, 0][k], y - 6, 1, 2, lite);
+      // iron hoops with a highlight
+      R(b, x - 5, y - 8, 10, 1, iron); R(b, x - 5, y - 4, 10, 1, iron); R(b, x - 4, y - 8, 1, 1, ironL); R(b, x - 4, y - 4, 1, 1, ironL);
+      if (fl.st === "fall") { R(b, x - 3, y - 12, 6, 1, lite); }
+    }
+    function drawCrab(b, fl, f) {
+      const x = Math.round(fl.x), y = Math.round(fl.y), k = (f >> 3) & 1, d = fl.dir || 1;
+      const out = "#3a0c08", red = "#e8402a", lt = "#ff7a52", dk = "#a02418";
+      // legs
+      for (const lx of [-6, -4, 4, 6]) { const up = ((lx + k) & 2) ? 0 : 1; R(b, x + lx, y - 3 + up, 1, 3 - up, out); R(b, x + (lx > 0 ? lx - 1 : lx + 1), y - 3, 1, 1, dk); }
+      // claws (front claw raised, snapping)
+      const fx = d > 0 ? x + 5 : x - 8, bx = d > 0 ? x - 8 : x + 5;
+      R(b, fx, y - 9 - k, 3, 4, out); R(b, fx + 1, y - 8 - k, 1, 2, red); R(b, d > 0 ? x + 4 : x - 5, y - 5, 1, 2, dk);
+      R(b, bx, y - 7 + k, 3, 3, out); R(b, bx + 1, y - 6 + k, 1, 1, red);
+      // shell
+      R(b, x - 5, y - 6, 10, 5, out); R(b, x - 4, y - 7, 8, 1, out);
+      R(b, x - 4, y - 5, 8, 3, red); R(b, x - 3, y - 6, 6, 1, red); R(b, x - 3, y - 5, 3, 1, lt); R(b, x - 4, y - 2, 8, 1, dk);
+      // eye stalks
+      R(b, x - 3, y - 9, 1, 2, out); R(b, x + 2, y - 9, 1, 2, out); R(b, x - 3, y - 9, 1, 1, "#fff"); R(b, x + 2, y - 9, 1, 1, "#fff");
+    }
+    function drawHook(b, hk) {
+      const h = hk.h, x = Math.round(hk.x), y = Math.round(hk.y);
+      const n = Math.max(2, Math.round(h.len / 3));
+      for (let i = 0; i < n; i++) { const t = i / n; R(b, h.px + (hk.x - h.px) * t - 1, h.py + (hk.y - h.py) * t, 2, 3, i & 1 ? "#3a3a44" : "#2a2a32"); R(b, h.px + (hk.x - h.px) * t - 1, h.py + (hk.y - h.py) * t, 1, 2, i & 1 ? "#c8c8d4" : "#9a9aa8"); }
+      R(b, h.px - 3, h.py - 2, 6, 3, "#3a2412"); R(b, h.px - 2, h.py - 2, 4, 1, "#8a5a2a");
+      // iron hook: dark outline then bright steel
+      R(b, x - 2, y - 2, 4, 4, "#2a2a32"); R(b, x - 3, y + 1, 3, 4, "#2a2a32"); R(b, x - 1, y + 4, 4, 2, "#2a2a32"); R(b, x + 2, y + 1, 2, 4, "#2a2a32");
+      R(b, x - 1, y - 1, 2, 3, "#d8dce6"); R(b, x - 2, y + 2, 1, 2, "#b8bcc8"); R(b, x - 1, y + 4, 3, 1, "#b8bcc8"); R(b, x + 2, y + 2, 1, 2, "#e8ecf4");
     }
     function drawRex(b) { P2Art.heroAt(b, rex.state === "air" ? "jump" : rex.state === "climb" ? "climb" : (rex.vx ? "walk" : "stand"), rex.x, rex.y, rex.face < 0, rex.anim); }
     const S = { jumps: 0 };
@@ -5336,13 +5455,14 @@ function p2ClimbLayout(t, o) {
     coins: T.coins.map(c => [X(c[0]), c[1]]), start: { x: X(T.start[0]), y: T.start[1] },
     goal: Object.assign({ kind: o.goalKind || "flag" }, span(T.goal[0], T.goal[1]).reduce((a, v, i) => (a[i ? "x2" : "x1"] = v, a), {}), { y: T.goal[2] }),
     flameSpawn: [X(T.flameSpawn[0]), T.flameSpawn[1], m ? -T.flameSpawn[2] : T.flameSpawn[2]], window: !!o.window, winBubble: o.winBubble || "",
+    crabs: (o.crabs || []).map(c => [X(c[0]), c[1], m ? -(c[2] || 1) : (c[2] || 1)]), hooks: (o.hooks || []).map(h => Object.assign({}, h, { px: X(h.px) })),
     knobs: Object.assign({}, o.knobs || {}), winLine: o.winLine || "" };
   return lay;
 }
 const W2_CL = 224;
 const P2_CLIMB_SKIN = { barge: { scene: "barge", sky: ["#0d1a33", "#14284a", "#1d3a60"] }, lighthouse: { scene: "lighthouse", sky: ["#1a1d28", "#22262f"] }, spire: { scene: "spire", sky: ["#1a1424", "#221a2e"], clear: "#1a1424" } };
 const P2_CLIMB_LAYOUTS = {};
-[["barge", 2, [["hull", "Barnacle Hull", {}], ["pulley", "Pulley Crates", {}], ["bounce", "Rigging Nets", { mirror: true }], ["gauntlet", "Bart's Rail", { goalKind: "princess", winBubble: "HAR HAR! FAREWELL,\nBEARD-FACE!" }]], { maxList: [3, 4, 4, 5], flameSpeed: 0.6, flameStep: 0.04, flameEvery: 240, flameFirst: 60 }],
+[["barge", 2, [["hull", "Barnacle Hull", { crabs: [[70, 198, 1], [150, 114, -1]] }], ["pulley", "Pulley Crates", { crabs: [[40, 198, 1], [180, 114, -1]], hooks: [{ px: 160, py: 118, len: 24, amp: 0.95, period: 170 }] }], ["bounce", "Rigging Nets", { mirror: true, crabs: [[60, 198, 1], [170, 72, -1]] }], ["gauntlet", "Bart's Rail", { goalKind: "princess", winBubble: "HAR HAR! FAREWELL,\nBEARD-FACE!", crabs: [[60, 240, 1], [40, 156, -1]], hooks: [{ px: 100, py: 160, len: 24, amp: 0.95, period: 160 }] }]], { maxList: [3, 4, 4, 5], flameSpeed: 0.6, flameStep: 0.04, flameEvery: 240, flameFirst: 60 }],
  ["lighthouse", 6, [["hull", "Spiral Stairs", { mirror: true, conveyors: [{ y: 156, x1: 40, x2: 180, dir: 1, flip: 160 }] }], ["bounce", "Gear Room", {}], ["pulley", "Lamp Lifts", { mirror: true, conveyors: [{ y: 240, x1: 30, x2: 190, dir: -1, flip: 140 }] }], ["gauntlet", "The Great Beacon", { goalKind: "beacon", mirror: true, winBubble: "THE BEACON IS LIT!" }]], { maxList: [4, 4, 5, 5], flameSpeed: 0.68, flameStep: 0.04, flameEvery: 210, flameFirst: 60 }],
  ["spire", 10, [["pulley", "Castle Stairwell", { springs: [{ x: 200, y: 240 }] }], ["gauntlet", "The Armory", { mirror: true }], ["bounce", "Bell Ropes", { elev: 0.9 }], ["gauntlet", "The Tower Window", { goalKind: "door", window: true, elev: 0.85, winBubble: "I'M COMING,\nPRINCESS ROSABELLA!" }]], { maxList: [5, 5, 5, 5], flameSpeed: 0.76, flameStep: 0.04, flameEvery: 190, flameFirst: 60, flameClimb: 0.55 }]
 ].forEach(([skin, stop, lvls, kn]) => lvls.forEach(([t, name, o], i) => {
@@ -11853,7 +11973,7 @@ const devOpen = () => {
    build.sh stamps FF_BUILD with the build's hash. When the app comes back to the front (and every 10 minutes) it re-downloads
    index.html (cache "reload" also refreshes the browser cache) and, if the live stamp differs, reloads, but only on the title
    screen or the map with nothing open, so no one loses a level. One try per new stamp per session (no reload loops). */
-{ const FF_BUILD = "95fc87fdd020"; let busy = 0, lastAt = 0;
+{ const FF_BUILD = "444967426948"; let busy = 0, lastAt = 0;
   const check = () => {
     if (!/^[0-9a-f]{8,}$/.test(FF_BUILD) || busy || !/^https?:$/.test(location.protocol) || Date.now() - lastAt < 60000) return;
     busy = 1; lastAt = Date.now();
